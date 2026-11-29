@@ -195,6 +195,21 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.112 — Graphics quality presets (versionCode 140)
+
+Settings already had Auto / Low / Medium / High. This adds Ultra, makes Auto pick a better level on phones, and uses the same presets in online town.
+
+Presets:
+- Low: 0.75x scale (cap 1), no antialias, no shadows, no post, aniso 1, short view / dense fog, light vegetation and particles.
+- Medium: ~1–1.5x scale, antialias, 1024 shadows, bloom/grade (no GTAO), aniso 4.
+- High: up to 2x scale, 2048 shadows, GTAO + bloom, 4x MSAA in the post target, aniso 8, farther view.
+- Ultra: full device pixel ratio (cap 3), 4096 shadows on desktop / 2048 on typical phones, stronger GTAO + bloom, up to 8x MSAA, aniso 16, farthest view, densest vegetation and motes.
+- Auto: desktops High or Ultra; strong phones High (Ultra only when memory is clearly high); typical phones Medium; only weak devices Low. Previously Auto on phones almost always picked Low.
+
+Live apply: resolution, shadows, fog, view distance, anisotropy and post effects update when you change the setting. Trees/grass/normals and the initial antialias flag need a reload. Cloud settings sync still keeps `qual` per device (it cannot overwrite this phone's choice). If FPS stays very low, a toast suggests lowering quality — it never changes the setting for you.
+
+Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept.
+
 ## v1.9.109 — Android first-open landscape (versionCode 137)
 
 Cause: the APK already declared `android:screenOrientation="sensorLandscape"`, but MainActivity never applied it in code, `goLandscape()` skipped every Capacitor native app, and that lock only ran after Play (not on first open). On Android 16 (targetSdk 36) the manifest orientation can also be ignored on large screens unless the app is marked as a game or opts out.

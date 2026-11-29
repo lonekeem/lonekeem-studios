@@ -14,6 +14,7 @@ import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defau
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
+import { qualHintText } from './game/quality.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEF = { vol: 0.9, auto: true, music: 0.6, text: 1, subs: true, playSubs: false, gore: true, lang: 'on', qteEasy: false, still: false, hints: true, qual: 'auto', sens: 1, fp: false, sfxVol: 1, voiceVol: 1, voices: true,
@@ -489,7 +490,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.111 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.112 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -522,9 +523,12 @@ $('#btnDeadQuit').onclick = toTitle; $('#btnEndTitle').onclick = toTitle;
 // ---------- settings ----------
 const bindS = (id, k, kind) => { const el = $(id); if (!el) return; if (kind === 'chk') { el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; saveS(); applyS(k); }; } else if (kind === 'sel') { el.value = S[k]; el.onchange = () => { S[k] = el.value; saveS(); applyS(k); }; } else { el.value = S[k]; el.oninput = () => { S[k] = +el.value; saveS(); applyS(k); }; } };
 function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); }
-function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp; if (k === 'qual' && game) game.toast?.('Quality change applies after reloading the app', 2.5); if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; } }
+function syncQualHint() { const el = $('#sQualHint'); if (el) el.textContent = qualHintText(S); }
+function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp;
+  if (k === 'qual') { syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated. Vegetation density applies after you reload the app.' : 'Quality change applies after reloading the app', 2.8); }
+  if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; } }
 bindS('#sVol', 'vol'); bindS('#sMusic', 'music'); bindS('#sSfx', 'sfxVol'); bindS('#sVoiceVol', 'voiceVol'); bindS('#sVoices', 'voices', 'chk'); bindS('#sPlaySubs', 'playSubs', 'chk'); bindS('#sText', 'text'); bindS('#sAuto', 'auto', 'chk'); bindS('#sGore', 'gore', 'chk'); bindS('#sQte', 'qteEasy', 'chk'); bindS('#sMotion', 'still', 'chk'); bindS('#sHints', 'hints', 'chk');
-bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS();
+bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualHint();
 applySafeDefaults(S, saveS);
 installGateSettings();
 { const langEl = $('#sLang'); if (langEl) { const prev = langEl.onchange; langEl.onchange = ev => { if (isUnder13()) { S.lang = 'clean'; langEl.value = 'clean'; saveS(); return; } prev && prev.call(langEl, ev); }; } }

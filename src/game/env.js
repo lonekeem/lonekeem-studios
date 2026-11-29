@@ -10,7 +10,7 @@ const X0 = -110, XW = 220, Z0 = -2760, ZH = 2890; // vegetation mask extent (1 t
 export function makeEnv(scene, Q, T, pbr) {
   const R = TX.prng(20260);
   const rr = (a, b) => a + R() * (b - a);
-  const low = Q.name === 'low', high = Q.name === 'high';
+  const low = Q.name === 'low', high = Q.name === 'high' || Q.name === 'ultra', ultra = Q.name === 'ultra';
   const updaters = [];
   const roads = [], cuts = [], batch = new Map();
 
@@ -86,7 +86,7 @@ diffuseColor.rgb *= col;`); };
   // ---------- sky dome + nicer fog colours
   const SKY_H = new THREE.Color('#34454c'), SKY_Z = new THREE.Color('#0a121c');
   const skyU = { uTime: { value: 0 }, uHor: { value: SKY_H }, uZen: { value: SKY_Z }, uMoon: { value: new V3(-30, 50, 20).normalize() }, uClouds: { value: low ? 0 : 1 }, uDay: { value: 0 } }; // v1.9.52 uDay: Survival day/night
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 12), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(Math.max(200, (Q.camFar || 260) * 0.95), ultra ? 32 : 24, ultra ? 16 : 12), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec3 vD; uniform float uTime, uClouds, uDay; uniform vec3 uHor, uZen, uMoon;
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
@@ -156,7 +156,7 @@ diffuseColor.rgb *= 1. - .25*smoothstep(.55,.8,vn3(vWP2*5.3)) * paint;`)
       const quad = (a) => { const g = new THREE.PlaneGeometry(1, 1, 1, 2); g.translate(0, .5, 0); g.rotateY(a); return g; };
       let base = mergeGeometries([quad(0), quad(Math.PI / 3), quad(2 * Math.PI / 3)].map(g => g.toNonIndexed()));
       const pos = base.attributes.position; const nrm = base.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-      const N = Q.grass, Rr = low ? 17 : high ? 30 : 24;
+      const N = Q.grass, Rr = Q.grassR || (low ? 17 : high ? 30 : 24);
       const ig = new THREE.InstancedBufferGeometry(); ig.index = null; ['position', 'normal', 'uv'].forEach(k => ig.setAttribute(k, base.attributes[k])); ig.instanceCount = N;
       const rnd = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) rnd[i] = R(); ig.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 4));
       const U = { uPl: { value: new THREE.Vector2(0, 1e5) }, uCam: { value: new V3() }, uR: { value: Rr }, uT: { value: 0 }, uMask: { value: maskTex }, uRect: { value: new THREE.Vector4(X0, Z0, XW, ZH) } };
@@ -272,7 +272,7 @@ vOcc = smoothstep(1.15, 2.65, length(_occP.xyz - (_occA + _occT * _occAB)));
     mk(decWood.wood, barkDark, deads, s => ({ rot: rr(0, 6), sx: s.h * .8, sy: s.h * .85, sz: s.h * .8, col: tmpC.setRGB(.55, .52, .5).clone() }), false);
 
     // ---- bushes, dead scrub: along roads, around houses and in the verges (instanced, density by preset)
-    const bushes = []; const nB = low ? 420 : high ? 1500 : 900;
+    const bushes = []; const nB = low ? 420 : ultra ? 2000 : high ? 1500 : 900;
     const bz = (zr, n, xr) => { let c = 0, t = 0; while (c < n && t++ < n * 30) { const side = R() < .5 ? -1 : 1, x = side * rr(xr[0], xr[1]), z = rr(zr[0], zr[1]); if (!maskOK(x, z, 1.6)) continue; bushes.push({ x, z, sx: rr(.7, 1.7) }); c++; } };
     const segs = [[80, -140, 1], [-140, -330, .8], [-330, -760, 1], [-1000, -1700, 1.1], [-1990, -2690, 1.1]]; const totalLen = segs.reduce((a, s) => a + Math.abs(s[1] - s[0]) * s[2], 0);
     segs.forEach(([a, b, w]) => bz([Math.min(a, b), Math.max(a, b)], Math.round(nB * Math.abs(b - a) * w / totalLen), [8.6, 40]));

@@ -28,18 +28,11 @@ import { onDialogueLine, tickDialogueFace, endDialogueFace, resetDialogueFace } 
 import { hitChar, capsOf, updateAimPose, placeShotFx, muzzleWorld, stepAimAssist } from './aim.js';
 import { attachGameWeaponBar, syncWeaponBar } from '../ui/weaponBar.js';
 import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading.js';
-import { setupPost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
+import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
+import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy } from './quality.js';
+export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
-export const PRESETS = {
-  low: { name: 'low', pr: 0.75, shadows: false, shadowMap: 512, trees: 160, grass: 1800, rain: 900, lamps: 3, maxZ: 9, post: false, normals: false, aniso: 1, fog: 0.042 },
-  med: { name: 'med', pr: 1.0, shadows: true, shadowMap: 1024, trees: 300, grass: 6000, rain: 2200, lamps: 5, maxZ: 14, post: false, normals: true, aniso: 4, fog: 0.036 },
-  high: { name: 'high', pr: 1.5, shadows: true, shadowMap: 2048, trees: 520, grass: 16000, rain: 4000, lamps: 7, maxZ: 22, post: true, normals: true, aniso: 8, fog: 0.032 },
-};
-export function autoQuality() {
-  const coarse = matchMedia && matchMedia('(pointer:coarse)').matches; const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
-  if (!coarse) return cores >= 6 ? 'high' : 'med'; return mem >= 6 && cores >= 8 ? 'med' : 'low';
-}
 export const LOOKS = CAST; let ZSEED = 1;
 // Strong language: lines carry {explicit|clean} pairs. on = uncensored, bleep = voiced explicit with a bleep + masked subtitle, clean = alternate words.
 export function langLine(raw, mode) { const re = /\{([^|}]*)\|([^}]*)\}/g; const voice = raw.replace(re, mode === 'clean' ? '$2' : '$1');
@@ -77,14 +70,14 @@ export class Game {
   constructor(opts) { addEventListener('atq:padmode', () => { if (this._obj) this.objective(...this._obj); }); Object.assign(this, opts); this.t = 0; this.paused = true; this.running = false; this.timeScale = 1; this.hitstop = 0; this.trauma = 0; }
   async load(progress) {
     try { if (this.audio) this.audio._sfxHold = true; } catch (e) { /* ignore */ }
-    const S = this.settings; const qn = S.qual === 'auto' || !S.qual ? autoQuality() : S.qual; const Q = this.Q = PRESETS[qn] || PRESETS.med;
-    const canvas = $('#gl'); const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.name !== 'low', powerPreference: 'high-performance' });
+    const S = this.settings; const Q = this.Q = resolveQuality(S).Q;
+    const canvas = $('#gl'); const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
     /* v1.9.72: if iOS drops the GL context and never gives it back, say so with a Reload button instead of a frozen, dead screen */ { let lostT = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('[gl] context lost (%s)', 'story'); clearTimeout(lostT); lostT = setTimeout(() => { try { if (canvas.isConnected && window.__atqShowErr) window.__atqShowErr('The graphics on this phone were reset to save memory.<br><small>Tap Reload to keep playing. Your progress is saved.</small>'); } catch (x) { /* ignore */ } }, 4000); }, false); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); console.warn('[gl] context restored (%s)', 'story'); }, false); }
-    this.basePR = Math.min(window.devicePixelRatio || 1, Q.pr * (window.devicePixelRatio > 1 ? 1.34 : 1), 2); this.pr = this.basePR; r.setPixelRatio(this.pr);
+    this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = Q.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = this.scene = new THREE.Scene(); scene.fog = new THREE.FogExp2('#141c1a', Q.fog); scene.background = new THREE.Color('#0f1614');
-    const cam = this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 260); scene.add(cam);
+    const cam = this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, Q.camFar || 260); scene.add(cam);
     let staged = 0;
     const setLoad = (p) => { staged = Math.max(staged, Math.min(1, +p || 0)); progress && progress(staged); };
     const withTimeout = (p, ms, label) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out loading ' + label)), ms))]);
@@ -101,7 +94,7 @@ export class Game {
     const GRADE = /[?&]grade=1/.test(location.search); // optional visual-only night grade (test shots): cooler moon, warmer fill, slightly lifted fog
     scene.add(this.hemi = GRADE ? new THREE.HemisphereLight('#4a5f78', '#2a2418', 0.85) : new THREE.HemisphereLight('#3a4a5a', '#151a12', 0.55));
     if (GRADE) { scene.fog.color.set('#1b2628'); scene.fog.density *= .8; scene.background = new THREE.Color('#16201f'); }
-    const moon = this.moon = new THREE.DirectionalLight(GRADE ? '#a9c0e0' : '#9fb4d0', GRADE ? 1.25 : 0.9); moon.position.set(-30, 50, 20); moon.castShadow = Q.shadows; moon.shadow.mapSize.set(Q.shadowMap, Q.shadowMap);
+    const moon = this.moon = new THREE.DirectionalLight(GRADE ? '#a9c0e0' : '#9fb4d0', GRADE ? 1.25 : 0.9); moon.position.set(-30, 50, 20); moon.castShadow = Q.shadows; moon.shadow.mapSize.set(shadowMapFor(Q), shadowMapFor(Q));
     const sc = moon.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 140; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03; scene.add(moon, moon.target);
     const CK = ['sedan', 'suv', 'truck', 'police', 'van', 'taxi', 'hatchback-sports', 'suv-luxury', 'ambulance', 'debris-tire', 'debris-door', 'debris-bumper']; const CM = {};
     for (let i = 0; i < CK.length; i += 3) {
@@ -124,7 +117,7 @@ export class Game {
     // player
     this.pack = backpack(); this.hand = new THREE.Group(); this.makePlayer();
     // flashlight
-    const fl = this.flash = new THREE.SpotLight('#fff4dc', 17, 26, 0.42, 0.5, 1.6); fl.castShadow = Q.shadows && Q.name === 'high'; fl.shadow.mapSize.set(512, 512); scene.add(fl, fl.target);
+    const fl = this.flash = new THREE.SpotLight('#fff4dc', 17, 26, 0.42, 0.5, 1.6); fl.castShadow = Q.shadows && (Q.name === 'high' || Q.name === 'ultra'); fl.shadow.mapSize.set(Q.name === 'ultra' ? 1024 : 512, Q.name === 'ultra' ? 1024 : 512); scene.add(fl, fl.target);
     // FP viewmodel
     this.vm = new THREE.Group(); cam.add(this.vm); this.vm.position.set(0.22, -0.2, -0.45);
     this.weaponMeshes = {}; WEAPON_ORDER.forEach(id => { const m = weaponMesh(id); this.weaponMeshes[id] = m; });
@@ -154,6 +147,28 @@ export class Game {
     this._parkFreed = seen.size; return seen.size; }
   unpark() { if (!this._parked) return; this._parked = false; this._needTex = true; try { this.resize(); } catch (e) { /* ignore */ } }
   resize() { if (this._parked) return; const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.composer) this.composer.setSize(w, h); if (this._grade) this._grade.uniforms.uAsp.value = w / Math.max(1, h); this._xh = null; if (document.documentElement.classList.contains('atq-css-land') && this.renderer && this.renderer.domElement) { this.renderer.domElement.style.width = w + 'px'; this.renderer.domElement.style.height = h + 'px'; } }
+  // Live quality: resolution, shadows, fog, view distance, anisotropy, post. Trees/grass/normals/MSAA need a reload.
+  applyQuality() {
+    if (!this.renderer) return false;
+    const prev = this.Q && this.Q.name; const Q = this.Q = resolveQuality(this.settings).Q; const r = this.renderer;
+    this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
+    r.shadowMap.enabled = Q.shadows;
+    if (this.moon) {
+      this.moon.castShadow = Q.shadows;
+      const sm = shadowMapFor(Q);
+      if (this.moon.shadow.map && this.moon.shadow.mapSize.x !== sm) { try { this.moon.shadow.map.dispose(); } catch (e) { /* ignore */ } this.moon.shadow.map = null; }
+      this.moon.shadow.mapSize.set(sm, sm);
+    }
+    if (this.flash) { this.flash.castShadow = Q.shadows && (Q.name === 'high' || Q.name === 'ultra'); }
+    const indoor = this.world && this.world.flags && this.world.flags.indoor;
+    if (this._L0) this._L0.fog = Q.fog;
+    if (this.scene && this.scene.fog && this.scene.fog.isFogExp2 && !indoor) this.scene.fog.density = Q.fog;
+    if (this.camera) { this.camera.far = Q.camFar || 260; }
+    try { applyAnisotropy(this.scene, Q.aniso, r.capabilities && r.capabilities.getMaxAnisotropy && r.capabilities.getMaxAnisotropy()); } catch (e) { /* ignore */ }
+    try { disposePost(this); setupPost(this, Q); if (this.stepData) levelLook(this, this.stepData); } catch (e) { /* ignore */ }
+    this.resize();
+    return { prev, now: Q.name };
+  }
 
   // ---------- run state ----------
   makePlayer() { const L = playerLook(), old = this.player; this._lookKey = JSON.stringify(L);
@@ -695,7 +710,9 @@ export class Game {
   frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     this.fpsAcc += rdt; this.fpsN++; if (this.fpsAcc > 3) { const fps = this.fpsN / this.fpsAcc; this.fps = fps; this.fpsAcc = 0; this.fpsN = 0;
       const busy = (this.mT > 0) || (this.state && this.state.shotT > 0) || (this.input && this.input.atk);
-      if (!busy && fps < 24 && this.pr > 0.55) { const n = Math.max(0.55, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } }
+      if (!busy && fps < 24 && this.pr > 0.55) { const n = Math.max(0.55, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
+      // Suggest (never force) a lower quality preset if FPS stays very low. Soft render-scale above is not a preset change.
+      if (!busy && fps < 20) { this._lowFpsN = (this._lowFpsN || 0) + 1; if (this._lowFpsN >= 3 && !this._qualHinted && this.Q && this.Q.name !== 'low') { this._qualHinted = true; this.toast && this.toast('Frame rate is low. You can lower Graphics quality in Settings.', 4); } } else if (fps >= 28) this._lowFpsN = 0; }
     this.input.poll(rdt);
     if (!this.paused) { if (this.hitstop > 0) { this.hitstop -= rdt;
       // Hitstop must not freeze a melee LoopOnce for a long hitch: keep the swing advancing and

@@ -3,6 +3,7 @@
 // Phone budget: 2 real point lights (nearest streetlights) + 1 flashlight, all created up front; everything else is emissive.
 import * as THREE from 'three';
 import { dnState, dnClockPhase, makeSkyDome, applySky, dnWatcher, CYCLE } from '../../game/daynight.js';
+import { resolveQuality } from '../../game/quality.js';
 
 export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fogFar = 105, getMe }) {
   const S = {}; const sky = makeSkyDome(300); scene.add(sky); sky.onBeforeRender = () => sky.position.copy(cam.position);
@@ -27,7 +28,7 @@ export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fog
     heads.count = pools.count = cones.count = lamps.length; }
   cones.frustumCulled = false; cones.renderOrder = 3; if (lamps.length) scene.add(cones);
   heads.frustumCulled = pools.frustumCulled = false; if (lamps.length) scene.add(heads, pools);
-  let low = false; try { const qs = JSON.parse(localStorage.getItem('atq3.settings') || '{}').qual; low = qs === 'low' || ((!qs || qs === 'auto') && matchMedia('(pointer:coarse)').matches); } catch (e) { /* default */ }
+  let low = resolveQuality().Q.name === 'low';
   const pl = (low ? [] : [0, 1]).map(() => { const L = new THREE.PointLight('#ffc78a', 0, 16, 1.8); L.castShadow = false; scene.add(L); return L; });
   // flashlight (camera-mounted, no shadow)
   const fl = new THREE.SpotLight('#fff2dc', 0, 24, .42, .55, 1.4); fl.castShadow = false; scene.add(fl, fl.target);

@@ -206,7 +206,7 @@
   </div>
   <button type="button" id="btnInstall" class="atq-install hidden">Install app</button>
   <p id="installHint" class="atq-install-hint hidden">Open in Chrome to install</p>
-  <div class="foot" id="foot">v1.9.111 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
+  <div class="foot" id="foot">v1.9.112 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
 </div>
 <button type="button" id="btnRotate" class="atq-rotate-btn hidden" aria-label="Rotate screen">Rotate</button>
 <div id="settings" class="screen hidden">
@@ -219,6 +219,8 @@
       <button id="btnArmory">Armory</button>
       <button id="btnInvT">Inventory</button>
     </div>
+    <label class="sQualRow">Graphics quality <select id="sQual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+    <p class="small" id="sQualHint"></p>
     <div class="sCols">
     <div class="sCol">
     <label>Master volume <input type="range" id="sVol" min="0" max="1" step="0.05"></label>
@@ -238,7 +240,6 @@
     <label class="chk"><input type="checkbox" id="sQte"> Easier fights (more health)</label>
     <label class="chk"><input type="checkbox" id="sHints"> Hints &amp; tutorial</label>
     <label class="chk"><input type="checkbox" id="sMotion"> Reduce camera motion</label>
-    <label>Graphics quality <select id="sQual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label>
     </div>
     </div>
     <button id="btnCtlSet">Control scheme, layout &amp; sensitivity…</button>

@@ -20,18 +20,26 @@ const GradeShader = {
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a); }`,
 };
 
+export function disposePost(g) {
+  if (!g) return;
+  if (g.composer) { try { g.composer.dispose(); } catch (e) { /* ignore */ } g.composer = null; }
+  g._grade = null; g._bloom = null;
+}
 export function setupPost(g, Q) {
-  const r = g.renderer, scene = g.scene, cam = g.camera; g.composer = null; g._grade = null; g._bloom = null;
-  document.body.classList.toggle('gfx-vig', !Q.post && Q.name !== 'med');
+  const r = g.renderer, scene = g.scene, cam = g.camera; disposePost(g);
+  document.body.classList.toggle('gfx-vig', Q.name === 'low');
   if (Q.name === 'low') return null;
   try {
-    const w = innerWidth, h = innerHeight; const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: r.capabilities.isWebGL2 ? 4 : 0 });
+    const w = innerWidth, h = innerHeight;
+    const maxS = (r.capabilities && r.capabilities.maxSamples) || 4;
+    const samples = Q.samples ? Math.min(Q.samples, maxS) : (r.capabilities.isWebGL2 ? 4 : 0);
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: r.capabilities.isWebGL2 ? samples : 0 });
     const c = new EffectComposer(r, rt); c.addPass(new RenderPass(scene, cam));
-    if (Q.post) { const ao = new GTAOPass(scene, cam, w, h); ao.blendIntensity = .8; c.addPass(ao); }
-    const bl = g._bloom = new UnrealBloomPass(new THREE.Vector2(w, h), Q.post ? .32 : .26, .35, .86); c.addPass(bl);
+    if (Q.ao || Q.post) { const ao = new GTAOPass(scene, cam, w, h); ao.blendIntensity = Q.name === 'ultra' ? .95 : .8; c.addPass(ao); }
+    const bl = g._bloom = new UnrealBloomPass(new THREE.Vector2(w, h), (Q.ao || Q.post) ? (Q.name === 'ultra' ? .38 : .32) : .26, .35, .86); c.addPass(bl);
     c.addPass(new OutputPass());
     const gr = g._grade = new ShaderPass(GradeShader); c.addPass(gr);
-    g.composer = c; return c;
+    g.composer = c; document.body.classList.remove('gfx-vig'); return c;
   } catch (e) { g.composer = null; document.body.classList.add('gfx-vig'); return null; }
 }
 
@@ -51,7 +59,7 @@ export function levelLook(g, st) {
   if (!g || !st) return; const key = st.light === 'lab' ? 'lab' : st.light === 'dark' ? 'dark' : st.light === 'ward' ? 'ward' : (st.mood || 'night'); const L = LOOKS[key] || LOOKS.night; g._look = key;
   g.renderer.toneMappingExposure = L.exp * (g._expBase || 1.05) / 1.05;
   if (g._grade) { const u = g._grade.uniforms; u.uGain.value.setRGB(...L.gain); u.uLift.value.setRGB(...L.lift); u.uSat.value = L.sat; u.uCon.value = L.con; u.uVig.value = st.light ? .26 : .34; }
-  if (g._bloom) g._bloom.strength = (g.Q.post ? .32 : .26) * L.bloom;
+  if (g._bloom) g._bloom.strength = ((g.Q.ao || g.Q.post) ? (g.Q.name === 'ultra' ? .38 : .32) : .26) * L.bloom;
   setMotes(g, st.light ? 'dust' : (st.rain ? 'none' : L.motes));
 }
 
@@ -72,7 +80,7 @@ export function initGfxFx(g) {
   const cs = g._cas = new THREE.InstancedMesh(new THREE.CylinderGeometry(.012, .012, .05, 6), cm, CAS_N); cs.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cs.frustumCulled = false; cs.count = 0; s.add(cs);
   g._cd = []; for (let i = 0; i < CAS_N; i++) g._cd.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), life: 0, b: 0 }); g._cI = 0;
   // ambient motes: one Points cloud that wraps around the camera
-  const MN = g.Q.name === 'low' ? 70 : g.Q.name === 'med' ? 140 : 220; const pos = new Float32Array(MN * 3), seed = new Float32Array(MN);
+  const MN = (g.Q && g.Q.motes) || (g.Q && g.Q.name === 'low' ? 70 : g.Q && g.Q.name === 'med' ? 140 : 220); const pos = new Float32Array(MN * 3), seed = new Float32Array(MN);
   for (let i = 0; i < MN; i++) { pos[i * 3] = Math.random() * 24 - 12; pos[i * 3 + 1] = Math.random() * 6; pos[i * 3 + 2] = Math.random() * 24 - 12; seed[i] = Math.random(); }
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); mg.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
   const dc = document.createElement('canvas'); dc.width = dc.height = 32; const d2 = dc.getContext('2d'); const dg = d2.createRadialGradient(16, 16, 0, 16, 16, 16); dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(.4, 'rgba(255,255,255,.5)'); dg.addColorStop(1, 'rgba(255,255,255,0)'); d2.fillStyle = dg; d2.fillRect(0, 0, 32, 32);
