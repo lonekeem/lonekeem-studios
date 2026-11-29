@@ -195,6 +195,18 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.113 — Ultra is memory-safe on every phone (versionCode 141)
+
+v1.9.112 Ultra used a full device pixel ratio (up to 3x) plus 8x MSAA, a large post target, and high-res shadows. On Keem's iPhone (Safari / home-screen, iOS 18.7) Safari killed the page ("A problem repeatedly occurred") and the saved Ultra setting locked him out.
+
+Fix (all phones, tablets, Android Chrome / WebView, and the Capacitor APK — budgeted by memory and pixel count, not iOS detection alone):
+- Drawing-buffer budget: ~1.6M px on 2 GB devices, ~2.6M (DPR cap ~2–2.15) on typical / iOS phones, up to ~3M on high-memory Android. Desktop Ultra is unchanged.
+- Phone Ultra is a stable High+: slightly sharper than High where the budget allows, MSAA at most 4x (2x on iOS), no double MSAA, shadows 2048 max (1024 on iOS / tight memory), anisotropy 8, post targets capped to the same pixel budget.
+- Crash recovery: `atq_boot_pending` is set just before a renderer is created and cleared after ~7s of a successful boot. If it's still set on the next load, quality steps down Ultra→High→Medium→Low, is saved, and a toast explains the switch. Never loops at Low.
+- `?q=low` (also medium/high/ultra/auto) forces and saves that quality for this device, and works alongside `?atq=` cache-bust. Cloud settings sync still cannot overwrite this device's `qual`.
+
+Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept.
+
 # v1.9.112 — Graphics quality presets (versionCode 140)
 
 Settings already had Auto / Low / Medium / High. This adds Ultra, makes Auto pick a better level on phones, and uses the same presets in online town.

@@ -1,7 +1,9 @@
-// Shared graphics-quality presets for Story and online town.
+// Shared graphics-quality presets for Story and online town (website, Chrome, iOS, Android, Capacitor APK).
 // Cloud settings sync must never overwrite the device's `qual` choice (see reloadSettings in main.js).
 export const QUAL_IDS = ['auto', 'low', 'med', 'high', 'ultra'];
 export const QUAL_LABELS = { auto: 'Auto', low: 'Low', med: 'Medium', high: 'High', ultra: 'Ultra' };
+export const BOOT_KEY = 'atq_boot_pending';
+const DOWN = { ultra: 'high', high: 'med', med: 'low', low: 'low' };
 
 export const PRESETS = {
   low:   { name: 'low',   pr: 0.75, prCap: 1,    aa: false, shadows: false, shadowMap: 512,  trees: 160, grass: 1800,  rain: 900,  lamps: 3,  maxZ: 9,  post: false, ao: false, samples: 0, normals: false, aniso: 1,  fog: 0.042, camFar: 200, grassR: 17, motes: 70,  fogFarTown: 80 },
@@ -10,19 +12,88 @@ export const PRESETS = {
   ultra: { name: 'ultra', pr: 0,    prCap: 3,    aa: true,  shadows: true,  shadowMap: 4096, trees: 720, grass: 24000, rain: 6000, lamps: 10, maxZ: 28, post: true,  ao: true,  samples: 8, normals: true,  aniso: 16, fog: 0.024, camFar: 420, grassR: 38, motes: 320, fogFarTown: 160 },
 };
 
-// Auto: desktops get High/Ultra; strong phones get High (or Ultra when memory is clearly high);
-// typical phones get Medium; only clearly weak devices get Low.
-// iOS often hides deviceMemory — use cores + devicePixelRatio as a stand-in.
-export function autoQuality(info) {
+export function parseQualParam(raw) {
+  if (raw == null) return null;
+  let q = String(raw).toLowerCase().trim();
+  if (q === 'medium') q = 'med';
+  return QUAL_IDS.includes(q) ? q : null;
+}
+
+export function deviceCaps(info) {
   const nav = (info && info.nav) || (typeof navigator !== 'undefined' ? navigator : {});
   const win = (info && info.win) || (typeof window !== 'undefined' ? window : {});
+  const scr = (info && info.screen) || (typeof screen !== 'undefined' ? screen : {});
   const mm = (info && info.matchMedia) || (typeof matchMedia === 'function' ? matchMedia : null);
-  const coarse = !!(mm && mm('(pointer:coarse)').matches);
-  const memKnown = typeof nav.deviceMemory === 'number';
-  const mem = memKnown ? nav.deviceMemory : 4;
-  const cores = nav.hardwareConcurrency || 4;
-  const dpr = win.devicePixelRatio || 1;
-  if (!coarse) {
+  const ua = nav.userAgent || '';
+  const ios = !!(info && info.ios != null ? info.ios : (/iPad|iPhone|iPod/.test(ua) || (nav.platform === 'MacIntel' && (nav.maxTouchPoints || 0) > 1)));
+  const android = !!(info && info.android != null ? info.android : (/Android/i.test(ua) || (typeof win.Capacitor !== 'undefined' && /android/i.test((win.Capacitor.getPlatform && win.Capacitor.getPlatform()) || ''))));
+  const native = !!(info && info.native != null ? info.native : (typeof win.Capacitor !== 'undefined' || /\bwv\b/i.test(ua) || /; wv\)/i.test(ua)));
+  const coarse = !!(info && info.coarse != null ? info.coarse : (mm && mm('(pointer:coarse)').matches));
+  const touch = (nav.maxTouchPoints || 0) > 0 || ('ontouchstart' in win);
+  const dpr = (info && info.dpr) || win.devicePixelRatio || 1;
+  const cssW = Math.max(1, (info && info.cssW) || win.innerWidth || scr.width || 1280);
+  const cssH = Math.max(1, (info && info.cssH) || win.innerHeight || scr.height || 720);
+  // Prefer the larger landscape box so a portrait-first open isn't under-budgeted, then over-allocated after rotate.
+  const a = Math.max(cssW, cssH), b = Math.min(cssW, cssH);
+  const memKnown = typeof (info && info.mem != null ? info.mem : nav.deviceMemory) === 'number';
+  const mem = memKnown ? (info && info.mem != null ? info.mem : nav.deviceMemory) : null;
+  const cores = (info && info.cores) || nav.hardwareConcurrency || 4;
+  // Phones, tablets, Android WebView / Chrome, Capacitor APK — budget by memory and pixels, not iOS alone.
+  const phone = !!(info && info.phone != null ? info.phone : (ios || android || coarse || (touch && a <= 1366)));
+  return { ios, android, native, coarse, touch, phone, dpr, cssW: a, cssH: b, mem, memKnown, cores };
+}
+
+export function pixelBudget(caps) {
+  const c = caps || deviceCaps();
+  if (!c.phone) return { maxPx: 8e6, prCap: 3 };
+  const mem = c.mem;
+  // iOS hides deviceMemory; treat unknown phone memory conservatively (Safari/WebView kill ~ hundreds of MB).
+  if (mem != null && mem <= 2) return { maxPx: 1.6e6, prCap: 1.5 };
+  if (mem != null && mem <= 3) return { maxPx: 2.2e6, prCap: 1.85 };
+  if (c.ios) return { maxPx: 2.6e6, prCap: 2.15 }; // Ultra High+: a bit above High's 2.0, under ~2.6–3M px
+  if (mem != null && mem >= 8) return { maxPx: 3.0e6, prCap: 2.35 };
+  if (mem != null && mem >= 6) return { maxPx: 2.8e6, prCap: 2.25 };
+  return { maxPx: 2.6e6, prCap: 2 }; // typical Android / unknown
+}
+
+function rawPixelRatio(Q, dpr, cap) {
+  const c = cap != null ? cap : (Q.prCap != null ? Q.prCap : 2);
+  if (Q.name === 'ultra' || !Q.pr) return Math.min(dpr, c);
+  if (Q.name === 'high') return Math.min(dpr, Q.pr * (dpr > 1 ? 1.34 : 1), c);
+  if (Q.name === 'med') return Math.min(dpr, Q.pr * (dpr > 1 ? 1.15 : 1), c);
+  return Math.min(dpr, Q.pr, c);
+}
+
+export function budgetQuality(Q, caps) {
+  const c = caps || deviceCaps();
+  const out = Object.assign({}, Q);
+  const bud = pixelBudget(c);
+  const css = Math.max(1, c.cssW * c.cssH);
+  let pr = rawPixelRatio(out, c.dpr, c.phone ? Math.min(out.prCap || 3, bud.prCap) : (out.prCap || 3));
+  if (c.phone && css * pr * pr > bud.maxPx) pr = Math.sqrt(bud.maxPx / css);
+  pr = Math.max(0.7, Math.round(pr * 100) / 100);
+  out._pr = pr;
+  out.prCap = pr;
+  out.postMaxPx = c.phone ? bud.maxPx : (bud.maxPx || 8e6);
+  out._budgetPx = Math.round(css * pr * pr);
+  out._maxPx = bud.maxPx;
+  if (!c.phone) return out;
+  // Phones / tablets / APK / WebView: cap MSAA, shadows, anisotropy. Ultra stays a stable High+.
+  if (out.samples > 4) out.samples = 4;
+  if (c.ios) out.samples = Math.min(out.samples || 0, 2);
+  if (c.mem != null && c.mem <= 2) out.samples = 0;
+  if (out.samples > 0) out.aa = false; // don't pay for renderer MSAA and the post target
+  const tight = c.ios || (c.mem != null && c.mem <= 3);
+  const smCap = tight && out.name === 'ultra' ? 1024 : 2048;
+  out.shadowMap = Math.min(out.shadowMap || 1024, c.mem != null && c.mem <= 2 ? 1024 : smCap);
+  out.aniso = Math.min(out.aniso || 1, 8);
+  return out;
+}
+
+export function autoQuality(info) {
+  const c = deviceCaps(info);
+  const memKnown = c.memKnown, mem = c.mem != null ? c.mem : 4, cores = c.cores, dpr = c.dpr, coarse = c.phone;
+  if (!c.phone) {
     if ((memKnown ? mem >= 8 : cores >= 8) && cores >= 8) return 'ultra';
     if (cores >= 6) return 'high';
     return 'med';
@@ -41,30 +112,24 @@ export function readSettings(settings) {
   try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('atq3.settings')) || '{}') || {}; } catch (e) { return {}; }
 }
 
-export function resolveQuality(settings) {
+export function resolveQuality(settings, caps) {
   const s = readSettings(settings);
   const auto = !s.qual || s.qual === 'auto';
-  const id = auto ? autoQuality() : s.qual;
-  const Q = PRESETS[id] || PRESETS.med;
-  return { id: Q.name, auto, Q };
+  const id = auto ? autoQuality({ ...(caps || {}), nav: (caps && caps.nav), win: (caps && caps.win) }) : s.qual;
+  const raw = PRESETS[id] || PRESETS.med;
+  const c = caps && (caps.cssW || caps.phone != null) ? caps : deviceCaps(caps);
+  const Q = budgetQuality(raw, c);
+  return { id: raw.name, auto, Q, caps: c };
 }
 
 export function pixelRatioFor(Q) {
+  if (Q && Q._pr) return Q._pr;
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
-  const cap = Q.prCap != null ? Q.prCap : 2;
-  if (Q.name === 'ultra' || !Q.pr) return Math.min(dpr, cap);
-  if (Q.name === 'high') return Math.min(dpr, Q.pr * (dpr > 1 ? 1.34 : 1), cap);
-  if (Q.name === 'med') return Math.min(dpr, Q.pr * (dpr > 1 ? 1.15 : 1), cap);
-  return Math.min(dpr, Q.pr, cap);
+  return rawPixelRatio(Q || PRESETS.med, dpr, Q && Q.prCap);
 }
 
-// 4096 shadow maps are large; keep them on desktop / high-memory devices only.
 export function shadowMapFor(Q) {
-  let s = (Q && Q.shadowMap) || 1024;
-  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
-  // Phones: 4096 shadow maps can lose the GL context. Host deviceMemory is not trustworthy in browsers.
-  if (s > 2048 && coarse) s = 2048;
-  return s;
+  return (Q && Q.shadowMap) || 1024;
 }
 
 export function isHighLook(Q) { return !!Q && (Q.name === 'high' || Q.name === 'ultra'); }
@@ -83,8 +148,64 @@ export function applyAnisotropy(root, aniso, maxAniso) {
 }
 
 export function qualHintText(settings) {
-  const { id, auto } = resolveQuality(settings);
+  const { id, auto, caps, Q } = resolveQuality(settings);
   const label = QUAL_LABELS[id] || id;
   if (auto) return 'Auto is ' + label + ' on this device. Ultra looks best on strong phones and computers.';
+  if (caps && caps.phone && id === 'ultra') return 'On phones, Ultra is a sharper High that stays within memory limits. Vegetation density applies after you reload.';
   return 'Resolution, shadows and effects update now. Vegetation density applies after you reload the app.';
+}
+
+export function readBootPending() {
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(BOOT_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    return o && typeof o === 'object' ? o : null;
+  } catch (e) { return null; }
+}
+
+export function markRendererBoot(qual) {
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual || 'med', t: Date.now() })); } catch (e) { /* ignore */ }
+}
+
+export function clearRendererBoot() {
+  try { localStorage.removeItem(BOOT_KEY); } catch (e) { /* ignore */ }
+}
+
+let _clearT = 0;
+export function armBootClear(ms = 7000) {
+  if (_clearT) clearTimeout(_clearT);
+  _clearT = setTimeout(() => { _clearT = 0; clearRendererBoot(); }, ms);
+}
+
+function stepDown(id) {
+  const q = id === 'auto' ? autoQuality() : id;
+  return DOWN[q] || 'low';
+}
+
+// Apply ?q= and crash-recovery to in-memory settings (and persist). Safe to call once at boot.
+// URL wins over a stale crash flag. Cloud sync cannot overwrite S.qual afterwards.
+export function applyQualBoot(S, saveS, search) {
+  const qs = new URLSearchParams(search != null ? search : (typeof location !== 'undefined' ? location.search : ''));
+  const urlQ = parseQualParam(qs.get('q'));
+  let toast = null, fromCrash = null, source = 'saved';
+  if (urlQ) {
+    S.qual = urlQ;
+    try { saveS && saveS(); } catch (e) { /* ignore */ }
+    clearRendererBoot();
+    source = 'url';
+  } else {
+    const pending = readBootPending();
+    if (pending) {
+      const crashed = pending.qual || S.qual || 'high';
+      const next = stepDown(crashed);
+      S.qual = next;
+      try { saveS && saveS(); } catch (e) { /* ignore */ }
+      fromCrash = crashed;
+      source = 'crash';
+      const a = QUAL_LABELS[crashed] || crashed, b = QUAL_LABELS[next] || next;
+      toast = next === crashed ? ('Game crashed on ' + b + '. Using ' + b + '.') : ('Game crashed on that quality — switched to ' + b);
+    }
+  }
+  return { toast, fromCrash, qual: S.qual, source };
 }

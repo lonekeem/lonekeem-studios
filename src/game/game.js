@@ -29,7 +29,7 @@ import { hitChar, capsOf, updateAimPose, placeShotFx, muzzleWorld, stepAimAssist
 import { attachGameWeaponBar, syncWeaponBar } from '../ui/weaponBar.js';
 import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading.js';
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
-import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy } from './quality.js';
+import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
@@ -71,7 +71,8 @@ export class Game {
   async load(progress) {
     try { if (this.audio) this.audio._sfxHold = true; } catch (e) { /* ignore */ }
     const S = this.settings; const Q = this.Q = resolveQuality(S).Q;
-    const canvas = $('#gl'); const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
+    const canvas = $('#gl'); markRendererBoot(Q.name);
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
     /* v1.9.72: if iOS drops the GL context and never gives it back, say so with a Reload button instead of a frozen, dead screen */ { let lostT = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('[gl] context lost (%s)', 'story'); clearTimeout(lostT); lostT = setTimeout(() => { try { if (canvas.isConnected && window.__atqShowErr) window.__atqShowErr('The graphics on this phone were reset to save memory.<br><small>Tap Reload to keep playing. Your progress is saved.</small>'); } catch (x) { /* ignore */ } }, 4000); }, false); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); console.warn('[gl] context restored (%s)', 'story'); }, false); }
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
@@ -128,7 +129,7 @@ export class Game {
     setupPost(this, Q); // v1.9.52: medium = bloom + grade, high = + GTAO; low = no post (CSS vignette)
     addEventListener('resize', () => this.resize()); this.resize();
     this.cam = { yaw: Math.PI / 2, pitch: -0.12, dist: CAM.dist, fp: !!S.fp, shake: V3() };
-    this.fpsAcc = 0; this.fpsN = 0; this.fpsT = 0;
+    this.fpsAcc = 0; this.fpsN = 0; this.fpsT = 0; armBootClear(7000);
     // Upload textures now; full shader / character warmup runs under the chapter loading overlay (not behind the title menu)
     setLoad(0.92); await yieldPaint();
     initAllTextures(r, scene);
@@ -151,6 +152,7 @@ export class Game {
   applyQuality() {
     if (!this.renderer) return false;
     const prev = this.Q && this.Q.name; const Q = this.Q = resolveQuality(this.settings).Q; const r = this.renderer;
+    markRendererBoot(Q.name); armBootClear(7000);
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.shadowMap.enabled = Q.shadows;
     if (this.moon) {

@@ -14,7 +14,7 @@ import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defau
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
-import { qualHintText } from './game/quality.js';
+import { qualHintText, applyQualBoot, resolveQuality } from './game/quality.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEF = { vol: 0.9, auto: true, music: 0.6, text: 1, subs: true, playSubs: false, gore: true, lang: 'on', qteEasy: false, still: false, hints: true, qual: 'auto', sens: 1, fp: false, sfxVol: 1, voiceVol: 1, voices: true,
@@ -25,9 +25,11 @@ const S = Object.assign({}, DEF, _saved); const saveS = () => LS.setItem('atq3.s
 // v1.9.10: controls go back to exactly how v1.9.7 played (classic HUD layout, stick, aim button, movement). One-time reset of every control setting saved by v1.9.8/v1.9.9; the new layout / smooth movement / schemes are opt-in under Settings -> Control scheme. Look sensitivity is kept.
 // v1.9.106: bump ctlRev to 3. Cloud settings sync could re-apply hudv2:true after the v1.9.10 reset because reloadSettings kept ctlRev but not hudv2 — that is what moved Keem's iPhone buttons. Locked by Keem's request: restore the classic v1.9.7 layout and do not let cloud (or an update) turn thumb-arc back on. The Settings checkbox still works if he turns it on himself.
 if (S.ctlRev !== 3) { Object.assign(S, { btnLay: {}, hudv2: false, ctlRev: 3 }); try { saveS(); } catch (e) { } }
+// v1.9.113: ?q=low|med|high|ultra|auto (works with ?atq= cache-bust) and crash-recovery before any renderer.
+const _qualBoot = applyQualBoot(S, saveS);
 const audio = new AudioSys(S);
 let save = loadSave(LS) || defaultSave(); let game = null, gamePromise = null; let state = 'boot', back = '#title';
-window.__atq = { get story() { return STORY; }, get audio() { return audio; }, get game() { return game; }, get state() { return state; }, get save() { return save; }, showLoading, hideLoading, setProgress,
+window.__atq = { get story() { return STORY; }, get audio() { return audio; }, get game() { return game; }, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
   leaveApp, returnApp, isAway,
   reloadSave: () => { save = loadSave(LS) || save; if (state === 'title') refreshTitleProgress(); }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
 try { audio.loadTracks(); } catch (e) { /* ignore */ }
@@ -72,7 +74,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
     try { attachDailies(g); } catch (e) { console.warn('dailies tracking off', e); }
     try { attachRewards(g); } catch (e) { console.warn('rewards tracking off', e); }
     try { onTutReady(g); } catch (e) { /* ignore */ }
-    game = g; if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
+    game = g; if (window.__atqQualToast && g.toast) { g.toast(window.__atqQualToast, 4.5); window.__atqQualToast = null; } if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
   return gamePromise; }
 function isNativeApp() { try { return !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative)); } catch (e) { return false; } }
 function isIOS() { try { const ua = navigator.userAgent || ''; if (/iP(hone|ad|od)/.test(ua)) return true; if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true; const cap = window.Capacitor; if (cap && cap.getPlatform && cap.getPlatform() === 'ios') return true; return false; } catch (e) { return false; } }
@@ -490,7 +492,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.112 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.113 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -529,6 +531,9 @@ function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.t
   if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; } }
 bindS('#sVol', 'vol'); bindS('#sMusic', 'music'); bindS('#sSfx', 'sfxVol'); bindS('#sVoiceVol', 'voiceVol'); bindS('#sVoices', 'voices', 'chk'); bindS('#sPlaySubs', 'playSubs', 'chk'); bindS('#sText', 'text'); bindS('#sAuto', 'auto', 'chk'); bindS('#sGore', 'gore', 'chk'); bindS('#sQte', 'qteEasy', 'chk'); bindS('#sMotion', 'still', 'chk'); bindS('#sHints', 'hints', 'chk');
 bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualHint();
+if (_qualBoot && _qualBoot.qual) { const el = $('#sQual'); if (el) el.value = _qualBoot.qual; }
+function showQualBootToast(msg) { const e = $('#toast'); if (!e || !msg) return; e.textContent = msg; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 4500); }
+if (_qualBoot && _qualBoot.toast) { window.__atqQualToast = _qualBoot.toast; const show = () => showQualBootToast(_qualBoot.toast); setTimeout(show, 800); setTimeout(show, 2500); }
 applySafeDefaults(S, saveS);
 installGateSettings();
 { const langEl = $('#sLang'); if (langEl) { const prev = langEl.onchange; langEl.onchange = ev => { if (isUnder13()) { S.lang = 'clean'; langEl.value = 'clean'; saveS(); return; } prev && prev.call(langEl, ev); }; } }

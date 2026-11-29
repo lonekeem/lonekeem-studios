@@ -30,9 +30,12 @@ export function setupPost(g, Q) {
   document.body.classList.toggle('gfx-vig', Q.name === 'low');
   if (Q.name === 'low') return null;
   try {
-    const w = innerWidth, h = innerHeight;
+    let w = innerWidth, h = innerHeight;
     const maxS = (r.capabilities && r.capabilities.maxSamples) || 4;
-    const samples = Q.samples ? Math.min(Q.samples, maxS) : (r.capabilities.isWebGL2 ? 4 : 0);
+    const samples = Math.min(Q.samples || 0, maxS);
+    const pr = (g.pr || (r.getPixelRatio && r.getPixelRatio()) || 1);
+    const maxPx = Q.postMaxPx || 3e6;
+    if (w * h * pr * pr > maxPx) { const k = Math.sqrt(maxPx / (pr * pr * w * h)); w = Math.max(1, Math.floor(w * k)); h = Math.max(1, Math.floor(h * k)); }
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: r.capabilities.isWebGL2 ? samples : 0 });
     const c = new EffectComposer(r, rt); c.addPass(new RenderPass(scene, cam));
     if (Q.ao || Q.post) { const ao = new GTAOPass(scene, cam, w, h); ao.blendIntensity = Q.name === 'ultra' ? .95 : .8; c.addPass(ao); }
