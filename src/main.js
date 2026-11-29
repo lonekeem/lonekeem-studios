@@ -74,12 +74,50 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
     game = g; if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
   return gamePromise; }
 function isNativeApp() { try { return !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative)); } catch (e) { return false; } }
+function isIOS() { try { const ua = navigator.userAgent || ''; if (/iP(hone|ad|od)/.test(ua)) return true; if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true; const cap = window.Capacitor; if (cap && cap.getPlatform && cap.getPlatform() === 'ios') return true; return false; } catch (e) { return false; } }
+function isAndroid() { if (isIOS()) return false; try { const cap = window.Capacitor; if (cap && cap.getPlatform) { const p = cap.getPlatform(); if (p === 'android') return true; if (p === 'ios') return false; } return /Android/i.test(navigator.userAgent || ''); } catch (e) { return /Android/i.test(navigator.userAgent || ''); } }
 function lockLandscape() { try { const o = screen.orientation, lock = o && o.lock; if (lock) Promise.resolve(lock.call(o, 'landscape')).catch(() => {}); } catch (e) {} }
 function goLandscape() {
   if (document.body.dataset.dev !== 'touch') return;
-  // v1.9.109: the Android APK used to skip this and rely only on the manifest, so a first open in portrait stayed that way
+  // v1.9.109: lock the Android APK immediately (no fullscreen). v1.9.110: Android Chrome still needs a tap + fullscreen before lock will work. iOS is unchanged.
   if (isNativeApp()) { lockLandscape(); return; }
+  if (isIOS()) {
+    try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen; const p = !document.fullscreenElement && rq ? rq.call(d, { navigationUI: 'hide' }) : null; Promise.resolve(p).then(() => lockLandscape()).catch(() => {}); } catch (e) {}
+    return;
+  }
   try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen; const p = !document.fullscreenElement && rq ? rq.call(d, { navigationUI: 'hide' }) : null; Promise.resolve(p).then(() => lockLandscape()).catch(() => {}); } catch (e) {}
+}
+let _sizeShim = false;
+function installSizeShim() {
+  if (_sizeShim) return; _sizeShim = true;
+  const cssLand = () => document.documentElement.classList.contains('atq-css-land');
+  // Chrome keeps native innerWidth on the window object, not Window.prototype — the prototype lookup used to bail out.
+  const iw = Object.getOwnPropertyDescriptor(window, 'innerWidth') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerWidth');
+  const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  if (!iw || !iw.get || !ih || !ih.get) return;
+  try {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, enumerable: true, get() { const w = iw.get.call(this), h = ih.get.call(this); return cssLand() ? Math.max(w, h) : w; } });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, enumerable: true, get() { const w = iw.get.call(this), h = ih.get.call(this); return cssLand() ? Math.min(w, h) : h; } });
+  } catch (e) { /* some WebViews may freeze the native getter */ }
+  window.__atqView = () => { const w = iw.get.call(window), h = ih.get.call(window); return cssLand() ? { w: Math.max(w, h), h: Math.min(w, h) } : { w, h }; };
+}
+function applyCssLandscape() {
+  if (isIOS()) { document.documentElement.classList.remove('atq-css-land'); return false; }
+  return document.documentElement.classList.toggle('atq-css-land', !!(isAndroid() && matchMedia('(orientation: portrait)').matches));
+}
+function installAndroidLandscape() {
+  if (isIOS()) return;
+  installSizeShim();
+  let last = document.documentElement.classList.contains('atq-css-land');
+  const apply = () => { applyCssLandscape(); const now = document.documentElement.classList.contains('atq-css-land'); if (now !== last) { last = now; try { dispatchEvent(new Event('resize')); } catch (e) {} } };
+  apply();
+  [200, 800, 2000].forEach(ms => setTimeout(() => { apply(); try { dispatchEvent(new Event('resize')); } catch (e) {} }, ms));
+  addEventListener('resize', apply);
+  addEventListener('orientationchange', () => setTimeout(apply, 60));
+  try { screen.orientation && screen.orientation.addEventListener('change', () => setTimeout(apply, 60)); } catch (e) {}
+  // v1.9.110: first tap anywhere on Android (site or PWA) requests fullscreen then locks landscape
+  const onGesture = () => { goLandscape(); setTimeout(apply, 80); };
+  ['pointerdown', 'touchend', 'click'].forEach(ev => addEventListener(ev, onGesture, { capture: true, passive: true }));
 }
 async function play(step, o = {}) { if (o.prologue) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {}); goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
@@ -319,7 +357,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.109 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.110 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -372,7 +410,7 @@ $('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: fa
 $$('.back2').forEach(b => b.onclick = () => { $('#sSens').value = S.sens; showScreen('#settings'); });
 
 // boot
-document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; if (isNativeApp()) goLandscape(); fadeIn(); // v1.9.109: lock landscape as soon as the Android app opens, not only when Play is tapped
+document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; installAndroidLandscape(); if (isNativeApp() || isAndroid()) goLandscape(); fadeIn(); // v1.9.110: Android CSS-landscape + first-tap lock; iOS unchanged
 const qs = new URLSearchParams(location.search);
 if (qs.has('prologue')) { $('#warning').classList.add('hidden'); save = defaultSave(); play(0, { prologue: true }); }
 else if (qs.has('step')) { $('#warning').classList.add('hidden'); save = defaultSave(); if (qs.has('god')) Object.assign(save, { owned: ['fists', 'bat', 'pistol', 'rifle', 'shotgun'], items: ['backpack'], ammo: { light: 99, shell: 30, rifle: 200 }, grenades: 3, cash: 2000, cur: 'rifle' }); play(+qs.get('step')); }

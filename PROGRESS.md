@@ -204,3 +204,15 @@ Fix:
 - Manifest keeps `sensorLandscape`, adds `android:appCategory="game"`, and `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` so API 36 still honors the lock.
 - `goLandscape()` now locks landscape on the Android APK at boot (no fullscreen request). Web / iOS still use the existing fullscreen-then-lock path only when Play / prologue starts, and the rotate prompt / portrait age-gate on the web are unchanged.
 - Web manifest remains `"orientation": "landscape"`. Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept.
+
+
+## v1.9.110 — Android still landscape on first open (versionCode 138)
+
+v1.9.109 locked the APK (sensorLandscape + MainActivity), but Android Chrome / the website still stayed in portrait: `screen.orientation.lock` only works after fullscreen, and that lock only ran when Play was tapped. The first-launch age gate also hid the "Rotate your phone" overlay.
+
+Fix:
+- Android web/PWA (not iOS): if the phone is held upright, CSS-rotate the page to landscape (`html.atq-css-land`) and report landscape innerWidth/innerHeight to the game.
+- First tap anywhere on Android requests fullscreen and locks landscape. The rotate overlay stays for non-Android touch (and is hidden once the CSS fallback is on).
+- Web manifest keeps `"orientation": "landscape"` and adds `display_override` for installed PWAs.
+- APK: re-apply sensorLandscape in onResume and onWindowFocusChanged. No JS unlocks orientation.
+- iPhone (home-screen or Safari) is not given the CSS class and does not get the new first-tap fullscreen hook. Touch controls are unchanged.
