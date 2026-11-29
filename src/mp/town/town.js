@@ -37,6 +37,7 @@ import { attachInfest } from './infest.js';
 import { patchCutaway, setCutaway, occludingWalls, makeRoomLights, updateRoomLights, INDOOR_CAM } from './indoor.js';
 import { nameTagSprite, attachClanBadge } from '../clanBanner.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear } from '../../game/quality.js';
+import { ensureEnvMap } from '../../game/vis.js';
 
 function nameTag(text, clan, role) { return nameTagSprite(THREE, text, clan, role); }
 
@@ -73,14 +74,14 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   markRendererBoot(TQ.name);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !!TQ.aa }); /* v1.9.72 */ { let lostT = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('[gl] context lost (%s)', 'town'); clearTimeout(lostT); lostT = setTimeout(() => { try { if (canvas.isConnected && townOn && window.__atqShowErr) window.__atqShowErr('The graphics on this phone were reset to save memory.<br><small>Tap Reload to keep playing. Your progress is saved.</small>'); } catch (x) { /* ignore */ } }, 4000); }, false); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); console.warn('[gl] context restored (%s)', 'town'); }, false); } renderer.setPixelRatio(pixelRatioFor(TQ)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = TQ.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); const FOG_FAR = TQ.fogFarTown || 105; scene.background = new THREE.Color('#aab5b8'); scene.fog = new THREE.Fog('#aab5b8', 28, FOG_FAR);
-  const hemi = new THREE.HemisphereLight('#dfe8f0', '#59614a', 1.25); scene.add(hemi); const sun = new THREE.DirectionalLight('#ffeccc', 2.1); sun.position.set(36, 60, 28); sun.castShadow = TQ.shadows; sun.shadow.mapSize.set(shadowMapFor(TQ), shadowMapFor(TQ)); const sc = sun.shadow.camera; sc.left = sc.bottom = -34; sc.right = sc.top = 34; sc.near = 5; sc.far = 160; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target);
+  const hemi = new THREE.HemisphereLight('#e6eef4', '#6a6550', 1.32); scene.add(hemi); const sun = new THREE.DirectionalLight('#ffe3bc', 2.25); sun.position.set(36, 60, 28); sun.castShadow = TQ.shadows; sun.shadow.mapSize.set(shadowMapFor(TQ), shadowMapFor(TQ)); const sc = sun.shadow.camera; sc.left = sc.bottom = -34; sc.right = sc.top = 34; sc.near = 5; sc.far = 160; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target);
   const cam = new THREE.PerspectiveCamera(58, 1, .1, TQ.camFar || 320);
   // v1.9.52: the sky dome now lives in townNight.js (day/night cycle)
   // v1.9.112: town uses the same quality presets as Story (Auto no longer forces Low on phones).
   const applyTownQuality = () => { const Q = resolveQuality().Q; markRendererBoot(Q.name); armBootClear(7000); renderer.setPixelRatio(pixelRatioFor(Q)); renderer.shadowMap.enabled = Q.shadows; sun.castShadow = Q.shadows; const sm = shadowMapFor(Q); if (sun.shadow.map && sun.shadow.mapSize.x !== sm) { try { sun.shadow.map.dispose(); } catch (e) { /* ignore */ } sun.shadow.map = null; } sun.shadow.mapSize.set(sm, sm); if (scene.fog && scene.fog.far != null) scene.fog.far = Q.fogFarTown || 105; cam.far = Q.camFar || 320; cam.updateProjectionMatrix(); };
   try { if (window.__atq) window.__atq.applyTownQuality = applyTownQuality; } catch (e) { /* ignore */ } armBootClear(7000);
   // ---- world ----
-  const W = buildTown(scene, { hooks: [addGas, addLoot] }); const col = W.col; const bag = new Bag(26); bag.add('water', 1); bag.pref = 'fists'; // weapons + cash come from the shared Survival/story save via seedLoadout()
+  const W = buildTown(scene, { hooks: [addGas, addLoot], Q: TQ }); ensureEnvMap(renderer, scene, TQ); const col = W.col; const bag = new Bag(26); bag.add('water', 1); bag.pref = 'fists'; // weapons + cash come from the shared Survival/story save via seedLoadout()
   // v1.9.28 shared wallet: town cash IS the story/Survival cash (window.__atq.save), so loot earned anywhere pays for doors, guns and My Character items
   const AMMO_BAG = { light: 'ammo_light', shell: 'ammo_shell', rifle: 'ammo_rifle', bolt: 'ammo_bolt', fuel: 'ammo_fuel', gl: 'ammo_gl' };
   const seedLoadout = () => {
@@ -117,7 +118,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const localNet = !!(solo || local || /^(w-test-|test-)/i.test(String(room || '')));
   const onl = localNet ? null : await goOnline(room); let online = !!onl; if (onl) onl.transport.onstatus = ok => { online = ok; };
   const net = new Net(room, onl ? onl.transport : undefined); const clan = opts.clan || (look && look.clan) || (typeof window !== 'undefined' && window.__atqClanPreview) || null; net.me = { name: look.name || 'Survivor', look, clan, uid: null, role: null }; net.hello();
-  const models = await loadCarModels(); const carMgr = createCars({ scene, W, models }); const cars = carMgr.cars; for (const c of cars) W.containers.push(c.cabin, c.trunk);
+  const models = await loadCarModels(); models.Q = TQ; const carMgr = createCars({ scene, W, models }); const cars = carMgr.cars; for (const c of cars) W.containers.push(c.cabin, c.trunk);
   // cars: no real shadow casting (10 meshes each in the shadow pass) -> one soft blob plane per car instead
   { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'); const gr = g2.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(.6, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64); const bt = new THREE.CanvasTexture(cv); const bm = new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false, fog: false }); bm.polygonOffset = true; bm.polygonOffsetFactor = -2;
     for (const c of cars) { c.g.traverse(m => { if (m.isMesh) m.castShadow = false; }); const bl = new THREE.Mesh(new THREE.PlaneGeometry(c.L * .92 + .6, 2.5).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), bm); bl.position.y = .07; bl.renderOrder = 1; bl.name = 'blob'; c.g.add(bl); } }

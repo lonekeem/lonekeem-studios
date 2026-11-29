@@ -2,6 +2,8 @@
 // Each model is a handful of parts merged per material => 2-4 draw calls per item. Frame: grip at origin, barrel along +Z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { enrichWeaponMats, weaponSeg } from './vis.js';
+import { resolveQuality } from './quality.js';
 const MATS = {};
 const mat = (k, c, m = .1, r = .6, extra = {}) => MATS[k] || (MATS[k] = new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, ...extra }));
 const M = () => ({
@@ -10,13 +12,13 @@ const M = () => ({
   orange: mat('orange', '#d0691a', .2, .55), tape: mat('tape', '#2c2a26', 0, .95), lens: mat('lens', '#3a5a78', .2, .05, { emissive: '#101e2c' }), white: mat('white', '#d8d6cc', 0, .8), blood: mat('blood', '#4a0c0c', .1, .35), canvas: mat('canvas', '#6b6a4a', 0, .95), chrome: mat('chrome', '#d2d6d9', .55, .25), glass: mat('glass', '#8fb0a0', .1, .1, { transparent: true, opacity: .55 }), green: mat('green', '#2f5a34', .2, .5), bone: mat('bone', '#cfc6a8', 0, .8),
 });
 class B {
-  constructor() { this.p = {}; this.m = M(); }
-  put(k, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { g = g.toNonIndexed(); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); g.deleteAttribute('uv'); (this.p[k] = this.p[k] || []).push(g); return this; }
+  constructor() { this.p = {}; this.m = M(); try { enrichWeaponMats(this.m, resolveQuality().Q); } catch (e) {} }
+  put(k, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { g = g.toNonIndexed(); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); (this.p[k] = this.p[k] || []).push(g); return this; }
   box(k, w, h, d, x, y, z, rx, ry, rz) { return this.put(k, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); }
-  cz(k, r, len, x, y, z, rt = r, seg = 10) { const g = new THREE.CylinderGeometry(rt, r, len, seg); g.rotateX(Math.PI / 2); return this.put(k, g, x, y, z); } // along Z
-  cy(k, r, len, x, y, z, rt = r, seg = 10) { return this.put(k, new THREE.CylinderGeometry(rt, r, len, seg), x, y, z); }
-  cx(k, r, len, x, y, z, seg = 10) { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateZ(Math.PI / 2); return this.put(k, g, x, y, z); }
-  sph(k, r, x, y, z, sx = 1, sy = 1, sz = 1) { const g = new THREE.SphereGeometry(r, 10, 8); g.scale(sx, sy, sz); return this.put(k, g, x, y, z); }
+  cz(k, r, len, x, y, z, rt = r, seg = weaponSeg(resolveQuality().Q)) { const g = new THREE.CylinderGeometry(rt, r, len, seg); g.rotateX(Math.PI / 2); return this.put(k, g, x, y, z); } // along Z
+  cy(k, r, len, x, y, z, rt = r, seg = weaponSeg(resolveQuality().Q)) { return this.put(k, new THREE.CylinderGeometry(rt, r, len, seg), x, y, z); }
+  cx(k, r, len, x, y, z, seg = weaponSeg(resolveQuality().Q)) { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateZ(Math.PI / 2); return this.put(k, g, x, y, z); }
+  sph(k, r, x, y, z, sx = 1, sy = 1, sz = 1) { const g = new THREE.SphereGeometry(r, weaponSeg(resolveQuality().Q), 8); g.scale(sx, sy, sz); return this.put(k, g, x, y, z); }
   build(L, muzzleY = .02) { const g = new THREE.Group(); for (const k in this.p) { const mesh = new THREE.Mesh(mergeGeometries(this.p[k]), this.m[k]); mesh.castShadow = true; g.add(mesh); } if (L != null) { const mz = new THREE.Object3D(); mz.position.set(0, muzzleY, L - .03); mz.name = 'muzzle'; g.add(mz); } return g; }
 }
 // shared pieces

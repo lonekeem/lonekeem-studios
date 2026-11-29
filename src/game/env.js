@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as TX from './envtex.js';
+import { roadWearTex, detailOf } from './vis.js';
 
 const V3 = THREE.Vector3;
 const X0 = -110, XW = 220, Z0 = -2760, ZH = 2890; // vegetation mask extent (1 texel = 1 m)
@@ -33,7 +34,8 @@ export function makeEnv(scene, Q, T, pbr) {
   api.windowDetail = (fx, y, wz, face, holey, w = 1.3, h = 1.1) => {
     const t = .1;
     [[0, h / 2 + t / 2, w + t * 2, t], [0, -h / 2 - t / 2, w + t * 2, t], [-w / 2 - t / 2, 0, t, h], [w / 2 + t / 2, 0, t, h]].forEach(([dz, dy, ww, hh]) => addBatched(frameMat, unitBox, place(fx + face * .03, y + dy, wz + dz, 0, 0, 0, .1, hh, ww)));
-    addBatched(frameMat, unitBox, place(fx + face * .1, y - h / 2 - .14, wz, 0, 0, 0, .22, .06, w + .3)); // sill
+    addBatched(frameMat, unitBox, place(fx + face * .1, y - h / 2 - .14, wz, 0, 0, 0, .22, .08, w + .35)); // sill
+    if (!low) { addBatched(frameMat, unitBox, place(fx + face * .035, y, wz, 0, 0, 0, .04, h, .04)); addBatched(frameMat, unitBox, place(fx + face * .035, y, wz, 0, 0, 0, .04, .04, w)); } // muntins
     if (holey) addBatched(blackMat, unitBox, place(fx - face * .015, y, wz, 0, 0, 0, .04, h, w));
   };
   // grime decal on a wall: (cx,cz) wall centre, axis 'x' = wall normal along x, w wide, h tall
@@ -56,6 +58,9 @@ export function makeEnv(scene, Q, T, pbr) {
     if (w < 40) [-1, 1].forEach(sd => { const sm = new THREE.MeshStandardMaterial({ map: shoulderTex.clone(), alphaMap: edgeA.clone(), transparent: true, depthWrite: false, roughness: 1, color: '#9a927e', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       sm.map.needsUpdate = true; sm.map.repeat.set(d / 5, 1); sm.alphaMap.repeat.set(1, 1); sm.alphaMap.needsUpdate = true;
       const s = new THREE.Mesh(new THREE.PlaneGeometry(d, 2.8), sm); s.rotation.set(-Math.PI / 2, 0, Math.PI / 2); s.position.set(cx + sd * (w / 2 + .5), .028, cz); scene.add(s); });
+    if (!low) { const oil = api._oilM || (api._oilM = new THREE.MeshStandardMaterial({ map: roadWearTex(), transparent: true, depthWrite: false, roughness: .25, metalness: .15, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const n = high ? 5 : 3; for (let i = 0; i < n; i++) { const ox = cx + (R() - .5) * w * .7, oz = cz + (R() - .5) * d * .7, s = 1.4 + R() * 2.2;
+        const p = new THREE.Mesh(new THREE.CircleGeometry(s, 10), oil); p.rotation.x = -Math.PI / 2; p.position.set(ox, .031, oz); scene.add(p); } }
   };
   api.cut = (x0, x1, z0, z1, m = 0) => cuts.push([x0 - m, x1 + m, z0 - m, z1 + m]);
 

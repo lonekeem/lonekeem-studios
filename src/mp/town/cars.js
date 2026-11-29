@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BASE, klTex, mulberry } from './kit.js';
 import { CAR_SPAWNS } from './map.js';
+import { dressCar, upgradeCarLights } from '../../game/vis.js';
 
 const KEYS = ['sedan', 'suv', 'truck', 'van', 'hatchback-sports', 'suv-luxury', 'police', 'taxi', 'ambulance', 'debris-tire', 'debris-door', 'debris-bumper'];
 export async function loadCarModels() { const M = {}; await Promise.all(KEYS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e)))); return M; }
@@ -38,7 +39,7 @@ export class Car {
     this.spec = spec; this.id = spec.id; this.kind = spec.m; this.g = new THREE.Group(); const src = models[spec.m]; this.L = LEN[spec.m] || 4.5; this.rad = .95;
     if (src) { const m = src.clone(true); if (!lenOf[spec.m]) { tmpB.setFromObject(src); lenOf[spec.m] = tmpB.max.z - tmpB.min.z; } m.scale.set(1.27, 1.27, this.L / lenOf[spec.m]); this.m = m; this.g.add(m);
       const tint = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .12).multiplyScalar(1.05);
-      m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; const key = o.material.uuid + (spec.noTint ? 'livery' : spec.tint); o.material = mcache[key] || (mcache[key] = (() => { const mm = o.material.clone(); mm.roughness = .62; mm.metalness = .2; if (!spec.noTint) mm.color.copy(tint); return mm; })()); }); }
+      this._tint = tint; }
     // KL emblem front grille + rear
     const kl = new THREE.Mesh(new THREE.CircleGeometry(.15, 20), klMat()); kl.position.set(0, .66, this.L / 2 + .035); this.g.add(kl); const kl2 = kl.clone(); kl2.position.set(0, .8, -this.L / 2 - .035); kl2.rotation.y = Math.PI; this.g.add(kl2);
     // v1.9.62 lights: head/tail lenses placed from the model's own bounds, additive beams + road pool when the engine runs (brighter at night),
@@ -60,6 +61,8 @@ export class Car {
       for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(len, h * .34), dm); d.position.set(s * (bb.max.x + .012), yy, zc); d.rotation.y = s * Math.PI / 2; this.g.add(d); }
       const r = new THREE.Mesh(new THREE.PlaneGeometry((bb.max.x - bb.min.x) * .7, h * .3), emsMat(true)); r.position.set(0, yy + h * .08, rz - .02); r.rotation.y = Math.PI; this.g.add(r); }
     this.wheels = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map(n => this.m && this.m.getObjectByName(n)).filter(Boolean);
+    dressCar(this.g, { Q: (models && models.Q) || spec.Q, kind: spec.m, tint: this._tint, noTint: !!spec.noTint, rust: !!spec.rust, burnt: !!spec.burnt, dirt: !!spec.dirt, id: spec.id });
+    upgradeCarLights(this.g, { ly, fz, rz, lx, Q: (models && models.Q) || spec.Q });
     // state
     const r = mulberry((spec.id.length * 977 + spec.x * 13 + spec.z * 7) | 0);
     this.x = spec.x; this.z = spec.z; this.ry = spec.ry; this.v = 0; this.steer = 0; this.fuel = spec.fuel * CAP; this.engine = false; this.driver = null; this.lock = spec.lock; this.hp = 100; this.spin = 0; this.crashed = false; this.net = null;

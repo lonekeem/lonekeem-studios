@@ -117,6 +117,7 @@ export function bodyMat(o) {
       if (uStripe > 0.5 && cl > 0.5 && ((h < 0.575 && h > 0.06 && ax > 0.12) || (fract(h*6.0) < 0.06 && uJk > 0.5 && jk > 0.5 && h < 0.7))) c = vec3(0.85,0.85,0.7);
       if (uPuff > 0.5 && jk > 0.5) c *= 0.85 + 0.15*step(0.5, fract(vBP.y*14.));
       if (uZed > 0.5 && cl > 0.5) { float tr = sin(vBP.x*13.+vBP.y*9.+uSeed)*sin(vBP.y*17.+vBP.z*11.+uSeed*2.); float te = smoothstep(0.7, 0.74, tr); c = mix(c, uSkin * 0.75, te); c = mix(c, vec3(0.2,0.01,0.01), smoothstep(0.62,0.7,tr) * (1.0-te) * 0.8); }
+      if (uZed > 0.5) { float pore = sin(vBP.x*47.0+uSeed)*sin(vBP.y*53.0+uSeed*1.7)*sin(vBP.z*41.0); c *= 1.0 - 0.07*pore*(1.0-cl); float mott = sin(vBP.x*9.0+uSeed*3.0)*sin(vBP.y*11.0+vBP.z*7.0); c = mix(c, c*vec3(0.82,0.90,0.58), smoothstep(0.4,0.85,mott)*0.30*(1.0-cl)); }
       float n1 = sin(vBP.x*31.+uSeed)*sin(vBP.y*23.+uSeed*2.)*sin(vBP.z*37.+1.3);
       float n2 = sin(vBP.x*9.+uSeed*3.)*sin(vBP.y*7.)*sin(vBP.z*11.+uSeed);
       c *= mix(1.0, 0.55 + 0.6*(0.5+0.5*n1), uGrime);
@@ -126,7 +127,7 @@ export function bodyMat(o) {
       bl = max(bl, mouth); bl = max(bl, uZed * step(0.62, h) * step(h, 0.8) * step(0.03, vBP.z) * smoothstep(0.3,0.7,n1) * 0.9);
       c = mix(c, vec3(0.22,0.0,0.0), clamp(bl,0.,1.));
       diffuseColor.rgb = c;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, step(0.5, uJk) * step(0.52, vBP.y/1.83));\nroughnessFactor = mix(roughnessFactor, 0.22, uGloss * step(0.52, vBP.y/1.83) * step(0.0, uJk - 0.5));\nroughnessFactor = mix(roughnessFactor, 0.25, step(0.5, diffuseColor.r - diffuseColor.g) * uBlood);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.28, step(0.5, uJk) * step(0.52, vBP.y/1.83));\nroughnessFactor = mix(roughnessFactor, 0.22, uGloss * step(0.52, vBP.y/1.83) * step(0.0, uJk - 0.5));\nroughnessFactor = mix(roughnessFactor, 0.25, step(0.5, diffuseColor.r - diffuseColor.g) * uBlood);\nroughnessFactor = mix(roughnessFactor, 0.48, uZed * (1.0 - step(0.5, uJk)) * 0.4);');
   };
   const _obc = m.onBeforeCompile; m.onBeforeCompile = (sh) => { _obc(sh); stylizeFrag(sh, o.zed ? 0.95 : 1.16, o.zed ? 0.1 : 0.26); };
   m.customProgramCacheKey = () => 'body2';
