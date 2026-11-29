@@ -31,7 +31,7 @@ window.__atq = { get story() { return STORY; }, get audio() { return audio; }, g
   reloadSave: () => { save = loadSave(LS) || save; if (state === 'title') refreshTitleProgress(); }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
 try { audio.loadTracks(); } catch (e) { /* ignore */ }
 
-function showScreen(id) { $$('.screen').forEach(s => s.classList.add('hidden')); if (id) $(id).classList.remove('hidden'); }
+function showScreen(id) { $$('.screen').forEach(s => s.classList.add('hidden')); if (id) $(id).classList.remove('hidden'); try { syncRotateBtn(); } catch (e) {} }
 function fadeIn() { $('#fade').style.opacity = 0; }
 const prologueSeen = () => LS.getItem('atq_prologue_seen') === '1';
 async function playPrologueToMenu() {
@@ -87,37 +87,169 @@ function goLandscape() {
   }
   try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen; const p = !document.fullscreenElement && rq ? rq.call(d, { navigationUI: 'hide' }) : null; Promise.resolve(p).then(() => lockLandscape()).catch(() => {}); } catch (e) {}
 }
-let _sizeShim = false;
+let _sizeShim = false, _iwGet = null, _ihGet = null;
+function cssLand() { return document.documentElement.classList.contains('atq-css-land'); }
+function nativeInner() {
+  const w = _iwGet ? _iwGet.call(window) : window.innerWidth, h = _ihGet ? _ihGet.call(window) : window.innerHeight;
+  return { w, h };
+}
+// Visible portrait box: visualViewport (Custom Tab / toolbar / URL bar), not screen.* and not 100vh.
+function visBox() {
+  const vv = window.visualViewport;
+  if (vv && vv.width && vv.height) return { pw: vv.width, ph: vv.height, ox: vv.offsetLeft || 0, oy: vv.offsetTop || 0 };
+  const n = nativeInner();
+  return { pw: n.w, ph: n.h, ox: 0, oy: 0 };
+}
+function landBox() {
+  const v = visBox(), lw = Math.max(v.pw, v.ph), lh = Math.min(v.pw, v.ph);
+  return { ...v, lw, lh };
+}
 function installSizeShim() {
   if (_sizeShim) return; _sizeShim = true;
-  const cssLand = () => document.documentElement.classList.contains('atq-css-land');
-  // Chrome keeps native innerWidth on the window object, not Window.prototype — the prototype lookup used to bail out.
   const iw = Object.getOwnPropertyDescriptor(window, 'innerWidth') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerWidth');
   const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
   if (!iw || !iw.get || !ih || !ih.get) return;
+  _iwGet = iw.get; _ihGet = ih.get;
   try {
-    Object.defineProperty(window, 'innerWidth', { configurable: true, enumerable: true, get() { const w = iw.get.call(this), h = ih.get.call(this); return cssLand() ? Math.max(w, h) : w; } });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, enumerable: true, get() { const w = iw.get.call(this), h = ih.get.call(this); return cssLand() ? Math.min(w, h) : h; } });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, enumerable: true, get() { const L = landBox(); return cssLand() ? L.lw : _iwGet.call(this); } });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, enumerable: true, get() { const L = landBox(); return cssLand() ? L.lh : _ihGet.call(this); } });
   } catch (e) { /* some WebViews may freeze the native getter */ }
-  window.__atqView = () => { const w = iw.get.call(window), h = ih.get.call(window); return cssLand() ? { w: Math.max(w, h), h: Math.min(w, h) } : { w, h }; };
+  window.__atqView = () => { const L = landBox(); return cssLand() ? { w: L.lw, h: L.lh } : { w: L.pw, h: L.ph }; };
+  // Viewport (clientX/Y) -> landscape body coordinates when CSS-rotate is on.
+  window.__atqPtr = (cx, cy) => { if (!cssLand()) return { x: cx, y: cy }; const L = landBox(); return { x: cy - L.oy, y: L.pw - (cx - L.ox) }; };
+  window.__atqDlt = (dx, dy) => cssLand() ? { x: dy, y: -dx } : { x: dx, y: dy };
 }
 function applyCssLandscape() {
-  if (isIOS()) { document.documentElement.classList.remove('atq-css-land'); return false; }
-  return document.documentElement.classList.toggle('atq-css-land', !!(isAndroid() && matchMedia('(orientation: portrait)').matches));
+  const root = document.documentElement;
+  if (isIOS()) {
+    root.classList.remove('atq-css-land');
+    ['--atq-pw','--atq-ph','--atq-lw','--atq-lh','--atq-ox','--atq-oy'].forEach(k => root.style.removeProperty(k));
+    const gl = document.getElementById('gl'); if (gl) { gl.style.width = ''; gl.style.height = ''; }
+    return false;
+  }
+  const on = !!(isAndroid() && matchMedia('(orientation: portrait)').matches);
+  root.classList.toggle('atq-css-land', on);
+  if (on) {
+    const L = landBox();
+    root.style.setProperty('--atq-pw', L.pw + 'px');
+    root.style.setProperty('--atq-ph', L.ph + 'px');
+    root.style.setProperty('--atq-lw', L.lw + 'px');
+    root.style.setProperty('--atq-lh', L.lh + 'px');
+    root.style.setProperty('--atq-ox', L.ox + 'px');
+    root.style.setProperty('--atq-oy', L.oy + 'px');
+    sizeGlCanvas(L.lw, L.lh);
+  } else {
+    ['--atq-pw','--atq-ph','--atq-lw','--atq-lh','--atq-ox','--atq-oy'].forEach(k => root.style.removeProperty(k));
+    const gl = document.getElementById('gl'); if (gl) { gl.style.width = ''; gl.style.height = ''; }
+  }
+  return on;
 }
 function installAndroidLandscape() {
   if (isIOS()) return;
   installSizeShim();
-  let last = document.documentElement.classList.contains('atq-css-land');
-  const apply = () => { applyCssLandscape(); const now = document.documentElement.classList.contains('atq-css-land'); if (now !== last) { last = now; try { dispatchEvent(new Event('resize')); } catch (e) {} } };
+  let applying = false;
+  const apply = () => {
+    if (applying) return;
+    applying = true;
+    try {
+      applyCssLandscape();
+      try { dispatchEvent(new Event('resize')); } catch (e) {}
+    } finally { applying = false; }
+  };
   apply();
-  [200, 800, 2000].forEach(ms => setTimeout(() => { apply(); try { dispatchEvent(new Event('resize')); } catch (e) {} }, ms));
+  [200, 800, 2000].forEach(ms => setTimeout(apply, ms));
   addEventListener('resize', apply);
   addEventListener('orientationchange', () => setTimeout(apply, 60));
   try { screen.orientation && screen.orientation.addEventListener('change', () => setTimeout(apply, 60)); } catch (e) {}
+  try {
+    const vv = window.visualViewport;
+    if (vv) { vv.addEventListener('resize', apply); vv.addEventListener('scroll', apply); }
+  } catch (e) {}
   // v1.9.110: first tap anywhere on Android (site or PWA) requests fullscreen then locks landscape
   const onGesture = () => { goLandscape(); setTimeout(apply, 80); };
   ['pointerdown', 'touchend', 'click'].forEach(ev => addEventListener(ev, onGesture, { capture: true, passive: true }));
+}
+function isStandalonePwa() {
+  try { if (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches)) return true; } catch (e) {}
+  try { if (navigator.standalone) return true; } catch (e) {}
+  return false;
+}
+function isInAppBrowser() {
+  const ua = navigator.userAgent || '';
+  if (/; wv\)/.test(ua)) return true;
+  if (/\b(FBAN|FBAV|Instagram|Line\/|Twitter|Snapchat|TikTok|Bytedance|MicroMessenger|WhatsApp|Pinterest)\b/i.test(ua)) return true;
+  if (/^android-app:\/\//i.test(document.referrer || '')) return true;
+  return false;
+}
+
+function sizeGlCanvas(lw, lh) {
+  const gl = document.getElementById('gl');
+  if (!gl || !lw || !lh) return;
+  gl.style.width = lw + 'px';
+  gl.style.height = lh + 'px';
+  // Before the renderer boots, the default 300x150 buffer is composited as a small strip
+  // inside the rotated body. Set the drawing buffer to the visible landscape size first.
+  // Do not reset width/height once the game has already sized it (that would drop the GL context).
+  if (gl.width <= 300 || gl.height <= 150) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    gl.width = Math.max(1, Math.round(lw * dpr));
+    gl.height = Math.max(1, Math.round(lh * dpr));
+  }
+}
+function syncRotateBtn() {
+  const btn = document.getElementById('btnRotate');
+  if (!btn) return;
+  if (isIOS() || isNativeApp() || !isAndroid()) { btn.classList.add('hidden'); return; }
+  const menu = Array.from(document.querySelectorAll('.screen')).some(s => !s.classList.contains('hidden'));
+  btn.classList.toggle('hidden', !menu);
+}
+function installRotateButton() {
+  if (isIOS() || isNativeApp() || !isAndroid()) return;
+  const btn = document.getElementById('btnRotate');
+  if (!btn) return;
+  btn.addEventListener('click', ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    goLandscape();
+    applyCssLandscape();
+    try { dispatchEvent(new Event('resize')); } catch (e) {}
+  });
+  syncRotateBtn();
+}
+
+function installPwaPrompt() {
+  if (isIOS() || isNativeApp() || isStandalonePwa()) return;
+  if (!isAndroid()) return;
+  const btn = document.getElementById('btnInstall');
+  const hint = document.getElementById('installHint');
+  if (!btn) return;
+  let deferred = null;
+  const showBtn = () => { btn.classList.remove('hidden'); };
+  const hideAll = () => { btn.classList.add('hidden'); if (hint) hint.classList.add('hidden'); };
+  if (isInAppBrowser()) {
+    if (hint) hint.classList.remove('hidden');
+    showBtn();
+  } else {
+    showBtn();
+  }
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferred = e;
+    if (hint) hint.classList.add('hidden');
+    showBtn();
+  });
+  addEventListener('appinstalled', hideAll);
+  btn.addEventListener('click', async () => {
+    if (deferred) {
+      try { deferred.prompt(); await deferred.userChoice; } catch (e) {}
+      deferred = null;
+      return;
+    }
+    if (hint) {
+      hint.textContent = isInAppBrowser() ? 'Open in Chrome to install' : 'In Chrome, tap the menu (⋮) and choose Install app or Add to Home screen';
+      hint.classList.remove('hidden');
+    }
+  });
 }
 async function play(step, o = {}) { if (o.prologue) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {}); goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
@@ -357,7 +489,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.110 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.111 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -410,7 +542,7 @@ $('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: fa
 $$('.back2').forEach(b => b.onclick = () => { $('#sSens').value = S.sens; showScreen('#settings'); });
 
 // boot
-document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; installAndroidLandscape(); if (isNativeApp() || isAndroid()) goLandscape(); fadeIn(); // v1.9.110: Android CSS-landscape + first-tap lock; iOS unchanged
+document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; installAndroidLandscape(); if (isNativeApp() || isAndroid()) goLandscape(); installPwaPrompt(); installRotateButton(); fadeIn(); // v1.9.111: visualViewport CSS-land + PWA install + rotate button; iOS unchanged
 const qs = new URLSearchParams(location.search);
 if (qs.has('prologue')) { $('#warning').classList.add('hidden'); save = defaultSave(); play(0, { prologue: true }); }
 else if (qs.has('step')) { $('#warning').classList.add('hidden'); save = defaultSave(); if (qs.has('god')) Object.assign(save, { owned: ['fists', 'bat', 'pistol', 'rifle', 'shotgun'], items: ['backpack'], ammo: { light: 99, shell: 30, rifle: 200 }, grenades: 3, cash: 2000, cur: 'rifle' }); play(+qs.get('step')); }

@@ -216,3 +216,20 @@ Fix:
 - Web manifest keeps `"orientation": "landscape"` and adds `display_override` for installed PWAs.
 - APK: re-apply sensorLandscape in onResume and onWindowFocusChanged. No JS unlocks orientation.
 - iPhone (home-screen or Safari) is not given the CSS class and does not get the new first-tap fullscreen hook. Touch controls are unchanged.
+
+
+## v1.9.111 — Fill the Android landscape screen + installable PWA (versionCode 139)
+
+v1.9.110 rotated the Android website into landscape, but the game only filled a small strip in the middle. That showed up in Playwright and on Keem's phone, including inside an in-app browser / Chrome Custom Tab (purple toolbar), where fullscreen and orientation lock are not available and the visible height is shorter than the screen.
+
+Fix:
+- Size the CSS-rotate from `visualViewport` (and innerWidth/innerHeight), in pixels, and re-measure on visualViewport resize/scroll so a Custom Tab toolbar is respected. Do not use `screen` size or raw `100vh` for the rotated box.
+- Force the WebGL canvas CSS size to the landscape box after every resize.
+- Map touch and look/stick coordinates through the rotate so taps still hit the right buttons. Touch-control layout (positions/sizes) is unchanged.
+- iPhone is still not given `.atq-css-land`.
+
+PWA (Chrome on Android, so Keem can add the site to the home screen):
+- Keep the existing manifest (`start_url`/`scope` `./` for `/lonekeem-studios/`, `display: fullscreen` + override, `orientation: landscape`, 192/512 icons including maskable).
+- Add a service worker with a network-first fetch handler. Stop unregistering service workers on boot (that blocked Chrome's install prompt).
+- Android title screen: unobtrusive "Install app" button using `beforeinstallprompt`. Hidden when already installed, on iPhone, or in the Capacitor app. In an in-app browser / Custom Tab, show "Open in Chrome to install".
+- Android web title/menu screens (not iPhone, not the APK, not the in-game HUD): small "Rotate" button requests fullscreen + landscape lock, then falls back to the CSS rotate if lock is denied.

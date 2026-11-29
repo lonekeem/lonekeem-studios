@@ -52,8 +52,10 @@
     },250);
   })();
   try{
-    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})});
-    if(window.caches&&caches.keys)caches.keys().then(function(k){k.forEach(function(n){caches.delete(n)})});
+    var native=window.Capacitor&&(window.Capacitor.isNativePlatform?window.Capacitor.isNativePlatform():window.Capacitor.isNative);
+    if(!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+      navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(function(){});
+    }
   }catch(e){}
   // Home-screen / Safari can keep a stale index.html after a deploy. Compare the hashed bundle name with a no-store fetch and reload once if they differ. Skip Capacitor / file:// (bundled locally).
   // The module <script> is parsed after this IIFE, so wait a tick (or DOMContentLoaded) before reading it. Also reload on a failed module script load.
@@ -202,8 +204,11 @@
     <button id="btnSettings" class="mplay">Settings</button>
     <button id="btnPlay" class="mplay hidden" tabindex="-1" aria-hidden="true">Play</button>
   </div>
-  <div class="foot" id="foot">v1.9.110 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
+  <button type="button" id="btnInstall" class="atq-install hidden">Install app</button>
+  <p id="installHint" class="atq-install-hint hidden">Open in Chrome to install</p>
+  <div class="foot" id="foot">v1.9.111 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
 </div>
+<button type="button" id="btnRotate" class="atq-rotate-btn hidden" aria-label="Rotate screen">Rotate</button>
 <div id="settings" class="screen hidden">
   <div class="panel">
     <h2>Settings</h2>

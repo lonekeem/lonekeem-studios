@@ -234,35 +234,90 @@ body.driving #stickZone, body.driving #lbtns, body.driving #tbtns > :not(#tUse),
 @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse){body[data-dev=touch] #rotate{display:flex}}
 
-/* v1.9.110: Android Chrome/PWA in portrait — draw the page as landscape. iOS never gets .atq-css-land. */
-/* Don't clip html — the untransformed body sits at left:100vw, outside the portrait box. */
-html.atq-css-land { overflow: visible !important; width: auto; height: auto; }
+/* v1.9.111: Android Chrome/PWA/Custom Tab in portrait — draw the page as landscape using the visible viewport in px. iOS never gets .atq-css-land. */
+html.atq-css-land {
+  overflow: hidden !important;
+  width: var(--atq-pw, 100vw);
+  height: var(--atq-ph, 100vh);
+  margin: 0;
+  background: #000;
+}
 html.atq-css-land body {
   overflow: hidden;
   position: fixed;
-  top: 0;
-  left: 100vw;
-  width: 100vh;
-  height: 100vw;
+  top: var(--atq-oy, 0px);
+  left: calc(var(--atq-ox, 0px) + var(--atq-lh, 100vw));
+  width: var(--atq-lw, 100vh);
+  height: var(--atq-lh, 100vw);
   max-width: none;
   max-height: none;
+  margin: 0;
   transform: rotate(90deg);
   transform-origin: top left;
+  background: #000;
 }
 html.atq-css-land #rotate { display: none !important; }
-/* vw/vh stay tied to the portrait window; swap them for letterbox and panels so the layout matches the rotated body. */
-html.atq-css-land .bar { height: calc(50vw - 28.125vh); min-height: 4vw; }
-html.atq-css-land #subs { bottom: calc(max(4vw, 50vw - 28.125vh) + 3vw); max-width: min(900px, 92%); }
-html.atq-css-land #choices { bottom: calc(max(4vw, 50vw - 28.125vh) + 3vw); width: min(620px, 92%); }
-html.atq-css-land #obj { top: calc(max(4vw, 50vw - 28.125vh) + 12px); }
-html.atq-css-land #hudr { top: calc(max(4vw, 50vw - 28.125vh) + 8px); }
-html.atq-css-land #cont { bottom: calc(max(4vw, 50vw - 28.125vh) + 10px); }
-html.atq-css-land #subs.narr { bottom: calc(max(4vw, 50vw - 28.125vh) + 5vw); }
+html.atq-css-land #stage, html.atq-css-land #cine, html.atq-css-land #gl {
+  width: var(--atq-lw, 100%);
+  height: var(--atq-lh, 100%);
+}
+/* Letterbox and panels use the rotated (landscape) size, not portrait vw/vh. */
+html.atq-css-land .bar { height: calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125); min-height: calc(var(--atq-lh) * 0.04); }
+html.atq-css-land #subs { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.03); max-width: min(900px, 92%); }
+html.atq-css-land #choices { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.03); width: min(620px, 92%); }
+html.atq-css-land #obj { top: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + 12px); }
+html.atq-css-land #hudr { top: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + 8px); }
+html.atq-css-land #cont { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + 10px); }
+html.atq-css-land #subs.narr { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.05); }
 html.atq-css-land .panel { max-width: min(520px, 92%); max-height: 90%; }
 html.atq-css-land .panel.wide { max-width: min(860px, 94%); }
-html.atq-css-land #title { padding-top: 8vw; }
-html.atq-css-land #title .menu { width: min(280px, 38%); margin-bottom: 2vw; }
-html.atq-css-land h1 { font-size: clamp(40px, 8vh, 92px); }
+html.atq-css-land #title { padding-top: calc(var(--atq-lh) * 0.08); }
+html.atq-css-land #title .menu { width: min(280px, 38%); margin-bottom: calc(var(--atq-lh) * 0.02); }
+html.atq-css-land h1 { font-size: clamp(40px, calc(var(--atq-lw) * 0.08), 92px); }
+html.atq-css-land #cine .bar { height: calc(var(--atq-lh) * 0.09); }
+html.atq-css-land #cine .cap { bottom: calc(var(--atq-lh) * 0.09 + 18px); max-width: min(860px, 86%); font-size: clamp(15px, calc(var(--atq-lw) * 0.023), 24px); }
+html.atq-css-land #cine .place { top: calc(var(--atq-lh) * 0.09 + 22px); left: calc(var(--atq-lw) * 0.05); }
+html.atq-css-land #cine .skip { top: calc(var(--atq-lh) * 0.09 + 14px); right: max(16px, calc(var(--atq-lw) * 0.03)); }
+html.atq-css-land #cine .hint { top: calc(var(--atq-lh) * 0.09 + 18px); }
+
+.atq-install {
+  display: block;
+  margin: 10px auto 0;
+  background: transparent;
+  color: #cfe5d4;
+  border: 1px solid rgba(127,212,154,.45);
+  border-radius: 16px;
+  padding: 6px 14px;
+  font: 600 13px system-ui, sans-serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+  opacity: .9;
+}
+.atq-install.hidden, .atq-install-hint.hidden { display: none !important; }
+.atq-install-hint {
+  margin: 8px auto 0;
+  max-width: 280px;
+  text-align: center;
+  color: #9fbfae;
+  font: 600 12px system-ui, sans-serif;
+  letter-spacing: .02em;
+  line-height: 1.35;
+}
+.atq-rotate-btn {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 50;
+  background: rgba(5, 14, 10, .72);
+  color: #d8e6dc;
+  border: 1px solid rgba(127,212,154,.45);
+  border-radius: 16px;
+  padding: 6px 12px;
+  font: 600 13px system-ui, sans-serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.atq-rotate-btn.hidden { display: none !important; }
 
 /* v1.9.1 UI fixes */
 #pages{display:none}

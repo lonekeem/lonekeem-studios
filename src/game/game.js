@@ -153,7 +153,7 @@ export class Game {
     try { r.renderLists.dispose(); r.setSize(1, 1, false); if (this.composer) this.composer.setSize(1, 1); } catch (e) { /* ignore */ }
     this._parkFreed = seen.size; return seen.size; }
   unpark() { if (!this._parked) return; this._parked = false; this._needTex = true; try { this.resize(); } catch (e) { /* ignore */ } }
-  resize() { if (this._parked) return; const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.composer) this.composer.setSize(w, h); if (this._grade) this._grade.uniforms.uAsp.value = w / Math.max(1, h); this._xh = null; }
+  resize() { if (this._parked) return; const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.composer) this.composer.setSize(w, h); if (this._grade) this._grade.uniforms.uAsp.value = w / Math.max(1, h); this._xh = null; if (document.documentElement.classList.contains('atq-css-land') && this.renderer && this.renderer.domElement) { this.renderer.domElement.style.width = w + 'px'; this.renderer.domElement.style.height = h + 'px'; } }
 
   // ---------- run state ----------
   makePlayer() { const L = playerLook(), old = this.player; this._lookKey = JSON.stringify(L);
