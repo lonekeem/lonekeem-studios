@@ -73,7 +73,14 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
     try { onTutReady(g); } catch (e) { /* ignore */ }
     game = g; if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
   return gamePromise; }
-function goLandscape() { if (document.body.dataset.dev !== 'touch' || window.Capacitor?.isNativePlatform?.()) return; try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen; const p = !document.fullscreenElement && rq ? rq.call(d, { navigationUI: 'hide' }) : null; Promise.resolve(p).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {} }
+function isNativeApp() { try { return !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative)); } catch (e) { return false; } }
+function lockLandscape() { try { const o = screen.orientation, lock = o && o.lock; if (lock) Promise.resolve(lock.call(o, 'landscape')).catch(() => {}); } catch (e) {} }
+function goLandscape() {
+  if (document.body.dataset.dev !== 'touch') return;
+  // v1.9.109: the Android APK used to skip this and rely only on the manifest, so a first open in portrait stayed that way
+  if (isNativeApp()) { lockLandscape(); return; }
+  try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen; const p = !document.fullscreenElement && rq ? rq.call(d, { navigationUI: 'hide' }) : null; Promise.resolve(p).then(() => lockLandscape()).catch(() => {}); } catch (e) {}
+}
 async function play(step, o = {}) { if (o.prologue) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {}); goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
   showChLoad(); await yieldPaint();
@@ -365,7 +372,7 @@ $('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: fa
 $$('.back2').forEach(b => b.onclick = () => { $('#sSens').value = S.sens; showScreen('#settings'); });
 
 // boot
-document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; fadeIn();
+document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; if (isNativeApp()) goLandscape(); fadeIn(); // v1.9.109: lock landscape as soon as the Android app opens, not only when Play is tapped
 const qs = new URLSearchParams(location.search);
 if (qs.has('prologue')) { $('#warning').classList.add('hidden'); save = defaultSave(); play(0, { prologue: true }); }
 else if (qs.has('step')) { $('#warning').classList.add('hidden'); save = defaultSave(); if (qs.has('god')) Object.assign(save, { owned: ['fists', 'bat', 'pistol', 'rifle', 'shotgun'], items: ['backpack'], ammo: { light: 99, shell: 30, rifle: 200 }, grenades: 3, cash: 2000, cur: 'rifle' }); play(+qs.get('step')); }

@@ -193,3 +193,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Looping menu theme on the title screen and a looping loading cue, both on the Music & ambience slider, started from the first user gesture.
 - Loading overlay matches the approved mockup (chapter title, progress, rotating control tips and quotes) for story chapter loads and multiplayer town loads.
 - Store cover used as the title background, Android splash, and `og:image`.
+
+
+## v1.9.109 — Android first-open landscape (versionCode 137)
+
+Cause: the APK already declared `android:screenOrientation="sensorLandscape"`, but MainActivity never applied it in code, `goLandscape()` skipped every Capacitor native app, and that lock only ran after Play (not on first open). On Android 16 (targetSdk 36) the manifest orientation can also be ignored on large screens unless the app is marked as a game or opts out.
+
+Fix:
+- MainActivity calls `setRequestedOrientation(SENSOR_LANDSCAPE)` before `super.onCreate`.
+- Manifest keeps `sensorLandscape`, adds `android:appCategory="game"`, and `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` so API 36 still honors the lock.
+- `goLandscape()` now locks landscape on the Android APK at boot (no fullscreen request). Web / iOS still use the existing fullscreen-then-lock path only when Play / prologue starts, and the rotate prompt / portrait age-gate on the web are unchanged.
+- Web manifest remains `"orientation": "landscape"`. Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept.
