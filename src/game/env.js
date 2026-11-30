@@ -59,8 +59,10 @@ export function makeEnv(scene, Q, T, pbr) {
       sm.map.needsUpdate = true; sm.map.repeat.set(d / 5, 1); sm.alphaMap.repeat.set(1, 1); sm.alphaMap.needsUpdate = true;
       const s = new THREE.Mesh(new THREE.PlaneGeometry(d, 2.8), sm); s.rotation.set(-Math.PI / 2, 0, Math.PI / 2); s.position.set(cx + sd * (w / 2 + .5), .028, cz); scene.add(s); });
     if (!low) { const oil = api._oilM || (api._oilM = new THREE.MeshStandardMaterial({ map: roadWearTex(), transparent: true, depthWrite: false, roughness: .25, metalness: .15, polygonOffset: true, polygonOffsetFactor: -2 }));
-      const n = high ? 5 : 3; for (let i = 0; i < n; i++) { const ox = cx + (R() - .5) * w * .7, oz = cz + (R() - .5) * d * .7, s = 1.4 + R() * 2.2;
-        const p = new THREE.Mesh(new THREE.CircleGeometry(s, 10), oil); p.rotation.x = -Math.PI / 2; p.position.set(ox, .031, oz); scene.add(p); } }
+      const n = high ? 5 : 3; const ogs = [];
+      for (let i = 0; i < n; i++) { const ox = cx + (R() - .5) * w * .7, oz = cz + (R() - .5) * d * .7, s = 1.4 + R() * 2.2;
+        const g = new THREE.CircleGeometry(s, 8); g.rotateX(-Math.PI / 2); g.translate(ox, .031, oz); ogs.push(g); }
+      if (ogs.length) { const mg = mergeGeometries(ogs); if (mg) { const p = new THREE.Mesh(mg, oil); p.receiveShadow = true; scene.add(p); } } }
   };
   api.cut = (x0, x1, z0, z1, m = 0) => cuts.push([x0 - m, x1 + m, z0 - m, z1 + m]);
 

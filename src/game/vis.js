@@ -265,40 +265,60 @@ export function dressCar(group, o = {}) {
   parts.push(new THREE.BoxGeometry(hw * 2 * .92, .05, .07).translate(0, ly + .28, bb.min.z - .02));
   // exhaust
   dark.push(new THREE.CylinderGeometry(.03, .03, .16, 6).rotateZ(Math.PI / 2).translate(hw * .45, ly + .22, bb.min.z - .06));
+  if (d >= 2) {
+    dark.push(new THREE.CylinderGeometry(.008, .006, .55, 5).translate(hw * .35, hy + .22, bb.min.z * .3));
+  }
+  // headlight rings + lenses (merged, 2 calls for the car)
+  const lx = hw * 0.52, lyL = ly + 0.72, fz = bb.max.z;
+  parts.push(new THREE.TorusGeometry(.08, .012, 5, 8).rotateY(Math.PI / 2).translate(-lx, lyL, fz + .01));
+  parts.push(new THREE.TorusGeometry(.08, .012, 5, 8).rotateY(Math.PI / 2).translate(lx, lyL, fz + .01));
+  const lenses = [];
+  for (const hx of [-lx, lx]) {
+    const lg = new THREE.SphereGeometry(.07, 7, 5); lg.scale(1.4, .8, .4); lg.translate(hx, lyL, fz + .02); lenses.push(lg);
+  }
   addMerged(group, parts, chromeMat(o.Q), 'visChrome');
   addMerged(group, dark, blackMat(), 'visDark');
-  // license plates (front + rear)
+  const glass = _mat.hlens || (_mat.hlens = new THREE.MeshStandardMaterial({ color: '#f4f1e6', roughness: .08, metalness: .2, emissive: '#000', envMapIntensity: 1.4 }));
+  addMerged(group, lenses, glass, 'visLenses');
+  // one merged plate mesh (front + rear), shared texture
   const plate = ['QF 17', 'QF 42', 'QF 88'][Math.abs((o.id || kind || 'A').length) % 3];
   const pm = _mat['plt:' + plate] || (_mat['plt:' + plate] = new THREE.MeshStandardMaterial({ map: plateTex(plate), roughness: .7, metalness: .1 }));
-  const pg = geo('plate', () => new THREE.PlaneGeometry(.32, .16));
-  const p1 = new THREE.Mesh(pg, pm); p1.position.set(0, ly + .45, bb.max.z + .025); p1.userData.vis = 1; group.add(p1);
-  const p2 = p1.clone(); p2.position.set(0, ly + .45, bb.min.z - .025); p2.rotation.y = Math.PI; group.add(p2);
-  // hubcaps parented to wheels so they spin
-  if (d >= 1) {
-    const hubG = geo('hub', () => new THREE.CylinderGeometry(.09, .1, .04, d >= 2 ? 10 : 7));
-    const hubM = chromeMat(o.Q);
-    for (const n of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
-      const w = group.getObjectByName(n); if (!w) continue;
-      const hub = new THREE.Mesh(hubG, hubM); hub.rotation.z = Math.PI / 2; hub.position.x = /left/.test(n) ? .12 : -.12; hub.userData.vis = 1; w.add(hub);
+  const pg1 = new THREE.PlaneGeometry(.32, .16).translate(0, ly + .45, bb.max.z + .025);
+  const pg2 = new THREE.PlaneGeometry(.32, .16); pg2.rotateY(Math.PI); pg2.translate(0, ly + .45, bb.min.z - .025);
+  addMerged(group, [pg1, pg2], pm, 'visPlate');
+  // bake hubcaps into each wheel's geometry (cached) so they spin with 0 extra draw calls
+  bakeHubs(group, d);
+}
+
+function bakeHubs(group, d) {
+  const segs = d >= 2 ? 10 : 7;
+  for (const n of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
+    const w = group.getObjectByName(n); if (!w || !w.geometry || w.userData.visHub) continue;
+    const side = /left/.test(n) ? 'L' : 'R';
+    const key = 'whub:' + w.geometry.uuid + ':' + side + ':' + segs;
+    if (!_G[key]) {
+      const hub = new THREE.CylinderGeometry(.09, .1, .04, segs);
+      hub.rotateZ(Math.PI / 2);
+      hub.translate(side === 'L' ? .12 : -.12, 0, 0);
+      _G[key] = mergeGeometries([w.geometry.clone(), hub]);
+      hub.dispose();
     }
-  }
-  if (d >= 2) {
-    // thin antenna
-    const ant = new THREE.Mesh(geo('ant', () => new THREE.CylinderGeometry(.008, .006, .55, 5)), blackMat());
-    ant.position.set(hw * .35, hy + .22, bb.min.z * .3); ant.userData.vis = 1; group.add(ant);
+    w.geometry = _G[key]; w.userData.visHub = 1;
   }
 }
 
+// Town cars already get rings/lenses from dressCar; keep this as a no-op if visLenses exists.
 export function upgradeCarLights(group, { ly, fz, rz, lx, Q }) {
-  if (detailOf(Q) < 1 || ly == null) return;
-  const ring = geo('lring', () => new THREE.TorusGeometry(.08, .012, 6, 10));
-  const lens = geo('llens', () => new THREE.SphereGeometry(.07, 8, 6));
-  const ch = chromeMat(Q);
-  const glass = _mat.hlens || (_mat.hlens = new THREE.MeshStandardMaterial({ color: '#f4f1e6', roughness: .08, metalness: .2, emissive: '#000', envMapIntensity: 1.4 }));
+  if (detailOf(Q) < 1 || ly == null || !group) return;
+  if (group.getObjectByName('visLenses')) return;
+  const rings = [], lenses = [];
   for (const hx of [-lx, lx]) {
-    const r = new THREE.Mesh(ring, ch); r.position.set(hx, ly, fz + .01); r.userData.vis = 1; group.add(r);
-    const l = new THREE.Mesh(lens, glass); l.position.set(hx, ly, fz + .02); l.scale.set(1.4, .8, .4); l.userData.vis = 1; group.add(l);
+    const rg = new THREE.TorusGeometry(.08, .012, 5, 8); rg.rotateY(Math.PI / 2); rg.translate(hx, ly, fz + .01); rings.push(rg);
+    const lg = new THREE.SphereGeometry(.07, 7, 5); lg.scale(1.4, .8, .4); lg.translate(hx, ly, fz + .02); lenses.push(lg);
   }
+  addMerged(group, rings, chromeMat(Q), 'visRings');
+  const glass = _mat.hlens || (_mat.hlens = new THREE.MeshStandardMaterial({ color: '#f4f1e6', roughness: .08, metalness: .2, emissive: '#000', envMapIntensity: 1.4 }));
+  addMerged(group, lenses, glass, 'visLenses');
 }
 
 // ---------- story house extras (merged, no new colliders) ----------
@@ -334,14 +354,31 @@ export function houseExtras(scene, { cx, cz, w, d, h = 3, face = 1, Q, id = '' }
     const hsh = Math.abs((id || '').length * 13 + Math.floor(cx * 7 + cz)) % 3;
     if (hsh !== 0) box(partsF, .45, 1.1, .45, cx + w * .25, h + .7, cz - d * .15);
   }
-  const put = (arr, mat, name) => { if (!arr.length) return; const mg = mergeGeometries(arr); if (!mg) return; const m = new THREE.Mesh(mg, mat); m.castShadow = true; m.receiveShadow = true; m.name = name; scene.add(m); };
-  put(partsT, M.trim, 'visHouseTrim'); put(partsF, M.found, 'visHouseFound'); put(partsM, M.metal, 'visHouseMetal');
+  // Accumulate; flushHouseExtras() merges every house into 3 scene meshes (+ 3 number plates).
+  _hb.scene = scene; _hb.Q = Q;
+  _hb.T.push(...partsT); _hb.F.push(...partsF); _hb.M.push(...partsM);
   if (detailOf(Q) >= 2) {
     const nums = ['12', '27', '41']; const num = nums[Math.abs(Math.floor(cx + cz * 3)) % 3];
-    const t = _tex['hn:' + num] || (_tex['hn:' + num] = ctex(cv(64, 48, (g, W, H) => { g.fillStyle = '#e8e0d0'; g.fillRect(0, 0, W, H); g.strokeStyle = '#3a2a1a'; g.strokeRect(2, 2, W - 4, H - 4); g.fillStyle = '#2a1a10'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, W / 2, H / 2 + 2); }), true, false));
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(.32, .22), _mat['hn:' + num] || (_mat['hn:' + num] = new THREE.MeshStandardMaterial({ map: t, roughness: .8 })));
-    pl.position.set(fx + face * .06, 1.7, cz - 0.7); pl.rotation.y = face > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(pl);
+    const pg = new THREE.PlaneGeometry(.32, .22);
+    pg.rotateY(face > 0 ? Math.PI / 2 : -Math.PI / 2);
+    pg.translate(fx + face * .06, 1.7, cz - 0.7);
+    (_hb.N[num] || (_hb.N[num] = [])).push(pg);
   }
+}
+
+const _hb = { T: [], F: [], M: [], N: {}, scene: null, Q: null };
+export function resetHouseExtras() { _hb.T = []; _hb.F = []; _hb.M = []; _hb.N = {}; _hb.scene = null; _hb.Q = null; }
+export function flushHouseExtras() {
+  const scene = _hb.scene; if (!scene) { resetHouseExtras(); return; }
+  const M = houseMats(_hb.Q);
+  const put = (arr, mat, name) => { if (!arr.length) return; const mg = mergeGeometries(arr); if (!mg) return; const m = new THREE.Mesh(mg, mat); m.castShadow = true; m.receiveShadow = true; m.name = name; scene.add(m); };
+  put(_hb.T, M.trim, 'visHouseTrim'); put(_hb.F, M.found, 'visHouseFound'); put(_hb.M, M.metal, 'visHouseMetal');
+  for (const num of Object.keys(_hb.N)) {
+    const t = _tex['hn:' + num] || (_tex['hn:' + num] = ctex(cv(64, 48, (g, W, H) => { g.fillStyle = '#e8e0d0'; g.fillRect(0, 0, W, H); g.strokeStyle = '#3a2a1a'; g.strokeRect(2, 2, W - 4, H - 4); g.fillStyle = '#2a1a10'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, W / 2, H / 2 + 2); }), true, false));
+    const mat = _mat['hn:' + num] || (_mat['hn:' + num] = new THREE.MeshStandardMaterial({ map: t, roughness: .8 }));
+    put(_hb.N[num], mat, 'visHouseNum' + num);
+  }
+  resetHouseExtras();
 }
 
 // ---------- MP town buildings: extras merged into the static Builder ----------

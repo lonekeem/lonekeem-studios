@@ -3,7 +3,7 @@ import { signTex, grassBladeTex, rnd, canvasTex } from './util.js';
 import { ZONE_BUILDERS } from './chapters/index.js';
 import { furnishKeemHouse } from './interiors.js';
 import { makeEnv } from './env.js';
-import { dressCar, houseExtras } from './vis.js';
+import { dressCar, houseExtras, flushHouseExtras } from './vis.js';
 
 // Riverside, Maine — procedural night town built from CC0 Poly Haven PBR textures.
 export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
@@ -453,6 +453,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     }; }
   await y();
   mountSigns(signList, scene);
+  flushHouseExtras();
   return { env, ch2, zones, flags, houses: houseList, cars: carList, signTex, colliders, walls, updaters, lights, fire, car, sign, frontDoor, doorCol, doorBoards, tanker, tankCol, KH, mud, ensureZone, update(dt, t, cam) { updaters.forEach(u => u(dt, t, cam)); } };
 }
 // v1.9.28: a sign that is not on a wall and has nothing under it (a barrier, a post, a counter) gets two posts down to the
