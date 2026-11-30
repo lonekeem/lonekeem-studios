@@ -140,7 +140,7 @@ export function finishCarMat(src, o = {}) {
   const burnK = o.burnt ? 1 : 0;
   const key = [src && src.uuid, o.tint, rustK, burnK, o.dirt, o.wheel, d].join('|');
   if (_mat[key]) return _mat[key];
-  const mm = (d >= 1 && !o.wheel) ? new THREE.MeshPhysicalMaterial() : (src ? src.clone() : new THREE.MeshStandardMaterial());
+  const mm = (d >= 3 && !o.wheel) ? new THREE.MeshPhysicalMaterial() : (src ? src.clone() : new THREE.MeshStandardMaterial());
   if (src && src.map) mm.map = src.map;
   if (src && src.color && !o.tint) mm.color.copy(src.color);
   if (o.tint && !o.noTint) mm.color.copy(o.tint);
@@ -149,10 +149,12 @@ export function finishCarMat(src, o = {}) {
   if (o.burnt) mm.color.set('#2c2824');
   if (o.rust && mm.color) mm.color.lerp(new THREE.Color('#7a4a2a'), .45);
   if (o.dirt && mm.color) mm.color.multiplyScalar(.75);
-  if (d >= 1 && !o.wheel && !burnK) {
+  if (d >= 3 && !o.wheel && !burnK) {
     mm.clearcoat = rustK >= .9 ? 0.1 : rustK >= .25 ? 0.34 : 0.72;
     mm.clearcoatRoughness = rustK >= .25 ? 0.46 : 0.2;
     mm.envMapIntensity = 1.05;
+  } else if (d >= 1 && !o.wheel && !burnK) {
+    mm.envMapIntensity = 1.0;
   }
   if (o.wheel && d >= 1) { const rm = visMaps('rubber', 64); mm.normalMap = rm.normalMap; mm.normalScale = new THREE.Vector2(1.4, 1.4); mm.roughnessMap = rm.roughnessMap; }
   mm.userData.rustK = rustK; mm.userData.burnK = burnK;
@@ -246,7 +248,7 @@ export function dressCar(group, o = {}) {
     if (Array.isArray(src)) return;
     obj.material = finishCarMat(src, { Q: o.Q, tint: o.tint, rust: o.rust, burnt: o.burnt, dirt: o.dirt, noTint: o.noTint, wheel });
   });
-  if (d < 1) return;
+  if (d < 2) return; // High/Ultra only: extra meshes. Med stays material-only.
   const body = group.getObjectByName('body') || group;
   let bb;
   try { bb = new THREE.Box3().setFromObject(body); } catch (e) { return; }
@@ -322,7 +324,7 @@ function bakeHubs(group, d) {
 
 // Town cars already get rings/lenses from dressCar; keep this as a no-op if visLenses exists.
 export function upgradeCarLights(group, { ly, fz, rz, lx, Q }) {
-  if (detailOf(Q) < 1 || ly == null || !group) return;
+  if (detailOf(Q) < 2 || ly == null || !group) return;
   if (group.getObjectByName('visLenses')) return;
   const rings = [], lenses = [];
   for (const hx of [-lx, lx]) {
@@ -347,7 +349,7 @@ function houseMats(Q) {
 }
 
 export function houseExtras(scene, { cx, cz, w, d, h = 3, face = 1, Q, id = '' }) {
-  if (detailOf(Q) < 1 || !scene) return;
+  if (detailOf(Q) < 2 || !scene) return;
   const M = houseMats(Q); const partsT = [], partsF = [], partsM = [];
   const fx = cx + face * (w / 2);
   const box = (arr, bw, bh, bd, x, y, z) => { const g = new THREE.BoxGeometry(bw, bh, bd); g.translate(x, y, z); arr.push(g); };
@@ -396,7 +398,7 @@ export function flushHouseExtras() {
 
 // ---------- MP town buildings: extras merged into the static Builder ----------
 export function addTownBuildingExtras(W, bd, Q) {
-  if (!W || !bd || detailOf(Q) < 1) return;
+  if (!W || !bd || detailOf(Q) < 2) return;
   const { B, cfg } = { B: W.B, cfg: bd.cfg }; if (!B || !cfg) return;
   const { w, d } = cfg, hw = w / 2, hd = d / 2, Hh = bd.Hh || 2.8;
   const toW = bd.toW;
