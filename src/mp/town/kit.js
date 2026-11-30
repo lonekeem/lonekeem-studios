@@ -59,6 +59,8 @@ export class Builder {
   // v1.9.62: merged per material AND per 64 m cell, so the camera frustum (and the shadow camera) skip whole far chunks instead of drawing the entire town every frame
   build(scene, M, cell = 96) { const out = {}; const chunks = []; const c = new THREE.Vector3();
     for (const k in this.parts) { const buckets = new Map(); for (const g of this.parts[k]) { if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getCenter(c); const key = Math.floor((c.x + cell / 2) / cell) + ',' + Math.floor((c.z + cell / 2) / cell); (buckets.get(key) || buckets.set(key, []).get(key)).push(g); }
-      for (const [key, list] of buckets) { const geo = mergeGeometries(list); if (!geo) continue; geo.computeBoundingSphere(); const m = new THREE.Mesh(geo, M[k]); m.castShadow = k !== 'floor'; m.userData.cs = m.castShadow; m.receiveShadow = true; m.name = 'static_' + k + '_' + key; m.matrixAutoUpdate = false; scene.add(m); chunks.push(m); (out[k] || (out[k] = [])).push(m); } }
+      for (const [key, list] of buckets) { const geo = mergeGeometries(list); if (geo) { geo.computeBoundingSphere(); const m = new THREE.Mesh(geo, M[k]); m.castShadow = k !== 'floor'; m.userData.cs = m.castShadow; m.receiveShadow = true; m.name = 'static_' + k + '_' + key; m.matrixAutoUpdate = false; scene.add(m); chunks.push(m); (out[k] || (out[k] = [])).push(m); } for (const g of list) { try { g.dispose(); } catch (e) { /* ignore */ } } }
+    }
+    this.parts = {};
     out.chunks = chunks; return out; }
 }

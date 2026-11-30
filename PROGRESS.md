@@ -195,6 +195,22 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.133 — Phone memory reduction (versionCode 161)
+
+The JS heap in town was about 840–880 MB on earlier Vite measurements, and about 880 MB in a fair v1.9.132 baseline (Playwright iPhone UA, Medium, Practice Alone, forced GC). That is enough to get a tab or the Android app killed. This pass cuts what actually holds the heap on phone settings.
+
+Changes: dispose merged town source geometries (`Builder.parts`) after `mergeGeometries`; drop CPU-side texture images and canvases once they are on the GPU (reload from `userData.src` if the WebGL context is restored); skip the story-engine quiet preload on phones and evict a parked Story game when entering town; decode non-core SFX lazily on phones instead of pumping them all at boot; use a 2 m nav grid on phones (1 m still on desktop); cap visible dead zombies at 40 on phones; stream far wilds (ridge, river, cabins, south woods) in only when you walk toward them (`STREAM_R_PHONE` 150 m vs 220 m).
+
+Fair Playwright iPhone / Medium / Practice Alone / GC, not a real phone:
+
+- Title: 149.54 MB → 10.99 MB in the production preview (28.09 MB in Vite dev).
+- Town spawn: 879.72 MB → 428.58 MB in the production preview (about 51% less, 451 MB saved).
+- By category at town spawn: unique geometry 152.01 → 144.40 MB; CPU-side textures 86.03 → 0.06 MB (canvas textures 25.03 → 0.06); decoded audio 76.84 → 60.86 MB (183 clips still pending, loaded on demand); nav grid 5.22 → 1.30 MB; accounted total 320.10 → 206.63 MB.
+
+The 350 MB town target is not fully reached. The remaining heap is mostly unique town meshes (~144 MB) plus about 222 MB of engine and object-graph memory outside those categories. Far wilds are unloaded at spawn on phones. Trees and many props were already `InstancedMesh`. Vite dev and production town heaps were similar after this pass; the title is much smaller in production.
+
+Proof: tools/proof_133_mem.mjs (Practice Alone only, no real lobby). test:ctl must pass. Simulated iPhone / Pixel, not a real phone.
+
 # v1.9.132 — Cloud-save merge, stale PWA, crash and audio-on-close hotfix (versionCode 160)
 
 Cloud save no longer rewinds. A reinstall with an empty newer local save used to overwrite Chapter progress; `mergeSave` now floors cash, chapter, step, and the further checkpoint from the older copy, and the server `save_guard` (already applied as a function-only migration) floors those fields on future writes. An intentional New Game can still reset with `data.reset=true`. New players are asked to sign in with Google before first play (under-13 stays local-only). Progress, cash, looks, and unlocks flush to the account on checkpoint, pause, and leave. Signing in on another phone with the same account restores the cloud copy.

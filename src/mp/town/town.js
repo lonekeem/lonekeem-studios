@@ -17,7 +17,7 @@ import { makeMotion, driveRemote, makeKeemChar } from '../motion.js';
 import { isKeemCustomLook } from '../keemCustom.js';
 import { Net } from '../net.js';
 import { buildTown, BOUNDS, TOWN, CAR_SPAWNS, BODIES, SPAWN, CFG, SPECIAL } from './map.js';
-import { streamWilds } from './wilds.js';
+import { streamWilds, streamRadius } from './wilds.js';
 import { ITEMS, rollTable, Bag, DOOR_PRICE, ensureWeaponItem } from './loot.js';
 import { attachArmorVisual } from '../../game/shopVisuals.js';
 import { attachTownWeaponBar, detachWeaponBar, attachGameWeaponBar, syncWeaponBar } from '../../ui/weaponBar.js';
@@ -44,6 +44,7 @@ import { patchCutaway, setCutaway, occludingWalls, makeRoomLights, updateRoomLig
 import { nameTagSprite, attachClanBadge } from '../clanBanner.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear } from '../../game/quality.js';
 import { installMemPressure } from '../../game/memPressure.js';
+import { dropCpuTextures } from '../../game/texMem.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from '../../game/glRecover.js';
 
 function nameTag(text, clan, role) { return nameTagSprite(THREE, text, clan, role); }
@@ -65,6 +66,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   let wantUse = false, wantAlt = false, wantHit = false, hitHeld = false, chan = false, fp = false, fpPitch = -0.12, lookPitch = -0.12, aimZoom = false; const drv = { gas: 0, brake: 0, l: 0, r: 0 };
   const SET = (() => { let q = {}; try { q = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {}; } catch (e) { /* ignore */ } return Object.assign({ ctl: 'twin', sens: 1, hand: 'right', stick: 'float', invertY: false, padSens: 1, padDead: .15, hudv2: false, assist: 0, autoFire: false }, q); })();
   // reuse the story game's own Input when the story game is loaded (one set of listeners on the shared buttons); else a standalone Input on a tiny shim
+  try { if (window.__atq && window.__atq.evictStoryGame) window.__atq.evictStoryGame(); } catch (e) { /* evict story */ }
   const G = window.__atq && window.__atq.game; const useG = !!(G && G.input); try { if (G && G.park && !G.running) G.park(); } catch (e) { console.warn('park story', e); } // v1.9.104: free the idle story game's GPU memory while the town runs (iPhone page restarts)
   if (useG && !G.state) G.state = { crouch: false };
   const shim = useG ? G : (window.__mpShim || (window.__mpShim = mpShim(SET))); if (!useG) shim.settings = SET; const oldPause = shim.onPause;
@@ -161,7 +163,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const zOrder = []; const zombieLOD = () => { zOrder.length = 0; for (const z of Z.zombies) { const p = z.root.position; z._d = Math.hypot(p.x - me.x, p.z - me.z); if (!z._fc) { z._fc = 1; prime(z.root); z.root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = true; }); } zOrder.push(z); }
     zOrder.sort((a, b) => a._d - b._d); let full = 0; for (const z of zOrder) { const d = z._d, prev = z._lv ?? 2; const lv = d < (prev === 0 ? 42 : 38) ? 0 : d < (prev <= 1 ? 78 : 72) ? 1 : 2; if (lv === 0) full++; if (z.dead) { const vis = z.root.visible, lim = vis ? 104 : 100; z.root.visible = d < lim; if (z.pool) z.pool.visible = z.root.visible; } setLevel(z, lv); } };
   let lastGroan = 0; const zEvent = (ev, z) => { try { if (!aud.ctx) return; const p = z.root.position; if (ev === 'notice') { const n = performance.now(); if (n - lastGroan > 700) { lastGroan = n; aud.at(p).groan(.12, z); } } else if (ev === 'hurt') aud.at(p).zHurt && aud.zHurt(z, .5); else if (ev === 'kill') { aud.at(p).zDeath && aud.zDeath(z, .65); aud.at(p).squelch(.5); } else if (ev === 'thud') { aud.zedThud && aud.zedThud({ x: p.x, y: 0, z: p.z }); } } catch (e) { /* ignore */ } try { H.zev && H.zev(ev, z); } catch (e) { /* ignore */ } };
-  const Z = await createZombies({ scene, W, camera: cam, bodies: BODIES, fogFar: 105, deadVisible: 90, target: 12, deferSeed: true, getPlayers: () => [{ x: me.x, z: me.z, ry: me.ry, drv: !!me.drv, id: 'me', crouch: false }, ...[...remotes.values()].filter(r => r.av).map(r => ({ x: r.x, z: r.z, id: r.id, drv: false }))], onHitPlayer: (dmg, from) => { if (!from || from.id === 'me') hurt(dmg); else if (from.id) net.evt({ t: 'zhp', to: from.id, d: Math.round(dmg) }); }, onEvent: (ev, z) => zEvent(ev, z) });
+  const Z = await createZombies({ scene, W, camera: cam, bodies: BODIES, fogFar: 105, deadVisible: (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 40 : 90), target: 12, deferSeed: true, getPlayers: () => [{ x: me.x, z: me.z, ry: me.ry, drv: !!me.drv, id: 'me', crouch: false }, ...[...remotes.values()].filter(r => r.av).map(r => ({ x: r.x, z: r.z, id: r.id, drv: false }))], onHitPlayer: (dmg, from) => { if (!from || from.id === 'me') hurt(dmg); else if (from.id) net.evt({ t: 'zhp', to: from.id, d: Math.round(dmg) }); }, onEvent: (ev, z) => zEvent(ev, z) });
   let INF = null, ZED = null, bedsIndoor = false, roomL = null;
   // ---- toasts / hurt ----
   let toastTm = 0; const toast = (m, sec = 1.8, kind) => { const e = $q('#toast'); if (!e) return; e.textContent = m; e.classList.toggle('wep', kind === 'wep'); e.classList.add('on'); clearTimeout(toastTm); toastTm = setTimeout(() => { e.classList.remove('on'); e.classList.remove('wep'); }, sec * 1000); };
@@ -498,7 +500,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     navAcc += dt; if (navAcc > .45) { navAcc = 0; W.nav.field(me.x, me.z); } try { if (aud.ctx && aud.listen) aud.listen(cam, !!insideB(me.x, me.z)); } catch (e) { /* ignore */ } perfLOD(dt); DN.update(dt); try { if (ACT) { ACT.TUT.hide(!!panelKind || pausePanel.style.display === 'flex' || me.dead > 0 || document.body.classList.contains('cine') || document.body.classList.contains('coopcard')); ACT.update(dt); } } catch (e) { /* activities */ } try { WX.update(dt, !!insideB(me.x, me.z)); setCarNight(Math.max(DN.state.lampK || 0, WX.state.K.storm * .8, WX.state.K.fog * .6, WX.state.K.rain * .45)); { const dc = me.drv, on = dc && dc.engine && dc.hp > 0; const k = on ? Math.max(DN.state.lampK || 0, WX.state.K.storm * .8, WX.state.K.fog * .6) : 0; carSpot.intensity = 40 * k; if (on) { const s2 = Math.sin(dc.ry), c2 = Math.cos(dc.ry); carSpot.position.set(dc.x + s2 * (dc.L / 2), .9, dc.z + c2 * (dc.L / 2)); carSpot.target.position.set(dc.x + s2 * 16, 0, dc.z + c2 * 16); } } } catch (e) { /* weather */ } if (Z) { Z.update(dt, t); zombieLOD(); } try { if (ZED) ZED.tick(dt); } catch (e) { /* zed sync */ } updateLoot(W, dt);
     // roofs + camera + indoor lighting / wall fade
     const inb = insideB(me.x, me.z); W.closed.update(me.x, me.z);
-    try { streamWilds(W, me.x, me.z); } catch (e) { /* wilds stream */ }
+    try { streamWilds(W, me.x, me.z, streamRadius()); } catch (e) { /* wilds stream */ }
     { const inWild = Math.abs(me.x) > TOWN.x - 8 || Math.abs(me.z) > TOWN.z - 8; const Qf = (resolveQuality().Q) || {}; const wantFog = inWild ? Math.max(Qf.fogFarTown || 105, 210) : (Qf.fogFarTown || 105); const wantFar = inWild ? Math.max(Qf.camFar || 320, 480) : (Qf.camFar || 320); if (scene.fog && Math.abs(scene.fog.far - wantFog) > 1) scene.fog.far = wantFog; if (cam.far !== wantFar) { cam.far = wantFar; cam.updateProjectionMatrix(); } }
     try { if (INF) INF.update(dt, inb); } catch (e) { /* infest */ }
     try { if (!!inb !== bedsIndoor) { bedsIndoor = !!inb; aud.bedsFor && aud.bedsFor({ indoor: bedsIndoor, mood: 'day' }); } } catch (e) { /* ambience */ }
@@ -641,5 +643,5 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   if (online) recentChat(room).then(rows => { if (!Array.isArray(rows)) return; rows.forEach(r => { if (r && r.text && !chatLog.some(m => m.id === r.id)) pushChat(r.name, r.text, !!(r.user_id && net.me.uid === r.user_id), { id: r.id, uid: r.user_id }); }); }).catch(() => {});
 
   window.__mpTown = api; window.__mpLobby = api; window.__mpChat = { send: sendChat, log: () => chatLog.slice() };
- try { aud.setMood('day'); } catch (e) { /* ignore */ } try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } requestAnimationFrame(frame); return api;
+ try { window.__atqTexDrop = dropCpuTextures(renderer, scene); } catch (e) { window.__atqTexDrop = { n: 0, err: String(e) }; } try { aud.setMood('day'); } catch (e) { /* ignore */ } try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } requestAnimationFrame(frame); return api;
 }

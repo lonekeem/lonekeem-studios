@@ -32,7 +32,16 @@ if (S.ctlRev !== 3) { Object.assign(S, { btnLay: {}, hudv2: false, ctlRev: 3 });
 const _qualBoot = applyQualBoot(S, saveS);
 const audio = new AudioSys(S);
 let save = loadSave(LS) || defaultSave(); let game = null, gamePromise = null; let state = 'boot', back = '#title';
-window.__atq = { get story() { return STORY; }, get audio() { return audio; }, get game() { return game; }, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
+function evictStoryGame() {
+  dropStory = true;
+  if (game && !game.running) {
+    try { if (game.evictForTown) game.evictForTown(); else if (game.park) game.park(); } catch (e) { /* ignore */ }
+    game = null; gamePromise = null;
+  }
+}
+let dropStory = false;
+async function enterPracticeTown(opts) { const tw = await import('./mp/town/town.js'); return tw.enterTown(Object.assign({ solo: true, local: true, look: { name: 'Keem' } }, opts || {})); }
+window.__atq = { get story() { return STORY; }, get audio() { return audio; }, get game() { return game; }, get gameLoading() { return !!gamePromise; }, evictStoryGame, enterPracticeTown, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
   leaveApp, returnApp, isAway,
   reloadSave: () => { save = loadSave(LS) || save; try { refreshTitleProgress(); } catch (e) {} }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
   openSettings: (from) => openSettingsFrom(from) }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
@@ -92,7 +101,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
     try { attachDailies(g); } catch (e) { console.warn('dailies tracking off', e); }
     try { attachRewards(g); } catch (e) { console.warn('rewards tracking off', e); }
     try { onTutReady(g); } catch (e) { /* ignore */ }
-    game = g; if (window.__atqQualToast && g.toast) { g.toast(window.__atqQualToast, 4.5); window.__atqQualToast = null; } if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
+    if (dropStory) { try { if (g.evictForTown) g.evictForTown(); } catch (e) { /* ignore */ } game = null; gamePromise = null; if (!quiet) hideLoading(); return null; } game = g; if (window.__atqQualToast && g.toast) { g.toast(window.__atqQualToast, 4.5); window.__atqQualToast = null; } if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
   return gamePromise; }
 function isNativeApp() { try { return !!(window.Capacitor && (window.Capacitor.isNativePlatform ? window.Capacitor.isNativePlatform() : window.Capacitor.isNative)); } catch (e) { return false; } }
 function isIOS() { try { const ua = navigator.userAgent || ''; if (/iP(hone|ad|od)/.test(ua)) return true; if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true; const cap = window.Capacitor; if (cap && cap.getPlatform && cap.getPlatform() === 'ios') return true; return false; } catch (e) { return false; } }
@@ -516,7 +525,7 @@ $('#btnWarn').onclick = async () => {
   let left = 7000, then = performance.now();
   const studioTick = () => { if (done) return; const now = performance.now(); if (!isAway()) left -= now - then; then = now; if (left <= 0) finish(); else requestAnimationFrame(studioTick); };
   requestAnimationFrame(studioTick);
-  ensureGame({ quiet: true }).catch(e => console.error(e));
+  { const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || /[?&]noload=1/.test(location.search); if (!phone) ensureGame({ quiet: true }).catch(e => console.error(e)); }
   hideLoading(); // preload quietly behind the intro
   await tracks.catch(() => {});
 };
@@ -526,7 +535,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.132 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.133 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -638,7 +647,7 @@ document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; installA
 const qs = new URLSearchParams(location.search);
 if (qs.has('prologue')) { $('#warning').classList.add('hidden'); save = defaultSave(); play(0, { prologue: true }); }
 else if (qs.has('step')) { $('#warning').classList.add('hidden'); save = defaultSave(); if (qs.has('god')) Object.assign(save, { owned: ['fists', 'bat', 'pistol', 'rifle', 'shotgun'], items: ['backpack'], ammo: { light: 99, shell: 30, rifle: 200 }, grenades: 3, cash: 2000, cur: 'rifle' }); play(+qs.get('step')); }
-else { $('#warning').classList.add('hidden'); applySafeDefaults(S, saveS); runLaunchFlow({ audio, applySettings: () => applySafeDefaults(S, saveS), onDone: () => { toTitle(); setTimeout(() => { if (!game && !gamePromise) ensureGame({ quiet: true }).catch(e => console.error(e)); }, 400); } }); } // v1.9.52: preload the engine quietly behind the title again (the launch gate had moved all of it onto the Play tap)
+else { $('#warning').classList.add('hidden'); applySafeDefaults(S, saveS); runLaunchFlow({ audio, applySettings: () => applySafeDefaults(S, saveS), onDone: () => { toTitle(); setTimeout(() => { const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || /[?&]noload=1/.test(location.search); if (!phone && !game && !gamePromise) ensureGame({ quiet: true }).catch(e => console.error(e)); }, 400); } }); } // v1.9.52: preload the engine quietly behind the title again (the launch gate had moved all of it onto the Play tap). v1.9.133: skip on phones so town/story do not fight for the heap.
 initMenu();
 initDailies();
 initRewards();

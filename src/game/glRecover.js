@@ -6,7 +6,27 @@ import { clearRendererBoot, armBootClear, markContextLost, bootIsStable, clearCo
 export function recoverTextures(renderer, root) {
   if (!renderer || !renderer.initTexture || !root) return 0;
   const seen = new Set();
-  const one = (t) => { if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { /* ignore */ } } };
+  const one = (t) => {
+    if (!t || !t.isTexture || seen.has(t)) return;
+    seen.add(t);
+    if (t.userData && t.userData.cpuDropped) {
+      if (t.userData.src) {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            t.image = img;
+            if (t.source) t.source.data = img;
+            t.userData.cpuDropped = 0;
+            t.needsUpdate = true;
+            renderer.initTexture(t);
+          } catch (e) { /* ignore */ }
+        };
+        img.src = t.userData.src;
+      }
+      return;
+    }
+    try { renderer.initTexture(t); } catch (e) { /* ignore */ }
+  };
   root.traverse(o => {
     const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
     for (const m of ms) {

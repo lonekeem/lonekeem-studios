@@ -286,4 +286,4 @@ export function addRing2(W) {
   W.noTree = (x, z) => RING2_ZONES.some(v => x > v.x0 - 3 && x < v.x1 + 3 && z > v.z0 - 3 && z < v.z1 + 3);
   W.ring2 = { fence: _fence.splice(0) };
 }
-export function ring2Fence(W, mergeGeometries) { const L = W.ring2 && W.ring2.fence; if (!L || !L.length) return; const m = new THREE.Mesh(mergeGeometries(L), chainMat()); m.castShadow = false; m.receiveShadow = true; m.name = 'static_fence'; W.root.add(m); }
+export function ring2Fence(W, mergeGeometries) { const L = W.ring2 && W.ring2.fence; if (!L || !L.length) return; const geo = mergeGeometries(L); const m = new THREE.Mesh(geo, chainMat()); m.castShadow = false; m.receiveShadow = true; m.name = 'static_fence'; W.root.add(m); for (const g of L) { try { g.dispose(); } catch (e) { /* ignore */ } } W.ring2.fence = []; }

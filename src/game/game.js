@@ -211,6 +211,45 @@ export class Game {
     } catch (e) { /* ignore */ }
     try { if (r) { r.renderLists.dispose(); r.setPixelRatio(1); r.setSize(1, 1, false); r.forceContextLoss(); this._glDead = true; } } catch (e) { /* ignore */ }
     this._parkFreed = seen.size; return seen.size; }
+  // v1.9.133: drop the parked story world from the JS heap while town runs. Next Story play reloads it.
+  evictForTown() {
+    try { this.running = false; } catch (e) { /* ignore */ }
+    try { this.park(); } catch (e) { /* ignore */ }
+    const drop = (root) => {
+      if (!root || !root.traverse) return;
+      root.traverse(o => {
+        if (o.geometry) {
+          try { o.geometry.dispose(); } catch (e) { /* ignore */ }
+          o.geometry = null;
+        }
+        const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+        for (const m of ms) {
+          if (!m) continue;
+          for (const k in m) {
+            const v = m[k];
+            if (v && v.isTexture) {
+              try {
+                const img = v.image || (v.source && v.source.data);
+                if (img && img instanceof HTMLCanvasElement) { img.width = 1; img.height = 1; }
+                else if (img && img.src) { img.src = ''; }
+                else if (img && img.data) img.data = null;
+              } catch (e) { /* ignore */ }
+              try { v.dispose(); } catch (e) { /* ignore */ }
+            }
+          }
+        }
+      });
+      try { root.clear && root.clear(); } catch (e) { /* ignore */ }
+    };
+    try { drop(this.scene); } catch (e) { /* ignore */ }
+    try { if (this.lib && this.lib.gltf && this.lib.gltf.scene) drop(this.lib.gltf.scene); } catch (e) { /* ignore */ }
+    try { if (this.lib && this.lib.rigs) for (const k in this.lib.rigs) drop(this.lib.rigs[k] && (this.lib.rigs[k].scene || this.lib.rigs[k])); } catch (e) { /* ignore */ }
+    this.world = null;
+    this.lib = null;
+    this.player = null;
+    this.composer = null;
+    return true;
+  }
   unpark() { if (!this._parked) return; this._parked = false; if (this._glDead || this._glLost) { try { this.rebuildRenderer(); } catch (e) { console.warn('[gl] rebuild failed', e); } } this._needTex = true; try { this.resize(); } catch (e) { /* ignore */ } }
   resize() { if (this._parked) return; const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.composer) this.composer.setSize(w, h); if (this._grade) this._grade.uniforms.uAsp.value = w / Math.max(1, h); this._xh = null; if (document.documentElement.classList.contains('atq-css-land') && this.renderer && this.renderer.domElement) { this.renderer.domElement.style.width = w + 'px'; this.renderer.domElement.style.height = h + 'px'; } }
   // Live quality: resolution, shadows, fog, view distance, anisotropy, post. Trees/grass/normals/MSAA need a reload.

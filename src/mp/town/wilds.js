@@ -10,6 +10,11 @@ import { mulberry, signTex } from './kit.js';
 const TOWN = { x: 212, z: 176 };
 
 export const STREAM_R = 220;
+// Phones keep far wilderness unloaded until you walk toward it, so town spawn stays lighter.
+export const STREAM_R_PHONE = 150;
+export function streamRadius() {
+  return (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) ? STREAM_R_PHONE : STREAM_R;
+}
 
 export const WILDS_ZONES = [
   { id: 'ridge', name: 'Pine Ridge', x0: -220, x1: 220, z0: 190, z1: 370, fill: '#6b7a5a' },
@@ -245,9 +250,11 @@ function mountainRidge(group, col, spine, color, rnd) {
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   group.add(mesh);
+  for (const g of parts) { try { g.dispose(); } catch (e) { /* ignore */ } }
   if (rocks.length) {
     const rm = new THREE.Mesh(mergeGeometries(rocks), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }));
     rm.castShadow = false; rm.receiveShadow = true; group.add(rm);
+    for (const g of rocks) { try { g.dispose(); } catch (e) { /* ignore */ } }
   }
   return mesh;
 }
@@ -268,12 +275,14 @@ function makeBackdrop(root) {
     parts.push(hillGeo({ x: p.x, z: p.z, r: p.r, h: p.h, moss: '#3a3e36', rock: p.shade, dirt: '#4a4e44', pale: '#6a6860' }));
   }
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: true });
-  const m = new THREE.Mesh(mergeGeometries(parts), mat);
+  const merged = mergeGeometries(parts);
+  const m = new THREE.Mesh(merged, mat);
   m.frustumCulled = false;
   m.matrixAutoUpdate = false;
   m.updateMatrix();
   g.add(m);
   root.add(g);
+  for (const p of parts) { try { p.dispose(); } catch (e) { /* ignore */ } }
   return g;
 }
 
@@ -481,7 +490,7 @@ export function addWilds(W) {
 
   makeBackdrop(root);
   W.streamWilds = (x, z, r = STREAM_R) => streamWilds(W, x, z, r);
-  streamWilds(W, 0, 0, STREAM_R);
+  streamWilds(W, 0, 0, streamRadius());
   return W;
 }
 

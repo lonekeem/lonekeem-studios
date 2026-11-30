@@ -32,13 +32,24 @@ export class Colliders {
   los(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i < n; i++) { const t = i / n; if (this.hit(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, .05)) return false; } return true; }
 }
 const NDX = [1, -1, 0, 0, 1, -1, 1, -1], NDZ = [0, 0, 1, -1, 1, 1, -1, -1];
-export class Nav { // 1 m grid, counted blockers (doors toggle), BFS flow field to the player
-  constructor(col) { this.W = BOUNDS.x * 2; this.Hh = BOUNDS.z * 2; this.ox = -BOUNDS.x; this.oz = -BOUNDS.z; this.cnt = new Uint8Array(this.W * this.Hh); this.dist = new Float32Array(this.W * this.Hh).fill(1e9); this.q = new Int32Array(this.W * this.Hh); col.nav = this; }
-  mark(c, d) { const m = .32; const i0 = Math.max(0, Math.floor(c.x0 - m - this.ox)), i1 = Math.min(this.W - 1, Math.floor(c.x1 + m - this.ox)), j0 = Math.max(0, Math.floor(c.z0 - m - this.oz)), j1 = Math.min(this.Hh - 1, Math.floor(c.z1 + m - this.oz)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.W + i; this.cnt[k] = Math.max(0, this.cnt[k] + d); } }
-  idx(x, z) { const i = Math.floor(x - this.ox), j = Math.floor(z - this.oz); return i < 0 || j < 0 || i >= this.W || j >= this.Hh ? -1 : j * this.W + i; }
+export class Nav { // Counted blockers (doors toggle) and a BFS flow field to the player.
+  // cell=1 is a 1 m grid; phones use 2 m so the typed arrays stay small on the ~800 x 760 m map.
+  constructor(col, cell = 1) {
+    this.cell = cell || 1;
+    this.W = Math.ceil((BOUNDS.x * 2) / this.cell);
+    this.Hh = Math.ceil((BOUNDS.z * 2) / this.cell);
+    this.ox = -BOUNDS.x; this.oz = -BOUNDS.z;
+    this.cnt = new Uint8Array(this.W * this.Hh);
+    this.dist = new Float32Array(this.W * this.Hh).fill(1e9);
+    this.q = new Int32Array(this.W * this.Hh);
+    col.nav = this;
+  }
+  _ij(x, z) { return [Math.floor((x - this.ox) / this.cell), Math.floor((z - this.oz) / this.cell)]; }
+  mark(c, d) { const m = .32; const [i0r, j0r] = this._ij(c.x0 - m, c.z0 - m), [i1r, j1r] = this._ij(c.x1 + m, c.z1 + m); const i0 = Math.max(0, i0r), i1 = Math.min(this.W - 1, i1r), j0 = Math.max(0, j0r), j1 = Math.min(this.Hh - 1, j1r); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.W + i; this.cnt[k] = Math.max(0, this.cnt[k] + d); } }
+  idx(x, z) { const [i, j] = this._ij(x, z); return i < 0 || j < 0 || i >= this.W || j >= this.Hh ? -1 : j * this.W + i; }
   field(gx, gz) { let s = this.idx(gx, gz); if (s < 0) return; if (this.cnt[s]) { let best = -1; for (let r = 1; r < 5 && best < 0; r++) for (let dj = -r; dj <= r && best < 0; dj++) for (let di = -r; di <= r; di++) { const k = s + dj * this.W + di; if (k >= 0 && k < this.cnt.length && !this.cnt[k]) { best = k; break; } } if (best < 0) return; s = best; }
-    const D = this.dist, W = this.W, N = D.length, q = this.q; const rad = 150; const i0 = Math.max(0, Math.floor(gx - rad - this.ox)), i1 = Math.min(W - 1, Math.floor(gx + rad - this.ox)), j0 = Math.max(0, Math.floor(gz - rad - this.oz)), j1 = Math.min(this.Hh - 1, Math.floor(gz + rad - this.oz)); for (let j = j0; j <= j1; j++) { const row = j * W; D.fill(1e9, row + i0, row + i1 + 1); } let h = 0, t = 0; q[t++] = s; D[s] = 0;
-    while (h < t) { const c = q[h++], cd = D[c], ci = c % W; if (cd > 130) continue; /* v1.9.64: zombies only path toward you inside ~130 m (big map, phone CPU) */ for (let k = 0; k < 8; k++) { const di = NDX[k], dj = NDZ[k], ni = ci + di; if (ni < 0 || ni >= W) continue; const n = c + dj * W + di; if (n < 0 || n >= N || this.cnt[n]) continue; if (k > 3 && (this.cnt[c + di] || this.cnt[c + dj * W])) continue; const nd = cd + (k > 3 ? 1.414 : 1); if (nd < D[n]) { D[n] = nd; q[t++] = n; } } } }
+    const D = this.dist, W = this.W, N = D.length, q = this.q, cell = this.cell; const rad = 150; const [ia, ja] = this._ij(gx - rad, gz - rad), [ib, jb] = this._ij(gx + rad, gz + rad); const i0 = Math.max(0, ia), i1 = Math.min(W - 1, ib), j0 = Math.max(0, ja), j1 = Math.min(this.Hh - 1, jb); for (let j = j0; j <= j1; j++) { const row = j * W; D.fill(1e9, row + i0, row + i1 + 1); } let h = 0, t = 0; q[t++] = s; D[s] = 0;
+    const maxStep = 130 / cell; while (h < t) { const c = q[h++], cd = D[c], ci = c % W; if (cd > maxStep) continue; /* zombies only path toward you inside ~130 m */ for (let k = 0; k < 8; k++) { const di = NDX[k], dj = NDZ[k], ni = ci + di; if (ni < 0 || ni >= W) continue; const n = c + dj * W + di; if (n < 0 || n >= N || this.cnt[n]) continue; if (k > 3 && (this.cnt[c + di] || this.cnt[c + dj * W])) continue; const nd = cd + (k > 3 ? 1.414 : 1); if (nd < D[n]) { D[n] = nd; q[t++] = n; } } } }
   dir(x, z) { const c = this.idx(x, z); if (c < 0) return null; const W = this.W, D = this.dist; let best = D[c], bk = -1; const ci = c % W; for (let k = 0; k < 8; k++) { const di = NDX[k], dj = NDZ[k], ni = ci + di; if (ni < 0 || ni >= W) continue; const n = c + dj * W + di; if (n < 0 || n >= D.length) continue; if (k > 3 && (this.cnt[c + di] || this.cnt[c + dj * W])) continue; if (D[n] < best - 1e-3) { best = D[n]; bk = k; } } if (bk < 0) return D[c] >= 1e8 ? null : [0, 0]; const l = Math.hypot(NDX[bk], NDZ[bk]); return [NDX[bk] / l, NDZ[bk] / l]; }
 }
 
@@ -115,7 +126,7 @@ class Closed { // all closed houses = 4 instanced variants; LOD swaps hi/lo body
 }
 
 export function buildTown(scene, opts = {}) {
-  const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col); const rnd = mulberry(4242);
+  const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, phone ? 2 : 1); const rnd = mulberry(4242);
   const root = new THREE.Group(); scene.add(root);
   const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
   const R = ROAD_HALF, MX = TOWN.x + 30, MZ = TOWN.z + 30;
@@ -133,7 +144,7 @@ export function buildTown(scene, opts = {}) {
   for (const z of zs) { const G = xsr.map(x => [x - R - 2.2, x + R + 2.2]); for (const [a, b] of gaps(-MX, MX, G.map(g => g.slice()))) { SW(a, b, z - R - 2.2, z - R); SW(a, b, z + R, z + R + 2.2); }
     for (const [a, b] of gaps(-MX, MX, xsr.map(x => [x - R, x + R]))) { pline(a, z, b, z, .16, '#d6c25a', true); pline(a, z + R - .4, b, z + R - .4, .12, '#cfcfc4'); pline(a, z - R + .4, b, z - R + .4, .12, '#cfcfc4'); } }
   for (const x of xsr) { const G = zs.map(z => [z - R - 2.2, z + R + 2.2]); for (const [a, b] of gaps(-MZ, MZ, G)) { SW(x - R - 2.2, x - R, a, b); SW(x + R, x + R + 2.2, a, b); } for (const [a, b] of gaps(-MZ, MZ, zs.map(z => [z - R, z + R]))) { pline(x, a, x, b, .16, '#d6c25a', true); pline(x + R - .4, a, x + R - .4, b, .12, '#cfcfc4'); pline(x - R + .4, a, x - R + .4, b, .12, '#cfcfc4'); } }
-  { const geos = paint.map(p => { const g = new THREE.PlaneGeometry(p.w, p.l); g.rotateX(-Math.PI / 2); g.rotateY(p.ang); g.translate(p.x, .04, p.z); const n = g.attributes.position.count, c = new THREE.Color(p.c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r * .75; a[i * 3 + 1] = c.g * .75; a[i * 3 + 2] = c.b * .75; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.toNonIndexed(); }); const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; root.add(m); }
+  { const geos = paint.map(p => { const g = new THREE.PlaneGeometry(p.w, p.l); g.rotateX(-Math.PI / 2); g.rotateY(p.ang); g.translate(p.x, .04, p.z); const n = g.attributes.position.count, c = new THREE.Color(p.c), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r * .75; a[i * 3 + 1] = c.g * .75; a[i * 3 + 2] = c.b * .75; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; }); const merged = mergeGeometries(geos); const m = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; root.add(m); for (const g of geos) { try { g.dispose(); } catch (e) { /* ignore */ } } }
   // ----- lots -> houses -----
   const lots = genLots(); const occupied = (l) => SPECIAL.some(s => Math.abs(s.cx - l.cx) < (s.w + l.w) / 2 && Math.abs(s.cz - l.cz) < (s.d + l.d) / 2 + .5) || (l.cx > 31 && l.cx < 62 && l.cz > -20 && l.cz < -2);
   const free = lots.filter(l => !occupied(l)).slice(0, CFG.HOUSES); W.lots = free; const nEnt = CFG.ENTERABLE;

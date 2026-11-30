@@ -334,7 +334,7 @@ P.init = function () { const first = !this.ctx; O.init.call(this); if (!first ||
   const core = names.filter(n => CORE.has(n));
   // Lazy-load zombie vocals on first use so boot is not fetching 100+ new clips.
   this._sfxRest = names.filter(n => !CORE.has(n) && !n.startsWith('zvo_'));
-  let i = 0; const next = () => { if (i < core.length) this.load(core[i++]).finally(next); else this._pumpSfx(); }; for (let k = 0; k < 2; k++) next();
+  let i = 0; const next = () => { if (i < core.length) this.load(core[i++]).finally(next); else if (!MOBILE) this._pumpSfx(); }; for (let k = 0; k < 2; k++) next();
 };
 P.applyVolumes = function () { O.applyVolumes.call(this); if (!this.ctx) return; this.sfx.gain.value = this.s.sfxVol ?? 1; if (this.voiceBus) this.voiceBus.gain.value = this.s.voices === false ? 0 : (this.s.voiceVol ?? 1); };
 P.load = function (name) { if (this.bufs[name]) return Promise.resolve(this.bufs[name]); if (this.loading[name]) return this.loading[name];
