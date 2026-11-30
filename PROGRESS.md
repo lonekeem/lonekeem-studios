@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.126 — Driving cockpit fix and a bigger Quiet Falls (versionCode 154)
+
+AQG-71 first increment. The v1.9.125 town sedan cockpit left the 3D wheel small and low, with the 2D speed/fuel gauge covering the cluster. The wheel is larger and closer in the lower third of the view, and in first-person driving the 2D gauge shrinks and moves to the right, next to BRAKE (third-person driving is unchanged). Touch-control layout was not changed.
+
+The multiplayer map grows beyond the original 424 × 352 m town to about 800 × 760 m, with zone streaming so far wilderness hides on the phone. New landmarks: Pine Ridge (foothills and mountains north of Main Street), Cedar River and a two-lane bridge east of town, Hunter Cabins on a dirt road to the west, and South Woods to the south. Core lots and existing co-op mission spots stay put. Nav fill is windowed so the bigger grid does not hitch. No Fal or Meshy spend. `#btnLobby` and "Play as Keem" are kept. Kemy was not touched.
+
+Honest limits: mountains are simple cone hills, not sculpted ranges; cabins are closed procedural huts (not enterable yet); the river bridge is a flush deck with rails, not a high arch, and from the deck the water can read as dark side strips (it is clear from the bank). New easy/medium/hard/scary missions and the voiced story chain are not in this build — they are the next increment. Proofs are simulated iPhone landscape and Pixel 7 (SwiftShader), not a real phone. Screenshots in `/workspace/atq-map71-proof/`.
+
 # v1.9.125 — First-person viewmodel, driving cockpit, higher-detail weapons (versionCode 153)
 
 AQG-70. Keem chose to keep the v1.9.124 Kenney cars (no Meshy). First-person walking now has a proper viewmodel: arms, sleeves, and the held weapon, with the body hidden, a nearer clip plane, wall-pull so the gun does not clip into walls, and a 75° FP FOV (68° in the cockpit; third-person stays 62°). First-person driving puts you in a cockpit with a dashboard and a 3-spoke steering wheel that turns with steer input, for the Kenney cars and trucks. Kenney windows are painted, not see-through, so the exterior cabin is hidden while the cockpit is on and a custom dash, hood, and A-pillars are shown. Weapons use higher-detail original procedural meshes (slides, serrations, triggers, rails, muzzle brakes, wood furniture) with no brand logos — no third-party gun pack and no Fal or Meshy spend. Shared in Story, Survival, and multiplayer town. The flashlight origin was moved ahead of the viewmodel so it does not blow out the gun at night. `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.

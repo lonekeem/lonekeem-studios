@@ -10,7 +10,7 @@ import { randomLook, zVoiceAssign } from '../../game/looks.js';
 import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones } from '../../game/zedKinds.js';
 import { addWound, bloodyMouth, setHandBlood } from '../../game/gore.js'; // the story's wound / blood shader marks (rigged zombies)
 import { BASE, mulberry, bloodTex, angDiff } from './kit.js';
-import { CFG, BOUNDS } from './map.js';
+import { CFG, BOUNDS, TOWN } from './map.js';
 
 let _models = null;
 export function loadZombieModels(base = BASE) { return _models || (_models = (async () => { const gltf = await new GLTFLoader().loadAsync(base + 'models/AnimationLibrary_Godot_Standard.gltf');
@@ -19,7 +19,7 @@ export function loadZombieModels(base = BASE) { return _models || (_models = (as
 // road graph: nodes at the road ends, intersections and two spurs (store door, gas station) -> zombies drift along the streets
 function roadGraph() {
   const nodes = [], edges = []; const add = (x, z) => nodes.push({ x, z, n: [] }) - 1; const link = (a, b) => { nodes[a].n.push(b); nodes[b].n.push(a); };
-  const BX = BOUNDS.x - 6, BZ = BOUNDS.z - 6; const grid = {};
+  const BX = TOWN.x - 6, BZ = TOWN.z - 6; const grid = {};
   for (const zr of CFG.ZR) for (const xr of CFG.XR) grid[xr + ',' + zr] = add(xr, zr);
   for (const zr of CFG.ZR) { const row = CFG.XR.map(xr => grid[xr + ',' + zr]); const a = add(-BX, zr), b = add(BX, zr);
     const spurs = []; if (zr === -24) { spurs.push([0, -18.6], [46, -15]); } if (zr === 72) { spurs.push([0, 56]); } if (zr === -72) { spurs.push([0, -54]); } if (zr === 24) { /* mall is on the west road, linked below */ }
@@ -84,7 +84,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   function ringSpawn() { const p = ringNode(); if (!p) return edgeSpawn(); const c = make(p[0], p[1]); c.node = -1; pickNode(c); return c; }
   let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
   out.ringSpawn = ringSpawn; out._relocate = relocate;
-  function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= BOUNDS.x - 7 || Math.abs(n.z) >= BOUNDS.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
+  function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
   if (!deferSeed) seedScatter();
 
   // -------- damage / death --------

@@ -57,8 +57,8 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   const dash = new THREE.Mesh(new THREE.BoxGeometry(1.26, dashH, .32), M.dash);
   dash.position.set(0, 0.62, dashZ); dash.rotation.x = 0.18; g.add(dash);
   // Brow over the gauges
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .06, .22), M.dash);
-  brow.position.set(0, 0.78, dashZ - 0.02); g.add(brow);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .045, .18), M.dash);
+  brow.position.set(0, 0.80, dashZ - 0.04); g.add(brow);
 
   // Instrument cluster in front of the driver
   const cluster = new THREE.Group(); cluster.position.set(-0.32, 0.7, dashZ - 0.08); g.add(cluster);
@@ -85,8 +85,8 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
   // Steering column + wheel (turns with steer input)
   const col = new THREE.Group(); col.name = 'column';
-  col.position.set(-0.36, 0.78, dashZ - 0.42);
-  col.rotation.x = -0.42; g.add(col);
+  col.position.set(-0.36, 0.74, dashZ - 0.50);
+  col.rotation.x = -0.40; g.add(col);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .22, 8), M.plastic);
   shaft.position.set(0, -0.04, 0); col.add(shaft);
   const wheel = makeWheel(M); wheel.name = 'steerWheel';
@@ -128,7 +128,7 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
   // Camera eye (US left-hand seat)
   const eye = new THREE.Object3D(); eye.name = 'cockpit-eye';
-  eye.position.set(-0.36, 0.98, cab ? -0.08 : -0.02);
+  eye.position.set(-0.36, 0.93, cab ? -0.12 : -0.08);
   g.add(eye);
 
   g.userData.wheel = wheel;
@@ -142,13 +142,13 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
 function makeWheel(M) {
   const g = new THREE.Group();
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 8, 24), M.wheel);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.020, 8, 26), M.wheel);
   rim.rotation.x = Math.PI / 2; g.add(rim);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .03, 12), M.chrome);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.038, .038, .03, 12), M.chrome);
   hub.rotation.x = Math.PI / 2; g.add(hub);
   for (let i = 0; i < 3; i++) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(.022, .13, .012), M.wheel);
-    sp.position.set(0, 0.065, 0);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(.023, .155, .013), M.wheel);
+    sp.position.set(0, 0.078, 0);
     const wrap = new THREE.Group(); wrap.rotation.z = i * (Math.PI * 2 / 3); wrap.add(sp); g.add(wrap);
   }
   // The torus lies in XY, so steer is rotation around Z (the column axis after parent tilt).

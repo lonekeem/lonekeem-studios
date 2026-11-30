@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BASE, klTex, mulberry } from './kit.js';
-import { CAR_SPAWNS } from './map.js';
+import { CAR_SPAWNS, BOUNDS } from './map.js';
 import { dressCar, preloadCarTex } from './carLook.js';
 import { buildCarModels, CAR_LEN } from './carKit.js';
 import { resolveQuality } from '../../game/quality.js';
@@ -141,6 +141,7 @@ export class Car {
       if (crashSp > 3) { this.hp = Math.max(0, this.hp - crashSp * 1.5); this.onCrash && this.onCrash(crashSp, this._inHit && this._inHit.other); }
     } else if (this.net) { const n = this.net; this.x += (n.x - this.x) * Math.min(1, dt * 10); this.z += (n.z - this.z) * Math.min(1, dt * 10); let d = n.ry - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); this.ry += d * Math.min(1, dt * 10); this.v = n.v; this.steer = (n.steer || 0); this.fuel = n.fuel ?? this.fuel; this.engine = !!n.engine; }
     else { this.v *= Math.max(0, 1 - dt * 3); }
+    if (dr) { this.x = Math.max(-BOUNDS.x + 4, Math.min(BOUNDS.x - 4, this.x)); this.z = Math.max(-BOUNDS.z + 4, Math.min(BOUNDS.z - 4, this.z)); }
     this.spin += this.v * dt / .38; for (const w of this.wheels) { w.rotation.x = this.spin; if (/front/.test(w.name || '')) w.rotation.y = -this.steer * .9; }
     this.lights(dt);
     this.sync(); }
