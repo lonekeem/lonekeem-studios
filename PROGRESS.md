@@ -195,6 +195,18 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.131 — Rocky ridges, wilds minimap, enterable cabins, hold waves (versionCode 159)
+
+AQG-71 polish after the v1.9.130 close review of Ridge After Dark. Pine Ridge peaks are displaced rocky hills (jagged silhouette, rock colors, boulders and slope trees) instead of smooth green cones, with a clear valley for the trail and lookout. Far backdrop peaks sit farther north. The lookout is a low wooden deck with a lantern and a readable sign. Hunter cabins are enterable one-room interiors (door gap, wall colliders, table, bed, crate, lamp); cabin walls are double-sided so first-person inside does not see through them, and the cabins zone stays streamed.
+
+The wilds minimap no longer paints solid zone fills over the roads; it draws wild roads and marks (trailhead, lookout, bridge, cabins). The local player's nametag is always hidden, so a close third-person or occluded body no longer leaves a floating name with no character (teammates still see remotes). Hold stages start a wave immediately and can spawn later packs in the forward arc.
+
+The $0 cash on the reviewed 130 lookout-hold screenshot was a test-save artifact (a fresh proof page with no seeded `atq3_save`). Town cash is the shared story/Survival wallet. Proofs seed $1840 and show that same balance in town and on the mission HUD; the ridge reward ($600 + $50 no-down) pays out to $2490.
+
+Proof: tools/proof_131.mjs (14/14) on a simulated iPhone. test:ctl passed. Practice Alone / local only — never the public lobby. Not tested on a real phone.
+
+Honest limits: far backdrop peaks are still somewhat pyramidal; cabin rooms are simple; the "House" prompt can still show while you are inside; the car interior is unchanged. The ElevenLabs-voiced multiplayer story chain is not in this build — it is next (Keem's plan only, no Fal fallback).
+
 # v1.9.130 — Easy, medium, hard and scary co-op missions (versionCode 158)
 
 AQG-71 second increment. Practice Alone and Create Game now group co-op missions by Easy, Medium, Hard and Scary. Four new multi-part jobs use the v1.9.126 wilds: Cabin Check (west cabins, 6 parts), Hold the Bridge (Cedar River, 7 parts, recross twist), South Woods Hunt (8 parts, escort Reed out), and Ridge After Dark (8 parts, night and fog, the trail home is blocked). The older short jobs stay in those same lists. Playable solo or with 1–4 friends. Cash still goes into the shared wallet, with a $50 no-down bonus.

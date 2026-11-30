@@ -396,12 +396,16 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const miniEl = $q('#mini'); const MSZ = miniEl.width, mini = miniEl.getContext('2d'); const MS = MSZ / 150; // minimap (the story's #mini canvas): 150 m window around the player
   function drawMini() { const g = mini; g.clearRect(0, 0, MSZ, MSZ); g.save(); g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#5b7d47'; g.fillRect(0, 0, MSZ, MSZ);
     const MS2 = MSZ / 110; const X = x => MSZ / 2 + (x - me.x) * MS2, Z2 = z => MSZ / 2 + (z - me.z) * MS2, R = CFG.ROAD_HALF, SWK = 2.2, big = 400;
+    // Town districts only (park / school / plaza). Do not stamp huge wilds rectangles — they used to paint over every road in the wilds and left the minimap blank.
+    if (W.zones) { for (const zn of W.zones) { if (zn.id === 'ridge' || zn.id === 'river' || zn.id === 'cabins' || zn.id === 'southwoods') continue; g.fillStyle = zn.fill || '#6fa85a'; g.fillRect(X(zn.x0), Z2(zn.z0), (zn.x1 - zn.x0) * MS2, (zn.z1 - zn.z0) * MS2); } }
+    // Water
+    { const rx = X(280 - 16), rz = Z2(-300), rw = 32 * MS2, rh = 600 * MS2; g.fillStyle = '#3a7a90'; g.fillRect(rx, rz, rw, rh); g.fillStyle = '#5b7d47'; g.fillRect(X(280 - 16), Z2(12), 32 * MS2, 24 * MS2); }
     g.fillStyle = '#c4bfb0'; for (const z of CFG.ZR) g.fillRect(X(-big), Z2(z - R - SWK), big * 2 * MS2, (2 * R + 2 * SWK) * MS2); for (const x of CFG.XR) g.fillRect(X(x - R - SWK), Z2(-big), (2 * R + 2 * SWK) * MS2, big * 2 * MS2);
     g.fillStyle = '#3c4045'; for (const z of CFG.ZR) g.fillRect(X(-big), Z2(z - R), big * 2 * MS2, 2 * R * MS2); for (const x of CFG.XR) g.fillRect(X(x - R), Z2(-big), 2 * R * MS2, big * 2 * MS2);
     if (W.wildRoads) { for (const rd of W.wildRoads) { g.fillStyle = rd.dirt ? '#6a5a42' : '#3c4045'; g.fillRect(X(rd.x0), Z2(rd.z0), (rd.x1 - rd.x0) * MS2, (rd.z1 - rd.z0) * MS2); } }
     g.strokeStyle = '#d8c15a'; g.lineWidth = 1; g.setLineDash([5, 5]); for (const z of CFG.ZR) { g.beginPath(); g.moveTo(X(-big), Z2(z)); g.lineTo(X(big), Z2(z)); g.stroke(); } for (const x of CFG.XR) { g.beginPath(); g.moveTo(X(x), Z2(-big)); g.lineTo(X(x), Z2(big)); g.stroke(); } g.setLineDash([]);
-    if (W.zones) { for (const zn of W.zones) { g.fillStyle = zn.fill || '#6fa85a'; g.fillRect(X(zn.x0), Z2(zn.z0), (zn.x1 - zn.x0) * MS2, (zn.z1 - zn.z0) * MS2); } }
     g.fillStyle = '#9a6e50'; g.strokeStyle = '#3a2a20'; g.lineWidth = 1; for (const l of W.lots) { if (l.enterable) continue; g.fillRect(X(l.cx - l.w / 2), Z2(l.cz - l.d / 2), l.w * MS2, l.d * MS2); g.strokeRect(X(l.cx - l.w / 2), Z2(l.cz - l.d / 2), l.w * MS2, l.d * MS2); }
+    if (W.wildMarks) { for (const m of W.wildMarks) { const px = X(m.x), pz = Z2(m.z); if (m.kind === 'cabin') { g.fillStyle = '#8a6a48'; g.fillRect(px - 4, pz - 3, 8, 6); g.strokeStyle = '#3a2a20'; g.strokeRect(px - 4, pz - 3, 8, 6); } else if (m.kind === 'bridge') { g.fillStyle = '#8a8e92'; g.fillRect(px - 8, pz - 3, 16, 6); } else if (m.kind === 'trailhead' || m.kind === 'lookout') { g.fillStyle = '#c4a45a'; g.beginPath(); g.arc(px, pz, 4, 0, 7); g.fill(); } } }
     for (const b of W.buildings) { g.fillStyle = b.kind === 'store' || b.kind === 'kiosk' ? '#d98a5a' : b.kind === 'shed' ? '#8a8a7a' : '#d2b894'; const bw = (b.rect.x1 - b.rect.x0) * MS2, bh = (b.rect.z1 - b.rect.z0) * MS2; g.fillRect(X(b.rect.x0), Z2(b.rect.z0), bw, bh); g.strokeRect(X(b.rect.x0), Z2(b.rect.z0), bw, bh); }
     g.fillStyle = '#e8c04a'; for (const c of cars) g.fillRect(X(c.x) - 2.5, Z2(c.z) - 2.5, 5, 5); if (Z) { g.fillStyle = '#e0443a'; for (const z of Z.zombies) { if (z.dead) continue; const p = z.root.position; g.fillRect(X(p.x) - 1.5, Z2(p.z) - 1.5, 3, 3); } } g.fillStyle = '#6ac7ff'; for (const r of remotes.values()) g.fillRect(X(r.x) - 3, Z2(r.z) - 3, 6, 6); if (H.mini) try { H.mini(g, X, Z2, MS2); } catch (e) { /* ignore */ } if (ACT) try { ACT.mini(g, X, Z2, MS2); } catch (e) { /* ignore */ } if (INF) try { INF.drawMini(g, X, Z2, MS2); } catch (e) { /* ignore */ }
     g.restore(); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.save(); g.translate(MSZ / 2, MSZ / 2); g.rotate(-me.ry + Math.PI); g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); g.strokeStyle = '#fff6'; g.lineWidth = 2; g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.stroke(); } try { drawMini(); } catch (e) { /* mini */ }
@@ -519,7 +523,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       }
     } catch (e) { /* photo */ }
     cam.updateMatrixWorld(true);
-    placeNameTag(myTag, me.x, computeTagY(me.av) + me.y - (shim.state && shim.state.crouch ? .32 : 0), me.z, !c && !fp);
+    // Hide your own nametag. In close third-person it floated at the top of the screen (often with the body cropped or inside a hill). Teammates still see you via remotes.
+    placeNameTag(myTag, me.x, computeTagY(me.av) + me.y - (shim.state && shim.state.crouch ? .32 : 0), me.z, false);
     // ceiling stays; only tuck the roof away if the camera has risen through it. Fade occluding walls so the arm never has to clip into the head.
     for (const b of W.buildings) if (b.roof) b.roof.visible = !(b === inb && cam.position.y > (b.Hh || 2.8) - .3);
     try { if (inb && !fp && !c) setCutaway(occludingWalls(inb, cam.position, me.x, me.z), .92); else setCutaway(null, 0); } catch (e) { /* cutaway */ }

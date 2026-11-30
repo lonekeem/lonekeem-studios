@@ -112,9 +112,18 @@ export async function startCoop(T, missionId) {
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tv = new THREE.Vector3();
   const inView = (x, z) => { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); return fr.containsPoint(tv.set(x, 1, z)); };
   function spawnLocal(x, z, n, inside) { if (!Z || !Z.spawnAt) return 0; const alive = Z.stats ? Z.stats().alive : 0; n = Math.min(n, Math.max(0, 30 - alive)); let made = 0;
-    for (let k = 0; k < n * 12 && made < n; k++) { const a = Math.random() * Math.PI * 2, d = inside ? 2 + Math.random() * 9 : 30 + Math.random() * 12; const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-      if (Math.abs(px) > BOUNDS.x - 8 || Math.abs(pz) > BOUNDS.z - 8 || col.hit(px, pz, .5)) continue; const dm = Math.hypot(px - me.x, pz - me.z); if (dm < 9) continue; if (k < n * 8 && dm < 46 && inView(px, pz)) continue; // never pop in on screen when we can avoid it
-      if (Z.spawnAt(px, pz, { mission: true, runner: Math.random() < .3 })) made++; } return made; }
+    const st = stage(); const zoneR = (st && st.r) ? st.r : 10;
+    const fwd = Math.atan2(Math.sin(me.ry || 0), Math.cos(me.ry || 0));
+    for (let k = 0; k < n * 22 && made < n; k++) {
+      const late = k > n * 8;
+      const a = late ? (fwd + (Math.random() - .5) * 2.2) : Math.random() * Math.PI * 2;
+      const d = inside ? 2 + Math.random() * 9 : (late ? zoneR + 5 + Math.random() * 8 : zoneR + 8 + Math.random() * 16);
+      const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (Math.abs(px) > BOUNDS.x - 8 || Math.abs(pz) > BOUNDS.z - 8 || col.hit(px, pz, .5)) continue;
+      const dm = Math.hypot(px - me.x, pz - me.z); if (dm < 7) continue;
+      if (!late && dm < 46 && inView(px, pz)) continue; // prefer off-screen first; later waves may approach in front
+      if (Z.spawnAt(px, pz, { mission: true, chase: true, runner: Math.random() < .3 })) made++;
+    } return made; }
   const wave = (x, z, n, inside = false) => { if (!S) return; net.evt({ t: 'coW', run: S.run, x, z, n, inside }); spawnLocal(x, z, n, inside); };
 
   // ---------- downed / revive ----------
@@ -152,8 +161,8 @@ export async function startCoop(T, missionId) {
     if (done) { if (st.survivor === 'free' && S.sv) S.sv.st = 'follow'; if (st.kind === 'escort' && S.sv) S.sv.st = 'safe'; if (S.st + 1 >= M.stages.length) { S.ph = 'won'; sendS(); } else enter(S.st + 1); }
   }
   function enter(i) { S.st = i; S.prog = 0; S.hold = 0; const st = M.stages[i]; S.wt = st.waves ? Math.min(6, st.waves.every * .5) : 0;
-    if (st.kind === 'kills' && st.start) wave(st.p[0], st.p[1], st.start, true);
-    const nx = M.stages[i + 1]; if (st.kind === 'goto' && nx && nx.kind === 'kills' && nx.start) wave(nx.p[0], nx.p[1], nx.start, true); // fill the zone while the team is on the way
+    if ((st.kind === 'kills' || st.kind === 'hold') && st.start) wave(st.p[0], st.p[1], st.start, st.kind === 'kills');
+    const nx = M.stages[i + 1]; if (st.kind === 'goto' && nx && (nx.kind === 'kills' || nx.kind === 'hold') && nx.start) wave(nx.p[0], nx.p[1], nx.start, nx.kind === 'kills');
     sendS(); }
   function tickSurvivor(dt, ps) { const s = S.sv; if (s.st !== 'follow') return; let tg = null, td = 1e9; for (const p of ps) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < td) { td = d; tg = p; } } if (!tg) return;
     if (td > 2.3) { const sp = td > 7 ? 4.4 : td > 4 ? 3.2 : 1.8, dx = (tg.x - s.x) / td, dz = (tg.z - s.z) / td; const r = col.push(s.x + dx * sp * dt, s.z + dz * sp * dt, .32); if (Math.hypot(r[0] - s.x, r[1] - s.z) < sp * dt * .25) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0; s.x = r[0]; s.z = r[1]; s.ry = Math.atan2(dx, dz); }

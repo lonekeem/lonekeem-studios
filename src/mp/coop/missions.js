@@ -47,9 +47,9 @@ export const MISSIONS = [
       { kind: 'goto', text: 'Reach the Cedar River bridge', pin: 'Bridge', p: [248, 30], r: 10 },
       { kind: 'goto', text: 'Cross to the far bank', pin: 'Far bank', p: [310, 24], r: 8 },
       { kind: 'use', text: 'Search the stalled truck', label: 'Search the truck', p: [310, 24], r: 3.4, dur: 3 },
-      { kind: 'hold', text: 'Hold the far bank', pin: 'Far bank', p: [310, 24], r: 9, dur: 35, waves: { every: 11, n: 4 } },
+      { kind: 'hold', text: 'Hold the far bank', pin: 'Far bank', p: [310, 24], r: 9, dur: 35, start: 5, waves: { every: 11, n: 4 } },
       { kind: 'goto', text: 'The far road is cut — recross the span', pin: 'Span', p: [280, 24], r: 8 },
-      { kind: 'hold', text: 'Hold the bridge', pin: 'Bridge', p: [280, 24], r: 8, dur: 50, waves: { every: 9, n: 5 } },
+      { kind: 'hold', text: 'Hold the bridge', pin: 'Bridge', p: [280, 24], r: 8, dur: 50, start: 5, waves: { every: 9, n: 5 } },
       { kind: 'goto', text: 'Everyone to the west approach', p: [248, 24], r: 8, all: true, evac: true },
     ] },
   { id: 'rescue', name: 'Rescue Marcus', icon: '🆘', diff: 'med', mins: '5–7', reward: 250, limit: 600,
@@ -64,7 +64,7 @@ export const MISSIONS = [
     brief: 'A rescue truck is coming for the store. Get there and hold the front lot until it arrives.',
     stages: [
       { kind: 'goto', text: 'Get to the store', pin: 'Store', p: [0, -1.5], r: 7 },
-      { kind: 'hold', text: 'Hold the store lot', pin: 'Hold', p: [0, -1.5], r: 7.5, dur: 90, waves: { every: 12, n: 4 } },
+      { kind: 'hold', text: 'Hold the store lot', pin: 'Hold', p: [0, -1.5], r: 7.5, dur: 90, start: 4, waves: { every: 12, n: 4 } },
     ] },
   // ----- Hard -----
   { id: 'woods', name: 'South Woods Hunt', icon: '🌲', diff: 'hard', mins: '12–16', reward: 450, limit: 1080,
@@ -85,7 +85,7 @@ export const MISSIONS = [
     stages: [
       { kind: 'goto', text: 'Reach the radio tower', pin: 'Tower', p: [70, -31], r: 8 },
       { kind: 'use', text: 'Switch the radio on', label: 'Switch radio on', p: [70, -31], r: 3.2, dur: 3 },
-      { kind: 'hold', text: 'Protect the radio', pin: 'Radio', p: [70, -31], r: 10, dur: 60, waves: { every: 10, n: 4 } },
+      { kind: 'hold', text: 'Protect the radio', pin: 'Radio', p: [70, -31], r: 10, dur: 60, start: 4, waves: { every: 10, n: 4 } },
     ] },
   // ----- Scary -----
   { id: 'ridge', name: 'Ridge After Dark', icon: '🌙', diff: 'scary', mins: '12–18', reward: 600, limit: 1080,
@@ -96,9 +96,9 @@ export const MISSIONS = [
       { kind: 'use', text: 'Light the fire ring', label: 'Light the fire', p: [0, 248], r: 5.5, dur: 3 },
       { kind: 'goto', text: 'Climb to the lookout', pin: 'Lookout', p: [0, 300], r: 9 },
       { kind: 'use', text: 'Fire a signal flare', label: 'Fire a flare', p: [0, 300], r: 3.4, dur: 3 },
-      { kind: 'hold', text: 'The flare drew them — hold the lookout', pin: 'Lookout', p: [0, 300], r: 12, dur: 50, waves: { every: 8, n: 5 } },
+      { kind: 'hold', text: 'The flare drew them — hold the lookout', pin: 'Lookout', p: [0, 300], r: 12, dur: 50, start: 6, waves: { every: 8, n: 5 } },
       { kind: 'goto', text: 'The trail is blocked. Cut east off the road', pin: 'Cut through', p: [48, 230], r: 9 },
-      { kind: 'hold', text: 'Hold the cut-through until it is clear', pin: 'Cut-through', p: [48, 230], r: 10, dur: 30, waves: { every: 9, n: 4 } },
+      { kind: 'hold', text: 'Hold the cut-through until it is clear', pin: 'Cut-through', p: [48, 230], r: 10, dur: 30, start: 5, waves: { every: 9, n: 4 } },
       { kind: 'goto', text: 'Everyone off the ridge', p: [8, 220], r: 8, all: true, evac: true },
     ] },
 ];

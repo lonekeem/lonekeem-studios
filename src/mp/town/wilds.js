@@ -52,33 +52,72 @@ function poleSign(group, x, z, ry, lines, bg = '#1d3b26') {
   const pole = new THREE.Mesh(new THREE.BoxGeometry(.1, 2.5, .1), std('#2a2d33'));
   pole.position.set(x, 1.25, z); group.add(pole);
   const t = signTex(lines, bg, '#e8efe4', 512, 160);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, .88), new THREE.MeshStandardMaterial({ map: t, roughness: .85 }));
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.9, .95, .08), std(bg));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, .88), new THREE.MeshBasicMaterial({ map: t }));
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.9, .95, .08), new THREE.MeshBasicMaterial({ color: bg }));
   const g = new THREE.Group(); g.position.set(x, 2.9, z); g.rotation.y = ry; g.add(back); m.position.z = .05; g.add(m); group.add(g);
 }
 
-function addCabin(group, col, x, z, ry, w, d, color, roof) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, 2.5, d), std(color));
-  body.position.y = 1.25; g.add(body);
+function wallBox(col, x, z, ry, lx0, lx1, lz0, lz1, tag) {
+  const c = Math.cos(ry), s = Math.sin(ry);
+  const pts = [[lx0, lz0], [lx1, lz0], [lx1, lz1], [lx0, lz1]].map(([lx, lz]) => [x + lx * c - lz * s, z + lx * s + lz * c]);
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  col.add(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), tag, true);
+}
+
+// Enterable one-room cabin: door gap in the front wall, interior floor/ceiling/furniture, wall colliders only.
+function addCabin(group, col, x, z, ry, w, d, color, roof, W) {
+  const face = Math.round(ry / (Math.PI / 2)) * (Math.PI / 2);
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face;
+  const T = 0.16, gap = 0.95, H = 2.5;
+  const wallM = std(color, { side: THREE.DoubleSide }), dark = std('#3a2a1c', { side: THREE.DoubleSide }), glass = std('#9ec4d4', { roughness: .25, metalness: .1, side: THREE.DoubleSide });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(w - .02, .06, d - .02), std('#6a5340', { side: THREE.DoubleSide }));
+  floor.position.y = 0.04; g.add(floor);
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(w - .02, .08, d - .02), std('#5a4a3a', { side: THREE.DoubleSide }));
+  ceil.position.y = H - 0.04; g.add(ceil);
+  const wall = (lx, lz, bw, bd) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, H, bd), wallM); m.position.set(lx, H / 2, lz); g.add(m); };
+  wall(0, -d / 2 + T / 2, w, T);
+  wall(-w / 2 + T / 2, 0, T, d);
+  wall(w / 2 - T / 2, 0, T, d);
+  const wing = (w - gap) / 2;
+  wall((-w / 2 + T) + wing / 2, d / 2 - T / 2, wing, T);
+  wall((w / 2 - T) - wing / 2, d / 2 - T / 2, wing, T);
+  // Open door, swung inward
+  const door = new THREE.Mesh(new THREE.BoxGeometry(.06, 1.7, gap - .08), dark);
+  door.position.set(gap / 2 + 0.02, 0.85, d / 2 - gap * 0.45); door.rotation.y = 1.15; g.add(door);
+  for (const sx of [-w * 0.28, w * 0.28]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(.5, .45, .05), glass);
+    win.position.set(sx, 1.55, d / 2 + .02); g.add(win);
+  }
+  const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.3, .12, .55), std('#6a5a48'));
+  stoop.position.set(0, 0.06, d / 2 + .32); g.add(stoop);
   const rf = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 1.35, 4), std(roof || '#5a3a2a'));
   rf.position.y = 3.05; rf.rotation.y = Math.PI / 4; g.add(rf);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(.7, 1.5, .06), std('#3a2a1c'));
-  door.position.set(0, 0.75, d / 2 + .03); g.add(door);
-  for (const sx of [-w * 0.28, w * 0.28]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(.5, .45, .05), std('#9ec4d4', { roughness: .25, metalness: .1 }));
-    win.position.set(sx, 1.55, d / 2 + .03); g.add(win);
-  }
-  const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.2, .12, .5), std('#6a5a48'));
-  stoop.position.set(0, 0.06, d / 2 + .3); g.add(stoop);
   const chim = new THREE.Mesh(new THREE.BoxGeometry(.32, 1.1, .32), std('#8a7a6a'));
   chim.position.set(w * 0.28, 3.3, -d * 0.15); g.add(chim);
+  // Simple furniture
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.15, .08, .7), std('#7a6248')); table.position.set(-0.6, 0.74, -0.15); g.add(table);
+  for (const [lx, lz] of [[-1.0, -0.4], [-0.2, -0.4], [-1.0, 0.1], [-0.2, 0.1]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(.07, 0.7, .07), std('#5a4632')); leg.position.set(lx, 0.35, lz); g.add(leg);
+  }
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 0.85), std('#6a5850')); bed.position.set(w * 0.22, 0.28, -d * 0.18); g.add(bed);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(.55, .4, .55), std('#8a6a40')); crate.position.set(w * 0.22, 0.28, d * 0.18); g.add(crate);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd19a' }));
+  lamp.position.set(0, H - 0.22, 0); g.add(lamp);
   group.add(g);
-  const hx = w / 2 + .15, hz = d / 2 + .15;
-  const c = Math.cos(ry), s = Math.sin(ry);
-  const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([lx, lz]) => [x + lx * c - lz * s, z + lx * s + lz * c]);
+  const inset = T / 2 + 0.02;
+  wallBox(col, x, z, face, -w / 2, w / 2, -d / 2, -d / 2 + T, 'cabin');
+  wallBox(col, x, z, face, -w / 2, -w / 2 + T, -d / 2, d / 2, 'cabin');
+  wallBox(col, x, z, face, w / 2 - T, w / 2, -d / 2, d / 2, 'cabin');
+  wallBox(col, x, z, face, -w / 2, -gap / 2, d / 2 - T, d / 2, 'cabin');
+  wallBox(col, x, z, face, gap / 2, w / 2, d / 2 - T, d / 2, 'cabin');
+  const c = Math.cos(face), s = Math.sin(face);
+  const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([lx, lz]) => [x + lx * c - lz * s, z + lx * s + lz * c]);
   const xs = corners.map(p => p[0]), zs = corners.map(p => p[1]);
-  col.add(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), 'cabin', true);
+  if (W) {
+    const bd = { id: 'cabin-' + Math.round(x) + '-' + Math.round(z), kind: 'cabin', rect: { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, cfg: { cx: x, cz: z, w, d } };
+    W.buildings.push(bd);
+    (W.wildMarks || (W.wildMarks = [])).push({ kind: 'cabin', x, z, w, d });
+  }
 }
 
 function treeGeo() {
@@ -114,21 +153,71 @@ function scatterTrees(group, col, spots, rnd) {
   }
 }
 
-function mountainRidge(group, spine, color) {
-  // Low-poly hills: each peak is a stretched cone sitting on the ground. Merged into one mesh.
-  const parts = [];
-  for (const p of spine) {
-    const g = new THREE.ConeGeometry(p.r, p.h, 7, 1, false);
-    g.translate(p.x, p.h / 2, p.z);
-    const shade = p.shade || color;
-    parts.push(paintGeo(g, shade));
+function hash2(x, z) {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// Jagged rocky peak: a tapered cone with a strongly irregular radius so the silhouette is a ridge, not a smooth green cone.
+function hillGeo(p) {
+  const g = new THREE.ConeGeometry(p.r, p.h, 16, 6, false);
+  const pos = g.attributes.position;
+  const col = new Float32Array(pos.count * 3);
+  const dirt = new THREE.Color(p.dirt || '#5a5340');
+  const rock = new THREE.Color(p.rock || '#6a6560');
+  const moss = new THREE.Color(p.moss || '#3f4a38');
+  const pale = new THREE.Color(p.pale || '#8a8680');
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x0 = pos.getX(i), y0 = pos.getY(i), z0 = pos.getZ(i);
+    const t = Math.max(0, Math.min(1, (y0 + p.h / 2) / p.h));
+    const ang = Math.atan2(z0, x0);
+    const n = hash2(ang * 3.7 + p.x * 0.02, p.z * 0.02);
+    const n2 = hash2(x0 * 0.21 + p.x, z0 * 0.21 + p.z);
+    const n3 = hash2(ang * 8.1 + t * 5, p.x + p.z);
+    // Star-like lobes plus mid-slope ledges so faces don't read as a smooth cone.
+    const lobe = 0.62 + 0.55 * Math.abs(Math.sin(ang * 2.5 + p.x * 0.05)) + (n - 0.5) * 0.35;
+    const flare = lobe * (1 - t * 0.12) + n2 * 0.12;
+    let x = x0 * flare, z = z0 * flare;
+    let y = y0 - (n3 > 0.7 && t > 0.25 && t < 0.8 ? p.h * 0.1 * (n3 - 0.7) : 0);
+    if (t < 0.1) { x *= 1.12; z *= 1.12; }
+    pos.setXYZ(i, x, y, z);
+    const k = t < 0.08 ? moss.clone().lerp(dirt, n) : t < 0.55 ? rock.clone().lerp(dirt, n * 0.35) : rock.clone().lerp(pale, (t - 0.55) * 0.9 + n * 0.15);
+    tmp.copy(k);
+    col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  g.translate(p.x, p.h / 2, p.z);
+  return g;
+}
+
+function mountainRidge(group, col, spine, color, rnd) {
+  const parts = [];
+  const rocks = [];
+  for (const p of spine) {
+    parts.push(hillGeo(p));
+    const nRock = 3 + ((p.r / 8) | 0);
+    for (let i = 0; i < nRock; i++) {
+      const a = (i / nRock) * Math.PI * 2 + (rnd() - .5) * 0.6;
+      const d = p.r * (0.45 + rnd() * 0.55);
+      const rx = p.x + Math.cos(a) * d, rz = p.z + Math.sin(a) * d;
+      const rw = 1.1 + rnd() * 2.4, rh = 0.8 + rnd() * 2.0, rd = 1.0 + rnd() * 2.2;
+      const rg = new THREE.BoxGeometry(rw, rh, rd);
+      rg.translate(rx, rh / 2, rz);
+      rocks.push(paintGeo(rg, rnd() < .5 ? '#6a6560' : '#5a5348'));
+    }
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, flatShading: true }));
   mesh.castShadow = false;
   mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   group.add(mesh);
+  if (rocks.length) {
+    const rm = new THREE.Mesh(mergeGeometries(rocks), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true }));
+    rm.castShadow = false; rm.receiveShadow = true; group.add(rm);
+  }
   return mesh;
 }
 
@@ -137,17 +226,15 @@ function makeBackdrop(root) {
   const g = new THREE.Group(); g.name = 'wilds-backdrop';
   const parts = [];
   const peaks = [
-    { x: -180, z: 340, r: 90, h: 55, shade: '#4a5a45' },
-    { x: -80, z: 355, r: 110, h: 72, shade: '#3f5340' },
-    { x: 20, z: 348, r: 100, h: 64, shade: '#455844' },
-    { x: 130, z: 360, r: 120, h: 80, shade: '#3a4e3c' },
-    { x: 230, z: 345, r: 90, h: 58, shade: '#465848' },
-    { x: -280, z: 330, r: 80, h: 48, shade: '#4c5c4a' },
+    { x: -200, z: 520, r: 80, h: 48, shade: '#4a4840' },
+    { x: -90, z: 545, r: 95, h: 62, shade: '#3e403a' },
+    { x: 30, z: 535, r: 88, h: 56, shade: '#4a4842' },
+    { x: 150, z: 550, r: 100, h: 68, shade: '#3a3c38' },
+    { x: 250, z: 525, r: 78, h: 50, shade: '#4a483e' },
+    { x: -300, z: 510, r: 70, h: 42, shade: '#3e423c' },
   ];
   for (const p of peaks) {
-    const c = new THREE.ConeGeometry(p.r, p.h, 7, 1, false);
-    c.translate(p.x, p.h / 2, p.z);
-    parts.push(paintGeo(c, p.shade));
+    parts.push(hillGeo({ x: p.x, z: p.z, r: p.r, h: p.h, moss: '#3a3e36', rock: p.shade, dirt: '#4a4e44', pale: '#6a6860' }));
   }
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: true });
   const m = new THREE.Mesh(mergeGeometries(parts), mat);
@@ -186,7 +273,7 @@ export function addWilds(W) {
     g.userData.zone = zn;
     root.add(g);
     groups[zn.id] = g;
-    W.wilds.push({ id: zn.id, zone: zn, group: g, always: zn.id === 'ridge' });
+    W.wilds.push({ id: zn.id, zone: zn, group: g, always: zn.id === 'ridge' || zn.id === 'cabins' });
   }
 
   // ----- roads out of town -----
@@ -244,28 +331,68 @@ export function addWilds(W) {
     }
         poleSign(g, 248, 30.5, Math.PI / 2, ['CEDAR RIVER', 'Bridge ahead'], '#1a3a48');
     poleSign(g, 312, 17.5, -Math.PI / 2, ['QUIET FALLS', '2 km'], '#1d3b26');
+    (W.wildMarks || (W.wildMarks = [])).push({ kind: 'bridge', x: 280, z: 24 }, { kind: 'river', x: 280, z: 24 });
   }
 
   // ----- Pine Ridge foothills -----
   {
     const g = groups.ridge;
+    const clearRidge = (x, z, r = 0) => (Math.abs(x) < 24 + r && z > 168 && z < 322) || Math.hypot(x, z - 248) < 20 + r || Math.hypot(x, z - 300) < 18 + r;
     const spine = [];
-    for (let i = 0; i < 14; i++) {
-      const x = -200 + i * 32 + (rr() - .5) * 10;
-      const z = 250 + (i % 3) * 28 + rr() * 16;
-      spine.push({ x, z, r: 18 + rr() * 16, h: 14 + rr() * 18, shade: ['#4a5c44', '#53684c', '#3f5340'][i % 3] });
+    const push = (x, z, r, h, i) => { if (clearRidge(x, z, r * 0.45)) return; spine.push({ x, z, r, h, moss: '#3f4a38', rock: ['#6a6560', '#5a554c', '#7a7670'][i % 3], dirt: '#5a5340', pale: '#8a8680' }); };
+    // Two rocky flanks along the north road, leaving a valley for the trail and lookout.
+    for (let i = 0; i < 9; i++) {
+      push(-48 - i * 18 - rr() * 8, 210 + i * 16 + (rr() - .5) * 10, 12 + rr() * 9, 11 + rr() * 14, i);
+      push(48 + i * 18 + rr() * 8, 214 + i * 16 + (rr() - .5) * 10, 12 + rr() * 9, 11 + rr() * 14, i + 3);
     }
-    mountainRidge(g, spine, '#4a5c44');
-    // Block walking through the bigger peaks (simple pads)
+    for (let i = 0; i < 6; i++) {
+      push(-120 - rr() * 40, 250 + rr() * 80, 20 + rr() * 14, 16 + rr() * 18, i);
+      push(120 + rr() * 40, 250 + rr() * 80, 20 + rr() * 14, 16 + rr() * 18, i + 2);
+    }
+    // Closer rocky outcrops just north of the lookout, with rocks and slope trees.
+    for (const q of [
+      { x: -40, z: 324, r: 15, h: 17, i: 0 }, { x: 42, z: 328, r: 14, h: 16, i: 1 },
+      { x: -62, z: 348, r: 18, h: 22, i: 2 }, { x: 64, z: 344, r: 17, h: 20, i: 3 },
+      { x: -28, z: 360, r: 16, h: 24, i: 4 }, { x: 30, z: 358, r: 15, h: 22, i: 5 },
+    ]) push(q.x, q.z, q.r, q.h, q.i);
+    mountainRidge(g, col, spine, '#4a5c44', rr);
     for (const p of spine) {
-      if (p.h > 20) col.add(p.x - p.r * 0.35, p.x + p.r * 0.35, p.z - p.r * 0.35, p.z + p.r * 0.35, 'peak', true);
+      if (p.h > 16) col.add(p.x - p.r * 0.28, p.x + p.r * 0.28, p.z - p.r * 0.28, p.z + p.r * 0.28, 'peak', true);
     }
+    // Trees on the lower slopes, kept off the road and pads
+    const slopeTrees = [];
+    for (const p of spine) {
+      for (let i = 0; i < 5 && slopeTrees.length < 80; i++) {
+        const a = rr() * Math.PI * 2, d = p.r * (0.65 + rr() * 0.45);
+        const tx = p.x + Math.cos(a) * d, tz = p.z + Math.sin(a) * d;
+        if (clearRidge(tx, tz, 4) || col.hit(tx, tz, 2) || onWildRoad(tx, tz, 8)) continue;
+        slopeTrees.push([tx, tz]);
+      }
+    }
+    if (slopeTrees.length) scatterTrees(g, col, slopeTrees, rr);
     // Trailhead pullout and a fire ring
     const pad = new THREE.Mesh(new THREE.CircleGeometry(8, 16), dirt);
     pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.04, 248); g.add(pad);
-    poleSign(g, 8, 236, 0, ['PINE RIDGE', 'Trailhead'], '#2a3a28');
+    poleSign(g, 8, 236, Math.PI, ['PINE RIDGE', 'Trailhead'], '#2a3a28');
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, .12, 6, 16), std('#4a3a32'));
     ring.rotation.x = Math.PI / 2; ring.position.set(-6, 0.08, 250); g.add(ring);
+    // Lookout: a low wooden deck and rail at the end of the dirt road, ridges on both sides
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.16, 6.2), std('#6a5a42'));
+    deck.position.set(0, 0.1, 300); g.add(deck);
+    const railM = std('#4a3a28');
+    for (const [lx, lz] of [[-3.6, -2.8], [-3.6, 0], [-3.6, 2.8], [3.6, -2.8], [3.6, 0], [3.6, 2.8], [-2.4, 3.0], [0, 3.0], [2.4, 3.0]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.12, 0.9, .12), railM); post.position.set(lx, 0.55, 300 + lz); g.add(post);
+    }
+    for (const [y, z0, z1, x0, x1] of [[0.78, -3.1, 3.0, -3.6, -3.6], [0.42, -3.1, 3.0, -3.6, -3.6], [0.78, -3.1, 3.0, 3.6, 3.6], [0.42, -3.1, 3.0, 3.6, 3.6], [0.78, 3.0, 3.0, -3.6, 3.6], [0.42, 3.0, 3.0, -3.6, 3.6]]) {
+      const len = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) || 0.12;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(x0 === x1 ? .08 : len, .06, z0 === z1 ? .08 : len), railM);
+      rail.position.set((x0 + x1) / 2, y, 300 + (z0 + z1) / 2); g.add(rail);
+    }
+    poleSign(g, 6, 292, Math.PI, ['LOOKOUT', 'Pine Ridge'], '#2a3a28');
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd19a' }));
+    lantern.position.set(0, 1.35, 299.2); g.add(lantern);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.2, .08), railM); post.position.set(0, 0.7, 299.2); g.add(post);
+    (W.wildMarks || (W.wildMarks = [])).push({ kind: 'trailhead', x: 0, z: 248 }, { kind: 'lookout', x: 0, z: 300 });
   }
 
   // ----- Hunter Cabins -----
@@ -278,7 +405,7 @@ export function addWilds(W) {
       { x: -318, z: 32, ry: 1.2, w: 6.5, d: 6, c: '#5a4630' },
       { x: -254, z: -8, ry: Math.PI, w: 8, d: 6.5, c: '#745038' },
     ];
-    for (const s of spots) addCabin(g, col, s.x, s.z, s.ry, s.w, s.d, s.c);
+    for (const s of spots) addCabin(g, col, s.x, s.z, s.ry, s.w, s.d, s.c, null, W);
     // A short dirt spur off the main west road to the cluster
     addRoad(g, -310, -250, 6, 14, 'dirt');
     poleSign(g, -230, 30.5, Math.PI / 2, ["HUNTER CABINS", 'Keep out'], '#3a2a1c');
@@ -297,8 +424,8 @@ export function addWilds(W) {
   // ----- South Woods (cabin + stand of trees) -----
   {
     const g = groups.southwoods;
-    addCabin(g, col, -18, -280, 0, 8, 7, '#6e5238');
-    addCabin(g, col, 22, -305, -0.4, 7, 6.5, '#5a4630');
+    addCabin(g, col, -18, -280, 0, 8, 7, '#6e5238', null, W);
+    addCabin(g, col, 22, -305, 0, 7, 6.5, '#5a4630', null, W);
     poleSign(g, 8, -210, Math.PI, ['SOUTH WOODS', 'Logging road'], '#2a3a28');
   }
 
