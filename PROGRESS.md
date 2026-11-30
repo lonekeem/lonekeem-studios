@@ -197,16 +197,39 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 
 # v1.9.114 — Visual quality pass, round 1 (versionCode 142)
 
-No-cost visual upgrade (procedural textures, materials, lighting, and merged detail). No Fal/Meshy credits. v1.9.113 quality presets, memory budgets, and crash-recovery are unchanged. Extra detail scales with the quality setting: Low stays light (better roughness/tint only, no new maps or trim meshes). Story characters (Keem, Nia, Dad, Mom, Reyes, Tuck, Vance, Dube) keep their v1.9.70 look; only zombies get extra skin mottling and clothing rags. Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept. Kemy was not touched.
+No-cost visual upgrade (procedural textures, materials, lighting, and merged detail). No Fal/Meshy credits. v1.9.113 quality presets, memory budgets, and crash-recovery are unchanged. Extra detail is gated so Low and Medium stay light: Low is materials/weathering only (no new maps or trim meshes); Medium upgrades glass/rust/roughness on existing meshes; High adds merged trim (hubcaps baked into wheels, mirrors, handles, plates, headlight rings); Ultra also uses a MeshPhysical clearcoat. Story characters (Keem, Nia, Dad, Mom, Reyes, Tuck, Vance, Dube) keep their v1.9.70 look; only zombies get extra skin mottling and clothing rags. Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept. Kemy was not touched.
 
 What changed:
-- Vehicles (story + Quiet Falls): Kenney colormap now classifies glass / trim / paint so windows stay glossy and untinted; Medium+ uses a clearcoat paint material, tread normals on wheels, hubcaps, mirrors, handles, bumper lips, exhaust, Quiet Falls license plates, and chrome headlight rings. Rust/dirt/burn weathering is preserved.
-- Buildings / shops: corner boards, foundation skirt, fascia, and (Medium+) gutters, downspouts, chimneys, and house numbers. Town kit materials (siding, brick, shingles, plaster, concrete, glass) get generated normal/roughness maps. Story windows get muntins and a deeper sill. Shop storefronts were left as they were plus the shared building extras.
+- Vehicles (story + Quiet Falls): Kenney colormap classifies glass / trim / paint so windows stay glossy and untinted. Rust/dirt/burn weathering is preserved (default rustK=0.38, same as env.weather). High+ adds merged chrome/dark/lens/plate meshes and hubcaps baked into wheel geometry (0 extra wheel draw calls). Shared Quiet Falls plates (QF 17/42/88).
+- Buildings / shops: High+ corner boards, foundation skirt, fascia, gutters, downspouts, chimneys, and house numbers, flushed into a few scene meshes (town extras go through the Builder so they stay batched). Town kit materials get generated normal/roughness maps. Story windows get muntins and a deeper sill (already batched).
 - Weapons (viewmodel and held): shared metal / wood / polymer normal and roughness maps; slightly denser barrel segments on Medium+; UVs kept so those maps show. Muzzle positions and sizes are unchanged.
 - Zombies: cloth/rag/armor maps, a little extra torn-cloth silhouette on High/Ultra, and zed-only skin mottling in the body shader (the uZed=0 path is unchanged, so the story cast is not affected). Hitboxes unchanged.
-- Ground / roads / trees / lighting: oil-stain decals on story roads (Medium+), town ground normals, a slightly richer town sun/hemi plus a small shared environment map for reflections, and a modest night environment-intensity bump on Medium/High/Ultra. Tree and grass counts still come from the quality preset.
+- Ground / roads / trees / lighting: merged oil-stain decals on story roads (Medium+), town ground normals, a slightly richer town sun/hemi plus a small shared environment map for reflections, and a modest night environment-intensity bump on Medium/High/Ultra. Tree and grass counts still come from the quality preset.
 
-Proof: Playwright iPhone landscape + Pixel 7 before/after shots in `/workspace/atq-visual-proof/` (High on both phones, plus Low / Medium / Ultra street on iPhone). `npm run test:ctl` must pass. Not tested on a real phone.
+Perf (steady-state street camera, SwiftShader Playwright profiles — not a real phone). Median / p95 after warmup. iPhone landscape 852x393 @3x:
+
+| Preset | Before calls / tris / texMB / med ms / p95 | After calls / tris / texMB / med ms / p95 |
+| low | 667 / 362k / 193 / 3.2 / 4.1 | 663 / 363k / 193 / 3.2 / 3.7 |
+| med | 215 / 633k / 278 / 3.0 / 8.7 | 214 / 670k / 278 / 2.4 / 3.2 |
+| high | 879 / 1.28M / 278 / 8.1 / 11.6 | 968 / 1.19M / 279 / 9.6 / 11.9 |
+| ultra | 904 / 1.40M / 278 / 10.3 / 19.1 | 989 / 1.42M / 279 / 8.3 / 9.9 |
+
+Pixel 7 915x412 @2.5x:
+
+| Preset | Before calls / tris / texMB / med ms / p95 | After calls / tris / texMB / med ms / p95 |
+| low | 656 / 353k / 193 / 3.4 / 7.8 | 658 / 364k / 193 / 3.3 / 4.2 |
+| med | 848 / 783k / 278 / 6.4 / 10.3* | 215 / 609k / 278 / 2.5 / 3.6* |
+| high | 886 / 1.19M / 278 / 7.5 / 12.1 | 982 / 1.24M / 279 / 8.3 / 10.0 |
+| ultra | 912 / 1.38M / 278 / 13.6 / 20.5 | 971 / 1.37M / 279 / 8.7 / 10.1 |
+
+Low is flat. High is about +10% draw calls; iPhone High median +1.5 ms (p95 +0.3 ms), Pixel 7 High median +0.8 ms (p95 improved). Ultra is as fast or faster on the simulator. Texture memory is +~1.2 MB on High/Ultra. Quality caps (pr, shadow map, camFar, fog) are unchanged, including iPhone Ultra shadow 1024 / pr 2.15 and Pixel 7 Ultra shadow 2048 / pr 2.35.
+
+\* Medium geometry counts sometimes land around 160 vs ~750 depending on streamed-zone timing, so Medium frame times are less comparable than Low/High/Ultra. When Medium fully streams (Pixel 7 before), it is still a mid-cost preset, not a Low-cost one.
+
+Proof: `/workspace/atq-visual-proof/before/` (v1.9.113), `/workspace/atq-visual-proof/after/` and `/workspace/atq-visual-proof/after-ship/` (v1.9.114), close-ups in `/workspace/atq-visual-proof/closeups/`. `npm run test:ctl` must pass (0 page errors, 0 404s, classic layout locked). Not tested on a real phone.
+
+Round 2 suggestions (ask first; paid assets would use Fal/Meshy credits): higher-res unique car/building textures, denser foliage, story-character models kept as-is unless Keem asks, optional ElevenLabs audio pass, more interior dressing, baked AO. If High still feels laggy on a real iPhone, Auto could default to Medium.
+
 
 # v1.9.113 — Ultra is memory-safe on every phone (versionCode 141)
 

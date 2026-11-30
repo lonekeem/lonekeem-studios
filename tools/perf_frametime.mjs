@@ -38,9 +38,9 @@ const measure = () => {
   let texBytes = 0, texN = 0;
   r.info.reset();
   // warmup
-  for (let i = 0; i < 90; i++) r.render(g.scene, g.camera);
+  for (let i = 0; i < 30; i++) r.render(g.scene, g.camera);
   const times = [];
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 60; i++) {
     const t0 = performance.now();
     r.render(g.scene, g.camera);
     times.push(performance.now() - t0);
@@ -92,7 +92,7 @@ for (const qual of quals) {
     g.cut = null; g.paused = false; g.god = true;
     if (g.player && g.player.root) g.player.root.position.set(2, 0, -12);
     g.cam.yaw = 0.55; g.cam.pitch = -0.18; g.cam.dist = 7.2;
-    for (let i = 0; i < 50; i++) { try { g.update(1 / 60, 1 / 60); } catch (e) {} }
+    for (let i = 0; i < 180; i++) { try { g.update(1 / 60, 1 / 60); } catch (e) {} }
     g.paused = true;
   });
   const perf = await p.evaluate(measure);
