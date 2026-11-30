@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.124 — Kenney Car Kit vehicles (versionCode 152)
+
+Redo of AQG-69 after v1.9.123. Up close, the procedural sedan still read as a 1930s box: tall flat cabin, slab door, and rims that were dark discs. Vehicles in Story, Survival, and multiplayer now use Kenney Car Kit 3.1 GLBs (CC0 1.0; official pack SHA-256 fac7dacac5c7874348cf19729af3ef205f3d366493edaf0a827d93f4fdf3d0c4, downloaded from the OpenGameArt mirror after kenney.nl returned 403). Recolored to the game palette. Custom 5-spoke rims replace Kenney's disc wheels. Semi uses the Kenney delivery-flat tractor plus an original trailer; military uses delivery-flat plus an original canvas cover. Night headlights still glow. Sources and licenses are in CREDITS.md and public/models/cars/KENNEY_LICENSE.txt. No brand logos. No Fal or Meshy spend.
+
+Compared at the same angles, the new sedan is clearly a modern cartoon car (sloped windshield, visible spokes) versus the 123 box. Medium on a software renderer: p50 16.7 ms / p95 16.8 ms (123 was p50 16.6 ms), 402 draw calls, ~1.28M tris in an all-cars-visible town sample. Cars folder is 2.2 MB. `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.
+
+Honest limits: windows stay Kenney-painted, not see-through, so interiors are barely visible; the sports hatch can look patchy/two-tone from paint-atlas splitting; semi and military cabs can keep an orange hood leftover; the semi trailer is a simple box (Kenney has no tractor-trailer); military is a canvas flatbed, not a sourced 6-wheel army truck; added bumper lens boxes can read as a gray can on the nose. Proofs are simulated iPhone landscape and Pixel 7 (SwiftShader), not a real phone.
+
 # v1.9.123 — Cars that look like cars (versionCode 151)
 
 Redo of AQG-69 after v1.9.122. The last pass still looked like faceted slabs with hidden wheels and a huge KL hood badge. Vehicles in Story, Survival, and multiplayer now use a rebuilt procedural kit: the body sits above the tires, with arched fenders, so wheels and multi-spoke rims stay visible. Hoods, roofs, and bumpers are rounded (beveled extrusions), glass is tinted, interiors are visible through the windows, headlights and taillights have distinct shapes and glow at night (parking glow when parked, bright beams when the engine is running), plus chrome trim, door handles, and mirrors. The big KL hood emblem is gone; at most a tiny grille badge remains. Types: sedan, SUV, luxury SUV, hatchback, van, pickup, police, taxi, ambulance, box truck, semi, and military truck. No brand logos. Shared materials, merged meshes, LODs, try/catch.

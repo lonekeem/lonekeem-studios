@@ -7,10 +7,12 @@
   #hud{position:fixed;left:10px;top:10px;background:#0008;padding:8px 10px;border-radius:8px;pointer-events:none}
 </style>
 <canvas id="c"></canvas>
-<div id="hud"></div>
+<div id="hud">loading…</div>
 <script type="module">
 import * as THREE from 'three';
-import { buildCarModel, CAR_KINDS } from '/src/mp/town/carKit.js';
+import { CAR_KINDS } from '/src/mp/town/carKit.js';
+import { preloadKenney, buildKenneyCar } from '/src/mp/town/kenneyCars.js';
+import { buildCarModel } from '/src/mp/town/carKit.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -40,8 +42,10 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .1, 80);
-const state = { kind: 'sedan', i: 0, night: false, yaw: 0.7, pitch: 0.22, dist: 6.2, lookY: 0.7 };
-const Q = { name: (new URLSearchParams(location.search).get('q')) || 'med' };
+const params = new URLSearchParams(location.search);
+const SRC = params.get('src') || 'kenney';
+const state = { kind: 'sedan', i: 0, night: false, yaw: 0.7, pitch: 0.22, dist: 6.2, lookY: 0.7, ready: false };
+const Q = { name: params.get('q') || 'med' };
 const TINT = {
   sedan: '#7a2d32', suv: '#2d4a6a', 'suv-luxury': '#1a1a1e', 'hatchback-sports': '#c45a1a',
   van: '#cfc8b8', truck: '#6a3e24', police: '#c8c8c8', taxi: '#d6b01a', ambulance: '#d0d4d8',
@@ -51,11 +55,13 @@ const TINT = {
 let car = null;
 function rebuild() {
   if (car) scene.remove(car);
-  car = buildCarModel(state.kind, Q, { tint: TINT[state.kind] || '#888' });
+  if (SRC === 'proc') car = buildCarModel(state.kind, Q, { tint: TINT[state.kind] || '#888' });
+  else car = buildKenneyCar(state.kind, Q, { tint: TINT[state.kind] || '#888' });
   if (car) { car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(car); }
-  document.getElementById('hud').textContent = state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name;
+  const bb = car ? new THREE.Box3().setFromObject(car) : null;
+  const info = bb ? `  L=${(bb.max.z-bb.min.z).toFixed(2)} H=${(bb.max.y-bb.min.y).toFixed(2)}` : '';
+  document.getElementById('hud').textContent = (SRC + '  ' + state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name + info);
 }
-rebuild();
 
 function applyNight(on) {
   state.night = on;
@@ -63,11 +69,12 @@ function applyNight(on) {
   scene.fog.color.set(on ? nightBg : dayBg);
   hemi.intensity = on ? .25 : 1.15;
   sun.intensity = on ? .12 : 2.2;
+  fill.intensity = on ? .15 : .7;
   if (car) car.traverse(o => {
     if (o.name === 'headLenses' && o.material) { o.material.emissive = new THREE.Color(on ? '#fff3d0' : '#fff4c8'); o.material.emissiveIntensity = on ? 4.2 : 1.2; }
     if (o.name === 'tailLenses' && o.material) { o.material.emissive = new THREE.Color(on ? '#ff1a12' : '#ff2218'); o.material.emissiveIntensity = on ? 2.4 : .85; }
   });
-  document.getElementById('hud').textContent = state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name;
+  document.getElementById('hud').textContent = (SRC + '  ' + state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name);
 }
 
 function frame() {
@@ -93,12 +100,20 @@ addEventListener('keydown', ev => {
 });
 
 window.__studio = {
-  kinds: CAR_KINDS,
+  kinds: CAR_KINDS, src: SRC, ready: false,
   show(kind, night = false, yaw = 0.7, dist = 6.2, lookY = 0.7, pitch = 0.22, lookX = 0, lookZ = 0) {
     state.kind = kind; state.i = Math.max(0, CAR_KINDS.indexOf(kind)); state.yaw = yaw; state.dist = dist; state.lookY = lookY; state.pitch = pitch; state.lookX = lookX; state.lookZ = lookZ;
     rebuild(); applyNight(!!night); frame();
+    return car && (() => { const b = new THREE.Box3().setFromObject(car); const w = car.getObjectByName('wheel-front-right') || car.getObjectByName('wheel-front-left'); return { L: b.max.z-b.min.z, H: b.max.y-b.min.y, W: b.max.x-b.min.x, wheel: w && w.getWorldPosition(new THREE.Vector3()).toArray() }; })();
   },
   shot() { frame(); },
 };
+
+if (SRC === 'kenney') {
+  await preloadKenney(Q, '/');
+}
+state.ready = true;
+window.__studio.ready = true;
+rebuild();
 frame();
 </script>

@@ -121,7 +121,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     const L = proc && src.userData.L ? src.userData.L : (opt.truck ? 5.2 : kind === 'boxtruck' ? 6.7 : kind === 'semi' ? 7.6 : kind === 'military' ? 5.75 : kind === 'van' || kind === 'ambulance' ? 5 : kind === 'hatchback-sports' ? 4 : 4.5); if (proc) m.scale.set(1, 1, 1); else m.scale.set(1.27, 1.27, L / lenOf[kind]); g.add(m);
     const v = opt.burnt ? 'burnt' : opt.rust ? 'rust' : 'ok'; const hj = (a) => { const t = Math.sin(x * 12.9898 + z * 78.233 + a * 37.7) * 43758.5453; return t - Math.floor(t); }; const jq = Math.floor(hj(1) * 4); const tint = new THREE.Color(col).lerp(new THREE.Color('#ffffff'), .35); if (!opt.noVar) { tint.offsetHSL((jq - 1.5) * .018, (hj(2) - .5) * .12, (hj(3) - .5) * .1); if (!proc) { const sj = .96 + hj(4) * .08; m.scale.multiplyScalar(sj); m.scale.y *= .98 + hj(5) * .06; } } /* v2.1: no two cars look identical (tint/scale/yaw jitter) */
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
-      if (proc && o.name !== 'body') return;
+      if (proc && o.name !== 'body' && !o.userData.paint) return;
       o.material = carMat(o.material, v + (kind === 'police' || kind === 'taxi' || kind === 'ambulance' ? '' : col + jq + Math.round(hj(2) * 3) + Math.round(hj(3) * 3)), mm => { mm.roughness = .5; mm.metalness = .25;
         if (kind !== 'police' && kind !== 'taxi' && kind !== 'ambulance') mm.color.copy(tint); if (v === 'burnt') { mm.color.set('#2c2824'); mm.roughness = 1; mm.metalness = 0; }
         if (v === 'rust') { mm.color.lerp(new THREE.Color('#7a4a2a'), .45); mm.roughness = .9; } if (opt.dirt) mm.color.multiplyScalar(.75); env.weather(mm, v === 'rust' ? 1 : v === 'burnt' ? 0 : .38, v === 'burnt' ? 1 : 0); }); });
@@ -129,9 +129,16 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
       if (CM['debris-tire']) { const t = CM['debris-tire'].clone(true); t.scale.setScalar(1.27); t.position.set(1.6, .2, (z % 2) - .5); t.rotation.set(0, .8, 1.4); g.add(t); }
       if (opt.wreck && CM['debris-door']) { const d = CM['debris-door'].clone(true); d.scale.setScalar(1.27); d.position.set(-1.5, 0, .4); d.rotation.set(0, .4, -1.45); g.add(d); }
       if (opt.wreck && CM['debris-bumper']) { const d = CM['debris-bumper'].clone(true); d.scale.setScalar(1.27); d.position.set(.2, 0, L / 2 + .7); d.rotation.y = .5; g.add(d); } }
-    // head + tail lights (lit only on the truck / a running car)
+    // head + tail lights — use dressed Kenney lenses when present, otherwise add small boxes
+    const hasLens = !!(m.getObjectByName('headLenses') || m.getObjectByName('tailLenses'));
+    if (hasLens) {
+      const hl0 = m.getObjectByName('headLenses'), tl0 = m.getObjectByName('tailLenses');
+      if (hl0 && hl0.material) { hl0.material = hl0.material.clone(); hl0.material.emissive = new THREE.Color(opt.lights ? '#fff3d0' : '#222018'); hl0.material.emissiveIntensity = opt.lights ? 3.2 : .4; }
+      if (tl0 && tl0.material) { tl0.material = tl0.material.clone(); tl0.material.emissive = new THREE.Color(opt.lights ? '#ff2010' : '#200000'); tl0.material.emissiveIntensity = opt.lights ? 2.0 : .4; }
+    } else {
     const hl = new THREE.MeshStandardMaterial({ color: '#555', emissive: opt.lights ? '#fff3d0' : '#000', emissiveIntensity: 2.2 }), tl = new THREE.MeshStandardMaterial({ color: '#3a0808', emissive: opt.lights ? '#ff2010' : '#200000', emissiveIntensity: 1.2 });
     [-.6, .6].forEach(hx => { const h = new THREE.Mesh(new THREE.BoxGeometry(.3, .13, .04), hl); h.position.set(hx, .78, L / 2 + .02); g.add(h); const t = new THREE.Mesh(new THREE.BoxGeometry(.28, .1, .04), tl); t.position.set(hx, .85, -L / 2 - .02); g.add(t); });
+    }
     g.position.set(x, 0, z); g.rotation.y = rot + (opt.noVar ? 0 : (hj(6) - .5) * .06); scene.add(g);
     if (!opt.nocol) { const along = Math.abs(Math.sin(rot)) > .7; const hw = along ? L / 2 : 1, hd = along ? 1 : L / 2; const cc = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, car: g }; colliders.push(cc); g.userData.col = cc; }
     if (opt.burnt) fire(x, 1.3, z, 0.8);

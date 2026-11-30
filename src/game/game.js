@@ -101,9 +101,12 @@ export class Game {
     const sc = moon.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 140; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03; scene.add(moon, moon.target);
     const CK = ['debris-tire', 'debris-door', 'debris-bumper']; const CM = {};
     try {
-      const kit = await import('../mp/town/carKit.js');
-      Object.assign(CM, kit.buildCarModels(Q));
-    } catch (e) { try { console.warn('[cars]', e); } catch (err) { /* ignore */ } }
+      const { buildKenneyCarModels } = await import('../mp/town/kenneyCars.js');
+      Object.assign(CM, await buildKenneyCarModels(Q, base));
+    } catch (e) {
+      try { console.warn('[kenneyCars]', e); } catch (err) { /* ignore */ }
+      try { const kit = await import('../mp/town/carKit.js'); Object.assign(CM, kit.buildCarModels(Q)); } catch (err) { try { console.warn('[cars]', err); } catch (x) { /* ignore */ } }
+    }
     for (let i = 0; i < CK.length; i += 3) {
       await Promise.all(CK.slice(i, i + 3).map(k => new GLTFLoader().loadAsync(base + 'models/cars/' + k + '.glb').then(g => { CM[k] = g.scene; }).catch(() => { })));
       await yieldOnce();

@@ -15,8 +15,12 @@ export async function loadCarModels() {
   try { await Promise.race([preloadCarTex(), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* textures optional */ }
   try {
     const { resolveQuality } = await import('../../game/quality.js');
-    Object.assign(M, buildCarModels(resolveQuality().Q));
-  } catch (e) { try { console.warn('carKit', e); } catch (err) { /* ignore */ } }
+    const { buildKenneyCarModels } = await import('./kenneyCars.js');
+    Object.assign(M, await buildKenneyCarModels(resolveQuality().Q, BASE));
+  } catch (e) {
+    try { console.warn('kenneyCars', e); } catch (err) { /* ignore */ }
+    try { Object.assign(M, buildCarModels(resolveQuality().Q)); } catch (err) { try { console.warn('carKit', err); } catch (x) { /* ignore */ } }
+  }
   await Promise.all(DEBRIS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e))));
   return M;
 }
@@ -51,7 +55,7 @@ export class Car {
     if (src) { const m = src.clone(true); const proc = !!(src.userData && src.userData.proc); if (proc && src.userData.L) this.L = src.userData.L; if (!lenOf[spec.m]) { tmpB.setFromObject(src); lenOf[spec.m] = tmpB.max.z - tmpB.min.z || this.L; } if (proc) m.scale.set(1, 1, 1); else m.scale.set(1.27, 1.27, this.L / lenOf[spec.m]); this.m = m; this.g.add(m);
       if (!proc) { const tint = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .12).multiplyScalar(1.05);
       m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; const key = o.material.uuid + (spec.noTint ? 'livery' : spec.tint); o.material = mcache[key] || (mcache[key] = (() => { const mm = o.material.clone(); mm.roughness = .62; mm.metalness = .2; if (!spec.noTint) mm.color.copy(tint); return mm; })()); }); }
-      else { try { m.traverse(o => { if (o.isMesh && o.name === 'body' && o.material && o.material.color && !spec.noTint) { const mm = o.material.clone(); mm.color = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .1).multiplyScalar(1.04); o.material = mm; } }); } catch (e) { /* tint */ } } }
+      else { try { m.traverse(o => { if (o.isMesh && o.material && o.material.color && !spec.noTint && (o.name === 'body' || o.userData.paint || o.userData.solid)) { const mm = o.material.clone(); mm.color = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .1).multiplyScalar(1.04); if (mm.map && (o.userData.paint || o.userData.solid)) mm.map = null; o.material = mm; } }); } catch (e) { /* tint */ } } }
     // Tiny KL grille badge only (no hood emblem)
     const kl = new THREE.Mesh(new THREE.CircleGeometry(.045, 16), klMat()); kl.position.set(0, .52, this.L / 2 + .04); this.g.add(kl);
     // v1.9.62 lights: head/tail lenses placed from the model's own bounds, additive beams + road pool when the engine runs (brighter at night),
