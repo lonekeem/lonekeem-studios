@@ -85,16 +85,17 @@ export function budgetQuality(Q, caps) {
   if (c.mem != null && c.mem <= 2) out.samples = 0;
   if (out.samples > 0) out.aa = false; // don't pay for renderer MSAA and the post target
   const tight = c.ios || (c.mem != null && c.mem <= 3);
-  const smCap = tight ? 1024 : 2048;
+  const smCap = tight ? 512 : 1024;
   out.shadowMap = Math.min(out.shadowMap || 1024, c.mem != null && c.mem <= 2 ? 512 : smCap);
-  out.aniso = Math.min(out.aniso || 1, 8);
+  out.aniso = Math.min(out.aniso || 1, tight ? 4 : 8);
+  out.prCap = Math.min(out.prCap || 2, c.ios ? 1.25 : 1.5);
   if (out.name === 'ultra' || out.name === 'high') {
-    out.trees = Math.min(out.trees || 0, out.name === 'ultra' ? 400 : 520);
-    out.grass = Math.min(out.grass || 0, out.name === 'ultra' ? 8000 : 12000);
-    out.rain = Math.min(out.rain || 0, 3000);
-    out.motes = Math.min(out.motes || 0, 180);
-    out.lamps = Math.min(out.lamps || 0, 7);
-    out.maxZ = Math.min(out.maxZ || 0, 20);
+    out.trees = Math.min(out.trees || 0, tight ? 300 : (out.name === 'ultra' ? 400 : 400));
+    out.grass = Math.min(out.grass || 0, tight ? 6000 : (out.name === 'ultra' ? 8000 : 8000));
+    out.rain = Math.min(out.rain || 0, 2500);
+    out.motes = Math.min(out.motes || 0, 140);
+    out.lamps = Math.min(out.lamps || 0, 6);
+    out.maxZ = Math.min(out.maxZ || 0, tight ? 14 : 16);
   }
   if (tight && out.name === 'ultra') {
     out.ao = false;
@@ -113,17 +114,26 @@ export function autoQuality(info) {
     return 'med';
   }
   const weak = (memKnown && mem <= 2) || cores <= 2;
-  const flagship = (memKnown && mem >= 8 && cores >= 6) || (!memKnown && dpr >= 3 && cores >= 8);
-  const strong = (memKnown && mem >= 6 && cores >= 6) || (!memKnown && dpr >= 2 && cores >= 6);
+  const flagship = (memKnown && mem >= 8 && cores >= 6);
   if (weak) return 'low';
-  // Ultra on phones can run the tab out of memory (iOS then reloads in a loop).
-  if (flagship || strong) return 'high';
+  // iOS hides deviceMemory. Do not treat a typical iPhone as High — that OOMs the
+  // standalone web app / WebView after the bigger wilds map.
+  if (c.ios && !memKnown) return 'med';
+  if (flagship) return 'high';
   return 'med';
 }
 
 export function readSettings(settings) {
   if (settings && typeof settings === 'object') return settings;
   try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('atq3.settings')) || '{}') || {}; } catch (e) { return {}; }
+}
+export function persistQual(name) {
+  if (!name) return;
+  try {
+    const s = readSettings();
+    s.qual = name;
+    if (typeof localStorage !== 'undefined') localStorage.setItem('atq3.settings', JSON.stringify(s));
+  } catch (e) { /* ignore */ }
 }
 
 export function resolveQuality(settings, caps) {
@@ -222,7 +232,7 @@ export function armBootClear(ms = STABLE_MS) {
   if (_clearT && typeof _clearT.unref === 'function') _clearT.unref();
 }
 
-function stepDown(id, caps) {
+export function stepDown(id, caps) {
   const q = id === 'auto' ? autoQuality(caps) : id;
   if (caps && caps.phone) {
     if (q === 'low') return 'low';

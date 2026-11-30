@@ -60,10 +60,10 @@ export class AudioSys {
     }
   }
   applyVolumes() { if (!this.ctx) return;
-    if (!this.ctx) return;
+    if (this._bgSuspended) { this._muteBuses && this._muteBuses(); return; }
     this.master.gain.value = this.s.vol; this.music.gain.value = this.s.music;
   }
-  setMood(mode) { if (!this.ctx) return; this.mode = mode;
+  setMood(mode) { if (!this.ctx || this._bgSuspended) return; this.mode = mode;
     const t = this.ctx.currentTime;
     const wind = { menu: 0.10, day: 0.07, evening: 0.14, night: 0.3, tense: 0.32, sad: 0.12, loading: 0.08 }[mode] ?? 0.15;
     this.windG.gain.setTargetAtTime(wind, t, 1.5);
@@ -102,7 +102,7 @@ export class AudioSys {
     g.gain.linearRampToValueAtTime(to, t + d);
   }
   _startTrack(key, { loop = false, fade = 0.6, gain = 1 } = {}) {
-    if (!this.ctx || !this._tbuf || !this._tbuf[key]) return null;
+    if (this._bgSuspended || !this.ctx || !this._tbuf || !this._tbuf[key]) return null;
     this._stopTrack(key, 0.04);
     const src = this.ctx.createBufferSource();
     src.buffer = this._tbuf[key]; src.loop = !!loop;
@@ -126,23 +126,64 @@ export class AudioSys {
   playMenuTheme() { this.init(); if (this._tplay && this._tplay.menu) return; this._stopTrack('loading', 0.5); this._startTrack('menu', { loop: true, fade: 0.9, gain: 0.9 }); }
   playLoadingLoop() { this.init(); if (this._tplay && this._tplay.loading) return; this._stopTrack('menu', 0.45); this._startTrack('loading', { loop: true, fade: 0.5, gain: 0.85 }); }
   stopScored(fade = 0.6) { this._stopTrack('menu', fade); this._stopTrack('loading', fade); this._stopTrack('sting', Math.min(0.35, fade)); }
-  // v1.9.31: freeze Web Audio + any <video>/<audio> when the app is sent to the background.
-  suspendAll() {
-    this._bgSuspended = true;
-    try { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); } catch (e) { /* ignore */ }
+  // v1.9.132: immediately mute and stop every source. ctx.suspend() is async and can
+  // lose the race when iOS/Android fully closes the app, which left a little wind/menu/engine sound.
+  _muteBuses() {
+    try { if (this.master) { this.master.gain.cancelScheduledValues(0); this.master.gain.value = 0; } } catch (e) { /* ignore */ }
+    try { if (this.music) this.music.gain.value = 0; } catch (e) { /* ignore */ }
+    try { if (this.sfx) this.sfx.gain.value = 0; } catch (e) { /* ignore */ }
+    try { if (this.windG) { this.windG.gain.cancelScheduledValues(0); this.windG.gain.value = 0; } } catch (e) { /* ignore */ }
+    try { if (this.padG) { this.padG.gain.cancelScheduledValues(0); this.padG.gain.value = 0; } } catch (e) { /* ignore */ }
+  }
+  _silenceMedia() {
     try {
       document.querySelectorAll('video, audio').forEach(el => {
-        if (!el.paused) { try { el.pause(); el.dataset.atqBg = '1'; } catch (err) { /* ignore */ } }
+        try { if (!el.paused) { el.dataset.atqBg = '1'; el.pause(); } } catch (err) { /* ignore */ }
+        try { el.muted = true; el.volume = 0; } catch (err) { /* ignore */ }
       });
     } catch (e) { /* ignore */ }
+    try { if (navigator.mediaSession) { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } } catch (e) { /* ignore */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'none'; } catch (e) { /* ignore */ }
+  }
+  suspendAll() {
+    this._bgSuspended = true;
+    this._muteBuses();
+    try { this.stopScored && this.stopScored(0.01); } catch (e) { /* ignore */ }
+    try { this.stopVoice && this.stopVoice(); } catch (e) { /* ignore */ }
+    try { this._stopSrc && this._stopSrc(this.rainSrc); } catch (e) { /* ignore */ }
+    try { this._stopSrc && this._stopSrc(this.truckSrc); } catch (e) { /* ignore */ }
+    try { this._stopSrc && this._stopSrc(this.revSrc); } catch (e) { /* ignore */ }
+    try { this._stopSrc && this._stopSrc(this.tireSrc); } catch (e) { /* ignore */ }
+    try { this._stopSrc && this._stopSrc(this.windSrc); } catch (e) { /* ignore */ }
+    this.rainSrc = this.truckSrc = this.revSrc = this.tireSrc = this.windSrc = null;
+    if (this._en) { try { this._en.o.stop(); } catch (e) { /* ignore */ } this._en = null; }
+    try { if (this._loops) { for (const s of [...this._loops]) this._stopSrc(s); this._loops.clear(); } } catch (e) { /* ignore */ }
+    try { if (this._held) { for (const s of [...this._held]) this._stopSrc(s); this._held.clear(); } } catch (e) { /* ignore */ }
+    try { if (this._windSrc) this._windSrc.stop(); } catch (e) { /* ignore */ }
+    this._windSrc = null;
+    this._silenceMedia();
+    try { if (this.ctx && this.ctx.state !== 'closed') this.ctx.suspend().catch(() => {}); } catch (e) { /* ignore */ }
   }
   resumeAll() {
+    if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) return;
     this._bgSuspended = false;
+    try { this.applyVolumes && this.applyVolumes(); } catch (e) { /* ignore */ }
     try { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); } catch (e) { /* ignore */ }
     try {
       document.querySelectorAll('video, audio').forEach(el => {
-        if (el.dataset.atqBg === '1') { delete el.dataset.atqBg; try { const p = el.play(); p && p.catch && p.catch(() => {}); } catch (err) { /* ignore */ } }
+        if (el.dataset.atqBg === '1') {
+          delete el.dataset.atqBg;
+          try { el.muted = false; } catch (err) { /* ignore */ }
+          try { const p = el.play(); p && p.catch && p.catch(() => {}); } catch (err) { /* ignore */ }
+        }
       });
+    } catch (e) { /* ignore */ }
+    // Restart the looping wind bed if init() already created one (stopGameplay/suspend tore it down).
+    try {
+      if (this.ctx && this.windF && this.noiseBuf && !this._windSrc) {
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; this._windSrc = src;
+        src.connect(this.windF); src.start();
+      }
     } catch (e) { /* ignore */ }
   }
   tone(freq, dur, type = 'sine', vol = 0.05, dest, attack = 0.8) { if (!this.ctx) return;
@@ -150,7 +191,7 @@ export class AudioSys {
     o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.linearRampToValueAtTime(0, t + dur);
     o.connect(g); g.connect(dest || this.padG); o.start(t); o.stop(t + dur + 0.1); return o;
   }
-  ambientTick() { if (!this.ctx) return;
+  ambientTick() { if (!this.ctx || this._bgSuspended) return;
     if (!this.ctx || this.ctx.state !== 'running') return;
     const m = this.mode, t = this.ctx.currentTime;
     this.padG.gain.setTargetAtTime(m === 'tense' ? 0.5 : 0.8, t, 1);
@@ -197,7 +238,7 @@ export class AudioSys {
   crash() { if (!this.ctx) return; this.noise(1.4, 800, 0.9); this.glass(); this.thud(); }
   heartbeat() { if (!this.ctx) return; this.tone(50, 0.15, 'sine', 0.4, this.sfx, 0.01); setTimeout(() => this.tone(45, 0.15, 'sine', 0.3, this.sfx, 0.01), 250); }
   staticBurst(dur = 1.5) { if (!this.ctx) return; this.noise(dur, 2500, 0.08, 'bandpass', 0.5); }
-  sting() { if (!this.ctx) return; if (this._tbuf && this._tbuf.sting) { this.playSting(); return; } this.tone(55, 4, 'sawtooth', 0.08, this.sfx, 0.05); [110, 164.8, 220, 329.6].forEach((f, i) => setTimeout(() => this.tone(f, 3.5, 'triangle', 0.05, this.verb, 0.4), 200 + i * 120)); this.noise(2.5, 6000, 0.05, 'highpass'); }
+  sting() { if (!this.ctx || this._bgSuspended) return; if (this._tbuf && this._tbuf.sting) { this.playSting(); return; } this.tone(55, 4, 'sawtooth', 0.08, this.sfx, 0.05); [110, 164.8, 220, 329.6].forEach((f, i) => setTimeout(() => this.tone(f, 3.5, 'triangle', 0.05, this.verb, 0.4), 200 + i * 120)); this.noise(2.5, 6000, 0.05, 'highpass'); }
   radioJingle() { if (!this.ctx) return; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.4, 'square', 0.02, this.sfx, 0.01), i * 160)); }
   // narration files
   // trailer score: deep detuned drone + slow swells
@@ -325,7 +366,7 @@ P.listen = function (cam, indoors) { if (!this.ctx) return; const L = this.ctx.l
   else { L.setPosition(x, y, z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
   if (indoors !== this.indoors) { this.indoors = indoors; if (this._session === 'story') { this.rain(this.rainOn !== false, indoors ? .05 : .16); this.wind(true, indoors ? .02 : .1); } } };
 P.dist = function (p) { const l = this.lpos; if (!l || !p) return 0; const dx = p.x - l.x, dy = (p.y ?? 1) - l.y, dz = p.z - l.z; return Math.sqrt(dx * dx + dy * dy + dz * dz); };
-P.play = function (name, o = {}) { if (!this.ctx) return null; let n = name; if (FAM[name]) n = name + Math.floor(Math.random() * FAM[name]);
+P.play = function (name, o = {}) { if (!this.ctx || this._bgSuspended) return null; let n = name; if (FAM[name]) n = name + Math.floor(Math.random() * FAM[name]);
   const pos = o.pos || (o.flat ? null : this._at); const d = pos ? this.dist(pos) : 0; const maxD = o.maxD || 70;
   if (pos && d > maxD) return DUMMY; this.nAct = this.nAct || 0;
   if (this.nAct >= MAXV && !o.loop && (pos ? d > 6 : (o.vol ?? 1) < .4)) return DUMMY;

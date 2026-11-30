@@ -8,9 +8,11 @@
 import { sb, getUser } from './online.js';
 import { googleAllowed } from '../ui/gate.js';
 import { mergePayload } from './savemerge.js';
+import { isThinSave, onSaveWritten } from '../game/data.js';
 const LSx = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } } };
 const rd = k => { try { return JSON.parse(LSx.get(k) || 'null'); } catch (e) { return null; } }, wr = (k, v) => LSx.set(k, JSON.stringify(v));
 const META = 'atq.profile.v1', SEL = 'atq3.look', LOOK = 'atq.mp.look.v1', SAVE = 'atq3_save', BEST = 'atq3.survBest';
+const REWARDS = 'atq.rewards.v1', DAILIES = 'atq.dailies.v1', JOBS = 'atq.town.jobs', VISITED = 'atq.town.visited', SAFE = 'atq.town.safe';
 const revKey = uid => 'atq.profile.rev.' + uid;
 
 // ONE profile data layer: fix/customize's src/mp/profile.js (used by profileui.js, the new creator, My Character and the town).
@@ -35,18 +37,23 @@ const SETS = 'atq3.settings', FP = 'atq.cloud.fp', AT = 'atq.cloud.at', PEND = '
 const syncSets = () => { const s = rd(SETS); if (!s || typeof s !== 'object') return null; const o = Object.assign({}, s); delete o.qual; delete o.btnLay; return o; };
 const fp = () => [LSx.get(SAVE), LSx.get(SEL), LSx.get(BEST), JSON.stringify(syncSets())].join('|');
 function touch() { if (fp() !== LSx.get(FP)) { if (!LSx.get(AT)) LSx.set(AT, String(Date.now())); return true; } return false; }
-const synced = () => { LSx.set(FP, fp()); LSx.del(AT); LSx.del(PEND); };
+const synced = () => { LSx.set(FP, fp()); LSx.del(AT); LSx.del(PEND); LSx.del('atq.cloud.reset'); };
 const localAt = () => +(LSx.get(AT) || 0);
-const payload = () => ({ v: 1, save: rd(SAVE), sel: rd(SEL), survBest: +(LSx.get(BEST) || 0), stats: (rd(META) || {}).stats || {}, chars: exportRoster(), settings: syncSets(), at: localAt() || Date.now() });
-function applyCloudData(d) { if (!d) return; if (d.save && typeof d.save === 'object') { const j = JSON.stringify(d.save); LSx.set(SAVE, j); LSx.set(SAVE + '.bak', j); } if (d.settings && typeof d.settings === 'object') { const cur = rd(SETS) || {}; wr(SETS, Object.assign({}, cur, d.settings, { qual: cur.qual, btnLay: cur.btnLay, hudv2: cur.hudv2, ctlRev: cur.ctlRev })); /* v1.9.106: classic layout is per-device; never let cloud turn hudv2 back on */ try { window.__atq && window.__atq.reloadSettings && window.__atq.reloadSettings(d.settings); } catch (e) { /* ignore */ } } if (d.sel) wr(SEL, d.sel); if (d.survBest) LSx.set(BEST, String(Math.max(+(LSx.get(BEST) || 0), d.survBest | 0))); if (d.chars) { try { importRoster(d.chars); } catch (e) { /* ignore */ } } try { window.__atq && window.__atq.reloadSave && window.__atq.reloadSave(); } catch (e) { /* ignore */ } }
+const extraBag = () => ({ keemLook: rd('atq.mp.keemLook'), look: rd(LOOK), rewards: rd(REWARDS), dailies: rd(DAILIES), town: { jobs: rd(JOBS), visited: rd(VISITED), safe: rd(SAFE) } });
+const payload = () => ({ v: 1, save: rd(SAVE), sel: rd(SEL), survBest: +(LSx.get(BEST) || 0), stats: (rd(META) || {}).stats || {}, chars: exportRoster(), settings: syncSets(), ...extraBag(), reset: LSx.get('atq.cloud.reset') === '1', at: localAt() || Date.now() });
+function applyCloudData(d) { if (!d) return; if (d.save && typeof d.save === 'object') { const j = JSON.stringify(d.save); LSx.set(SAVE, j); LSx.set(SAVE + '.bak', j); } if (d.settings && typeof d.settings === 'object') { const cur = rd(SETS) || {}; wr(SETS, Object.assign({}, cur, d.settings, { qual: cur.qual, btnLay: cur.btnLay, hudv2: cur.hudv2, ctlRev: cur.ctlRev })); /* v1.9.106: classic layout is per-device; never let cloud turn hudv2 back on */ try { window.__atq && window.__atq.reloadSettings && window.__atq.reloadSettings(d.settings); } catch (e) { /* ignore */ } } if (d.sel) wr(SEL, d.sel); if (d.survBest) LSx.set(BEST, String(Math.max(+(LSx.get(BEST) || 0), d.survBest | 0))); if (d.chars) { try { importRoster(d.chars); } catch (e) { /* ignore */ } } if (d.keemLook) wr('atq.mp.keemLook', d.keemLook); if (d.look) wr(LOOK, d.look); if (d.rewards) wr(REWARDS, d.rewards); if (d.dailies) wr(DAILIES, d.dailies); if (d.town && typeof d.town === 'object') { if (d.town.jobs) wr(JOBS, d.town.jobs); if (d.town.visited) wr(VISITED, d.town.visited); if (d.town.safe) wr(SAFE, d.town.safe); } try { window.__atq && window.__atq.reloadSave && window.__atq.reloadSave(); } catch (e) { /* ignore */ } }
 const gAvatar = u => { const m = (u && u.user_metadata) || {}; const a = m.avatar_url || m.picture || ''; return /^https:\/\//.test(a) ? a : null; };
 /** pull(user): the saved cloud profile for this Google account, or null when it has none yet. */
 async function pull(user) {
   const c = await sb(); const { data, error } = await c.rpc('profile_load'); if (error) throw new Error(error.message);
   if (!data || !data.exists) { LSx.set(revKey(user.id), '0'); return null; }
-  const dirty = touch() && rd(SAVE); const local = dirty ? payload() : null; const cloudAt = Math.max(+(data.data && data.data.at) || 0, Date.parse(data.updated_at || 0) || 0);
-  const use = dirty ? mergePayload(local, Object.assign({}, data.data, { at: cloudAt })) : data.data; applyCloudData(use); LSx.set(revKey(user.id), String(data.rev || 0));
-  if (dirty && JSON.stringify(use.save) !== JSON.stringify(data.data && data.data.save)) { LSx.set(AT, String(Date.now())); setTimeout(() => { const q = P && P.getProfile(); q && q.uid && push(q).catch(() => {}); }, 3000); } else synced();
+  touch(); const cloudAt = Math.max(+(data.data && data.data.at) || 0, Date.parse(data.updated_at || 0) || 0);
+  const local = payload();
+  // A fresh install (or default save) must not count as a newer local change that rewinds the account.
+  if (isThinSave(local.save)) local.at = 0;
+  const use = mergePayload(local, Object.assign({}, data.data, { at: cloudAt }));
+  applyCloudData(use); LSx.set(revKey(user.id), String(data.rev || 0));
+  if (JSON.stringify(use.save) !== JSON.stringify(data.data && data.data.save)) { LSx.set(AT, String(Date.now())); setTimeout(() => { const q = P && P.getProfile(); q && q.uid && push(q).catch(() => {}); }, 3000); } else synced();
   emit('loaded', data);
   return { name: data.name || 'Survivor', uid: user.id, email: user.email || null, avatarUrl: data.avatar || gAvatar(user), look: data.look || null, sel: data.data.sel || null, stats: data.data.stats || {} };
 }
@@ -85,4 +92,16 @@ let retryArmed = false;
 function retryNow() { if (!LSx.get(PEND) && !touch()) return; if (typeof navigator !== 'undefined' && navigator.onLine === false) return; const q = P && P.getProfile(); if (q && q.uid) push(q).catch(() => {}); }
 function armRetry() { if (retryArmed || typeof window === 'undefined') return; retryArmed = true; window.addEventListener('online', retryNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') retryNow(); }); setInterval(() => { if (LSx.get(PEND)) retryNow(); }, 60000); }
 if (typeof window !== 'undefined') { armRetry(); if (LSx.get(PEND)) setTimeout(retryNow, 8000); }
-export const _cloudTest = { fp, touch, payload, applyCloudData, mergePayload, pending: () => !!LSx.get(PEND) };
+
+// Debounced account sync after every story/town writeSave, and a flush for pause / checkpoint / leave.
+let savePushT = 0;
+function schedulePush(delay = 1500) {
+  touch();
+  const q = P && P.getProfile();
+  if (!q || !q.uid) return;
+  clearTimeout(savePushT);
+  savePushT = setTimeout(() => { push(q).catch(() => {}); }, delay);
+}
+try { onSaveWritten(() => schedulePush(1500)); } catch (e) { /* ignore */ }
+export function flushCloudSave() { const q = P && P.getProfile(); if (q && q.uid) { clearTimeout(savePushT); return push(q).catch(() => {}); } }
+export const _cloudTest = { fp, touch, payload, applyCloudData, mergePayload, pending: () => !!LSx.get(PEND), isThinSave };

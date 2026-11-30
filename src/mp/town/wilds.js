@@ -1,7 +1,7 @@
 // Quiet Falls wilds (v1.9.126): the world beyond the original 424 x 352 m town.
 // North: Pine Ridge foothills and mountains. East: Cedar River and a two-lane bridge.
 // West: Hunter Cabins. South: South Woods. Core lots and co-op mission spots stay put.
-// Zone streaming hides far wilderness groups (the town itself stays loaded).
+// Zone streaming disposes far wilderness groups (the town itself stays loaded). Colliders and marks stay after the first build.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, signTex } from './kit.js';
@@ -29,6 +29,36 @@ const ROAD_HALF = 5;
 function std(c, extra = {}) {
   return new THREE.MeshStandardMaterial({ color: c, roughness: extra.roughness ?? .92, metalness: extra.metalness ?? 0, vertexColors: !!extra.vc, ...extra });
 }
+
+function share(mat) { if (mat) mat.userData.shared = true; return mat; }
+
+function disposeObject(obj, sharedSet) {
+  if (!obj) return;
+  const mats = new Set();
+  obj.traverse(o => {
+    if (o.geometry) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } o.geometry = null; }
+    const list = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of list) if (m) mats.add(m);
+    o.material = null;
+  });
+  for (const m of mats) {
+    if (sharedSet && (sharedSet.has(m) || (m.userData && m.userData.shared))) continue;
+    for (const k of ['map', 'lightMap', 'aoMap', 'emissiveMap', 'bumpMap', 'normalMap', 'displacementMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'envMap']) {
+      if (m[k] && m[k].dispose) try { m[k].dispose(); } catch (e) { /* ignore */ }
+    }
+    try { m.dispose(); } catch (e) { /* ignore */ }
+  }
+}
+
+function clearGroup(g, sharedSet) {
+  if (!g) return;
+  const kids = g.children.slice();
+  for (const c of kids) {
+    g.remove(c);
+    disposeObject(c, sharedSet);
+  }
+}
+
 
 function paintGeo(g, color) {
   const n = g.attributes.position.count, c = new THREE.Color(color), a = new Float32Array(n * 3);
@@ -65,7 +95,7 @@ function wallBox(col, x, z, ry, lx0, lx1, lz0, lz1, tag) {
 }
 
 // Enterable one-room cabin: door gap in the front wall, interior floor/ceiling/furniture, wall colliders only.
-function addCabin(group, col, x, z, ry, w, d, color, roof, W) {
+function addCabin(group, col, x, z, ry, w, d, color, roof, W, placeCol = true) {
   const face = Math.round(ry / (Math.PI / 2)) * (Math.PI / 2);
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face;
   const T = 0.16, gap = 0.95, H = 2.5;
@@ -105,6 +135,7 @@ function addCabin(group, col, x, z, ry, w, d, color, roof, W) {
   lamp.position.set(0, H - 0.22, 0); g.add(lamp);
   group.add(g);
   const inset = T / 2 + 0.02;
+  if (placeCol === false) return;
   wallBox(col, x, z, face, -w / 2, w / 2, -d / 2, -d / 2 + T, 'cabin');
   wallBox(col, x, z, face, -w / 2, -w / 2 + T, -d / 2, d / 2, 'cabin');
   wallBox(col, x, z, face, w / 2 - T, w / 2, -d / 2, d / 2, 'cabin');
@@ -127,7 +158,7 @@ function treeGeo() {
   return mergeGeometries(parts.map(([g, c]) => paintGeo(g, c)));
 }
 
-function scatterTrees(group, col, spots, rnd) {
+function scatterTrees(group, col, spots, rnd, placeCol = true) {
   if (!spots.length) return;
   const tg = treeGeo();
   const tmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
@@ -145,7 +176,7 @@ function scatterTrees(group, col, spots, rnd) {
       im.setMatrixAt(i, m4);
       cc.setScalar(.8 + rnd() * .35);
       im.setColorAt(i, cc);
-      col.add(x - .35, x + .35, z - .35, z + .35, 'tree', true);
+      if (placeCol !== false) col.add(x - .35, x + .35, z - .35, z + .35, 'tree', true);
     });
     im.castShadow = false;
     im.computeBoundingSphere();
@@ -247,53 +278,55 @@ function makeBackdrop(root) {
 }
 
 export function addWilds(W) {
-  const { root, col, rnd } = W;
-  const rr = mulberry(1260);
+  const { root, col } = W;
   W.zones = (W.zones || []).concat(WILDS_ZONES);
   const prevNo = W.noTree || (() => false);
-  const inZone = (x, z, pad = 0) => WILDS_ZONES.some(v => x > v.x0 - pad && x < v.x1 + pad && z > v.z0 - pad && z < v.z1 + pad);
-  // Keep town tree scatter off the new roads, river, and cabin clearings.
   W.noTree = (x, z) => prevNo(x, z) || inRiver(x, z, 8) || onWildRoad(x, z, 7) || inClearing(x, z);
-  W.wildRoads = [];
+  W.wildRoads = W.wildRoads || [];
   W.wilds = [];
 
-  const asphalt = std('#3c4045', { roughness: .85 });
-  const dirt = std('#6a5a42', { roughness: .95 });
-  const water = new THREE.MeshBasicMaterial({ color: '#3a88a0', transparent: true, opacity: .92, side: THREE.DoubleSide, depthWrite: false });
-
-  function addRoad(zone, x0, x1, z0, z1, kind = 'asphalt') {
-    zone.add(roadPlane(x0, x1, z0, z1, kind === 'dirt' ? .03 : .025, kind === 'dirt' ? dirt : asphalt));
-    W.wildRoads.push({ x0, x1, z0, z1, dirt: kind === 'dirt' });
-  }
+  const asphalt = share(std('#3c4045', { roughness: .85 }));
+  const dirt = share(std('#6a5a42', { roughness: .95 }));
+  const water = share(new THREE.MeshBasicMaterial({ color: '#3a88a0', transparent: true, opacity: .92, side: THREE.DoubleSide, depthWrite: false }));
+  const sharedSet = new Set([asphalt, dirt, water]);
+  W._wildShared = sharedSet;
 
   const groups = {};
   for (const zn of WILDS_ZONES) {
     const g = new THREE.Group();
     g.name = 'wilds-' + zn.id;
     g.userData.zone = zn;
+    g.visible = false;
     root.add(g);
     groups[zn.id] = g;
-    W.wilds.push({ id: zn.id, zone: zn, group: g, always: zn.id === 'ridge' || zn.id === 'cabins' });
+    W.wilds.push({ id: zn.id, zone: zn, group: g, built: false, colReady: false, always: false });
   }
 
-  // ----- roads out of town -----
-  // East: extend the z=24 arterial to the river and over the bridge.
-  addRoad(groups.river, TOWN.x - 4, 250, 24 - ROAD_HALF, 24 + ROAD_HALF);
-  addRoad(groups.river, 310, 380, 24 - ROAD_HALF, 24 + ROAD_HALF);
-  // West: dirt then asphalt to the cabins along z=24.
-  addRoad(groups.cabins, -380, -TOWN.x + 4, 24 - ROAD_HALF, 24 + ROAD_HALF, 'dirt');
-  // North: from Main Street (z=136) out to the ridge trailhead.
-  addRoad(groups.ridge, -ROAD_HALF, ROAD_HALF, TOWN.z - 4, 250);
-  addRoad(groups.ridge, -ROAD_HALF, ROAD_HALF, 250, 310, 'dirt');
-  // South: out of the z=-136 ring into the woods.
-  addRoad(groups.southwoods, -ROAD_HALF, ROAD_HALF, -250, -TOWN.z + 4);
-  addRoad(groups.southwoods, -ROAD_HALF, ROAD_HALF, -330, -250, 'dirt');
+  function addRoad(zone, x0, x1, z0, z1, kind = 'asphalt', placeCol = true) {
+    zone.add(roadPlane(x0, x1, z0, z1, kind === 'dirt' ? .03 : .025, kind === 'dirt' ? dirt : asphalt));
+    if (placeCol) W.wildRoads.push({ x0, x1, z0, z1, dirt: kind === 'dirt' });
+  }
 
-  // ----- Cedar River + bridge -----
-  {
-    const g = groups.river;
+  function seed(id) {
+    return mulberry(1260 + (id === 'ridge' ? 0 : id === 'river' ? 17 : id === 'cabins' ? 31 : 53));
+  }
+
+  function scatterZoneTrees(g, zn, rr, first) {
+    const spots = [];
+    for (let i = 0; i < 2200 && spots.length < 280; i++) {
+      const x = zn.x0 + rr() * (zn.x1 - zn.x0);
+      const z = zn.z0 + rr() * (zn.z1 - zn.z0);
+      if (onWildRoad(x, z, 8) || inRiver(x, z, 14) || inClearing(x, z) || col.hit(x, z, 3)) continue;
+      if (Math.abs(x) < 14 && (z > 170 || z < -170)) continue;
+      spots.push([x, z]);
+    }
+    scatterTrees(g, col, spots, rr, first);
+  }
+
+  function buildRiver(g, first) {
+    addRoad(g, TOWN.x - 4, 250, 24 - ROAD_HALF, 24 + ROAD_HALF, 'asphalt', first);
+    addRoad(g, 310, 380, 24 - ROAD_HALF, 24 + ROAD_HALF, 'asphalt', first);
     const riverX = 280, halfW = 16;
-    // Water in two spans, leaving a gap under the bridge.
     for (const [z0, z1] of [[-300, 10], [38, 300]]) {
       const w = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, z1 - z0), water);
       w.rotation.x = -Math.PI / 2;
@@ -301,46 +334,44 @@ export function addWilds(W) {
       w.receiveShadow = true;
       g.add(w);
     }
-    // Low grassy banks, gap at the bridge. Basic materials stay visible on software GL.
     const bankMat = new THREE.MeshBasicMaterial({ color: '#6a7a4a' });
     for (const sx of [-1, 1]) {
       for (const [z0, z1] of [[-300, 12], [36, 300]]) {
         const bank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, z1 - z0), bankMat);
         bank.position.set(riverX + sx * (halfW + 1.0), 0.1, (z0 + z1) / 2);
         g.add(bank);
-        col.add(riverX + sx * (halfW - 0.2) - 1.2, riverX + sx * (halfW + 1.0) + 1.4, z0, z1, 'bank', true);
+        if (first) col.add(riverX + sx * (halfW - 0.2) - 1.2, riverX + sx * (halfW + 1.0) + 1.4, z0, z1, 'bank', true);
       }
     }
-    // Shallow water collider (you have to use the bridge), gap 12..36.
-    col.add(riverX - halfW + 1, riverX + halfW - 1, -300, 12, 'water', true);
-    col.add(riverX - halfW + 1, riverX + halfW - 1, 36, 300, 'water', true);
-
-    // Deck sits almost flush with the road so cars don't need a heightfield.
+    if (first) {
+      col.add(riverX - halfW + 1, riverX + halfW - 1, -300, 12, 'water', true);
+      col.add(riverX - halfW + 1, riverX + halfW - 1, 36, 300, 'water', true);
+    }
     const deck = new THREE.Mesh(new THREE.BoxGeometry(64, 0.16, 11.5), new THREE.MeshBasicMaterial({ color: '#6a6e72' }));
     deck.position.set(riverX, 0.1, 24); g.add(deck);
     const railMat = new THREE.MeshBasicMaterial({ color: '#2e3236' });
     for (const sz of [-5.5, 5.5]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(64, 1.05, 0.14), railMat);
       rail.position.set(riverX, 0.7, 24 + sz); g.add(rail);
-      col.add(riverX - 32, riverX + 32, 24 + sz - .2, 24 + sz + .2, 'rail', true);
+      if (first) col.add(riverX - 32, riverX + 32, 24 + sz - .2, 24 + sz + .2, 'rail', true);
     }
     const pierMat = new THREE.MeshBasicMaterial({ color: '#7a7e82' });
     for (const px of [-18, 0, 18]) {
       const pier = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 2.2), pierMat);
       pier.position.set(riverX + px, -0.05, 24); g.add(pier);
     }
-        poleSign(g, 248, 30.5, Math.PI / 2, ['CEDAR RIVER', 'Bridge ahead'], '#1a3a48');
+    poleSign(g, 248, 30.5, Math.PI / 2, ['CEDAR RIVER', 'Bridge ahead'], '#1a3a48');
     poleSign(g, 312, 17.5, -Math.PI / 2, ['QUIET FALLS', '2 km'], '#1d3b26');
-    (W.wildMarks || (W.wildMarks = [])).push({ kind: 'bridge', x: 280, z: 24 }, { kind: 'river', x: 280, z: 24 });
+    if (first) (W.wildMarks || (W.wildMarks = [])).push({ kind: 'bridge', x: 280, z: 24 }, { kind: 'river', x: 280, z: 24 });
   }
 
-  // ----- Pine Ridge foothills -----
-  {
-    const g = groups.ridge;
+  function buildRidge(g, first) {
+    const rr = seed('ridge');
+    addRoad(g, -ROAD_HALF, ROAD_HALF, TOWN.z - 4, 250, 'asphalt', first);
+    addRoad(g, -ROAD_HALF, ROAD_HALF, 250, 310, 'dirt', first);
     const clearRidge = (x, z, r = 0) => (Math.abs(x) < 24 + r && z > 168 && z < 322) || Math.hypot(x, z - 248) < 20 + r || Math.hypot(x, z - 300) < 18 + r;
     const spine = [];
     const push = (x, z, r, h, i) => { if (clearRidge(x, z, r * 0.45)) return; spine.push({ x, z, r, h, moss: '#3f4a38', rock: ['#6a6560', '#5a554c', '#7a7670'][i % 3], dirt: '#5a5340', pale: '#8a8680' }); };
-    // Two rocky flanks along the north road, leaving a valley for the trail and lookout.
     for (let i = 0; i < 9; i++) {
       push(-48 - i * 18 - rr() * 8, 210 + i * 16 + (rr() - .5) * 10, 12 + rr() * 9, 11 + rr() * 14, i);
       push(48 + i * 18 + rr() * 8, 214 + i * 16 + (rr() - .5) * 10, 12 + rr() * 9, 11 + rr() * 14, i + 3);
@@ -349,17 +380,17 @@ export function addWilds(W) {
       push(-120 - rr() * 40, 250 + rr() * 80, 20 + rr() * 14, 16 + rr() * 18, i);
       push(120 + rr() * 40, 250 + rr() * 80, 20 + rr() * 14, 16 + rr() * 18, i + 2);
     }
-    // Closer rocky outcrops just north of the lookout, with rocks and slope trees.
     for (const q of [
       { x: -40, z: 324, r: 15, h: 17, i: 0 }, { x: 42, z: 328, r: 14, h: 16, i: 1 },
       { x: -62, z: 348, r: 18, h: 22, i: 2 }, { x: 64, z: 344, r: 17, h: 20, i: 3 },
       { x: -28, z: 360, r: 16, h: 24, i: 4 }, { x: 30, z: 358, r: 15, h: 22, i: 5 },
     ]) push(q.x, q.z, q.r, q.h, q.i);
     mountainRidge(g, col, spine, '#4a5c44', rr);
-    for (const p of spine) {
-      if (p.h > 16) col.add(p.x - p.r * 0.28, p.x + p.r * 0.28, p.z - p.r * 0.28, p.z + p.r * 0.28, 'peak', true);
+    if (first) {
+      for (const p of spine) {
+        if (p.h > 16) col.add(p.x - p.r * 0.28, p.x + p.r * 0.28, p.z - p.r * 0.28, p.z + p.r * 0.28, 'peak', true);
+      }
     }
-    // Trees on the lower slopes, kept off the road and pads
     const slopeTrees = [];
     for (const p of spine) {
       for (let i = 0; i < 5 && slopeTrees.length < 80; i++) {
@@ -369,14 +400,12 @@ export function addWilds(W) {
         slopeTrees.push([tx, tz]);
       }
     }
-    if (slopeTrees.length) scatterTrees(g, col, slopeTrees, rr);
-    // Trailhead pullout and a fire ring
+    if (slopeTrees.length) scatterTrees(g, col, slopeTrees, rr, first);
     const pad = new THREE.Mesh(new THREE.CircleGeometry(8, 16), dirt);
     pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.04, 248); g.add(pad);
     poleSign(g, 8, 236, Math.PI, ['PINE RIDGE', 'Trailhead'], '#2a3a28');
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, .12, 6, 16), std('#4a3a32'));
     ring.rotation.x = Math.PI / 2; ring.position.set(-6, 0.08, 250); g.add(ring);
-    // Lookout: a low wooden deck and rail at the end of the dirt road, ridges on both sides
     const deck = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.16, 6.2), std('#6a5a42'));
     deck.position.set(0, 0.1, 300); g.add(deck);
     const railM = std('#4a3a28');
@@ -392,12 +421,11 @@ export function addWilds(W) {
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd19a' }));
     lantern.position.set(0, 1.35, 299.2); g.add(lantern);
     const post = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.2, .08), railM); post.position.set(0, 0.7, 299.2); g.add(post);
-    (W.wildMarks || (W.wildMarks = [])).push({ kind: 'trailhead', x: 0, z: 248 }, { kind: 'lookout', x: 0, z: 300 });
+    if (first) (W.wildMarks || (W.wildMarks = [])).push({ kind: 'trailhead', x: 0, z: 248 }, { kind: 'lookout', x: 0, z: 300 });
   }
 
-  // ----- Hunter Cabins -----
-  {
-    const g = groups.cabins;
+  function buildCabins(g, first) {
+    addRoad(g, -380, -TOWN.x + 4, 24 - ROAD_HALF, 24 + ROAD_HALF, 'dirt', first);
     const spots = [
       { x: -272, z: 36, ry: Math.PI / 2, w: 8, d: 7, c: '#8a6a48' },
       { x: -298, z: 8, ry: 0, w: 7.5, d: 6.5, c: '#6a4a32' },
@@ -405,11 +433,9 @@ export function addWilds(W) {
       { x: -318, z: 32, ry: 1.2, w: 6.5, d: 6, c: '#5a4630' },
       { x: -254, z: -8, ry: Math.PI, w: 8, d: 6.5, c: '#745038' },
     ];
-    for (const s of spots) addCabin(g, col, s.x, s.z, s.ry, s.w, s.d, s.c, null, W);
-    // A short dirt spur off the main west road to the cluster
-    addRoad(g, -310, -250, 6, 14, 'dirt');
+    for (const s of spots) addCabin(g, col, s.x, s.z, s.ry, s.w, s.d, s.c, null, first ? W : null, first);
+    addRoad(g, -310, -250, 6, 14, 'dirt', first);
     poleSign(g, -230, 30.5, Math.PI / 2, ["HUNTER CABINS", 'Keep out'], '#3a2a1c');
-    // Split-rail fence bits
     for (let i = 0; i < 8; i++) {
       const x = -330 + i * 8, z = 50;
       const post = new THREE.Mesh(new THREE.BoxGeometry(.12, 1.0, .12), std('#5a4a32'));
@@ -421,27 +447,37 @@ export function addWilds(W) {
     }
   }
 
-  // ----- South Woods (cabin + stand of trees) -----
-  {
-    const g = groups.southwoods;
-    addCabin(g, col, -18, -280, 0, 8, 7, '#6e5238', null, W);
-    addCabin(g, col, 22, -305, 0, 7, 6.5, '#5a4630', null, W);
+  function buildSouth(g, first) {
+    addRoad(g, -ROAD_HALF, ROAD_HALF, -250, -TOWN.z + 4, 'asphalt', first);
+    addRoad(g, -ROAD_HALF, ROAD_HALF, -330, -250, 'dirt', first);
+    addCabin(g, col, -18, -280, 0, 8, 7, '#6e5238', null, first ? W : null, first);
+    addCabin(g, col, 22, -305, 0, 7, 6.5, '#5a4630', null, first ? W : null, first);
     poleSign(g, 8, -210, Math.PI, ['SOUTH WOODS', 'Logging road'], '#2a3a28');
   }
 
-  // Trees in each wild zone (skip roads, river, cabin pads)
-  for (const zn of WILDS_ZONES) {
-    const g = groups[zn.id];
-    const spots = [];
-    for (let i = 0; i < 2200 && spots.length < 280; i++) {
-      const x = zn.x0 + rr() * (zn.x1 - zn.x0);
-      const z = zn.z0 + rr() * (zn.z1 - zn.z0);
-      if (onWildRoad(x, z, 8) || inRiver(x, z, 14) || inClearing(x, z) || col.hit(x, z, 3)) continue;
-      if (Math.abs(x) < 14 && (z > 170 || z < -170)) continue; // keep the north/south roads clear
-      spots.push([x, z]);
-    }
-    scatterTrees(g, col, spots, rr);
+  function buildZone(w) {
+    if (!w || w.built) return;
+    const g = w.group, first = !w.colReady;
+    if (w.id === 'river') buildRiver(g, first);
+    else if (w.id === 'ridge') buildRidge(g, first);
+    else if (w.id === 'cabins') buildCabins(g, first);
+    else if (w.id === 'southwoods') buildSouth(g, first);
+    scatterZoneTrees(g, w.zone, seed(w.id), first);
+    w.built = true;
+    w.colReady = true;
+    if (g) g.visible = true;
   }
+
+  function disposeZone(w) {
+    if (!w || !w.built || !w.group) return;
+    clearGroup(w.group, sharedSet);
+    w.built = false;
+    w.group.visible = false;
+  }
+
+  W.buildWildZone = (id) => { const w = W.wilds.find(z => z.id === id); if (w) buildZone(w); };
+  W.disposeWildZone = (id) => { const w = W.wilds.find(z => z.id === id); if (w) disposeZone(w); };
+  W.disposeWilds = () => { for (const w of W.wilds) disposeZone(w); };
 
   makeBackdrop(root);
   W.streamWilds = (x, z, r = STREAM_R) => streamWilds(W, x, z, r);
@@ -476,8 +512,15 @@ export function streamWilds(W, x, z, r = STREAM_R) {
     const cx = (zn.x0 + zn.x1) / 2, cz = (zn.z0 + zn.z1) / 2;
     const hx = (zn.x1 - zn.x0) / 2, hz = (zn.z1 - zn.z0) / 2;
     const dx = Math.max(Math.abs(x - cx) - hx, 0), dz = Math.max(Math.abs(z - cz) - hz, 0);
-    const vis = !!w.always || (dx * dx + dz * dz) < r * r;
-    if (w.group) w.group.visible = vis;
+    const near = (dx * dx + dz * dz) < r * r;
+    if (near) {
+      if (!w.built && typeof W.buildWildZone === 'function') W.buildWildZone(w.id);
+      if (w.group) w.group.visible = true;
+    } else if (w.built && typeof W.disposeWildZone === 'function') {
+      W.disposeWildZone(w.id);
+    } else if (w.group) {
+      w.group.visible = false;
+    }
   }
 }
 

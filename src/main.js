@@ -8,6 +8,7 @@ import { installHardwareBack } from './ui/hwBack.js';
 import { installPadNav } from './ui/padnav.js';
 import { installDeviceWatch, installControlsScreen } from './ui/controls.js';
 import { runLaunchFlow, playIntroThen, applySafeDefaults, installGateSettings, isUnder13 } from './ui/gate.js';
+import { ensureAccount, markCloudReset } from './ui/accountGate.js';
 import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
@@ -33,7 +34,7 @@ const audio = new AudioSys(S);
 let save = loadSave(LS) || defaultSave(); let game = null, gamePromise = null; let state = 'boot', back = '#title';
 window.__atq = { get story() { return STORY; }, get audio() { return audio; }, get game() { return game; }, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
   leaveApp, returnApp, isAway,
-  reloadSave: () => { save = loadSave(LS) || save; if (state === 'title') refreshTitleProgress(); }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
+  reloadSave: () => { save = loadSave(LS) || save; try { refreshTitleProgress(); } catch (e) {} }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
   openSettings: (from) => openSettingsFrom(from) }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
 try { audio.loadTracks(); } catch (e) { /* ignore */ }
 
@@ -296,6 +297,7 @@ function pause() {
   if (document.pointerLockElement) document.exitPointerLock();
   try { game.checkpoint && game.checkpoint(); } catch (e) {}
   try { writeSave(LS, save); } catch (e) {}
+  try { import('./mp/cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) {}
   showScreen('#pause'); back = '#pause';
 }
 function resume() { state = 'play'; showScreen(null); try { audio.resumeAll(); } catch (e) {} if (game) { game.paused = false; game.last = performance.now(); } }
@@ -309,6 +311,7 @@ function unlockAudio() { if (audio._bgSuspended) return; try { audio.init(); con
 const MENU_STATES = ['title', 'settings', 'credits', 'chapters', 'controls', 'boot', 'ending', 'dead'];
 onAppLeave(() => {
   try { audio.suspendAll(); } catch (e) {}
+  try { import('./mp/cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) {}
   if (inGameplay()) pause();
   else if (fromPauseMenu() && game) game.paused = true;
 });
@@ -517,13 +520,13 @@ $('#btnWarn').onclick = async () => {
   hideLoading(); // preload quietly behind the intro
   await tracks.catch(() => {});
 };
-$('#btnNew').onclick = () => { if (hasStoryProgress(loadSave(LS)) && !confirm('Start a new game? Your current progress (level, cash, weapons) will be reset.')) return; clearSave(LS); save = defaultSave(); writeSave(LS, save); play(0); };
+$('#btnNew').onclick = async () => { const had = hasStoryProgress(loadSave(LS)); const acc = await ensureAccount({ must: !had }); if (!acc.ok) return; save = loadSave(LS) || save; if (hasStoryProgress(save) && !confirm('Start a new game? Your current progress (level, cash, weapons) will be reset.')) return; if (hasStoryProgress(save)) markCloudReset(); clearSave(LS); save = defaultSave(); writeSave(LS, save); play(0); };
 $('#btnWatchIntro').onclick = () => { const ret = back === '#pause' ? '#pause' : '#settings'; showScreen(null); playIntroThen({ hasGesture: true, onDone: () => { if (ret === '#pause') { state = 'paused'; showScreen('#pause'); } else { state = 'settings'; showScreen('#settings'); } } }); };
 $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.min(LAST_CH, Math.max(2, save.ch || 2)); if (chOf(save.step || 0) !== nc) save.step = CH_START[nc]; writeSave(LS, save); play(save.step); };
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.131 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.132 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -535,10 +538,11 @@ function renderChapters() { const s = loadSave(LS) || defaultSave(); const u = u
 $('#diffSel').innerHTML = Object.values(DIFF).map(x => `<button data-d="${x.id}">${x.name}</button>`).join(''); $('#starRules').textContent = STAR_RULES.map(t => '★ ' + t).join('  ·  ');
 document.querySelectorAll('#diffSel button').forEach(b => b.onclick = () => { save = loadSave(LS) || defaultSave(); save.diff = b.dataset.d; writeSave(LS, save); renderChapters(); });
 $('#btnChapters').onclick = () => { renderChapters(); showScreen('#chapters'); };
-const startCh = (c) => { save = loadSave(LS) || defaultSave(); const pc = progCh(save); if (c < pc) { save.rp = { ch: c, step: CHS[c] }; writeSave(LS, save); play(c === 1 ? 0 : CHS[c], { replay: { ch: c } }); return; } if (c > 1) save.ch = c; writeSave(LS, save); play(c === 1 ? 0 : CHS[c]); };
+const startCh = async (c) => { const acc = await ensureAccount({ must: !hasStoryProgress(loadSave(LS)) }); if (!acc.ok) return; save = loadSave(LS) || defaultSave(); const pc = progCh(save); if (c < pc) { save.rp = { ch: c, step: CHS[c] }; writeSave(LS, save); play(c === 1 ? 0 : CHS[c], { replay: { ch: c } }); return; } if (c > 1) save.ch = c; writeSave(LS, save); play(c === 1 ? 0 : CHS[c]); };
 for (let c = 1; c <= LAST_CH; c++) $('#btnCh' + c).onclick = () => startCh(c);
 $('#btnEndSel').onclick = () => { toTitle(); renderChapters(); showScreen('#chapters'); };
 async function startSurvival(pick) {
+  const acct = await ensureAccount({ must: !hasStoryProgress(loadSave(LS)) }); if (!acct.ok) return;
   save = loadSave(LS) || defaultSave();
   const acc = survivalOpen(save, LS);
   if (!acc.ok) { try { renderSurvivalBtn(); } catch (e) {} return; }
@@ -559,7 +563,7 @@ bindSurv('#btnSurvKeem', () => startSurvival('keem'));
 bindSurv('#btnSurvMp', () => startSurvival('mp'));
 bindSurv('#btnSurvCustom', () => openCustom('#title'));
 
-$('#btnContinue').onclick = () => { save = loadSave(LS) || defaultSave(); const st = (save.ck && save.ck.step != null) ? save.ck.step : (save.step || 0); play(st); };
+$('#btnContinue').onclick = async () => { const acc = await ensureAccount({ must: false }); if (!acc.ok && !hasStoryProgress(loadSave(LS))) return; save = loadSave(LS) || defaultSave(); const st = (save.ck && save.ck.step != null) ? save.ck.step : (save.step || 0); play(st); };
 $('#btnCustom').textContent = 'My Character'; $('#btnCustom').onclick = () => openCustom('#title'); $('#btnShopCustom').onclick = () => openCustom(back === '#pause' ? '#pause' : '#shop');
 $('#btnArmory').onclick = () => { back = '#title'; openShop(); }; $('#btnInvT').onclick = () => { back = '#title'; openInv(); };
 $('#btnPShop').onclick = () => { back = '#pause'; openShop(); }; $('#btnPInv').onclick = () => { back = '#pause'; openInv(); };
@@ -570,7 +574,7 @@ $('#btnPauseSettings').onclick = () => { back = '#pause'; state = 'settings'; sh
 $('#btnResume').onclick = resume; $('#btnPause').onclick = e => { e.stopPropagation(); pause(); };
 $('#skipObj').onclick = () => game && game.skipObjective();
 $('#btnRestartCp').onclick = () => { resume(); game.restartCheckpoint(); };
-$('#btnQuit').onclick = () => { try { game && game.checkpoint && game.checkpoint(); } catch (e) {} try { writeSave(LS, save); } catch (e) {} toTitle(); };
+$('#btnQuit').onclick = () => { try { game && game.checkpoint && game.checkpoint(); } catch (e) {} try { writeSave(LS, save); } catch (e) {} try { import('./mp/cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) {} toTitle(); };
 $('#btnRetry').onclick = () => { showScreen(null); state = 'play'; save = loadSave(LS) || save; game.save = save; game.paused = false; game.last = performance.now(); if (!game.survival) game.step = game.replay && save.rp && save.rp.ch === game.replay.ch ? save.rp.step : save.step; game.restartCheckpoint(); };
 $('#btnDeadQuit').onclick = () => { try { writeSave(LS, save); } catch (e) {} toTitle(); }; $('#btnEndTitle').onclick = toTitle;
 // ---------- settings ----------

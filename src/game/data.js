@@ -64,8 +64,20 @@ export function hasStoryProgress(s) {
   if (s.done) return true;
   return false;
 }
+/** True when this device has no real progress (fresh install or default save). */
+export function isThinSave(s) {
+  if (!s) return true;
+  if (hasStoryProgress(s)) return false;
+  if ((s.cash || 0) > 0) return false;
+  if ((s.level || 1) > 1 || (s.xp || 0) > 0) return false;
+  if ((s.kills || 0) > 0) return false;
+  if ((s.owned || []).some(id => id && id !== 'fists')) return false;
+  return true;
+}
+let _afterWrite = null;
+export function onSaveWritten(fn) { _afterWrite = fn; }
 export function loadSave(LS) { for (const k of [KEY, KEY + '.bak']) { try { const s = JSON.parse(LS.getItem(k) || 'null'); if (s && (s.v | 0) >= 3) return Object.assign(defaultSave(), s, { v: 3 }); } catch (e) {} } return null; }
-export function writeSave(LS, s) { try { const j = JSON.stringify(s); LS.setItem(KEY, j); LS.setItem(KEY + '.bak', j); } catch (e) {} }
+export function writeSave(LS, s) { try { const j = JSON.stringify(s); LS.setItem(KEY, j); LS.setItem(KEY + '.bak', j); } catch (e) {} try { _afterWrite && _afterWrite(s); } catch (e) {} }
 export function clearSave(LS) { try { LS.removeItem(KEY); LS.removeItem(KEY + '.bak'); } catch (e) {} }
 export function stat(save, w) {
   const b = WEAPONS[w], u = save.up[w] || {}, o = Object.assign({}, b);

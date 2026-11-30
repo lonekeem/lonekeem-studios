@@ -53,5 +53,8 @@ export function installBgListeners() {
   addEventListener('focus', () => {
     if (!document.hidden && document.visibilityState === 'visible') returnApp();
   });
+  addEventListener('freeze', leaveApp);
+  addEventListener('beforeunload', leaveApp);
+  addEventListener('unload', leaveApp);
   hookNative();
 }

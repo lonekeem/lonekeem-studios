@@ -9,6 +9,7 @@ import { loadZombieModels } from '../town/zombies.js';
 import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
 import { SPAWN, BOUNDS } from '../town/map.js';
+import { resolveQuality } from '../../game/quality.js';
 
 const CSS = `#coopUI{position:absolute;inset:0;pointer-events:none;z-index:7;font-family:system-ui,sans-serif;color:#fff}
 #coopUI .cpin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;font:600 12px system-ui;text-shadow:0 1px 3px #000;transition:opacity .2s}
@@ -111,7 +112,7 @@ export async function startCoop(T, missionId) {
   // ---------- waves ----------
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tv = new THREE.Vector3();
   const inView = (x, z) => { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); return fr.containsPoint(tv.set(x, 1, z)); };
-  function spawnLocal(x, z, n, inside) { if (!Z || !Z.spawnAt) return 0; const alive = Z.stats ? Z.stats().alive : 0; n = Math.min(n, Math.max(0, 30 - alive)); let made = 0;
+  function spawnLocal(x, z, n, inside) { if (!Z || !Z.spawnAt) return 0; const alive = Z.stats ? Z.stats().alive : 0; const cap = (resolveQuality().Q && resolveQuality().Q.maxZ) || 14; n = Math.min(n, Math.max(0, cap - alive)); let made = 0;
     const st = stage(); const zoneR = (st && st.r) ? st.r : 10;
     const fwd = Math.atan2(Math.sin(me.ry || 0), Math.cos(me.ry || 0));
     for (let k = 0; k < n * 22 && made < n; k++) {

@@ -70,7 +70,7 @@ export async function installHardwareBack() {
     const { App } = await import('@capacitor/app');
     App.addListener('backButton', () => {
       if (handleHardwareBack()) return;
-      try { App.minimizeApp(); } catch (e) { try { App.exitApp(); } catch (e2) { /* ignore */ } }
+      try { App.minimizeApp(); } catch (e) { /* stay in the app; never exitApp (that sent players to the Home Screen) */ }
     });
   } catch (e) { /* web / plugin not ready */ }
 }

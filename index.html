@@ -54,7 +54,7 @@
   try{
     var native=window.Capacitor&&(window.Capacitor.isNativePlatform?window.Capacitor.isNativePlatform():window.Capacitor.isNative);
     if(!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
-      navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(function(){});
+      navigator.serviceWorker.register('./sw.js?v=1.9.132',{scope:'./'}).catch(function(){});
     }
   }catch(e){}
   // Home-screen / Safari can keep a stale index.html after a deploy. Compare the hashed bundle name with a no-store fetch and reload once if they differ. Skip Capacitor / file:// (bundled locally).
@@ -91,6 +91,48 @@
     watchModuleScripts(); checkStaleHtml();
   }
   setTimeout(function(){ watchModuleScripts(); checkStaleHtml(); }, 0);
+  // v1.9.132: fetch version.json with no-store on launch and on resume. If the live
+  // site is newer, unregister the service worker, clear Cache Storage, and reload once.
+  var ATQ_VER='1.9.132';
+  function verNewer(remote, local){
+    var a=String(remote||'').split('.').map(function(n){return parseInt(n,10)||0;});
+    var b=String(local||'').split('.').map(function(n){return parseInt(n,10)||0;});
+    for(var i=0;i<3;i++){ if((a[i]||0)>(b[i]||0)) return true; if((a[i]||0)<(b[i]||0)) return false; }
+    return false;
+  }
+  function clearAndReload(remote){
+    try{
+      var s=store();
+      if(s && s.getItem('atq.updatedTo')===String(remote)) return; // already tried this version
+      if(s) s.setItem('atq.updatedTo', String(remote));
+    }catch(e){}
+    var done=function(){ try{ location.reload(); }catch(e){} };
+    try{
+      var tasks=[];
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+        tasks.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); }));
+      }
+      if(window.caches && caches.keys){
+        tasks.push(caches.keys().then(function(keys){ return Promise.all(keys.map(function(k){ return caches.delete(k); })); }));
+      }
+      Promise.all(tasks).then(done, done);
+    }catch(e){ done(); }
+  }
+  function checkVersion(){
+    try{
+      if(native) return; // Capacitor APK is bundled; a reload cannot update it
+      if(!/^https?:$/.test(location.protocol)) return;
+      if(inPlay()) return;
+      fetch('./version.json?t='+Date.now().toString(36), { cache:'no-store', headers:{ 'Cache-Control':'no-cache', 'Pragma':'no-cache' } })
+        .then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(j){
+          if(j && j.version && verNewer(j.version, ATQ_VER)) clearAndReload(j.version);
+        }).catch(function(){});
+    }catch(e){}
+  }
+  checkVersion();
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && document.visibilityState==='visible'){ checkStaleHtml(); checkVersion(); } });
+  window.addEventListener('pageshow', function(){ checkStaleHtml(); checkVersion(); });
   function show(msg){var d=document.getElementById('bootErr');if(!d){d=document.createElement('div');d.id='bootErr';d.style.cssText='position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#050b08;color:#bfe9cc;font:16px Georgia,serif;text-align:center;padding:24px';document.body.appendChild(d);}d.innerHTML='<b style="font-size:22px;color:#7fd49a">After the Quiet</b><div>'+msg+'</div><button onclick="location.reload()" style="font:inherit;padding:10px 18px;background:#0d2a18;color:#dfe;border:1px solid #7fd49a;border-radius:8px">Reload</button>';}
   window.__atqShowErr=show;
   window.__atqReloadStale=reloadOnce;
@@ -214,7 +256,7 @@
   </div>
   <button type="button" id="btnInstall" class="atq-install hidden">Install app</button>
   <p id="installHint" class="atq-install-hint hidden">Open in Chrome to install</p>
-  <div class="foot" id="foot">v1.9.131 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
+  <div class="foot" id="foot">v1.9.132 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
 </div>
 <button type="button" id="btnRotate" class="atq-rotate-btn hidden" aria-label="Rotate screen">Rotate</button>
 <div id="settings" class="screen hidden">

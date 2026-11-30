@@ -195,6 +195,20 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.132 — Cloud-save merge, stale PWA, crash and audio-on-close hotfix (versionCode 160)
+
+Cloud save no longer rewinds. A reinstall with an empty newer local save used to overwrite Chapter progress; `mergeSave` now floors cash, chapter, step, and the further checkpoint from the older copy, and the server `save_guard` (already applied as a function-only migration) floors those fields on future writes. An intentional New Game can still reset with `data.reset=true`. New players are asked to sign in with Google before first play (under-13 stays local-only). Progress, cash, looks, and unlocks flush to the account on checkpoint, pause, and leave. Signing in on another phone with the same account restores the cloud copy.
+
+The Home Screen web app no longer stays on a stale build: the service worker cache is `atq-1.9.132`, HTML and `version.json` are fetched with no-store, and a newer `version.json` unregisters the worker, clears Cache Storage, and reloads once (skipped in the Capacitor APK). If the APK back button is pressed, the app only minimizes — it never calls `exitApp`. WebGL context-loss still recovers, and now mutes audio. Mid-session memory pressure can drop pixel ratio, shadows, and zombie caps, and far wilds zones are disposed (geometries and materials, not just hidden) then rebuilt when you walk back; shared road/water materials are kept. Auto quality on iPhones that hide `deviceMemory` stays at Medium, and phone High is tighter.
+
+Closing or backgrounding the app (visibility hidden, pagehide, freeze, unload, Capacitor pause) immediately mutes the buses, stops wind/menu/engine/voice/loops, pauses media, and suspends the AudioContext. Audio only resumes in the foreground.
+
+Keem's existing cloud row was left untouched (still rev 73, Chapter 5, $4854, 2026-11-24 00:32:00+00). The migration only guards future writes.
+
+Proof: tools/proof_132_cloud.mjs (two simulated devices, mocked Supabase, no real lobby, ALL PASS). tools/proof_132_mem.mjs Practice Alone only: after dispose, far zones are empty and geometry drops (town-spawn 1321 → 1207, south woods 1322 → 1224, back in town 1335 → 1248). JS heap 867.1 → 842.4 MB at spawn, 894.9 → 876.3 MB back in town (Chrome does not report GPU memory). test:ctl passed. Simulated iPhone / Pixel, not a real phone.
+
+Honest limits: the JS heap is still large because the core town stays loaded; zone dispose does not instantly shrink the heap until GC. The APK cannot auto-update from `version.json` — install the new APK. Play after Nov 23, 2026, 7:32 PM ET that only lived on a reinstalled phone is not in the cloud.
+
 # v1.9.131 — Rocky ridges, wilds minimap, enterable cabins, hold waves (versionCode 159)
 
 AQG-71 polish after the v1.9.130 close review of Ridge After Dark. Pine Ridge peaks are displaced rocky hills (jagged silhouette, rock colors, boulders and slope trees) instead of smooth green cones, with a clear valley for the trail and lookout. Far backdrop peaks sit farther north. The lookout is a low wooden deck with a lantern and a readable sign. Hunter cabins are enterable one-room interiors (door gap, wall colliders, table, bed, crate, lamp); cabin walls are double-sided so first-person inside does not see through them, and the cabins zone stays streamed.

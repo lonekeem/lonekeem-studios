@@ -11,6 +11,17 @@ export function mergeSave(newer, older) {
   for (const k of ['maxCh', 'kills']) if (num(older[k]) > num(m[k])) m[k] = older[k];
   if (num(older.level) > num(m.level) || (num(older.level) === num(m.level) && num(older.xp) > num(m.xp))) { m.level = older.level; m.xp = older.xp; }
   for (const k of ['done', 'done2', 'played']) if (older[k] === true) m[k] = true;
+  // Keep the furthest story position and the larger wallet. A reinstall's empty "newer"
+  // save must not rewind chapter, checkpoint, or cash.
+  if (num(older.cash) > num(m.cash)) m.cash = older.cash;
+  if (num(older.ch) > num(m.ch || 1)) m.ch = older.ch;
+  if (num(older.step) > num(m.step)) { m.step = older.step; if (older.ch != null) m.ch = older.ch; }
+  const ock = older.ck, nck = m.ck;
+  if (ock && typeof ock === 'object') {
+    const os = num(ock.step != null ? ock.step : older.step);
+    const ns = (nck && typeof nck === 'object') ? num(nck.step != null ? nck.step : m.step) : -1;
+    if (!nck || os > ns) m.ck = clone(ock);
+  }
   for (const k of UNION) if (Array.isArray(older[k]) || Array.isArray(m[k])) m[k] = [...new Set([...(Array.isArray(m[k]) ? m[k] : []), ...(Array.isArray(older[k]) ? older[k] : [])])];
   if (older.up && typeof older.up === 'object') { m.up = m.up && typeof m.up === 'object' ? m.up : {};
     for (const w of Object.keys(older.up)) { const o = older.up[w]; if (!o || typeof o !== 'object') continue; const n = m.up[w] = (m.up[w] && typeof m.up[w] === 'object') ? m.up[w] : {};
@@ -27,5 +38,6 @@ export function mergePayload(local, cloud) {
   const m = Object.assign({}, clone(O), clone(N));
   m.save = mergeSave(N.save, O.save); m.survBest = Math.max(num(local.survBest), num(cloud.survBest));
   m.settings = N.settings || O.settings || null; m.sel = N.sel || O.sel || null; m.at = Math.max(num(local.at), num(cloud.at));
+  for (const k of ['keemLook', 'look', 'rewards', 'dailies', 'town', 'chars']) if (m[k] == null && O[k] != null) m[k] = clone(O[k]);
   return m;
 }

@@ -34,6 +34,7 @@ import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
+import { installMemPressure } from './memPressure.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
@@ -78,6 +79,18 @@ export class Game {
     const canvas = $('#gl'); markRendererBoot(Q.name);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
     installContextRecovery(canvas, this._glHooks());
+    installMemPressure({
+      renderer: () => this.renderer,
+      dropQuality: (n) => {
+        try {
+          if (this.renderer) this.renderer.setPixelRatio(Math.min(this.pr || 1, n >= 2 ? 1 : 1.25));
+          if (n >= 1 && this.renderer) { this.renderer.shadowMap.enabled = false; if (this.moon) this.moon.castShadow = false; }
+        } catch (e) { /* ignore */ }
+      },
+      setQual: (name) => {
+        try { if (this.settings) this.settings.qual = name; this.applyQuality && this.applyQuality(); } catch (e) { /* ignore */ }
+      },
+    });
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = Q.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -157,7 +170,7 @@ export class Game {
       qual: () => (this.Q && this.Q.name) || (this.settings && this.settings.qual) || 'med',
       isAlive: () => !!(this.running && this.renderer && this.renderer.domElement && this.renderer.domElement.isConnected),
       shouldHold: () => !this._parked && !!this.running,
-      onLost: () => { this._glLost = true; this._glWasPaused = this.paused; if (this.running && !this._parked) this.paused = true; },
+      onLost: () => { this._glLost = true; this._glWasPaused = this.paused; if (this.running && !this._parked) this.paused = true; try { this.audio && this.audio.suspendAll && this.audio.suspendAll(); } catch (e) { /* ignore */ } },
       recover: () => {
         try { this.resize(); } catch (e) { /* ignore */ }
         try { recoverTextures(this.renderer, this.scene); } catch (e) { /* ignore */ }
