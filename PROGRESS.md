@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.122 — Name tags above hats, full vehicle makeover (versionCode 150)
+
+AQG-69. Multiplayer name tags sit above hats and hair (height is taken from the avatar bounds, plus a small screen-space lift) so they no longer cover a cap, beanie, or tall hair. `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.
+
+Parked and driveable cars in Story, Survival, and multiplayer now use a shared procedural kit (`src/mp/town/carKit.js`) instead of the old blocky Kenney bodies: rounded extruded silhouettes, see-through windows, a simple interior (seats, dashboard, steering wheel), rims in visible wheel positions, bumpers, mirrors, a grille, and the KL emblem (no brand logos). Headlights and taillights glow when the engine is running, brighter at night. Types: sedan, SUV, luxury SUV, hatchback, van, pickup, police, taxi, ambulance, plus a box truck, a semi, and a military truck. Shared materials, merged meshes, quality LODs, and try/catch. Medium frame times on a software renderer stayed at p50 16.7 ms / p95 ~33 ms. Debris still uses the existing pieces.
+
+Proof: `tools/proof_122_cars.mjs` / `proof_122_retake.mjs` / `proof_122_long.mjs` on iPhone landscape and Pixel 7 (SwiftShader, not a real phone). Close-ups in day and night, interiors through glass, name tag above a beanie, and the new truck types. Screenshots in `/workspace/atq-car-proof/`. `npm run test:ctl` must pass before this ships. Not tested on a real phone.
+
 # v1.9.121 — Lone Keem full multiplayer creator (versionCode 149)
 
 AQG-67. "Play as Keem" still uses the exact v1.9.70 `skin.keem_story` baked mesh by default (cap, glasses, beard, varsity, cargo, shoes). Once you change hair, take the hat off or swap it, change clothes, earrings, or face options, Lone Keem switches to a modular Avatar so those are real swaps, not tints. Hair styles and colors, brows and face options, shirts/jackets/pants/shoes, earrings and accessories (earrings hide when hair covers the ears; the hijab stays hidden), and a removable hat with several hat choices including a backwards cap matching the original look. The default stays the v1.9.70 look; Story mode's Keem is unchanged. The same saved customization applies in Survival when you pick Play as Keem (the picker subtitle says "Your look" once a custom look is saved, otherwise "Story look"). `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.

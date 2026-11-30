@@ -6,17 +6,27 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BASE, klTex, mulberry } from './kit.js';
 import { CAR_SPAWNS } from './map.js';
 import { dressCar, preloadCarTex } from './carLook.js';
+import { buildCarModels, CAR_LEN } from './carKit.js';
 import { resolveQuality } from '../../game/quality.js';
 
-const KEYS = ['sedan', 'suv', 'truck', 'van', 'hatchback-sports', 'suv-luxury', 'police', 'taxi', 'ambulance', 'debris-tire', 'debris-door', 'debris-bumper'];
-export async function loadCarModels() { const M = {}; await Promise.all(KEYS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e)))); try { await Promise.race([preloadCarTex(), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* textures optional */ } return M; }
-const LEN = { truck: 5.2, van: 5, 'hatchback-sports': 4, sedan: 4.5, suv: 4.6, 'suv-luxury': 4.7, police: 4.6, taxi: 4.5, ambulance: 5.6 };
+const DEBRIS = ['debris-tire', 'debris-door', 'debris-bumper'];
+export async function loadCarModels() {
+  const M = {};
+  try { await Promise.race([preloadCarTex(), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* textures optional */ }
+  try {
+    const { resolveQuality } = await import('../../game/quality.js');
+    Object.assign(M, buildCarModels(resolveQuality().Q));
+  } catch (e) { try { console.warn('carKit', e); } catch (err) { /* ignore */ } }
+  await Promise.all(DEBRIS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e))));
+  return M;
+}
+const LEN = Object.assign({ truck: 5.2, van: 5, 'hatchback-sports': 4, sedan: 4.5, suv: 4.6, 'suv-luxury': 4.7, police: 4.6, taxi: 4.5, ambulance: 5.6 }, CAR_LEN);
 const _klMat = { m: null }; const klMat = () => _klMat.m || (_klMat.m = new THREE.MeshBasicMaterial({ map: klTex(), transparent: false }));
 const mcache = {}; const tmpB = new THREE.Box3(); const lenOf = {};
 export const CAP = 55; // litres
 // v1.9.62 car lights (shared, built once)
 export const NIGHT = { k: 0 }; export function setCarNight(k) { NIGHT.k = k; const m = _L.beam; if (m) m.uniforms.uK.value = k; if (_L.pool) _L.pool.opacity = .55 * k; }
-const LIGHT_Y = { sedan: .36, suv: .4, 'suv-luxury': .4, truck: .38, van: .32, 'hatchback-sports': .38, police: .36, taxi: .36, ambulance: .3 };
+const LIGHT_Y = { sedan: .36, suv: .4, 'suv-luxury': .4, truck: .38, van: .32, 'hatchback-sports': .38, police: .36, taxi: .36, ambulance: .3, boxtruck: .42, semi: .48, military: .4 };
 const _L = {}; const glowTex = (r, g, b) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(.35, `rgba(${r},${g},${b},.45)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
 const SIREN_G = () => _L.siren || (_L.siren = new THREE.BoxGeometry(.34, .14, .26));
 const GLOW_G = () => _L.glow || (_L.glow = new THREE.PlaneGeometry(.7, .45));
@@ -38,9 +48,10 @@ const _ems = {}; function emsMat(rear) { const k = rear ? 'r' : 's'; if (_ems[k]
 export class Car {
   constructor(spec, models) {
     this.spec = spec; this.id = spec.id; this.kind = spec.m; this.g = new THREE.Group(); const src = models[spec.m]; this.L = LEN[spec.m] || 4.5; this.rad = .95;
-    if (src) { const m = src.clone(true); if (!lenOf[spec.m]) { tmpB.setFromObject(src); lenOf[spec.m] = tmpB.max.z - tmpB.min.z; } m.scale.set(1.27, 1.27, this.L / lenOf[spec.m]); this.m = m; this.g.add(m);
-      const tint = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .12).multiplyScalar(1.05);
+    if (src) { const m = src.clone(true); const proc = !!(src.userData && src.userData.proc); if (proc && src.userData.L) this.L = src.userData.L; if (!lenOf[spec.m]) { tmpB.setFromObject(src); lenOf[spec.m] = tmpB.max.z - tmpB.min.z || this.L; } if (proc) m.scale.set(1, 1, 1); else m.scale.set(1.27, 1.27, this.L / lenOf[spec.m]); this.m = m; this.g.add(m);
+      if (!proc) { const tint = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .12).multiplyScalar(1.05);
       m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; const key = o.material.uuid + (spec.noTint ? 'livery' : spec.tint); o.material = mcache[key] || (mcache[key] = (() => { const mm = o.material.clone(); mm.roughness = .62; mm.metalness = .2; if (!spec.noTint) mm.color.copy(tint); return mm; })()); }); }
+      else { try { m.traverse(o => { if (o.isMesh && o.name === 'body' && o.material && o.material.color && !spec.noTint) { const mm = o.material.clone(); mm.color = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .1).multiplyScalar(1.04); o.material = mm; } }); } catch (e) { /* tint */ } } }
     // KL emblem front grille + rear
     const kl = new THREE.Mesh(new THREE.CircleGeometry(.15, 20), klMat()); kl.position.set(0, .66, this.L / 2 + .035); this.g.add(kl); const kl2 = kl.clone(); kl2.position.set(0, .8, -this.L / 2 - .035); kl2.rotation.y = Math.PI; this.g.add(kl2);
     // v1.9.62 lights: head/tail lenses placed from the model's own bounds, additive beams + road pool when the engine runs (brighter at night),
@@ -49,8 +60,15 @@ export class Car {
     const fz = bb.max.z, rz = bb.min.z, hw = Math.min(.95, (bb.max.x - bb.min.x) / 2), ly = bb.min.y + (bb.max.y - bb.min.y) * (LIGHT_Y[spec.m] ?? .36); this.box = bb;
     const lm = (c, e, i) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: i, roughness: .3 }); this.tailM = lm('#3a0808', '#200000', 1); this.headM = lm('#c8c8bc', '#000', 1);
     const lx = hw - .3;
-    const pair = (w, h, y, z) => mergeGeometries([-lx, lx].map(x => new THREE.BoxGeometry(w, h, .04).translate(x, y, z)));
-    { const hm = new THREE.Mesh(pair(.34, .14, ly, fz), this.headM), tm = new THREE.Mesh(pair(.36, .12, ly + .08, rz), this.tailM); hm.userData.lt = tm.userData.lt = 1; this.g.add(hm, tm); }
+    const proc = !!(this.m && this.m.userData && this.m.userData.proc);
+    if (proc) {
+      const hl = this.m.getObjectByName('headLenses'), tl = this.m.getObjectByName('tailLenses');
+      if (hl) { hl.material = this.headM; hl.userData.lt = 1; }
+      if (tl) { tl.material = this.tailM; tl.userData.lt = 1; }
+    } else {
+      const pair = (w, h, y, z) => mergeGeometries([-lx, lx].map(x => new THREE.BoxGeometry(w, h, .04).translate(x, y, z)));
+      { const hm = new THREE.Mesh(pair(.34, .14, ly, fz), this.headM), tm = new THREE.Mesh(pair(.36, .12, ly + .08, rz), this.tailM); hm.userData.lt = tm.userData.lt = 1; this.g.add(hm, tm); }
+    }
     this.beams = new THREE.Group(); this.beams.userData.lt = 1; this.beams.visible = false; this.g.add(this.beams);
     for (const hx of [-lx, lx]) { const b = new THREE.Mesh(BEAM_G(), BEAM_M()); b.position.set(hx, ly, fz + .05); b.rotation.x = -.06; b.renderOrder = 4; b.frustumCulled = false; this.beams.add(b); }
     { const pool = new THREE.Mesh(POOL_G(), POOL_M()); pool.position.set(0, .06, fz + 5.2); pool.renderOrder = 3; this.beams.add(pool); }
@@ -61,7 +79,7 @@ export class Car {
     if (spec.m === 'ambulance') { const dm = emsMat(); const h = (bb.max.y - bb.min.y), len = (fz - rz) * .62, yy = bb.min.y + h * .55, zc = (fz + rz) / 2 - (fz - rz) * .1; // v1.9.66 Quiet Falls EMS livery on both sides + rear
       for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(len, h * .34), dm); d.position.set(s * (bb.max.x + .012), yy, zc); d.rotation.y = s * Math.PI / 2; this.g.add(d); }
       const r = new THREE.Mesh(new THREE.PlaneGeometry((bb.max.x - bb.min.x) * .7, h * .3), emsMat(true)); r.position.set(0, yy + h * .08, rz - .02); r.rotation.y = Math.PI; this.g.add(r); }
-    this.wheels = ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right'].map(n => this.m && this.m.getObjectByName(n)).filter(Boolean);
+    this.wheels = []; if (this.m) this.m.traverse(o => { if (o && /^wheel-/.test(o.name || '')) this.wheels.push(o); });
     // state
     const r = mulberry((spec.id.length * 977 + spec.x * 13 + spec.z * 7) | 0);
     this.x = spec.x; this.z = spec.z; this.ry = spec.ry; this.v = 0; this.steer = 0; this.fuel = spec.fuel * CAP; this.engine = false; this.driver = null; this.lock = spec.lock; this.hp = 100; this.spin = 0; this.crashed = false; this.net = null;
@@ -76,7 +94,7 @@ export class Car {
   smash() { this.broken = true; if (this.m) { /* shatter: darken glass-ish by tinting window mesh is not possible (single mesh), show shards on the ground */ } this.shards = this.shards || (() => { const g = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7), new THREE.MeshStandardMaterial({ color: '#9fc3d6', transparent: true, opacity: .55, roughness: .1 })); g.rotation.x = -Math.PI / 2; g.position.set(this.spec.id.length % 2 ? -1.6 : 1.6, .03, .6); this.g.add(g); return g; })(); }
   sync() { this.g.position.set(this.x, 0, this.z); this.g.rotation.y = this.ry; this.cabin.x = this.trunk.x = this.x; this.cabin.z = this.trunk.z = this.z; const s = Math.sin(this.ry), c = Math.cos(this.ry); this.trunk.x = this.x - s * (this.L / 2 + .2); this.trunk.z = this.z - c * (this.L / 2 + .2); this.cabin.x = this.x + c * 1.3; this.cabin.z = this.z - s * 1.3; }
   // collision circles (front, rear)
-  circles() { const s = Math.sin(this.ry), c = Math.cos(this.ry), o = this.L / 2 - this.rad; return [[this.x + s * o, this.z + c * o], [this.x - s * o, this.z - c * o]]; }
+  circles() { const s = Math.sin(this.ry), c = Math.cos(this.ry), o = this.L / 2 - this.rad; const pts = [[this.x + s * o, this.z + c * o], [this.x - s * o, this.z - c * o]]; if (this.L > 6) pts.push([this.x, this.z]); return pts; }
   get fuelFrac() { return this.fuel / CAP; }
   // Push this car (and a parked other) fully out of overlap. Returns {hit, other}.
   _separate(col, others) {
@@ -119,7 +137,7 @@ export class Car {
       if (crashSp > 3) { this.hp = Math.max(0, this.hp - crashSp * 1.5); this.onCrash && this.onCrash(crashSp, this._inHit && this._inHit.other); }
     } else if (this.net) { const n = this.net; this.x += (n.x - this.x) * Math.min(1, dt * 10); this.z += (n.z - this.z) * Math.min(1, dt * 10); let d = n.ry - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); this.ry += d * Math.min(1, dt * 10); this.v = n.v; this.steer = (n.steer || 0); this.fuel = n.fuel ?? this.fuel; this.engine = !!n.engine; }
     else { this.v *= Math.max(0, 1 - dt * 3); }
-    this.spin += this.v * dt / .38; for (const w of this.wheels) { w.rotation.x = this.spin; if (w.name.includes('front')) w.rotation.y = -this.steer * .9; }
+    this.spin += this.v * dt / .38; for (const w of this.wheels) { w.rotation.x = this.spin; if (/front/.test(w.name || '')) w.rotation.y = -this.steer * .9; }
     this.lights(dt);
     this.sync(); }
   lights(dt) { const on = this.engine && this.hp > 0, nk = NIGHT.k; const rev = this.v < -.3, brake = on && (this.brk > .05 || (this.net && this._pv != null && this.v < this._pv - dt * 4)); this._pv = this.v;

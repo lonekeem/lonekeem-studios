@@ -113,14 +113,15 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   // cars
   const rust = pbr('rust_coarse_01', 1, { roughness: .8, metalness: .5 });
   // v1.4: real CC0 Kenney Car Kit models (tinted, rusted, burnt or wrecked variants); boxes only as a fallback
-  const KINDS = ['sedan', 'suv', 'truck', 'police', 'van', 'taxi', 'hatchback-sports', 'suv-luxury', 'ambulance']; let kn = 0; const mcache = {};
+  const KINDS = ['sedan', 'suv', 'truck', 'police', 'van', 'taxi', 'hatchback-sports', 'suv-luxury', 'ambulance', 'boxtruck', 'semi', 'military']; let kn = 0; const mcache = {};
   const lenOf = {}; const tmpB = new THREE.Box3();
   function carMat(src, key, f) { const k = src.uuid + key; if (!mcache[k]) { const m = src.clone(); f(m); mcache[k] = m; } return mcache[k]; }
   function car(x, z, rot, col, opt = {}) { const kind = opt.kind || (opt.truck ? 'truck' : KINDS[kn++ % KINDS.length]); const src = CM[kind]; if (!src) return boxCar(x, z, rot, col, opt);
-    const g = new THREE.Group(); const m = src.clone(true); if (!lenOf[kind]) { tmpB.setFromObject(src); lenOf[kind] = tmpB.max.z - tmpB.min.z; }
-    const L = opt.truck ? 5.2 : kind === 'van' || kind === 'ambulance' ? 5 : kind === 'hatchback-sports' ? 4 : 4.5; m.scale.set(1.27, 1.27, L / lenOf[kind]); g.add(m);
-    const v = opt.burnt ? 'burnt' : opt.rust ? 'rust' : 'ok'; const hj = (a) => { const t = Math.sin(x * 12.9898 + z * 78.233 + a * 37.7) * 43758.5453; return t - Math.floor(t); }; const jq = Math.floor(hj(1) * 4); const tint = new THREE.Color(col).lerp(new THREE.Color('#ffffff'), .35); if (!opt.noVar) { tint.offsetHSL((jq - 1.5) * .018, (hj(2) - .5) * .12, (hj(3) - .5) * .1); const sj = .96 + hj(4) * .08; m.scale.multiplyScalar(sj); m.scale.y *= .98 + hj(5) * .06; } /* v2.1: no two cars look identical (tint/scale/yaw jitter) */
+    const g = new THREE.Group(); const m = src.clone(true); const proc = !!(src.userData && src.userData.proc); if (!lenOf[kind]) { tmpB.setFromObject(src); lenOf[kind] = tmpB.max.z - tmpB.min.z || (src.userData && src.userData.L) || 4.5; }
+    const L = proc && src.userData.L ? src.userData.L : (opt.truck ? 5.2 : kind === 'boxtruck' ? 6.7 : kind === 'semi' ? 7.6 : kind === 'military' ? 5.75 : kind === 'van' || kind === 'ambulance' ? 5 : kind === 'hatchback-sports' ? 4 : 4.5); if (proc) m.scale.set(1, 1, 1); else m.scale.set(1.27, 1.27, L / lenOf[kind]); g.add(m);
+    const v = opt.burnt ? 'burnt' : opt.rust ? 'rust' : 'ok'; const hj = (a) => { const t = Math.sin(x * 12.9898 + z * 78.233 + a * 37.7) * 43758.5453; return t - Math.floor(t); }; const jq = Math.floor(hj(1) * 4); const tint = new THREE.Color(col).lerp(new THREE.Color('#ffffff'), .35); if (!opt.noVar) { tint.offsetHSL((jq - 1.5) * .018, (hj(2) - .5) * .12, (hj(3) - .5) * .1); if (!proc) { const sj = .96 + hj(4) * .08; m.scale.multiplyScalar(sj); m.scale.y *= .98 + hj(5) * .06; } } /* v2.1: no two cars look identical (tint/scale/yaw jitter) */
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+      if (proc && o.name !== 'body') return;
       o.material = carMat(o.material, v + (kind === 'police' || kind === 'taxi' || kind === 'ambulance' ? '' : col + jq + Math.round(hj(2) * 3) + Math.round(hj(3) * 3)), mm => { mm.roughness = .5; mm.metalness = .25;
         if (kind !== 'police' && kind !== 'taxi' && kind !== 'ambulance') mm.color.copy(tint); if (v === 'burnt') { mm.color.set('#2c2824'); mm.roughness = 1; mm.metalness = 0; }
         if (v === 'rust') { mm.color.lerp(new THREE.Color('#7a4a2a'), .45); mm.roughness = .9; } if (opt.dirt) mm.color.multiplyScalar(.75); env.weather(mm, v === 'rust' ? 1 : v === 'burnt' ? 0 : .38, v === 'burnt' ? 1 : 0); }); });

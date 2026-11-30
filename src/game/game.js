@@ -99,7 +99,11 @@ export class Game {
     if (GRADE) { scene.fog.color.set('#1b2628'); scene.fog.density *= .8; scene.background = new THREE.Color('#16201f'); }
     const moon = this.moon = new THREE.DirectionalLight(GRADE ? '#a9c0e0' : '#9fb4d0', GRADE ? 1.25 : 0.9); moon.position.set(-30, 50, 20); moon.castShadow = Q.shadows; moon.shadow.mapSize.set(shadowMapFor(Q), shadowMapFor(Q));
     const sc = moon.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 140; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03; scene.add(moon, moon.target);
-    const CK = ['sedan', 'suv', 'truck', 'police', 'van', 'taxi', 'hatchback-sports', 'suv-luxury', 'ambulance', 'debris-tire', 'debris-door', 'debris-bumper']; const CM = {};
+    const CK = ['debris-tire', 'debris-door', 'debris-bumper']; const CM = {};
+    try {
+      const kit = await import('../mp/town/carKit.js');
+      Object.assign(CM, kit.buildCarModels(Q));
+    } catch (e) { try { console.warn('[cars]', e); } catch (err) { /* ignore */ } }
     for (let i = 0; i < CK.length; i += 3) {
       await Promise.all(CK.slice(i, i + 3).map(k => new GLTFLoader().loadAsync(base + 'models/cars/' + k + '.glb').then(g => { CM[k] = g.scene; }).catch(() => { })));
       await yieldOnce();

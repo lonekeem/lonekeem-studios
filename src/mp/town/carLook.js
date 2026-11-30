@@ -130,10 +130,13 @@ function applyBodyMats(car, Q) {
   const body = paintMat(tint, Q, noTint);
   const wheel = wheelMat(Q);
   if (!body && !wheel) return;
+  const proc = !!(car.m.userData && car.m.userData.proc);
   car.m.traverse(o => {
     if (!o.isMesh) return;
     try {
-      const isWheel = /wheel/i.test(o.name || '');
+      const n = o.name || '';
+      const isWheel = /wheel|tire/i.test(n);
+      if (proc && !isWheel && !/^body$/i.test(n)) return;
       const mat = isWheel ? wheel : body;
       if (mat) o.material = mat;
     } catch (e) { /* keep original */ }
@@ -227,6 +230,7 @@ export function dressCar(car, Q) {
   try {
     if (!car || !car.g) return;
     applyBodyMats(car, Q);
+    if (car.m && car.m.userData && car.m.userData.proc) return;
     const bb = car.box || (car.m ? new THREE.Box3().setFromObject(car.m) : null);
     if (!bb) return;
     addWindows(car, Q, bb);
