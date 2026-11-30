@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BASE, klTex, mulberry } from './kit.js';
 import { CAR_SPAWNS, BOUNDS } from './map.js';
+import { heightAt, slopeBlocked } from './ring3.js';
 import { dressCar, preloadCarTex } from './carLook.js';
 import { buildCarModels, CAR_LEN } from './carKit.js';
 import { resolveQuality } from '../../game/quality.js';
@@ -96,7 +97,7 @@ export class Car {
     try { dressCar(this, resolveQuality().Q); } catch (e) { /* carLook must never blank the game */ }
   }
   smash() { this.broken = true; if (this.m) { /* shatter: darken glass-ish by tinting window mesh is not possible (single mesh), show shards on the ground */ } this.shards = this.shards || (() => { const g = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7), new THREE.MeshStandardMaterial({ color: '#9fc3d6', transparent: true, opacity: .55, roughness: .1 })); g.rotation.x = -Math.PI / 2; g.position.set(this.spec.id.length % 2 ? -1.6 : 1.6, .03, .6); this.g.add(g); return g; })(); }
-  sync() { this.g.position.set(this.x, 0, this.z); this.g.rotation.y = this.ry; this.cabin.x = this.trunk.x = this.x; this.cabin.z = this.trunk.z = this.z; const s = Math.sin(this.ry), c = Math.cos(this.ry); this.trunk.x = this.x - s * (this.L / 2 + .2); this.trunk.z = this.z - c * (this.L / 2 + .2); this.cabin.x = this.x + c * 1.3; this.cabin.z = this.z - s * 1.3; }
+  sync() { const gy = this.W ? heightAt(this.W, this.x, this.z) : 0; this.y = gy; this.g.position.set(this.x, gy, this.z); this.g.rotation.y = this.ry; this.cabin.x = this.trunk.x = this.x; this.cabin.z = this.trunk.z = this.z; const s = Math.sin(this.ry), c = Math.cos(this.ry); this.trunk.x = this.x - s * (this.L / 2 + .2); this.trunk.z = this.z - c * (this.L / 2 + .2); this.cabin.x = this.x + c * 1.3; this.cabin.z = this.z - s * 1.3; }
   // collision circles (front, rear)
   circles() { const s = Math.sin(this.ry), c = Math.cos(this.ry), o = this.L / 2 - this.rad; const pts = [[this.x + s * o, this.z + c * o], [this.x - s * o, this.z - c * o]]; if (this.L > 6) pts.push([this.x, this.z]); return pts; }
   get fuelFrac() { return this.fuel / CAP; }
@@ -127,7 +128,8 @@ export class Car {
   update(dt, ctl, col, others) { // ctl: {gas -1..1, steer -1..1, brake bool}
     const dr = this.driver === 'me'; if (dr) { const on = this.engine && this.fuel > 0; // v2: the SAME arcade vehicle model as story mode (pctl.stepVehicle): steering right turns right, BRAKE (REV) reverses from a stop, same speeds
       const T = this._T || (this._T = { v: 0, head: this.ry, st: 0 }); T.v = this.v; T.head = this.ry; let crashSp = 0;
-      const R = stepVehicle(T, ctl.I, ctl.D, dt, { noGas: !on, move: (fx, fz) => { this.ry = T.head; this.x += fx; this.z += fz;
+      const R = stepVehicle(T, ctl.I, ctl.D, dt, { noGas: !on, move: (fx, fz) => { this.ry = T.head; const ox = this.x, oz = this.z; this.x += fx; this.z += fz;
+        if (this.W && slopeBlocked(this.W, ox, oz, this.x, this.z)) { this.x = ox; this.z = oz; if (Math.abs(T.v) > .2) T.v *= .35; return true; }
         // collisions: circles vs rect colliders and other cars — fully separate, and only report a new impact (cooldown per pair) so a stuck overlap cannot retrigger crash sounds/toasts every frame
         const r = this._separate(col, others); if (!r.hit) { this._inHit = null; return false; }
         const key = r.other ? r.other.id : 'wall'; const now = performance.now();
@@ -159,7 +161,7 @@ export class Car {
 
 // ---------------- manager: spawn all cars, enter / exit / break in / drive, collisions with the player ----------------
 export function createCars({ scene, W, models, specs = CAR_SPAWNS, onCrash }) {
-  const cars = specs.map(s => { const c = new Car(s, models); scene.add(c.g); c.onCrash = (sp) => onCrash && onCrash(c, sp); return c; }); const byId = Object.fromEntries(cars.map(c => [c.id, c]));
+  const cars = specs.map(s => { const c = new Car(s, models); c.W = W; scene.add(c.g); c.onCrash = (sp) => onCrash && onCrash(c, sp); c.sync(); return c; }); const byId = Object.fromEntries(cars.map(c => [c.id, c]));
   W.cars = cars; W.carPush = (x, z, r) => pushOut(x, z, r);
   function pushOut(x, z, r, ignore) { let hit = false; for (const c of cars) { if (c === ignore) continue; if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4) continue; for (const [cx, cz] of c.circles()) { const dx = x - cx, dz = z - cz, rr = c.rad + r, d2 = dx * dx + dz * dz; if (d2 < rr * rr) { const d = Math.sqrt(d2) || .01; x = cx + dx / d * rr; z = cz + dz / d * rr; hit = true; } } } return [x, z, hit]; }
   const api = {

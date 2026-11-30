@@ -1,3 +1,15 @@
+# v1.9.141 — Bigger multiplayer map, looping roads, climbable hills, driving minimap (versionCode 169)
+
+Keem asked for a much bigger multiplayer map, longer roads that lead somewhere and loop back, dirt roads in the woods, mountains you can climb but not walk through, a minimap that no longer covers the chat button, and a map you can actually use while driving.
+
+The walkable Quiet Falls country is now about 1600 × 1520 m (was 800 × 760 m). The original town grid is unchanged. An outer paved loop and a mid loop, plus spokes from the older wilds roads, connect real places: Ash Farm, River Gas, Pine Camp, Logging Camp, Granite Quarry, Ridge Lookout, and North Gate, along with the existing Pine Ridge, Cedar River, Hunter Cabins, and South Woods. New paved country roads are about 11.9 km; new dirt roads are about 1.9 km (woods loops, a quarry spur, a farm driveway, cabin woods, and a Pine Ridge switchback). There are no new dead-end highways. Far country is streamed in eight extra zones (phone stream radius 180 m, desktop 280 m) so spawn in town does not load the whole map.
+
+Hills use a height field: gentle slopes (the lookout mound is about 18 m high and 120 m across) are walkable and drivable; a rise steeper than 0.62 rise/run is blocked, and steep peaks also keep a solid core so players and cars cannot pass through. Road meshes drape over the terrain. The lookout dirt switchback climbs the mound (about 13 m up at z = 500 in soaks).
+
+The story `#mini` canvas is parked on the right under the town Jobs/Bag/Shop row when `#mpt` is present (`body.mptown` / `body:has(#mpt)` only; the default story `#mini` and the locked `#touch` layout are unchanged). Chat stays on the left. While driving, the minimap rotates so heading is up, zooms to about 95 m, and biases slightly ahead so the road in front is visible; a white arrow stays fixed pointing up.
+
+`npm run test:ctl` passed. Playwright proofs (iPhone 14 landscape 852×393, Pixel 7 915×412, 1024×471) show the farm loop, a dirt woods road to Logging Camp, the lookout climb, a heading-up driving map, and chat clear of the minimap (iPhone mini at right 742, 100×100, top 108; Pixel 805, 100×100; 1024×471 at 896, 118×118, top 114). High/Medium soaks that visited every new destination kept the chosen tier, geometries/textures nearly flat (iPhone High 921→930 geos, 123 textures, heap 593→439 MB; iPhone Medium 953→961 / 126, 630→433 MB; Pixel 7 High 947→956 / 125, 667→441 MB; Pixel 7 Medium 922→936 / 123, 598→439 MB), 0 page errors. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
 # feat/gore-wounds — progress (draft PR, DO NOT merge/release; audio untouched; based on main v1.9.15)
 
 Done (src/game/gore.js + hooks in game.js):

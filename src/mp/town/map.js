@@ -13,9 +13,9 @@ import { addWilds, WILDS_CARS } from './wilds.js';
 export const CORE = { ZR: [-24, 24], XR: [-24, 24], EXT: 80, HOUSES: 25, ENTERABLE: 7 };
 // v1.9.62 (world update): a second outer ring (z = +-136, x = +-168), wider roads (10 m), map ~424 x 352 m. Core lots still use the old 4 m half-width (LOT_R) so no house moves.
 export const CFG = { ZR: [-136, -72, -24, 24, 72, 136], XR: [-168, -104, -24, 24, 104, 168], EXT: 80, HOUSES: 25, ENTERABLE: 7, ROAD_HALF: 5 };
-// TOWN is the original Quiet Falls grid (lots, mission spots, street lamps). BOUNDS is the walkable world after the v1.9.126 wilds expansion (~800 x 760 m).
+// TOWN is the original Quiet Falls grid (lots, mission spots, street lamps). BOUNDS is the walkable world after the v1.9.141 country expansion (~1600 x 1520 m).
 export const TOWN = { x: 212, z: 176 };
-export const BOUNDS = { x: 400, z: 380 }; export const ROAD_HALF = 5; const LOT_R = 4;
+export const BOUNDS = { x: 800, z: 760 }; export const ROAD_HALF = 5; const LOT_R = 4;
 
 // ---------- spatial grid of rect colliders ----------
 export class Colliders {
@@ -33,7 +33,7 @@ export class Colliders {
 }
 const NDX = [1, -1, 0, 0, 1, -1, 1, -1], NDZ = [0, 0, 1, -1, 1, 1, -1, -1];
 export class Nav { // Counted blockers (doors toggle) and a BFS flow field to the player.
-  // cell=1 is a 1 m grid; phones use 2 m so the typed arrays stay small on the ~800 x 760 m map.
+  // Phones and desktop both use 2 m on the ~1600 x 1520 m map so the nav arrays stay modest.
   constructor(col, cell = 1) {
     this.cell = cell || 1;
     this.W = Math.ceil((BOUNDS.x * 2) / this.cell);
@@ -80,6 +80,7 @@ export const CAR_SPAWNS = [
   { id: 'c21', m: 'suv', x: -20, z: 70.2, ry: -Math.PI / 2, fuel: .6, lock: 0, tint: '#4a6a58' }, { id: 'c22', m: 'sedan', x: -40, z: -73.8, ry: Math.PI / 2, fuel: .25, lock: 1, tint: '#9a8a72' },
 ];
 CAR_SPAWNS.push(...RING2_CARS); // v1.9.62 parked cars of the second ring (ambulances, police, taxis, trucks...)
+CAR_SPAWNS.push(...WILDS_CARS);
 export const BODIES = [{ x: -4, z: 23, ry: 1.1, k: 'h' }, { x: 12, z: -22, ry: .3, k: 'h' }, { x: 26, z: -24, ry: 4, k: 'z' }, { x: -24.5, z: 0, ry: 5, k: 'h' }, { x: -23, z: -12, ry: 1.7, k: 'z' }, { x: 24.5, z: 12, ry: 2, k: 'h' },
   { x: 44, z: -10, ry: 3, k: 'h' }, { x: 49, z: -11, ry: 1, k: 'z' }, { x: -7, z: -19, ry: 2.8, k: 'h' }, { x: 1, z: -19.3, ry: .2, k: 'z' }, { x: 17, z: 23.5, ry: 4.4, k: 'h' }, { x: -23.5, z: 33, ry: 1.9, k: 'h' }, { x: -34, z: -22, ry: 5.7, k: 'z' }, { x: 0, z: 62, ry: 2.1, k: 'h' }, { x: -10, z: -62, ry: .8, k: 'z' }, { x: -110, z: 4, ry: 4.2, k: 'h' }, { x: 92, z: 18, ry: 1.4, k: 'z' }];
 
@@ -126,12 +127,12 @@ class Closed { // all closed houses = 4 instanced variants; LOD swaps hi/lo body
 }
 
 export function buildTown(scene, opts = {}) {
-  const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, phone ? 2 : 1); const rnd = mulberry(4242);
+  const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, 2); const rnd = mulberry(4242);
   const root = new THREE.Group(); scene.add(root);
   const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
   const R = ROAD_HALF, MX = TOWN.x + 30, MZ = TOWN.z + 30;
   // ground
-  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(220, 200); const ground = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS.x * 2 + 120, BOUNDS.z * 2 + 120), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
+  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(440, 400); const ground = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS.x * 2 + 120, BOUNDS.z * 2 + 120), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
   // roads: east-west full strips, north-south strips between east-west roads (no overlap at intersections)
   const roadMesh = (x0, x1, z0, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 6, uv.getY(i) * (z1 - z0) / 6); const m = new THREE.Mesh(g, M.asphalt); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); };
   const zs = [...CFG.ZR].sort((a, b) => a - b), xsr = [...CFG.XR].sort((a, b) => a - b);
@@ -157,7 +158,7 @@ export function buildTown(scene, opts = {}) {
   // new districts (park, school, plaza) before gas/loot hooks so their colliders exist when loot is placed.
   addDistricts(W);
   addRing2(W); // v1.9.62 second ring: Main Street, hospital, water tower, rail/industrial yard, farm, Maple Heights + Pine Hollow houses
-  addWilds(W); // v1.9.126 wilderness beyond town: Pine Ridge, Cedar River, Hunter Cabins, South Woods
+  addWilds(W); // v1.9.126 wilds + v1.9.141 outer country (streamed)
   W.closed.init(scene);
   // gas station: owned by the props helper (gas.js). The lot is reserved (GAS_LOT) and addGas(W) is called from the town via opts.hooks (before the statics are merged).
   for (const h of (opts.hooks || [])) h(W);

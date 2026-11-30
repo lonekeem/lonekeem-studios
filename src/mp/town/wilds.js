@@ -5,13 +5,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, signTex } from './kit.js';
+import { RING3_ZONES, RING3_CARS, addRing3, heightAt, slopeBlocked, addHill } from './ring3.js';
 
 // Must match map.js TOWN (original Quiet Falls extent). Do not import map.js — that would cycle.
 const TOWN = { x: 212, z: 176 };
 
-export const STREAM_R = 220;
+export const STREAM_R = 280;
 // Phones keep far wilderness unloaded until you walk toward it, so town spawn stays lighter.
-export const STREAM_R_PHONE = 150;
+export const STREAM_R_PHONE = 180;
 export function streamRadius() {
   return (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) ? STREAM_R_PHONE : STREAM_R;
 }
@@ -21,12 +22,14 @@ export const WILDS_ZONES = [
   { id: 'river', name: 'Cedar River', x0: 230, x1: 390, z0: -300, z1: 300, fill: '#4a7a8a' },
   { id: 'cabins', name: 'Hunter Cabins', x0: -390, x1: -220, z0: -90, z1: 90, fill: '#7a6248' },
   { id: 'southwoods', name: 'South Woods', x0: -180, x1: 180, z0: -370, z1: -190, fill: '#4f6a45' },
+  ...RING3_ZONES,
 ];
 
 export const WILDS_CARS = [
   { id: 'w1', m: 'truck', x: -278, z: 22.2, ry: Math.PI / 2, fuel: .4, lock: 0, tint: '#5a4632' },
   { id: 'w2', m: 'suv', x: 236, z: 28.6, ry: 0, fuel: .55, lock: 1, tint: '#3d5a73' },
   { id: 'w3', m: 'sedan', x: 8, z: 200.4, ry: Math.PI / 2, fuel: .3, lock: 0, tint: '#8a3b34' },
+  ...RING3_CARS,
 ];
 
 const ROAD_HALF = 5;
@@ -72,13 +75,24 @@ function paintGeo(g, color) {
   return g.index ? g.toNonIndexed() : g;
 }
 
-function roadPlane(x0, x1, z0, z1, y, mat) {
-  const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+function roadPlane(x0, x1, z0, z1, y, mat, W) {
+  const sx = x1 - x0, sz = z1 - z0;
+  const segX = Math.max(1, Math.min(32, Math.ceil(sx / 10)));
+  const segZ = Math.max(1, Math.min(32, Math.ceil(sz / 10)));
+  const g = new THREE.PlaneGeometry(sx, sz, segX, segZ);
   const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 8, uv.getY(i) * (z1 - z0) / 8);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx / 8, uv.getY(i) * sz / 8);
   const m = new THREE.Mesh(g, mat);
   m.rotation.x = -Math.PI / 2;
   m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+  if (W && W.hills && W.hills.length) {
+    const pos = g.attributes.position, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = pos.getX(i) + cx, wz = -pos.getY(i) + cz;
+      pos.setZ(i, heightAt(W, wx, wz));
+    }
+    g.computeVertexNormals();
+  }
   m.receiveShadow = true;
   return m;
 }
@@ -163,7 +177,7 @@ function treeGeo() {
   return mergeGeometries(parts.map(([g, c]) => paintGeo(g, c)));
 }
 
-function scatterTrees(group, col, spots, rnd, placeCol = true) {
+function scatterTrees(group, col, spots, rnd, placeCol = true, W = null) {
   if (!spots.length) return;
   const tg = treeGeo();
   const tmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
@@ -177,7 +191,8 @@ function scatterTrees(group, col, spots, rnd, placeCol = true) {
     const im = new THREE.InstancedMesh(tg, tmat, arr.length);
     arr.forEach(([x, z], i) => {
       const s2 = .8 + rnd() * .85;
-      m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(s2, s2 * (.9 + rnd() * .4), s2));
+      const gy = W ? heightAt(W, x, z) : 0;
+      m4.compose(new THREE.Vector3(x, gy, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(s2, s2 * (.9 + rnd() * .4), s2));
       im.setMatrixAt(i, m4);
       cc.setScalar(.8 + rnd() * .35);
       im.setColorAt(i, cc);
@@ -212,8 +227,8 @@ function hillGeo(p) {
     const n2 = hash2(x0 * 0.21 + p.x, z0 * 0.21 + p.z);
     const n3 = hash2(ang * 8.1 + t * 5, p.x + p.z);
     // Star-like lobes plus mid-slope ledges so faces don't read as a smooth cone.
-    const lobe = 0.62 + 0.55 * Math.abs(Math.sin(ang * 2.5 + p.x * 0.05)) + (n - 0.5) * 0.35;
-    const flare = lobe * (1 - t * 0.12) + n2 * 0.12;
+    const lobe = p.smooth ? 1 : (0.62 + 0.55 * Math.abs(Math.sin(ang * 2.5 + p.x * 0.05)) + (n - 0.5) * 0.35);
+    const flare = p.smooth ? (1 + (n2 - 0.5) * 0.04) : (lobe * (1 - t * 0.12) + n2 * 0.12);
     let x = x0 * flare, z = z0 * flare;
     let y = y0 - (n3 > 0.7 && t > 0.25 && t < 0.8 ? p.h * 0.1 * (n3 - 0.7) : 0);
     if (t < 0.1) { x *= 1.12; z *= 1.12; }
@@ -233,7 +248,7 @@ function mountainRidge(group, col, spine, color, rnd) {
   const rocks = [];
   for (const p of spine) {
     parts.push(hillGeo(p));
-    const nRock = 3 + ((p.r / 8) | 0);
+    const nRock = p.smooth ? 0 : (3 + ((p.r / 8) | 0));
     for (let i = 0; i < nRock; i++) {
       const a = (i / nRock) * Math.PI * 2 + (rnd() - .5) * 0.6;
       const d = p.r * (0.45 + rnd() * 0.55);
@@ -264,12 +279,12 @@ function makeBackdrop(root) {
   const g = new THREE.Group(); g.name = 'wilds-backdrop';
   const parts = [];
   const peaks = [
-    { x: -200, z: 520, r: 80, h: 48, shade: '#4a4840' },
-    { x: -90, z: 545, r: 95, h: 62, shade: '#3e403a' },
-    { x: 30, z: 535, r: 88, h: 56, shade: '#4a4842' },
-    { x: 150, z: 550, r: 100, h: 68, shade: '#3a3c38' },
-    { x: 250, z: 525, r: 78, h: 50, shade: '#4a483e' },
-    { x: -300, z: 510, r: 70, h: 42, shade: '#3e423c' },
+    { x: -200, z: 920, r: 80, h: 48, shade: '#4a4840' },
+    { x: -90, z: 945, r: 95, h: 62, shade: '#3e403a' },
+    { x: 30, z: 935, r: 88, h: 56, shade: '#4a4842' },
+    { x: 150, z: 950, r: 100, h: 68, shade: '#3a3c38' },
+    { x: 250, z: 925, r: 78, h: 50, shade: '#4a483e' },
+    { x: -300, z: 910, r: 70, h: 42, shade: '#3e423c' },
   ];
   for (const p of peaks) {
     parts.push(hillGeo({ x: p.x, z: p.z, r: p.r, h: p.h, moss: '#3a3e36', rock: p.shade, dirt: '#4a4e44', pale: '#6a6860' }));
@@ -290,7 +305,7 @@ export function addWilds(W) {
   const { root, col } = W;
   W.zones = (W.zones || []).concat(WILDS_ZONES);
   const prevNo = W.noTree || (() => false);
-  W.noTree = (x, z) => prevNo(x, z) || inRiver(x, z, 8) || onWildRoad(x, z, 7) || inClearing(x, z);
+  W.noTree = (x, z) => prevNo(x, z) || inRiver(x, z, 8) || onAnyRoad(W, x, z, 7) || inClearing(x, z);
   W.wildRoads = W.wildRoads || [];
   W.wilds = [];
 
@@ -312,7 +327,7 @@ export function addWilds(W) {
   }
 
   function addRoad(zone, x0, x1, z0, z1, kind = 'asphalt', placeCol = true) {
-    zone.add(roadPlane(x0, x1, z0, z1, kind === 'dirt' ? .03 : .025, kind === 'dirt' ? dirt : asphalt));
+    zone.add(roadPlane(x0, x1, z0, z1, kind === 'dirt' ? .03 : .025, kind === 'dirt' ? dirt : asphalt, W));
     if (placeCol) W.wildRoads.push({ x0, x1, z0, z1, dirt: kind === 'dirt' });
   }
 
@@ -325,11 +340,11 @@ export function addWilds(W) {
     for (let i = 0; i < 2200 && spots.length < 280; i++) {
       const x = zn.x0 + rr() * (zn.x1 - zn.x0);
       const z = zn.z0 + rr() * (zn.z1 - zn.z0);
-      if (onWildRoad(x, z, 8) || inRiver(x, z, 14) || inClearing(x, z) || col.hit(x, z, 3)) continue;
+      if (onAnyRoad(W, x, z, 8) || inRiver(x, z, 14) || inClearing(x, z) || col.hit(x, z, 3)) continue;
       if (Math.abs(x) < 14 && (z > 170 || z < -170)) continue;
       spots.push([x, z]);
     }
-    scatterTrees(g, col, spots, rr, first);
+    scatterTrees(g, col, spots, rr, first, W);
   }
 
   function buildRiver(g, first) {
@@ -397,7 +412,8 @@ export function addWilds(W) {
     mountainRidge(g, col, spine, '#4a5c44', rr);
     if (first) {
       for (const p of spine) {
-        if (p.h > 16) col.add(p.x - p.r * 0.28, p.x + p.r * 0.28, p.z - p.r * 0.28, p.z + p.r * 0.28, 'peak', true);
+        addHill(W, p);
+        if (p.h / (p.r || 1) > 0.55 || p.h > 16) col.add(p.x - p.r * 0.28, p.x + p.r * 0.28, p.z - p.r * 0.28, p.z + p.r * 0.28, 'peak', true);
       }
     }
     const slopeTrees = [];
@@ -405,11 +421,11 @@ export function addWilds(W) {
       for (let i = 0; i < 5 && slopeTrees.length < 80; i++) {
         const a = rr() * Math.PI * 2, d = p.r * (0.65 + rr() * 0.45);
         const tx = p.x + Math.cos(a) * d, tz = p.z + Math.sin(a) * d;
-        if (clearRidge(tx, tz, 4) || col.hit(tx, tz, 2) || onWildRoad(tx, tz, 8)) continue;
+        if (clearRidge(tx, tz, 4) || col.hit(tx, tz, 2) || onAnyRoad(W, tx, tz, 8)) continue;
         slopeTrees.push([tx, tz]);
       }
     }
-    if (slopeTrees.length) scatterTrees(g, col, slopeTrees, rr, first);
+    if (slopeTrees.length) scatterTrees(g, col, slopeTrees, rr, first, W);
     const pad = new THREE.Mesh(new THREE.CircleGeometry(8, 16), dirt);
     pad.rotation.x = -Math.PI / 2; pad.position.set(0, 0.04, 248); g.add(pad);
     poleSign(g, 8, 236, Math.PI, ['PINE RIDGE', 'Trailhead'], '#2a3a28');
@@ -464,6 +480,9 @@ export function addWilds(W) {
     poleSign(g, 8, -210, Math.PI, ['SOUTH WOODS', 'Logging road'], '#2a3a28');
   }
 
+  const firstOf = (id) => { const w = W.wilds.find(z => z.id === id); return !!(w && !w.colReady); };
+  const ring3 = addRing3(W, { groups, addRoad, firstOf, seed, scatterTrees, mountainRidge, addCabin, asphalt, dirt });
+
   function buildZone(w) {
     if (!w || w.built) return;
     const g = w.group, first = !w.colReady;
@@ -471,6 +490,7 @@ export function addWilds(W) {
     else if (w.id === 'ridge') buildRidge(g, first);
     else if (w.id === 'cabins') buildCabins(g, first);
     else if (w.id === 'southwoods') buildSouth(g, first);
+    else if (ring3 && ring3[w.id]) ring3[w.id](g, first);
     scatterZoneTrees(g, w.zone, seed(w.id), first);
     w.built = true;
     w.colReady = true;
@@ -502,6 +522,12 @@ function inClearing(x, z) {
   if (Math.hypot(x + 280, z - 10) < 42) return true;
   if (Math.hypot(x, z - 248) < 16) return true;
   if (Math.hypot(x, z + 290) < 22) return true;
+  if (Math.hypot(x - 496, z - 430) < 28) return true;
+  if (Math.hypot(x - 650, z - 24) < 22) return true;
+  if (Math.hypot(x + 640, z - 18) < 28) return true;
+  if (Math.hypot(x, z + 500) < 26) return true;
+  if (Math.hypot(x + 520, z + 450) < 28) return true;
+  if (Math.hypot(x, z - 530) < 22) return true;
   return false;
 }
 function onWildRoad(x, z, pad = 6) {
@@ -511,6 +537,14 @@ function onWildRoad(x, z, pad = 6) {
   if (Math.abs(x) < pad && (z > 170 || z < -170)) return true;
   // cabin spur
   if (z > 4 && z < 16 && x > -314 && x < -246) return true;
+  return false;
+}
+
+function onAnyRoad(W, x, z, pad = 6) {
+  if (onWildRoad(x, z, pad)) return true;
+  for (const rd of (W.wildRoads || [])) {
+    if (x >= rd.x0 - pad && x <= rd.x1 + pad && z >= rd.z0 - pad && z <= rd.z1 + pad) return true;
+  }
   return false;
 }
 
@@ -533,4 +567,4 @@ export function streamWilds(W, x, z, r = STREAM_R) {
   }
 }
 
-export { inRiver, onWildRoad, inClearing };
+export { inRiver, onWildRoad, inClearing, heightAt, slopeBlocked, onAnyRoad };
