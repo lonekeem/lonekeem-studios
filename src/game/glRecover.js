@@ -1,7 +1,7 @@
 // Recover a lost WebGL context in place (no page reload, no bounce to the title).
 // iOS Safari may still kill the tab under memory pressure; that path is a real reload
 // we cannot intercept. This only handles context lost/restored on the same page.
-import { clearRendererBoot, armBootClear } from './quality.js';
+import { clearRendererBoot, armBootClear, markContextLost, bootIsStable, clearContextLost } from './quality.js';
 
 export function recoverTextures(renderer, root) {
   if (!renderer || !renderer.initTexture || !root) return 0;
@@ -63,7 +63,9 @@ export function heartbeatBootClear() {
   const n = Date.now();
   if (n - _hb < 2000) return;
   _hb = n;
-  try { clearRendererBoot(); } catch (e) { /* ignore */ }
+  // Only clear after a stable ~20s run. Clearing on the first frames is what
+  // left Ultra saved after an iOS memory kill, then kicked the player out on reopen.
+  try { if (bootIsStable(n)) { clearRendererBoot(); clearContextLost(); } } catch (e) { /* ignore */ }
 }
 
 export function installContextRecovery(canvas, hooks) {
@@ -75,6 +77,7 @@ export function installContextRecovery(canvas, hooks) {
     if (hold) try { e.preventDefault(); } catch (x) { /* ignore */ }
     lost = true;
     console.warn('[gl] context lost (%s) hold=%s', (hooks && hooks.name) || 'game', hold);
+    try { markContextLost(hooks && hooks.qual && hooks.qual()); } catch (x) { /* ignore */ }
     try { hooks && hooks.onLost && hooks.onLost(); } catch (x) { /* ignore */ }
     clearTimeout(lostT);
     lostT = setTimeout(() => {
@@ -90,7 +93,7 @@ export function installContextRecovery(canvas, hooks) {
     hideGlPrompt();
     console.warn('[gl] context restored (%s) — recovering in place', (hooks && hooks.name) || 'game');
     try { hooks && hooks.recover && hooks.recover(); } catch (x) { console.warn('[gl] recover failed', x); }
-    try { clearRendererBoot(); armBootClear(7000); } catch (x) { /* ignore */ }
+    try { armBootClear(); } catch (x) { /* ignore */ }
     try { hooks && hooks.onRestored && hooks.onRestored(); } catch (x) { /* ignore */ }
   }, false);
 }

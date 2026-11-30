@@ -15,7 +15,7 @@ import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defau
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
-import { qualHintText, applyQualBoot, resolveQuality } from './game/quality.js';
+import { qualHintText, applyQualBoot, resolveQuality, phoneHidesUltra } from './game/quality.js';
 import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -41,6 +41,7 @@ function showScreen(id) { $$('.screen').forEach(s => s.classList.add('hidden'));
 let settingsFrom = null;
 function openSettingsFrom(from) {
   settingsFrom = from || 'title';
+  try { const n = document.getElementById('atqQualNotice'); if (n) n.style.opacity = '0'; } catch (e) { /* ignore */ }
   try { applyS(); } catch (e) { /* ignore */ }
   if (from === 'town' || from === 'online') {
     showScreen('#settings');
@@ -521,7 +522,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.127 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.128 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -575,14 +576,42 @@ $('#btnDeadQuit').onclick = toTitle; $('#btnEndTitle').onclick = toTitle;
 const bindS = (id, k, kind) => { const el = $(id); if (!el) return; if (kind === 'chk') { el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; saveS(); applyS(k); }; } else if (kind === 'sel') { el.value = S[k]; el.onchange = () => { S[k] = el.value; saveS(); applyS(k); }; } else { el.value = S[k]; el.oninput = () => { S[k] = +el.value; saveS(); applyS(k); }; } };
 function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); }
 function syncQualHint() { const el = $('#sQualHint'); if (el) el.textContent = qualHintText(S); }
+function syncQualOptions() {
+  const phone = phoneHidesUltra();
+  const sel = $('#sQual');
+  if (!sel) return;
+  const opt = sel.querySelector('option[value="ultra"]');
+  if (opt) { opt.hidden = !!phone; opt.disabled = !!phone; if (phone) opt.textContent = 'Ultra (phones use High)'; }
+  if (phone && S.qual === 'ultra') { S.qual = 'med'; try { saveS(); } catch (e) {} sel.value = 'med'; }
+}
 function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp; try { syncFpsFromSettings(S); } catch (e) { /* ignore */ }
-  if (k === 'qual') { syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated. Vegetation density applies after you reload the app.' : 'Quality change applies after reloading the app', 2.8); }
-  if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; } }
+  if (k === 'qual' || !k) { try { syncQualOptions(); } catch (e) { /* ignore */ } }
+  if (k === 'qual') {
+    if (phoneHidesUltra() && S.qual === 'ultra') { S.qual = 'med'; try { saveS(); } catch (e) {} const el = $('#sQual'); if (el) el.value = 'med'; }
+    syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated. Vegetation density applies after you reload the app.' : 'Quality change applies after reloading the app', 2.8);
+  }
+  if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; }
+}
 bindS('#sVol', 'vol'); bindS('#sMusic', 'music'); bindS('#sSfx', 'sfxVol'); bindS('#sVoiceVol', 'voiceVol'); bindS('#sVoices', 'voices', 'chk'); bindS('#sPlaySubs', 'playSubs', 'chk'); bindS('#sText', 'text'); bindS('#sAuto', 'auto', 'chk'); bindS('#sGore', 'gore', 'chk'); bindS('#sQte', 'qteEasy', 'chk'); bindS('#sMotion', 'still', 'chk'); bindS('#sHints', 'hints', 'chk'); bindS('#sFps', 'showFps', 'chk');
-bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualHint();
+bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualOptions(); syncQualHint();
 if (_qualBoot && _qualBoot.qual) { const el = $('#sQual'); if (el) el.value = _qualBoot.qual; }
-function showQualBootToast(msg) { const e = $('#toast'); if (!e || !msg) return; e.textContent = msg; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 4500); }
-if (_qualBoot && _qualBoot.toast) { window.__atqQualToast = _qualBoot.toast; const show = () => showQualBootToast(_qualBoot.toast); setTimeout(show, 800); setTimeout(show, 2500); }
+function showQualBootToast(msg) {
+  if (!msg) return;
+  // #toast lives inside #stage (under the title screen). The boot notice must sit on the body.
+  let e = document.getElementById('atqQualNotice');
+  if (!e) {
+    e = document.createElement('div');
+    e.id = 'atqQualNotice';
+    e.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:80;max-width:min(520px,86vw);background:rgba(5,20,10,.94);border:1px solid #7fd49a;color:#e8f6ec;padding:12px 18px;border-radius:10px;font:15px/1.45 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transition:opacity .35s';
+    document.body.appendChild(e);
+  }
+  e.textContent = msg;
+  requestAnimationFrame(() => { e.style.opacity = '1'; });
+  clearTimeout(showQualBootToast._t);
+  showQualBootToast._t = setTimeout(() => { e.style.opacity = '0'; }, 10000);
+}
+try { window.__atqQualBoot = _qualBoot; } catch (e) {}
+if (_qualBoot && _qualBoot.toast) { window.__atqQualToast = _qualBoot.toast; const show = () => showQualBootToast(_qualBoot.toast); show(); setTimeout(show, 1200); setTimeout(show, 3000); }
 applySafeDefaults(S, saveS);
 installGateSettings();
 { const langEl = $('#sLang'); if (langEl) { const prev = langEl.onchange; langEl.onchange = ev => { if (isUnder13()) { S.lang = 'clean'; langEl.value = 'clean'; saveS(); return; } prev && prev.call(langEl, ev); }; } }

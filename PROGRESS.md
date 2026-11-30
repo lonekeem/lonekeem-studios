@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.128 — iPhone Ultra crash-loop hotfix (versionCode 156)
+
+- Saved Ultra on a phone is migrated to Medium on the next launch (no need to clear data), with a short on-screen notice.
+- Ultra is hidden on phones; Auto no longer picks it. High is the top phone setting. If Ultra is still forced, pixel ratio, shadow maps, post/AO, and vegetation are capped so they stay within memory limits.
+- Crash-loop protection: a launching flag is set at startup and only cleared after a stable ~20s. A mid-session WebGL context loss is also stored. If the previous launch did not clear the flag, graphics steps down (on phones, Ultra/High → Medium, Medium → Low) and a notice is shown.
+- The earlier 2s frame heartbeat was clearing the flag too soon, so an iOS memory kill left Ultra saved and kicked the player out on every reopen.
+- Proof: tools/proof_128_qual.mjs + tools/test_auto_quality.mjs (iPhone and Pixel migrate / crash / context-loss paths). Not tested on a real phone.
+
 # v1.9.127 — First-person driving wheel and town camera fix (versionCode 155)
 
 The v1.9.126 town sedan cockpit still left the 3D wheel small, flat, and low between the seats. The wheel is now larger, tilted toward the driver (~22° from vertical), and framed in the lower-middle of the view with the dash visible behind it. Checked up close in the town sedan, pickup (Kenney truck), and box truck, plus the Story truck, on simulated iPhone landscape and Pixel 7.

@@ -140,7 +140,7 @@ export class Game {
     setupPost(this, Q); // v1.9.52: medium = bloom + grade, high = + GTAO; low = no post (CSS vignette)
     addEventListener('resize', () => this.resize()); this.resize();
     this.cam = { yaw: Math.PI / 2, pitch: -0.12, dist: CAM.dist, fp: !!S.fp, shake: V3() };
-    this.fpsAcc = 0; this.fpsN = 0; this.fpsT = 0; armBootClear(7000);
+    this.fpsAcc = 0; this.fpsN = 0; this.fpsT = 0; armBootClear();
     // Upload textures now; full shader / character warmup runs under the chapter loading overlay (not behind the title menu)
     setLoad(0.92); await yieldPaint();
     initAllTextures(r, scene);
@@ -154,6 +154,7 @@ export class Game {
   _glHooks() {
     return {
       name: 'story',
+      qual: () => (this.Q && this.Q.name) || (this.settings && this.settings.qual) || 'med',
       isAlive: () => !!(this.running && this.renderer && this.renderer.domElement && this.renderer.domElement.isConnected),
       shouldHold: () => !this._parked && !!this.running,
       onLost: () => { this._glLost = true; this._glWasPaused = this.paused; if (this.running && !this._parked) this.paused = true; },
@@ -203,7 +204,7 @@ export class Game {
   applyQuality() {
     if (!this.renderer) return false;
     const prev = this.Q && this.Q.name; const Q = this.Q = resolveQuality(this.settings).Q; const r = this.renderer;
-    markRendererBoot(Q.name); armBootClear(7000);
+    markRendererBoot(Q.name); armBootClear();
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.shadowMap.enabled = Q.shadows;
     if (this.moon) {

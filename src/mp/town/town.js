@@ -82,6 +82,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   let glLost = false;
   installContextRecovery(canvas, {
     name: 'town',
+    qual: () => (resolveQuality().Q && resolveQuality().Q.name) || 'med',
     isAlive: () => !!(townOn && canvas.isConnected),
     shouldHold: () => !!(townOn && canvas.isConnected),
     onLost: () => { glLost = true; },
@@ -95,8 +96,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const townVm = makeViewmodel({ look }); attachViewmodel(cam, townVm); townVm.visible = false;
   // v1.9.52: the sky dome now lives in townNight.js (day/night cycle)
   // v1.9.112: town uses the same quality presets as Story (Auto no longer forces Low on phones).
-  const applyTownQuality = () => { const Q = resolveQuality().Q; markRendererBoot(Q.name); armBootClear(7000); renderer.setPixelRatio(pixelRatioFor(Q)); renderer.shadowMap.enabled = Q.shadows; sun.castShadow = Q.shadows; const sm = shadowMapFor(Q); if (sun.shadow.map && sun.shadow.mapSize.x !== sm) { try { sun.shadow.map.dispose(); } catch (e) { /* ignore */ } sun.shadow.map = null; } sun.shadow.mapSize.set(sm, sm); if (scene.fog && scene.fog.far != null) scene.fog.far = Q.fogFarTown || 105; cam.far = Q.camFar || 320; cam.updateProjectionMatrix(); };
-  try { if (window.__atq) window.__atq.applyTownQuality = applyTownQuality; } catch (e) { /* ignore */ } armBootClear(7000);
+  const applyTownQuality = () => { const Q = resolveQuality().Q; markRendererBoot(Q.name); armBootClear(); renderer.setPixelRatio(pixelRatioFor(Q)); renderer.shadowMap.enabled = Q.shadows; sun.castShadow = Q.shadows; const sm = shadowMapFor(Q); if (sun.shadow.map && sun.shadow.mapSize.x !== sm) { try { sun.shadow.map.dispose(); } catch (e) { /* ignore */ } sun.shadow.map = null; } sun.shadow.mapSize.set(sm, sm); if (scene.fog && scene.fog.far != null) scene.fog.far = Q.fogFarTown || 105; cam.far = Q.camFar || 320; cam.updateProjectionMatrix(); };
+  try { if (window.__atq) window.__atq.applyTownQuality = applyTownQuality; } catch (e) { /* ignore */ } armBootClear();
   // ---- world ----
   const W = buildTown(scene, { hooks: [addGas, addLoot] }); const col = W.col; const bag = new Bag(26); bag.add('water', 1); bag.pref = 'fists'; // weapons + cash come from the shared Survival/story save via seedLoadout()
   // v1.9.28 shared wallet: town cash IS the story/Survival cash (window.__atq.save), so loot earned anywhere pays for doors, guns and My Character items

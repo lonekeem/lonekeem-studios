@@ -78,15 +78,29 @@ export function budgetQuality(Q, caps) {
   out._budgetPx = Math.round(css * pr * pr);
   out._maxPx = bud.maxPx;
   if (!c.phone) return out;
-  // Phones / tablets / APK / WebView: cap MSAA, shadows, anisotropy. Ultra stays a stable High+.
+  // Phones / tablets / APK / WebView: cap MSAA, shadows, anisotropy, and vegetation.
+  // Ultra on a phone must not use the desktop tree/grass/post budget (that OOMs Safari).
   if (out.samples > 4) out.samples = 4;
   if (c.ios) out.samples = Math.min(out.samples || 0, 2);
   if (c.mem != null && c.mem <= 2) out.samples = 0;
   if (out.samples > 0) out.aa = false; // don't pay for renderer MSAA and the post target
   const tight = c.ios || (c.mem != null && c.mem <= 3);
-  const smCap = tight && out.name === 'ultra' ? 1024 : 2048;
-  out.shadowMap = Math.min(out.shadowMap || 1024, c.mem != null && c.mem <= 2 ? 1024 : smCap);
+  const smCap = tight ? 1024 : 2048;
+  out.shadowMap = Math.min(out.shadowMap || 1024, c.mem != null && c.mem <= 2 ? 512 : smCap);
   out.aniso = Math.min(out.aniso || 1, 8);
+  if (out.name === 'ultra' || out.name === 'high') {
+    out.trees = Math.min(out.trees || 0, out.name === 'ultra' ? 400 : 520);
+    out.grass = Math.min(out.grass || 0, out.name === 'ultra' ? 8000 : 12000);
+    out.rain = Math.min(out.rain || 0, 3000);
+    out.motes = Math.min(out.motes || 0, 180);
+    out.lamps = Math.min(out.lamps || 0, 7);
+    out.maxZ = Math.min(out.maxZ || 0, 20);
+  }
+  if (tight && out.name === 'ultra') {
+    out.ao = false;
+    out.samples = Math.min(out.samples || 0, 2);
+    out.shadowMap = Math.min(out.shadowMap, 1024);
+  }
   return out;
 }
 
@@ -102,8 +116,8 @@ export function autoQuality(info) {
   const flagship = (memKnown && mem >= 8 && cores >= 6) || (!memKnown && dpr >= 3 && cores >= 8);
   const strong = (memKnown && mem >= 6 && cores >= 6) || (!memKnown && dpr >= 2 && cores >= 6);
   if (weak) return 'low';
-  if (flagship) return 'ultra';
-  if (strong) return 'high';
+  // Ultra on phones can run the tab out of memory (iOS then reloads in a loop).
+  if (flagship || strong) return 'high';
   return 'med';
 }
 
@@ -150,10 +164,14 @@ export function applyAnisotropy(root, aniso, maxAniso) {
 export function qualHintText(settings) {
   const { id, auto, caps, Q } = resolveQuality(settings);
   const label = QUAL_LABELS[id] || id;
-  if (auto) return 'Auto is ' + label + ' on this device. Ultra looks best on strong phones and computers.';
-  if (caps && caps.phone && id === 'ultra') return 'On phones, Ultra is a sharper High that stays within memory limits. Vegetation density applies after you reload.';
+  if (auto) return 'Auto is ' + label + ' on this device. On phones the top setting is High, which stays within memory limits.';
+  if (caps && caps.phone && id === 'ultra') return 'Ultra is limited on phones so the game does not run out of memory. Vegetation density applies after you reload.';
+  if (caps && caps.phone) return 'On phones, High is the top setting. Resolution, shadows and effects update now. Vegetation density applies after you reload.';
   return 'Resolution, shadows and effects update now. Vegetation density applies after you reload the app.';
 }
+
+export const STABLE_MS = 20000;
+export const LOST_KEY = 'atq_gl_lost';
 
 export function readBootPending() {
   try {
@@ -164,48 +182,97 @@ export function readBootPending() {
   } catch (e) { return null; }
 }
 
-export function markRendererBoot(qual) {
-  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual || 'med', t: Date.now() })); } catch (e) { /* ignore */ }
+export function markRendererBoot(qual, extra = {}) {
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual || 'med', t: Date.now(), ...extra })); } catch (e) { /* ignore */ }
 }
 
 export function clearRendererBoot() {
   try { localStorage.removeItem(BOOT_KEY); } catch (e) { /* ignore */ }
 }
 
-let _clearT = 0;
-export function armBootClear(ms = 7000) {
-  if (_clearT) clearTimeout(_clearT);
-  _clearT = setTimeout(() => { _clearT = 0; clearRendererBoot(); }, ms);
+export function markContextLost(qual) {
+  const q = qual || (readBootPending() && readBootPending().qual) || 'high';
+  try { localStorage.setItem(LOST_KEY, JSON.stringify({ qual: q, t: Date.now() })); } catch (e) { /* ignore */ }
+  markRendererBoot(q, { lost: 1 });
 }
 
-function stepDown(id) {
-  const q = id === 'auto' ? autoQuality() : id;
+export function readContextLost() {
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(LOST_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    return o && typeof o === 'object' ? o : null;
+  } catch (e) { return null; }
+}
+
+export function clearContextLost() {
+  try { localStorage.removeItem(LOST_KEY); } catch (e) { /* ignore */ }
+}
+
+export function bootIsStable(now = Date.now()) {
+  const p = readBootPending();
+  if (!p || !p.t) return false;
+  return (now - p.t) >= STABLE_MS;
+}
+
+let _clearT = 0;
+export function armBootClear(ms = STABLE_MS) {
+  if (_clearT) clearTimeout(_clearT);
+  _clearT = setTimeout(() => { _clearT = 0; if (bootIsStable()) { clearRendererBoot(); clearContextLost(); } }, ms);
+  if (_clearT && typeof _clearT.unref === 'function') _clearT.unref();
+}
+
+function stepDown(id, caps) {
+  const q = id === 'auto' ? autoQuality(caps) : id;
+  if (caps && caps.phone) {
+    if (q === 'low') return 'low';
+    if (q === 'med') return 'low';
+    return 'med';
+  }
   return DOWN[q] || 'low';
 }
 
-// Apply ?q= and crash-recovery to in-memory settings (and persist). Safe to call once at boot.
-// URL wins over a stale crash flag. Cloud sync cannot overwrite S.qual afterwards.
-export function applyQualBoot(S, saveS, search) {
+export function phoneHidesUltra(caps) {
+  return !!(caps || deviceCaps()).phone;
+}
+
+// Apply ?q=, crash-loop recovery, and phone Ultra migration. Safe to call once at boot,
+// before any WebGL renderer is created. Cloud sync cannot overwrite S.qual afterwards.
+export function applyQualBoot(S, saveS, search, caps) {
+  const c = caps && (caps.phone != null || caps.cssW) ? caps : deviceCaps(caps);
   const qs = new URLSearchParams(search != null ? search : (typeof location !== 'undefined' ? location.search : ''));
   const urlQ = parseQualParam(qs.get('q'));
   let toast = null, fromCrash = null, source = 'saved';
   if (urlQ) {
     S.qual = urlQ;
     try { saveS && saveS(); } catch (e) { /* ignore */ }
-    clearRendererBoot();
+    clearContextLost();
+    markRendererBoot(S.qual);
+    armBootClear();
     source = 'url';
-  } else {
-    const pending = readBootPending();
-    if (pending) {
-      const crashed = pending.qual || S.qual || 'high';
-      const next = stepDown(crashed);
-      S.qual = next;
-      try { saveS && saveS(); } catch (e) { /* ignore */ }
-      fromCrash = crashed;
-      source = 'crash';
-      const a = QUAL_LABELS[crashed] || crashed, b = QUAL_LABELS[next] || next;
-      toast = next === crashed ? ('Game crashed on ' + b + '. Using ' + b + '.') : ('Game crashed on that quality — switched to ' + b);
-    }
+    return { toast, fromCrash, qual: S.qual, source };
   }
+  const pending = readBootPending();
+  const lost = readContextLost();
+  if (pending || lost) {
+    const crashed = (pending && pending.qual) || (lost && lost.qual) || S.qual || 'high';
+    const next = stepDown(crashed, c);
+    S.qual = next;
+    try { saveS && saveS(); } catch (e) { /* ignore */ }
+    fromCrash = crashed;
+    source = 'crash';
+    const b = QUAL_LABELS[next] || next;
+    toast = next === crashed
+      ? ('The game did not finish opening last time. Using ' + b + '.')
+      : ('The game did not finish opening last time, so graphics is now ' + b + '.');
+    clearContextLost();
+  } else if (c.phone && S.qual === 'ultra') {
+    S.qual = 'med';
+    try { saveS && saveS(); } catch (e) { /* ignore */ }
+    source = 'migrate';
+    toast = 'Ultra is not stable on phones, so graphics is now Medium.';
+  }
+  markRendererBoot(S.qual);
+  armBootClear();
   return { toast, fromCrash, qual: S.qual, source };
 }
