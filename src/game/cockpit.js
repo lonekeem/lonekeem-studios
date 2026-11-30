@@ -26,7 +26,7 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
     vinyl: std('#2a2420', { roughness: .85 }),
     plastic: std('#2a2c30', { roughness: .6, metalness: .08 }),
     chrome: std('#c8ccd0', { roughness: .28, metalness: .7 }),
-    wheel: std('#1a1a1c', { roughness: .55, metalness: .08 }),
+    wheel: std('#2a2a2e', { roughness: .55, metalness: .08, emissive: '#151518', emissiveIntensity: .25 }),
     glass: new THREE.MeshStandardMaterial({ color: '#9ec4d4', transparent: true, opacity: .08, roughness: .05, metalness: .1, depthWrite: false }),
     paint: paintMat(bodyColor),
     needle: new THREE.MeshBasicMaterial({ color: '#e8e0c8' }),
@@ -40,57 +40,55 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   const tunnel = new THREE.Mesh(new THREE.BoxGeometry(.16, .1, cab ? .9 : 1.1), M.dash);
   tunnel.position.set(0, 0.3, cab ? 0.05 : 0.15); g.add(tunnel);
 
-  // Seats (driver left, passenger right) — only the near bolsters show
+  // Seats stay behind the camera so their backs are not the main interior
   const seat = (x) => {
     const s = new THREE.Group();
     const base = new THREE.Mesh(new THREE.BoxGeometry(.42, .08, .44), M.vinyl);
-    base.position.set(0, 0.36, -0.12); s.add(base);
+    base.position.set(0, 0.36, -0.22); s.add(base);
     const back = new THREE.Mesh(new THREE.BoxGeometry(.42, .52, .08), M.vinyl);
-    back.position.set(0, 0.64, -0.32); back.rotation.x = -0.12; s.add(back);
+    back.position.set(0, 0.64, -0.44); back.rotation.x = -0.12; s.add(back);
     s.position.x = x; g.add(s); return s;
   };
   seat(-0.36); seat(0.36);
 
-  // Dashboard
-  const dashH = cab ? 0.28 : 0.24;
-  const dashZ = cab ? 0.58 : 0.72;
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.26, dashH, .32), M.dash);
-  dash.position.set(0, 0.62, dashZ); dash.rotation.x = 0.18; g.add(dash);
-  // Brow over the gauges
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .045, .18), M.dash);
-  brow.position.set(0, 0.80, dashZ - 0.04); g.add(brow);
+  // Dashboard sits just beyond the wheel so the cluster reads behind the rim
+  const dashH = cab ? 0.26 : 0.22;
+  const dashZ = cab ? 0.70 : 0.82;
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.26, dashH, .30), M.dash);
+  dash.position.set(0, 0.78, dashZ); dash.rotation.x = 0.22; g.add(dash);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .05, .16), M.dash);
+  brow.position.set(0, 0.94, dashZ - 0.04); g.add(brow);
 
-  // Instrument cluster in front of the driver
-  const cluster = new THREE.Group(); cluster.position.set(-0.32, 0.7, dashZ - 0.08); g.add(cluster);
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(.36, .1, .04), M.plastic);
+  const cluster = new THREE.Group(); cluster.position.set(-0.36, 0.88, dashZ - 0.10); g.add(cluster);
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(.40, .12, .04), M.plastic);
   cluster.add(bezel);
   const gauge = (x, glow) => {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(.045, 20), glow ? M.glow : M.needle);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(.05, 20), glow ? M.glow : M.needle);
     disc.position.set(x, 0, 0.022); cluster.add(disc);
-    const n = new THREE.Mesh(new THREE.BoxGeometry(.006, .038, .004), M.red);
+    const n = new THREE.Mesh(new THREE.BoxGeometry(.006, .042, .004), M.red);
     n.position.set(x, 0.008, 0.026); n.rotation.z = -0.6; cluster.add(n);
     return n;
   };
-  const speedN = gauge(-0.07, true);
-  const fuelN = gauge(0.07, false);
+  const speedN = gauge(-0.08, true);
+  const fuelN = gauge(0.08, false);
   cluster.userData.speedN = speedN; cluster.userData.fuelN = fuelN;
 
-  // Vents and a radio slot
-  for (const x of [-0.08, 0.12]) {
+  for (const x of [-0.08, 0.14]) {
     const v = new THREE.Mesh(new THREE.BoxGeometry(.1, .04, .03), M.plastic);
-    v.position.set(x, 0.66, dashZ - 0.14); g.add(v);
+    v.position.set(x, 0.80, dashZ - 0.14); g.add(v);
   }
   const radio = new THREE.Mesh(new THREE.BoxGeometry(.16, .04, .03), M.plastic);
-  radio.position.set(0.02, 0.58, dashZ - 0.14); g.add(radio);
+  radio.position.set(0.04, 0.70, dashZ - 0.14); g.add(radio);
 
-  // Steering column + wheel (turns with steer input)
+  // Steering column + wheel. Tilt is ~22° from vertical (top of the rim away
+  // from the driver) so a level look sees a real wheel face, not a flat sliver.
   const col = new THREE.Group(); col.name = 'column';
-  col.position.set(-0.36, 0.74, dashZ - 0.50);
-  col.rotation.x = -0.40; g.add(col);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .22, 8), M.plastic);
-  shaft.position.set(0, -0.04, 0); col.add(shaft);
+  col.position.set(-0.36, cab ? 0.88 : 0.86, cab ? dashZ - 0.28 : dashZ - 0.32);
+  col.rotation.x = -1.18; g.add(col);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.022, .028, .36, 8), M.plastic);
+  shaft.position.set(0, -0.16, 0); col.add(shaft);
   const wheel = makeWheel(M); wheel.name = 'steerWheel';
-  wheel.position.set(0, 0.1, 0); col.add(wheel);
+  wheel.position.set(0, 0, 0); col.add(wheel);
 
   // A-pillars and windshield opening
   const pillar = (x) => {
@@ -128,7 +126,9 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
   // Camera eye (US left-hand seat)
   const eye = new THREE.Object3D(); eye.name = 'cockpit-eye';
-  eye.position.set(-0.36, 0.93, cab ? -0.12 : -0.08);
+  // Just above and behind the wheel so a level look puts the rim in the lower-middle
+  // of the frame, with the dash and hood visible through the top of the wheel.
+  eye.position.set(-0.36, cab ? 1.12 : 1.08, cab ? -0.02 : 0.00);
   g.add(eye);
 
   g.userData.wheel = wheel;
@@ -142,16 +142,19 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
 function makeWheel(M) {
   const g = new THREE.Group();
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.020, 8, 26), M.wheel);
+  const R = 0.25, tube = 0.032;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 10, 32), M.wheel);
   rim.rotation.x = Math.PI / 2; g.add(rim);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.038, .038, .03, 12), M.chrome);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .04, 14), M.chrome);
   hub.rotation.x = Math.PI / 2; g.add(hub);
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .042, 14), M.plastic);
+  horn.rotation.x = Math.PI / 2; g.add(horn);
   for (let i = 0; i < 3; i++) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(.023, .155, .013), M.wheel);
-    sp.position.set(0, 0.078, 0);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(.03, .20, .016), M.wheel);
+    sp.position.set(0, 0.105, 0);
     const wrap = new THREE.Group(); wrap.rotation.z = i * (Math.PI * 2 / 3); wrap.add(sp); g.add(wrap);
   }
-  // The torus lies in XY, so steer is rotation around Z (the column axis after parent tilt).
+  // Torus lies in XY after the rim tilt; steer is rotation around Z (the column axis).
   return g;
 }
 

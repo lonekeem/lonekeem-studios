@@ -500,10 +500,12 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       const gw = curGun() && WEAPONS[curGun()];
       stepFollowCam({ cam, yaw: syaw, pitch: lookPitch, px: me.x, py: me.y, pz: me.z, aim: aimOn, crouch: !!(shim.state && shim.state.crouch), indoor: !!inb, dt, zoom: gw && gw.zoom, state: followSt, hitDist, minDist: inb ? INDOOR_CAM.minDist : undefined, height: inb ? INDOOR_CAM.height : undefined });
       camPos.copy(cam.position); camInit = true; camDist = followSt.d; }
-    // Optional close-up photo framing for proofs / inspect (window.__atqPhoto). Does not change default play camera.
+    // Optional close-up photo framing for proofs / inspect (window.__atqPhoto).
+    // Only an explicit frame (P.dist set) may move the play camera. photoMode.js
+    // also parks { FILTERS, bake } on this same global — that must not hijack the view.
     try {
       const P = (typeof window !== 'undefined' && window.__atqPhoto) || null;
-      if (P) {
+      if (P && P.dist != null) {
         const yaw = P.yaw != null ? P.yaw : me.ry;
         const dist = P.dist != null ? P.dist : 1.2;
         const hy = P.y != null ? P.y : 1.42;

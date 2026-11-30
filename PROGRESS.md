@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.127 — First-person driving wheel and town camera fix (versionCode 155)
+
+The v1.9.126 town sedan cockpit still left the 3D wheel small, flat, and low between the seats. The wheel is now larger, tilted toward the driver (~22° from vertical), and framed in the lower-middle of the view with the dash visible behind it. Checked up close in the town sedan, pickup (Kenney truck), and box truck, plus the Story truck, on simulated iPhone landscape and Pixel 7.
+
+A leftover inspect hook in town was also treating the photo-mode helper object as a camera frame, which pushed the first-person driving camera forward out of the seat (default 1.2 m at 1.42 m height). That hook now only runs when a proof sets an explicit `dist`. It was a big reason the 126 town wheel looked small and low; Story was never affected. The 2D speed/fuel gauge stays shrunk and to the right of BRAKE in first-person driving. Touch-control layout was not changed. No Fal or Meshy spend. `#btnLobby` and "Play as Keem" are kept. Kemy was not touched.
+
+Honest limits: the wheel and dash are stylized procedural meshes, not a photoreal interior; the 3D cluster is a simple bezel, not detailed gauges; Kenney windows stay painted so the exterior cabin is hidden in first-person driving. Proofs are simulated iPhone landscape and Pixel 7 (SwiftShader), not a real phone. Screenshots in `/workspace/atq-127-proof/`. Easy/medium/hard/scary missions and the voiced story chain are the next increment.
+
 # v1.9.126 — Driving cockpit fix and a bigger Quiet Falls (versionCode 154)
 
 AQG-71 first increment. The v1.9.125 town sedan cockpit left the 3D wheel small and low, with the 2D speed/fuel gauge covering the cluster. The wheel is larger and closer in the lower third of the view, and in first-person driving the 2D gauge shrinks and moves to the right, next to BRAKE (third-person driving is unchanged). Touch-control layout was not changed.
