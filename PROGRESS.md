@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.115 — Emergency revert of the v1.9.114 visual pass (versionCode 143)
+
+Keem reported that live v1.9.114 showed a blank screen and that Story, Survival, and Multiplayer would not load on his phone. The v1.9.114 visual-upgrade module (`src/game/vis.js`) and its hooks in world, env, gear, chars, zedKinds, and the MP town are reverted to v1.9.113 behavior. Quality presets, memory budgets, crash recovery, and the locked touch layout are unchanged.
+
+Playwright against the live v1.9.114 site (Chromium iPhone profile + SwiftShader, not a real iPhone or Safari): Story `?step=0&god` rendered (bedroom, HUD, 0 page errors). The intro cinematic rendered. Survival, once the title was reached and `#btnSurvival` was clicked, also rendered (wave 0 street, HUD, 0 page errors). A first Multiplayer attempt failed because the test clicked `#btnLobby` before opening the Online submenu (`#btnOnline`); that was a test mistake, not a missing button. A typo warning `THREE.Material: 'rough' is not a property of THREE.MeshStandardMaterial` appeared during Story. The blank-screen failure was not reproduced in this Chromium test, so a Safari-only throw, OOM, or intro-video stall on Keem’s iPhone was not confirmed. Because the live game was broken for him and a certain cause could not be found quickly, the visual pass is rolled back rather than patched in place.
+
+Proof: `/workspace/atq-visual-proof/v19115/` (Story, Survival, and the Multiplayer World Lobby at Low/Medium/High/Ultra on iPhone and Pixel 7 profiles). `npm run test:ctl` passed against the 1.9.115 preview. Still not tested on a real phone. The World Lobby UI was opened; no live match was joined and Play as Keem was not clicked.
+
 # v1.9.114 — Visual quality pass, round 1 (versionCode 142)
 
 No-cost visual upgrade (procedural textures, materials, lighting, and merged detail). No Fal/Meshy credits. v1.9.113 quality presets, memory budgets, and crash-recovery are unchanged. Extra detail is gated so Low and Medium stay light: Low is materials/weathering only (no new maps or trim meshes); Medium upgrades glass/rust/roughness on existing meshes; High adds merged trim (hubcaps baked into wheels, mirrors, handles, plates, headlight rings); Ultra also uses a MeshPhysical clearcoat. Story characters (Keem, Nia, Dad, Mom, Reyes, Tuck, Vance, Dube) keep their v1.9.70 look; only zombies get extra skin mottling and clothing rags. Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept. Kemy was not touched.

@@ -3,7 +3,6 @@ import { signTex, grassBladeTex, rnd, canvasTex } from './util.js';
 import { ZONE_BUILDERS } from './chapters/index.js';
 import { furnishKeemHouse } from './interiors.js';
 import { makeEnv } from './env.js';
-import { dressCar, houseExtras, flushHouseExtras } from './vis.js';
 
 // Riverside, Maine — procedural night town built from CC0 Poly Haven PBR textures.
 export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
@@ -58,7 +57,6 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     // porch
     const porch = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, d * 0.7), plankMat('#5c5048')); porch.position.set(fx + face * 0.9, 0.12, cz); porch.receiveShadow = true; scene.add(porch);
     env.grime(cx + face * (w / 2), cz, 'x', face, d, h); env.grime(cx, cz + d / 2, 'z', 1, w, h); env.grime(cx, cz - d / 2, 'z', -1, w, h);
-    houseExtras(scene, { cx, cz, w, d, h, face, Q, id: cx + ',' + cz });
   }
   // --- Keem's house (enterable): center 16,40 · w 8 (x 12..20) · d 10 (z 35..45), front wall faces -x
   const KH = { x0: 12, x1: 20, z0: 35, z1: 45 }, kmat = plankMat('#9aa49c'), imat = plankMat('#b9ab92'), H = 2.9;
@@ -73,7 +71,6 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(8, 10), new THREE.MeshStandardMaterial({ color: '#2a2622', side: THREE.DoubleSide })); ceil.rotation.x = Math.PI / 2; ceil.position.set(16, H, 40); scene.add(ceil);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 10), pbr('weathered_planks', 3, { color: '#6a5442' })); floor.rotation.x = -Math.PI / 2; floor.position.set(16, 0.03, 40); floor.receiveShadow = true; scene.add(floor);
   gable(16, 40, 8, 10, H, false, roofMat).position.y = H + 0.01;
-  houseExtras(scene, { cx: 16, cz: 40, w: 8, d: 10, h: H, face: -1, Q, id: 'keem-house' });
   const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.1, 1.2), new THREE.MeshStandardMaterial({ color: '#3a2c22', roughness: .8 })); frontDoor.geometry.translate(0, 0, 0.6); frontDoor.position.set(12, 1.05, 36.2); scene.add(frontDoor);
   const doorCol = { x0: 11.9, x1: 12.1, z0: 36.2, z1: 37.4 }; colliders.push(doorCol); walls.push(frontDoor);
   boards(11.8, 1.3, 36.8, 'z', 2, 1.4); // plank across door (removed when opened)
@@ -97,7 +94,6 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   // market
   const mk = { x: -19, z: -32 }; wallBox(12, 4, 14, plankMat('#8a7f70'), mk.x, 2, mk.z); const mroof = new THREE.Mesh(new THREE.BoxGeometry(12.6, .3, 14.6), roofMat); mroof.position.set(mk.x, 4.1, mk.z); scene.add(mroof);
   const shop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.2, 8), winLit.clone()); shop.material.emissiveIntensity = .25; shop.position.set(mk.x + 6.04, 1.4, mk.z); scene.add(shop);
-  houseExtras(scene, { cx: mk.x, cz: mk.z, w: 12, d: 14, h: 4, face: 1, Q, id: 'market' });
   sign(['RIVERSIDE MARKET', 'Groceries · Bait · Coffee'], mk.x + 6.1, 3.3, mk.z, Math.PI / 2, 5, 1.2);
   // police station
   wallBox(10, 3.6, 10, plankMat('#6b7078'), -19, 1.8, -54); sign(['RIVERSIDE PD'], -13.9, 3, -54, Math.PI / 2, 4, 0.9, '#13233a');
@@ -124,9 +120,10 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     const g = new THREE.Group(); const m = src.clone(true); if (!lenOf[kind]) { tmpB.setFromObject(src); lenOf[kind] = tmpB.max.z - tmpB.min.z; }
     const L = opt.truck ? 5.2 : kind === 'van' || kind === 'ambulance' ? 5 : kind === 'hatchback-sports' ? 4 : 4.5; m.scale.set(1.27, 1.27, L / lenOf[kind]); g.add(m);
     const v = opt.burnt ? 'burnt' : opt.rust ? 'rust' : 'ok'; const hj = (a) => { const t = Math.sin(x * 12.9898 + z * 78.233 + a * 37.7) * 43758.5453; return t - Math.floor(t); }; const jq = Math.floor(hj(1) * 4); const tint = new THREE.Color(col).lerp(new THREE.Color('#ffffff'), .35); if (!opt.noVar) { tint.offsetHSL((jq - 1.5) * .018, (hj(2) - .5) * .12, (hj(3) - .5) * .1); const sj = .96 + hj(4) * .08; m.scale.multiplyScalar(sj); m.scale.y *= .98 + hj(5) * .06; } /* v2.1: no two cars look identical (tint/scale/yaw jitter) */
-    const noTint = kind === 'police' || kind === 'taxi' || kind === 'ambulance';
-    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    dressCar(g, { Q, kind, tint, noTint, rust: v === 'rust', burnt: v === 'burnt', dirt: !!opt.dirt, id: kind + x + z });
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+      o.material = carMat(o.material, v + (kind === 'police' || kind === 'taxi' || kind === 'ambulance' ? '' : col + jq + Math.round(hj(2) * 3) + Math.round(hj(3) * 3)), mm => { mm.roughness = .5; mm.metalness = .25;
+        if (kind !== 'police' && kind !== 'taxi' && kind !== 'ambulance') mm.color.copy(tint); if (v === 'burnt') { mm.color.set('#2c2824'); mm.roughness = 1; mm.metalness = 0; }
+        if (v === 'rust') { mm.color.lerp(new THREE.Color('#7a4a2a'), .45); mm.roughness = .9; } if (opt.dirt) mm.color.multiplyScalar(.75); env.weather(mm, v === 'rust' ? 1 : v === 'burnt' ? 0 : .38, v === 'burnt' ? 1 : 0); }); });
     if (opt.wreck || opt.burnt) { const wn = ['wheel-front-left', 'wheel-back-right'][(x * 7 + z) & 1]; const w = m.getObjectByName(wn); if (w) w.visible = false; g.rotation.z = (wn.includes('left') ? 1 : -1) * .07; g.rotation.x = .03;
       if (CM['debris-tire']) { const t = CM['debris-tire'].clone(true); t.scale.setScalar(1.27); t.position.set(1.6, .2, (z % 2) - .5); t.rotation.set(0, .8, 1.4); g.add(t); }
       if (opt.wreck && CM['debris-door']) { const d = CM['debris-door'].clone(true); d.scale.setScalar(1.27); d.position.set(-1.5, 0, .4); d.rotation.set(0, .4, -1.45); g.add(d); }
@@ -453,7 +450,6 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     }; }
   await y();
   mountSigns(signList, scene);
-  flushHouseExtras();
   return { env, ch2, zones, flags, houses: houseList, cars: carList, signTex, colliders, walls, updaters, lights, fire, car, sign, frontDoor, doorCol, doorBoards, tanker, tankCol, KH, mud, ensureZone, update(dt, t, cam) { updaters.forEach(u => u(dt, t, cam)); } };
 }
 // v1.9.28: a sign that is not on a wall and has nothing under it (a barrier, a post, a counter) gets two posts down to the

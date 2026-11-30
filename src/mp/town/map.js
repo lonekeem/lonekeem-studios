@@ -7,8 +7,6 @@ import { Builder, boxGeo, mulberry, makeMats, bloodTex, crackTex, weedTex, signT
 import { makeBuilding, gableGeo, plain, hash, COLORS, FACE_ROT, H } from './building.js';
 import { placeOuterHouses, addDistricts } from './districts.js';
 import { addRing2, ring2Fence, RING2_CARS } from './ring2.js';
-import { enrichKitMats, normalFromMap } from '../../game/vis.js';
-import { resolveQuality } from '../../game/quality.js';
 
 // CORE is the original 2x2 town used by genLots (do not add roads here — that would move existing houses).
 export const CORE = { ZR: [-24, 24], XR: [-24, 24], EXT: 80, HOUSES: 25, ENTERABLE: 7 };
@@ -114,12 +112,12 @@ class Closed { // all closed houses = 4 instanced variants; LOD swaps hi/lo body
 }
 
 export function buildTown(scene, opts = {}) {
-  const Q = opts.Q || resolveQuality().Q; const M = makeMats(); enrichKitMats(M, Q); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col); const rnd = mulberry(4242);
+  const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col); const rnd = mulberry(4242);
   const root = new THREE.Group(); scene.add(root);
-  const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash, Q };
+  const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
   const R = ROAD_HALF, MX = BOUNDS.x + 30, MZ = BOUNDS.z + 30;
   // ground
-  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(118, 102); if (Q.name !== 'low') { const n = normalFromMap(gm.map, 1.3); if (n) { gm.normalMap = n; gm.normalScale = new THREE.Vector2(1.1, 1.1); n.repeat.set(118, 102); } } const ground = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS.x * 2 + 120, BOUNDS.z * 2 + 120), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
+  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(118, 102); const ground = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS.x * 2 + 120, BOUNDS.z * 2 + 120), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
   // roads: east-west full strips, north-south strips between east-west roads (no overlap at intersections)
   const roadMesh = (x0, x1, z0, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 6, uv.getY(i) * (z1 - z0) / 6); const m = new THREE.Mesh(g, M.asphalt); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); };
   const zs = [...CFG.ZR].sort((a, b) => a - b), xsr = [...CFG.XR].sort((a, b) => a - b);

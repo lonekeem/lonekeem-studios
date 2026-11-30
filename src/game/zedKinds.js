@@ -3,8 +3,6 @@
 import * as THREE from 'three';
 import { V3, rnd, angLerp, clamp, canvasTex } from './util.js';
 import { mulberry } from './looks.js';
-import { enrichZedMats, detailOf } from './vis.js';
-import { resolveQuality } from './quality.js';
 
 export const KIND = { walker: 'walker', runner: 'runner', tank: 'tank', spitter: 'spitter' };
 
@@ -71,7 +69,6 @@ function mats() {
   const flap = new THREE.BoxGeometry(.1, .14, .02);
   const patch = new THREE.BoxGeometry(.08, .06, .015);
   _mats = { armor, rust, belly, glob, puddle, ring, flare, plate, pauldron, bracer, helm, bellyGeo, globGeo, puddleGeo, ringGeo, cloth, clothDirty, rag, ragOlive, ragGray, bandage, wrap, flap, patch };
-  try { enrichZedMats(_mats, resolveQuality().Q); } catch (e) {}
   return _mats;
 }
 
@@ -246,7 +243,6 @@ function dressVariety(z, look) {
   if (x.ragArm) addPlate(z, 'DEF-upper_arm.L', M.flap, rag, [0, .05, .04], [0.4, 0, 0.3], [.9, 1.1, 1]);
   if (x.shin) addPlate(z, 'DEF-shin.L', M.bandage, cloth, [0, .04, 0], [0, 0, 0], [1.15, 1, 1.15]);
   if (x.knee) addPlate(z, 'DEF-thigh.R', M.patch, rag, [0, .02, .06], [0.2, 0, 0], [1.1, 1, 1]);
-  try { if (detailOf(resolveQuality().Q) >= 2) { addPlate(z, 'DEF-spine002', M.flap, rag, [-0.05, -.02, .08], [0.25, -0.15, -0.1], [0.9, 1.15, 1]); if (x.flap) addPlate(z, 'DEF-spine003', M.patch, cloth, [0.0, .08, .12], [0.15, 0, 0], [1.15, .8, 1]); } } catch (e) {}
 }
 
 export function dressKind(z, kind) {

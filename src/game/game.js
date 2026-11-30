@@ -30,7 +30,6 @@ import { attachGameWeaponBar, syncWeaponBar } from '../ui/weaponBar.js';
 import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading.js';
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
-import { detailOf } from './vis.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
@@ -91,12 +90,12 @@ export class Game {
       withTimeout(new GLTFLoader(mgr).loadAsync(base + 'models/AnimationLibrary_Godot_Standard.gltf'), 45000, 'animations'),
       new HDRLoader(mgr).loadAsync(base + 'tex/sky.hdr').catch(() => null),
     ]);
-    if (hdr) { const pm = new THREE.PMREMGenerator(r); const env = pm.fromEquirectangular(hdr).texture; scene.environment = env; scene.environmentIntensity = detailOf(Q) >= 2 ? 0.42 : detailOf(Q) >= 1 ? 0.36 : 0.32; scene.background = env; scene.backgroundIntensity = 0.06; scene.backgroundBlurriness = 0.35; hdr.dispose(); }
+    if (hdr) { const pm = new THREE.PMREMGenerator(r); const env = pm.fromEquirectangular(hdr).texture; scene.environment = env; scene.environmentIntensity = 0.32; scene.background = env; scene.backgroundIntensity = 0.06; scene.backgroundBlurriness = 0.35; hdr.dispose(); }
     // night lighting
     const GRADE = /[?&]grade=1/.test(location.search); // optional visual-only night grade (test shots): cooler moon, warmer fill, slightly lifted fog
     scene.add(this.hemi = GRADE ? new THREE.HemisphereLight('#4a5f78', '#2a2418', 0.85) : new THREE.HemisphereLight('#3a4a5a', '#151a12', 0.55));
     if (GRADE) { scene.fog.color.set('#1b2628'); scene.fog.density *= .8; scene.background = new THREE.Color('#16201f'); }
-    const moon = this.moon = new THREE.DirectionalLight(GRADE ? '#a9c0e0' : (detailOf(Q) >= 2 ? '#b3c6de' : '#9fb4d0'), GRADE ? 1.25 : (detailOf(Q) >= 2 ? 1.05 : 0.9)); moon.position.set(-30, 50, 20); moon.castShadow = Q.shadows; moon.shadow.mapSize.set(shadowMapFor(Q), shadowMapFor(Q));
+    const moon = this.moon = new THREE.DirectionalLight(GRADE ? '#a9c0e0' : '#9fb4d0', GRADE ? 1.25 : 0.9); moon.position.set(-30, 50, 20); moon.castShadow = Q.shadows; moon.shadow.mapSize.set(shadowMapFor(Q), shadowMapFor(Q));
     const sc = moon.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 140; moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.03; scene.add(moon, moon.target);
     const CK = ['sedan', 'suv', 'truck', 'police', 'van', 'taxi', 'hatchback-sports', 'suv-luxury', 'ambulance', 'debris-tire', 'debris-door', 'debris-bumper']; const CM = {};
     for (let i = 0; i < CK.length; i += 3) {
