@@ -180,12 +180,14 @@ export class Game {
     P.attach('DEF-spine.003', this.pack); this.pack.position.set(0, 0.12, -0.2); this.pack.rotation.set(0.1, 0, 0); if (P.skin) { this.pack.scale.setScalar(.6); this.pack.position.set(0, -0.03, -0.05); } else this.pack.scale.setScalar(1);
     mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists');
     this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); return P; }
-  async start(step, opts = {}) { if (this._parked) this.unpark(); if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } if (this._lookKey !== JSON.stringify(playerLook())) this.makePlayer(); step = step || 0; if (!this.holdSave && !this.replay && !(STORY[step] && STORY[step].survival)) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  isDriving() { return !!(this.truck && this.truck.driving); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } if (this._lookKey !== JSON.stringify(playerLook())) this.makePlayer(); step = step || 0; if (!this.holdSave && !this.replay && !(STORY[step] && STORY[step].survival)) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
   // v1.9.85: chapter run stats for star ratings (time in play, damage taken, deaths, lowest difficulty used)
   beginRun(step) { const st = STORY[step]; if (!st || st.survival || this.holdSave) { this.run = null; return; } const ch = chOf(step), d = diffId(this.save), RANK = { easy: 0, normal: 1, hard: 2 };
     let r = this.run || loadRun(this.LS); if (!r || r.ch !== ch || step === CH_START[ch] || !!r.replay !== !!this.replay) r = newRun(ch, d, this.replay); else if (RANK[d] < RANK[r.diff]) r.diff = d;
     this.run = r; saveRun(this.LS, r); }
   leave() {
+    this._gen = (this._gen || 0) + 1;
     this.paused = true; this.running = false; this.cut = null;
     this.stepTok = (this.stepTok || 0) + 1;
     try { if (this.truck && this.truck.driving) this.exitTruck(); } catch (e) { /* ignore */ }
@@ -305,7 +307,7 @@ export class Game {
   inCol(x, z, r = .3) { return this.world.colliders.some(c => !c.skip && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r); }
   freeNear(x, z) { if (!this.inCol(x, z)) return [x, z]; for (let d = 1; d < 30; d += 1) for (let a = 0; a < 16; a++) { const nx = x + Math.cos(a / 16 * 6.283) * d, nz = z + Math.sin(a / 16 * 6.283) * d; if (!this.inCol(nx, nz)) return [nx, nz]; } return [x, z]; }
   failsafe(dt) { if (this.cut || this.dlgCur) return; this.stuckT = (this.stuckT || 0) + dt; this.fsT = (this.fsT || 0) + dt; if (this.fsT < 2) return; this.fsT = 0; this.alive().forEach(z => { const q = z.root.position; if (this.inCol(q.x, q.z, 0)) { const f = this.freeNear(q.x, q.z); q.x = f[0]; q.z = f[1]; } });
-    const P = this.player.root.position; if (!this.truck.driving && this.inCol(P.x, P.z, 0)) { const [x, z] = this.freeNear(P.x, P.z); P.x = x; P.z = z; }
+    const P = this.player.root.position; if (!this.isDriving() && this.inCol(P.x, P.z, 0)) { const [x, z] = this.freeNear(P.x, P.z); P.x = x; P.z = z; }
     const w = this.wpTarget; if (w && this.inCol(w[0], w[2], 0)) { const [x, z] = this.freeNear(w[0], w[2]); this.wpTarget = [x, w[1], z]; }
     const st = STORY[this.step]; if (/^(Kill|Defeat)/.test(st.obj || '') && !this.boss && !this.stepData.won && this.stuckT > 6 && !this._bossRetry) { this._bossRetry = true; this.loadStep(this.step); return; }
     const sk = document.getElementById('skipObj'); if (sk) sk.classList.toggle('hidden', !(this.stuckT > 180)); }
@@ -491,7 +493,7 @@ export class Game {
   // ---------- UI helpers ----------
   objective(t, h) { this._obj = [t, h]; if (h && padMode()) h = padHint(h); else if (h && (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window)) h = touchHint(h); const ob = $('#obj'); if (!ob) return; if (!$('#objt')) ob.innerHTML = '<b>Objective</b><span id="objt"></span><small id="objh"></small>'; /* v1.9.72: self-heal if another mode rewrote the box */ $('#objt').textContent = t || ''; $('#objh').textContent = this.settings.hints ? (h || '') : ''; ob.style.display = t ? '' : 'none'; }
   // v1.9.4 raider AI: pick a firing spot (prefer cover), walk there (anim matches motion), then HOLD and shoot from the gun with flash + tracer
-  rTarget(z, zp) { const pp = this.truck.driving ? this.truck.g.position : this.player.root.position; let t = null, td = Math.hypot(pp.x - zp.x, pp.z - zp.z);
+  rTarget(z, zp) { const pp = this.isDriving() ? this.truck.g.position : this.player.root.position; let t = null, td = Math.hypot(pp.x - zp.x, pp.z - zp.z);
     for (const o of this.zombies) { if (o.dead || o.raider || o === z || o.st === 'eat' || o.st === 'idle') continue; const d = Math.hypot(o.root.position.x - zp.x, o.root.position.z - zp.z); if (d < 12 && d < td * .8) { td = d; t = o; } }
     return { z: t, p: t ? t.root.position : pp, d: td }; }
   rSpot(z, zp, tp) { let best = null, bs = -1e9; for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283, r = rnd(2, 7); const x = zp.x + Math.cos(a) * r, q = zp.z + Math.sin(a) * r; if (this.inCol(x, q, .45)) continue;
@@ -516,7 +518,7 @@ export class Game {
         if (this.audio.at) this.audio.at(zp); this.audio.shot(z.gunId === 'pistol' ? 'pistol' : z.gunId === 'shotgun' ? 'shotgun' : 'rifle'); this.rShots = (this.rShots || 0) + 1;
         const aim = V3(tp.x, (T.z ? 1.2 : 1.25) * (T.z ? T.z.scale : 1), tp.z); let hit;
         if (T.z) { hit = Math.random() < (td < 8 ? .75 : .5); if (hit) this.damageZ(T.z, z.gunId === 'shotgun' ? 35 : 20, V3(dx / td, 0, dz / td), { ai: true }); }
-        else { const P = this.player, mv = this.state.run ? .6 : 1; hit = !this.truck.driving && this.state.roll <= 0 && Math.random() < (td < 8 ? .42 : td < 16 ? .28 : .14) * mv * (this.state.crouch ? .55 : 1); if (hit) this.hurt(this.settings.qteEasy ? 4 : 7, zp); }
+        else { const P = this.player, mv = this.state.run ? .6 : 1; hit = !this.isDriving() && this.state.roll <= 0 && Math.random() < (td < 8 ? .42 : td < 16 ? .28 : .14) * mv * (this.state.crouch ? .55 : 1); if (hit) this.hurt(this.settings.qteEasy ? 4 : 7, zp); }
         if (!hit) aim.add(V3(rnd(-.9, .9), rnd(-.5, .6), rnd(-.9, .9))); this.rShotFx(mz, aim); } } }
   openGate(o) { const c = this.world.ch2; if (!c) return; c.gateCol.skip = o; c.gateMesh.position.x = o ? 5.8 : 0; }
   ch2Reset(g, i) { this.openGate(i >= 11); if ((this.save.ch || 1) < 2) this.save.ch = 2; }
@@ -593,7 +595,7 @@ export class Game {
     b.on = true; b.t = 0; b.R = R; b.ball.visible = true; b.ball.position.copy(pos); this._boomL.position.copy(pos).y += 2; this._boomL.intensity = 120; this._boomT = 1;
     this.flameAt(pos, 10);
     this.alive().forEach(z => { const d = z.root.position.distanceTo(pos); if (d < R) { const dir = z.root.position.clone().sub(pos).setY(0).normalize(); this.damageZ(z, dmg * (1 - d / R / 1.5), dir, { boom: true }); } });
-    const pd = this.player.root.position.distanceTo(pos); if (pd < R * 0.6 && !this.truck.driving) this.hurt(40 * (1 - pd / R), pos); }
+    const pd = this.player.root.position.distanceTo(pos); if (pd < R * 0.6 && !this.isDriving()) this.hurt(40 * (1 - pd / R), pos); }
 
   // ---------- combat ----------
   hurt(n, from) { if (this.dying || this.state.roll > 0 || this.god || this.grace > 0 || this.dlgCur && this.cut) return; if (n > 0) { const ab = armorAbsorb(this.save); if (ab) n *= (1 - ab); n *= diffOf(this).dmg; if (this.run && !this.survival) { this.run.dmg += Math.min(n, Math.max(0, this.hp)); this._runDirty = true; } if (this.save) this.save.bites = (this.save.bites || 0) + 1; } this.hp -= n; this.audio.hurt(); this.flashScreen('hit'); this.shake(0.35); this.lastHurt = this.t;
@@ -685,15 +687,15 @@ export class Game {
   finishReload() { const id = this.save.cur, w = WEAPONS[id]; const need = this.ws.mag - (this.save.mags[id] || 0); const n = Math.min(need, this.save.ammo[w.ammo] || 0); this.save.mags[id] += n; this.save.ammo[w.ammo] -= n; this.audio.click(id); this.state.reload = 0; this.rldSync(); }
   // v1.9.28: the RELOADING bar mirrors state.reload every rendered frame (also while paused / in cutscenes), so it can never be left on screen
   rldSync() { const rl = $('#rld'); if (!rl) return; const st = this.state; const on = !!(st && st.reload > 0 && !this.dying && !this.cut && WEAPONS[this.save?.cur]?.type === 'gun'); if (rl.classList.contains('on') !== on) { rl.classList.toggle('on', on); rl.style.transition = on ? '' : 'none'; } if (on && rl.firstChild) rl.firstChild.style.width = Math.round((1 - st.reload / ((this.ws && this.ws.reload) || 1)) * 100) + '%'; }
-  attack() { const w = WEAPONS[this.save.cur]; if (this.truck.driving || this.cut || this.dying) return; if (w.type === 'gun') return this.fire(); const s = this.state; if (s.atk > 0 || s.roll > 0) return;
+  attack() { const w = WEAPONS[this.save.cur]; if (this.isDriving() || this.cut || this.dying) return; if (w.type === 'gun') return this.fire(); const s = this.state; if (s.atk > 0 || s.roll > 0) return;
     const P = this.player; // soft lock
     let best = null, bd = this.meleeReach() + .9; this.alive().forEach(z => { const d = z.root.position.distanceTo(P.root.position); if (d < bd) { bd = d; best = z; } }); if (best) P.root.rotation.y = Math.atan2(best.root.position.x - P.root.position.x, best.root.position.z - P.root.position.z);
     const rate = this.ws.rate; s.atk = rate; P._meleeReal = 0; P._meleeT0 = performance.now(); const anim = this.save.cur === 'fists' ? (s.combo % 2 ? 'Punch_Cross' : 'Punch_Jab') : 'Sword_Attack';
     s.atkHit = rate * (this.save.cur === 'fists' ? .34 : .38); // v1.9.11: contact lands when the arm/weapon is at full extension (clip peaks ~30% in; was .45)
     P.play(anim, { once: true, force: true, fade: 0, speed: (this.lib.clips[anim].duration / rate) * .8, cb: () => { P.restoreBaseClip ? P.restoreBaseClip() : (P.curName = ''); } }); if (this.save.cur === 'chainsaw' && this.audio.sawMotor) this.audio.sawMotor(); else this.audio.swing(); }
-  roll() { const s = this.state; if (s.roll > 0 || this.truck.driving || this.cut) return; startRoll({ P: this.player, s, I: this.input, yaw: this.cam.yaw, audio: this.audio }); }
-  jump() { const s = this.state; if (s.y > 0.01 || this.truck.driving || this.cut) return; startJump({ P: this.player, s, audio: this.audio }); }
-  grenade() { if (this.save.grenades <= 0) { this.toast('No grenades'); return; } if (this.truck.driving || this.cut) return; this.save.grenades--; const P = this.player;
+  roll() { const s = this.state; if (s.roll > 0 || this.isDriving() || this.cut) return; startRoll({ P: this.player, s, I: this.input, yaw: this.cam.yaw, audio: this.audio }); }
+  jump() { const s = this.state; if (s.y > 0.01 || this.isDriving() || this.cut) return; startJump({ P: this.player, s, audio: this.audio }); }
+  grenade() { if (this.save.grenades <= 0) { this.toast('No grenades'); return; } if (this.isDriving() || this.cut) return; this.save.grenades--; const P = this.player;
     const m = (buildPickup && buildPickup('grenade')) || new THREE.Mesh(this._grenG || new THREE.CylinderGeometry(.05, .05, .2, 8), this._grenM || new THREE.MeshStandardMaterial({ color: '#444' }));
     const start = V3(); const grip = P.hands && P.hands.Right && P.hands.Right.userData && P.hands.Right.userData.grip;
     if (grip) grip.getWorldPosition(start); else { start.copy(P.root.position); start.y += 1.6; }
@@ -701,14 +703,14 @@ export class Game {
     const f = V3(); this.camera.getWorldDirection(f); this.grenadesLive.push({ m, v: f.multiplyScalar(13).add(V3(0, 4.5, 0)), t: 1.7 }); this.audio.swing(); }
   heal() { if (this.save.meds <= 0 || this.hp >= this.maxHp) return; this.save.meds--; this.hp = Math.min(this.maxHp, this.hp + 50); this.toast('+50 health'); this.audio.pickup(); }
   use() { if (this.dlgCur && this.cut) { this.skipLine(); return; } const P = this.player.root.position;
-    if (this.truck.driving) { return; }
+    if (this.isDriving()) { return; }
     const near = this.nearUse(); if (near) { if (near.pickup) this.takePickup(near.pickup); else near.fn(this); return; }
     if (this.dlgCur) this.skipLine(); }
   nearUse() { const P = this.player.root.position; let best = null, bd = 1.7;
     this.pickups.forEach(p => { const d = Math.hypot(p.mesh.position.x - P.x, p.mesh.position.z - P.z); if (d < bd) { bd = d; best = { pickup: p, label: p.l.label || p.l.kind }; } });
     { const vu = ventUse(this, P); if (vu && !best) best = vu; }
     (this.stepData.uses || []).forEach(u => { if (u.done) return; const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < (u.r || 1.7) && d < bd + .5) { bd = d; best = { fn: (g) => { if (!u.repeat) u.done = true; u.fn(g); }, label: u.label }; } });
-    if (!this.truck.driving && this.stepData.canDrive && Math.hypot(this.truck.g.position.x - P.x, this.truck.g.position.z - P.z) < 3.4) best = { fn: (g) => g.enterTruck(), label: 'Drive the truck' };
+    if (!this.isDriving() && this.stepData.canDrive && Math.hypot(this.truck.g.position.x - P.x, this.truck.g.position.z - P.z) < 3.4) best = { fn: (g) => g.enterTruck(), label: 'Drive the truck' };
     return best; }
   enterTruck() { this.truck.driving = true; this.truck.ch = null; document.body.classList.add('driving'); $('#drive')?.classList.remove('hidden'); this.player.root.visible = false; this.updateTruckCol(); this.audio.engine(true, 0); this.stepData.onDrive && this.stepData.onDrive(this); }
   exitTruck() { const T = this.truck; T.driving = false; document.body.classList.remove('driving'); $('#drive')?.classList.add('hidden'); this.drv = {}; this.audio.engine(false); this.audio.tires && this.audio.tires(false); const p = T.g.position; this.player.root.position.set(p.x + Math.cos(T.head) * 2, 0, p.z - Math.sin(T.head) * 2); this.player.root.visible = true; this.updateTruckCol(); }
@@ -742,20 +744,20 @@ export class Game {
     if (s.fireCd > 0) s.fireCd -= dt; if (s.reload > 0) { s.reload -= dt; if (s.reload <= 0) this.finishReload(); }
     if (s.comboT > 0) { s.comboT -= dt; if (s.comboT <= 0) s.combo = 0; }
     if (this.hp < this.maxHp && this.t - (this.lastHurt || 0) > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 4);
-    if (T.driving) this.updateTruck(dt); else if (!this.cut) this.updatePlayer(dt, rdt);
+    if (T && T.driving) this.updateTruck(dt); else if (!this.cut) this.updatePlayer(dt, rdt);
     else { if (P.locoOn) P.endLoco(); P.play(this.cut.anim || 'Idle_Loop', { speed: this.cut.animSpeed || 1 }); }
     // Headshot/finisher slow-mo scales world dt to 0.22x. If the player's melee LoopOnce is also
     // scaled that far, the swing (and oneShot lock) can last many seconds — legs freeze and he slides.
     // Keep a minimum real-time rate on the melee clip so follow-through ends and loco can resume.
     const meleeOs = P.oneShot && /^(Sword_Attack|Punch_Jab|Punch_Cross)$/.test(P.curName || '');
     const pDt = meleeOs ? Math.max(dt, rdt * 0.7) : dt;
-    P.mixer.update(pDt); if (!T.driving) updateAimPose(this, dt); placeShotFx(this); this.ensureHeldWeapon(); // v1.9.28: upper body + gun on the crosshair, flash on the barrel
-    if (!this.truck.driving) this.stepTrack(this.player, this.player.root.position, 'p'); this.chatter(dt);
+    P.mixer.update(pDt); if (!(T && T.driving)) updateAimPose(this, dt); placeShotFx(this); this.ensureHeldWeapon(); // v1.9.28: upper body + gun on the crosshair, flash on the barrel
+    if (!this.isDriving()) this.stepTrack(this.player, this.player.root.position, 'p'); this.chatter(dt);
     tickPools(this, dt); tickGfx(this, dt); this.updateZ(dt); for (const k in this.npcs) { const n = this.npcs[k]; n.update && n.update(dt); n.mixer.update(dt); this.victimStruggle(n, dt); this.stepTrack(n, n.root.position, 'n'); if (n.bleed && Math.random() < dt * 3) { const p = n.root.position.clone(); p.y = .3; this.blood(p, V3(0, .6, 0), 3, 1.2); } } tickDialogueFace(this, dt);
     townUpdate(this, dt);
     // pickups
     for (let i = this.pickups.length - 1; i >= 0; i--) { const p = this.pickups[i]; if (p.l.drop && (p.l.drop -= dt) <= 0) this.killPickup(p); }
-    this.pickups.forEach(p => { p.m.rotation.y += dt * 1.6; p.m.position.y = Math.sin(this.t * 3) * .05; if (!p.l.story && !p.l.manual) { const d = Math.hypot(p.mesh.position.x - P.root.position.x, p.mesh.position.z - P.root.position.z); if (d < 1.0 && !T.driving) this.takePickup(p); } });
+    this.pickups.forEach(p => { p.m.rotation.y += dt * 1.6; p.m.position.y = Math.sin(this.t * 3) * .05; if (!p.l.story && !p.l.manual) { const d = Math.hypot(p.mesh.position.x - P.root.position.x, p.mesh.position.z - P.root.position.z); if (d < 1.0 && !(T && T.driving)) this.takePickup(p); } });
     this.updateFX(dt);
     if (this.stepData.tankerBoom && !this.stepData.tankerDone) { this.stepData.tankerDone = true; const tp = this.world.tanker.position.clone(); tp.y = 1.5; this.explode(tp, 12, 500); this.world.tanker.children.forEach(c => c.material && c.material.color && c.material.color.set('#151210')); this.world.tankCol.x0 = 999; this.world.tanker.rotation.z = 0.25; }
     this.world.env.pl = (this.truck && this.truck.driving) ? this.truck.g.position : this.player.root.position; this.world.update(dt, this.t, this.camera.position); }
@@ -801,7 +803,7 @@ export class Game {
     this.audio.engine(true, sp / 17); this.audio.tires && this.audio.tires(true, Math.abs(T.st || 0) * sp / 30 + (brk && T.v > 3 ? sp / 30 : 0));
     this.alive().forEach(z => { const d = z.root.position.distanceTo(p); if (d < 2.1) { if (sp > 3.5) { const dir = z.root.position.clone().sub(p).setY(0).normalize(); this.damageZ(z, 200, dir, { boom: true }); this.shake(.2); this.hitstop = .03; this.audio.thud(); T.v *= .95; } else { z.st = 'chase'; } } });
     this.player.root.position.copy(p); this.updateTruckCol(); }
-  updateZ(dt) { const P = this.player, pp = this.truck.driving ? this.truck.g.position : P.root.position; const Z = this.zombies;
+  updateZ(dt) { const P = this.player, pp = this.isDriving() ? this.truck.g.position : P.root.position; const Z = this.zombies;
     tickKindFx(this.scene, dt, pp, (n, from) => this.hurt(n, from), this.audio, !!(this.truck && this.truck.driving));
     if (this.flames) for (const f of this.flames) if (f.life > 0) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.scale.multiplyScalar(1 + dt * 2.5); if (f.life <= 0) f.s.visible = false; }
     for (const z of Z) if (z.burn > 0 && !z.dead) { z.burn -= dt; if (Math.random() < dt * 10) { const p = z.root.position.clone(); p.y = rnd(.4, 1.6) * z.scale; this.flameAt(p, 1); } if ((z.burnTick = (z.burnTick || 0) - dt) <= 0) { z.burnTick = .3; this.damageZ(z, z.boss ? 6 : 14, V3(0, 0, 1), { flame: true }); } if (z.mat.userData.u.uShirt && !z.boss) z.mat.userData.u.uShirt.value.lerp(new THREE.Color('#151010'), dt); }
@@ -839,11 +841,11 @@ export class Game {
         if (handled) { z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); continue; }
       }
       if (z.cd > 0) z.cd -= dt;
-      if (d < 1.05 && (tg || !this.truck.driving)) { if (z.cd <= 0) { z.cd = rnd(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } }
+      if (d < 1.05 && (tg || !this.isDriving())) { if (z.cd <= 0) { z.cd = rnd(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } }
       else if (!z.oneShot) { toP.normalize(); let sx = toP.x * z.speed * dt, sz = toP.z * z.speed * dt;
         for (let j = 0; j < Z.length; j++) { if (j === i || Z[j].dead) continue; const o = Z[j].root.position; const ex = zp.x - o.x, ez = zp.z - o.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
         this.moveCollide(zp, sx, sz, .3); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(toP.x, toP.z), Math.min(1, dt * 6)); z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : .62 }); }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.truck.driving) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving()) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } }
       if (Math.random() < dt * .08) this.audio.at(zp).groan(.06, z);
       z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); } }
   // v1.4 feeding: kneel (Fixing_Kneeling) + procedural head-dip / tear / shake, bite-synced spurts, growing pool, look-up toward Keem
@@ -894,7 +896,7 @@ export class Game {
     if (this.audio.ctx.currentTime < (this.audio.vEnd || 0)) return; const pp = this.player.root.position; const near = this.alive().filter(z => z.st === 'chase' && z.root.position.distanceTo(pp) < 12).length;
     const feeding = this.zombies.some(z => z.st === 'eat' && z.lk > .4); const N = Object.values(this.npcs).filter(n => !n.isVictim && n.root.visible !== false && n.root.position.distanceTo(pp) < 18);
     const pick = (k) => this.audio.shout(k, false);
-    if (this.truck.driving) return pick('keem_drive'); if (feeding && !this._scared) { this._scared = 1; return pick('keem_scared'); } if (near >= 2) return pick(Math.random() < .7 ? 'keem_combat' : 'marcus_shout');
+    if (this.isDriving()) return pick('keem_drive'); if (feeding && !this._scared) { this._scared = 1; return pick('keem_scared'); } if (near >= 2) return pick(Math.random() < .7 ? 'keem_combat' : 'marcus_shout');
     if (N.length) { const n = N[Math.floor(Math.random() * N.length)]; const k = /nia/.test(n.key || n.lookKey || '') ? 'nia_chat' : /marcus|dad/.test(n.key || n.lookKey || '') ? 'marcus_chat' : Math.random() < .5 ? 'npc_chat' : 'npcf_chat'; return this.audio.shout(k, false, n.root.position); }
     if (Math.random() < .3) pick(Math.random() < .5 ? 'npc_chat' : 'npcf_chat'); }
   zBones(z) { const b = z.bones; if (!z.dead) { // zombie posture: arms reaching, head lolled (also during punch/hit so a one-shot missing arm tracks cannot leave a T-pose)
@@ -978,7 +980,7 @@ export class Game {
     $('#ammoTxt').textContent = w.type === 'gun' ? `${w.name}  ·  Ammo : ${s.mags[s.cur] || 0} / ${s.ammo[w.ammo] || 0}${this.state.reload > 0 ? '  (reloading)' : ''}` : w.name;
     $('#grenN').textContent = s.grenades; { const gn = $('#grenN2'); if (gn) gn.textContent = s.grenades; } $('#tAtk').textContent = w.type === 'gun' ? 'FIRE' : 'HIT'; $('#pages').textContent = '';
     $('#lowhp').style.opacity = this.dying ? 1 : clamp(1 - this.hp / this.maxHp * 2.2, 0, .9); const cb = $('#combo'); if (this.state.combo >= 2) { cb.textContent = `x${this.state.combo} COMBO`; cb.classList.add('on'); } else cb.classList.remove('on');
-    const n = this.nearUse(); $('#prompt').textContent = n && !this.cut ? `${useGlyph()} ${n.label}` : (this.truck.driving ? 'GAS / BRAKE + ◀ ▶ · W/S + A/D · RT/LT' : '');
+    const n = this.nearUse(); $('#prompt').textContent = n && !this.cut ? `${useGlyph()} ${n.label}` : (this.isDriving() ? 'GAS / BRAKE + ◀ ▶ · W/S + A/D · RT/LT' : '');
     if (this.boss) { $('#boss').classList.remove('hidden'); $('#bossb i').style.width = Math.max(0, this.boss.hp / (this.boss.maxHp || 1) * 100) + '%'; }
     // waypoint
     const wpE = $('#wp'); const tgt = this.wpTarget; if (tgt && !this.cut) { const v = V3(tgt[0], tgt[1] || 1.2, tgt[2]); const dist = v.distanceTo(this.player.root.position); const p = v.clone().project(this.camera); let x = (p.x * .5 + .5) * innerWidth, y = (-p.y * .5 + .5) * innerHeight; const behind = p.z > 1;

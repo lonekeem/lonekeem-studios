@@ -195,6 +195,18 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.117 — No car-hit camera shake or phone vibration; guard missing truck.driving (versionCode 145)
+
+Keem said hitting a zombie made "everything vibrate," which felt wrong. He is likely on iPhone, where the web vibrate API is a no-op, so the effect was the car-hit camera jolt (`GR.shake` on the town camera). The hit screen shake and camera jolt are removed. Phone vibration on hits is removed too: no haptics calls, and the Settings "Vibration on hits" toggle is gone. Knockback, tumble, damage, slowdown, and hit sounds are unchanged. Explosion camera shake (from other town effects) is unchanged. The small pre-existing 7ms tap buzz on touch buttons in `input.js` is unchanged.
+
+The v1.9.116 live title check also logged `Cannot read properties of undefined (reading 'driving')` during a long idle. Cause: `game.start()` could finish `loadStep` after `leave()` (which bumps `stepTok` so the truck is never created) and then set `running = true`, so the frame loop hit unguarded `this.truck.driving` / `g.truck.driving`. Fix: `leave()` and `start()` share a generation token so a start that was left will not restart the loop, and reads go through `isDriving()` / `truck && truck.driving` in the story update path, town events, glow, and story drive objectives.
+
+The leftover "Tutorial closed. Replay it from Jobs." text in earlier car close-ups is not a stuck bug: skipping the Quiet Falls tutorial shows that toast for 2 seconds on purpose (`src/mp/town/activities.js`). The town tutorial uses `atq.town.tut`, not the Story `atq.tut.seen` flag.
+
+Proof (Playwright, Chromium iPhone profile + SwiftShader, not a real phone): `/workspace/atq-carhit-proof/`. `tools/proof_117.mjs` — 25s idle with 0 page errors and 0 404s on the title (including a leave-during-start race), Story step 0, Survival, and Practice Alone. Car hit: hard, killed, air, `vy` 5.85, `getShake()` stayed 0 for 8 frames after the hit (`117-car-hit-noshake.png`). Settings no longer has the Vibration checkbox; Show FPS remains. `npm run test:ctl` passed against `http://127.0.0.1:4176/?step=0&god`. No live match was joined. Still not tested on a real phone.
+
+Touch-control layout was not changed. `#btnLobby` and "Play as Keem" kept. Kemy was not touched.
+
 # v1.9.116 — Car hits, nicer cars, FPS, Multiplayer Settings, owned weapons, shop visuals, outfits on Story Keem (versionCode 144)
 
 Combined update from Keem's requests after v1.9.115. Car-vs-zombie hits in Multiplayer are speed-based (bump under 4, mid 4–9, hard 9+): knockback mostly along the car's direction, a brief slowdown and camera jolt, tumble/spin in the air, and damage that scales with speed. Low-speed bumps only push. Hits stay local-driver-only (no new net messages). Optional phone vibration on a hit, on by default, with a Settings toggle; Android web uses `navigator.vibrate`, and the APK adds the VIBRATE permission. iOS Safari has no web vibrate API, so vibration is a no-op there. This was not tested on a real phone.

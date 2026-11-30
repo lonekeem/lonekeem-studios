@@ -78,7 +78,7 @@ export function glowUpdate(g) {
     // 3. go-here waypoint (skip when an interact spot already marks it)
     const w = g.wpTarget; if (w && !list.some(e => e.hard && Math.hypot(e.x - w[0], e.z - w[2]) < 3.5)) list.push({ id: 'wp', x: w[0], y: Math.max(0, (w[1] || 1.2) - 1.2), z: w[2], hard: true, icon: 'dest', top: 2.7, wp: true });
     // 4. the truck, when this step wants you to drive it
-    if (D.canDrive && !T.driving && T.g) list.push({ id: 'truck', x: T.g.position.x, y: 0, z: T.g.position.z, hard: true, icon: 'drive', top: 2.6 });
+    if (D.canDrive && T && !T.driving && T.g) list.push({ id: 'truck', x: T.g.position.x, y: 0, z: T.g.position.z, hard: true, icon: 'drive', top: 2.6 });
   }
   // keep soft (loot) markers to the nearest 8
   let soft = list.filter(e => !e.hard).sort((a, b) => (a.x - P.x) ** 2 + (a.z - P.z) ** 2 - (b.x - P.x) ** 2 - (b.z - P.z) ** 2); soft.slice(8).forEach(e => e.skip = true);

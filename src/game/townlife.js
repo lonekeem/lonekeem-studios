@@ -122,7 +122,7 @@ function bodyDone(g, T, c) { c.isVictim = false; c.struggle = 0; T.hooks.body(g,
 function finish(g, T, c, why) { const ev = T.ev; for (const z of ev.zs) if (!z.dead && z.st !== 'eat') { z.tgt = null; z.tgT = 0; z.speed = Math.min(z.speed, 1.6); } ev.done = true; T.log.push(why); kill(g, T, c, true); }
 
 // ---------------------------------------------------------------- scheduler
-const noTown = (g) => g.cut || g.dlgCur || g.dying || g.dead || g.boss || g.carSeq || g.useSeq || g.convo || g.truck.driving || g.step === 0 || (g.stepData && g.stepData.noTown) || g.survival;
+const noTown = (g) => g.cut || g.dlgCur || g.dying || g.dead || g.boss || g.carSeq || g.useSeq || g.convo || (g.truck && g.truck.driving) || g.step === 0 || (g.stepData && g.stepData.noTown) || g.survival;
 export function townUpdate(g, dt) {
   let T = g.town; if (!T || T.world !== g.world) T = g.town = fresh(g);
   if (!T.built) { T.built = true; try { buildDoors(g, T); } catch (e) { console.error('town build', e); } }

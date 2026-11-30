@@ -76,7 +76,7 @@ export const STORY = [
         g.cut = null; D.canDrive = true; g.objective('Get in the truck and drive to Riverside Bridge', 'E / ✋ near the truck. GAS/BRAKE + ◀ ▶ (W/S A/D, pad RT/LT). Ram them.'); g.wpTarget = [22, 1.4, -64];
         D.onDrive = (g) => { dad.root.visible = nia.root.visible = false; g.wpTarget = [0, 1, -96]; g.objective('Drive to Riverside Bridge', 'Plow through. Don\'t stop.'); D.hordeAll = true; D.runners = .3; g.horde(16, [[0, -66], [-2, -72], [3, -78], [-3, -84], [2, -90], [0, -80]]); g.audio.beat(2);
           g.say([['nia', "Left! LEFT! Your OTHER left, Keem!"], ['keem', "I KNOW WHICH {damn |}LEFT!"]]); }; }); },
-    update(g) { const T = g.truck; if (T.driving && T.g.position.z < -91) { T.v = 0; g.shake(1); g.audio.crash(); g.exitTruck(); g.player.root.position.set(1, 0, -93.5); goto(g, 5, 150); } } },
+    update(g) { const T = g.truck; if (T && T.driving && T.g.position.z < -91) { T.v = 0; g.shake(1); g.audio.crash(); g.exitTruck(); g.player.root.position.set(1, 0, -93.5); goto(g, 5, 150); } } },
 
   { id: 'boss', cp: [0.5, -93.5, PI], obj: 'Defeat Big Gus', hint: 'Roll away from his slam (red ring) and his charge. Headshots hurt him most.', mood: 'tense', beat: 2,
     enter(g) { const D = g.stepData; const dad = g.npc('marcus', 'marcus', 3.5, -92.5, PI, 'Idle_Loop'); const nia = g.npc('nia', 'nia', 4.2, -91.6, PI, 'Idle_Loop', .62);
@@ -257,7 +257,7 @@ export const STORY = [
         D.onDrive = (g) => { for (const k in g.npcs) g.npcs[k].root.visible = false; D.k0 = g.save.kills; g.wpTarget = [0, 1, -1232]; D.hordeAll = true; D.runners = .45;
           g.horde(26, [[0, -1050], [-6, -1075], [6, -1100], [-4, -1125], [5, -1150], [0, -1175], [-6, -1195], [6, -1215]], { aggro: 30 }); g.audio.beat(3);
           g.say([['nia', "Hit that one! HIT HIM! Yesss, ten points!"], ['keem', "That's five! Somebody count!"], ['tuck', 'Watch the burning cars. Watch the— okay, you hit it. Fine.']]); }; }); },
-    update(g) { const T = g.truck, D = g.stepData; if (!T.driving) return; const k = g.save.kills - (D.k0 || 0); if (k !== D.lk) { D.lk = k; g.objective('Drive to Cape Marina · Roadkill: ' + k, 'Plow through them. Bonus cash for every splat.'); }
+    update(g) { const T = g.truck, D = g.stepData; if (!T || !T.driving) return; const k = g.save.kills - (D.k0 || 0); if (k !== D.lk) { D.lk = k; g.objective('Drive to Cape Marina · Roadkill: ' + k, 'Plow through them. Bonus cash for every splat.'); }
       if (T.g.position.z < -1226) { T.v = 0; g.shake(1); g.audio.crash(); g.exitTruck(); g.player.root.position.set(4, 0, -1232); g.save.cash += k * 10; goto(g, 34, 150); } } },
   { id: 'c7_boss', ch: 7, cp: [4, -1232, PI], obj: 'Kill the Bait Man', hint: 'He swings an anchor. Roll the slam, then unload.', mood: 'tense', beat: 2,
     enter(g) { const D = g.stepData; fam(g, D, -1228, 2, true); const b = boss(g, 8, -1212, 2200, '#2a5a6a', 'THE BAIT MAN — Cape Marina, est. 1974'); b.speed = 2.2; g.horde(6, [[-8, -1214], [12, -1218]], { runner: true, aggro: 99 }); D.hordeAll = true;
@@ -361,7 +361,7 @@ export const STORY = [
       g.say([['keem', "Ambulance still has keys. Everybody in."], ['marcus', "Let me drive."], ['keem', "You're half zombie, Dad."], ['marcus', "…Fair."]]);
       D.onDrive = (g) => { for (const k in g.npcs) g.npcs[k].root.visible = false; D.k0 = g.save.kills; g.wpTarget = [0, 1, -2596]; D.hordeAll = true; D.runners = .5;
         g.horde(24, [[0, -2480], [-6, -2500], [6, -2520], [-4, -2540], [5, -2560], [0, -2580]], { aggro: 30 }); g.audio.beat(3); g.say([['nia', "Siren! Turn on the siren!"], ['keem', "It's already on, it's just broken. Hold on."]]); }; },
-    update(g) { const T = g.truck, D = g.stepData; if (!T.driving) return; const k = g.save.kills - (D.k0 || 0); if (k !== D.lk) { D.lk = k; g.objective('Drive to Mass General · Roadkill: ' + k, 'Plow through them.'); }
+    update(g) { const T = g.truck, D = g.stepData; if (!T || !T.driving) return; const k = g.save.kills - (D.k0 || 0); if (k !== D.lk) { D.lk = k; g.objective('Drive to Mass General · Roadkill: ' + k, 'Plow through them.'); }
       if (T.g.position.z < -2590) { T.v = 0; g.shake(1); g.audio.crash(); g.exitTruck(); g.player.root.position.set(0, 0, -2598); g.save.cash += k * 10; goto(g, 52, 150); } } },
   { id: 'c11_er', ch: 11, cp: [0, -2600, PI], obj: 'Clear the ER (0/20)', hint: 'Fight with Dad. Do not let them reach Nia at the desk.', mood: 'tense', beat: 3,
     enter(g) { const D = g.stepData; g.openGate(true); D.k0 = g.save.kills; const d = g.npc('marcus', 'marcus', 2, -2604, PI, 'Idle_Loop'); D.dad = d; dadGun(g, D); g.npc('nia', 'nia', -6, -2610, PI / 2, 'Idle_Loop', .62); D.hordeAll = true; D.w = 0;
