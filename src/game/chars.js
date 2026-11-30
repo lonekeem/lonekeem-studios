@@ -69,11 +69,12 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 const _decals = {};
 export function decalTex(kind) { // printed patches: collegiate "B" (varsity jacket) and Nia's hoodie bunny
   if (_decals[kind]) return _decals[kind];
-  return _decals[kind] = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h);
+  const tex = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h);
     if (kind === 'rabbit') { const ell = (x, y, rx, ry, c, rot = 0) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fill(); };
       ell(48, 34, 10, 30, '#f4f1f0', -.12); ell(80, 34, 10, 30, '#f4f1f0', .12); ell(48, 36, 4.5, 22, '#f2a7b6', -.12); ell(80, 36, 4.5, 22, '#f2a7b6', .12);
       ell(64, 82, 34, 28, '#f7f4f2'); ell(53, 78, 4, 5.5, '#2a1a20'); ell(75, 78, 4, 5.5, '#2a1a20'); ell(64, 90, 5, 3.5, '#f2a7b6'); g.strokeStyle = '#d9a0aa'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 93); g.quadraticCurveTo(58, 100, 52, 96); g.moveTo(64, 93); g.quadraticCurveTo(70, 100, 76, 96); g.stroke(); }
     else { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 118px Georgia, serif'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#7c7a74'; g.strokeText('B', w / 2, h / 2 + 6); g.fillStyle = '#ffffff'; g.fillText('B', w / 2, h / 2 + 6); } });
+  tex.userData.shared = 1; return _decals[kind] = tex;
 }
 // gentle cartoon lighting: warm rim light + a touch of saturation so characters read as polished 3D avatars
 export function stylizeFrag(sh, sat = 1.1, rim = 0.16) {
@@ -441,6 +442,13 @@ export function disposeChar(c, scene, keep) {
   try {
     root.traverse(o => {
       if (o.geometry && o.geometry.dispose && !(keep && keep.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of ms) {
+        if (!m || (m.userData && m.userData.shared) || (keep && keep.has(m))) continue;
+        for (const k in m) { const v = m[k]; if (v && v.isTexture && !(v.userData && v.userData.shared) && !(keep && keep.has(v))) { try { v.dispose(); } catch (e) { /* ignore */ } } }
+        const u = m.userData && m.userData.u; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture && !(v.userData && v.userData.shared) && !(keep && keep.has(v))) { try { v.dispose(); } catch (e) { /* ignore */ } } }
+        try { m.dispose(); } catch (e) { /* ignore */ }
+      }
     });
   } catch (e) { /* ignore */ }
 }

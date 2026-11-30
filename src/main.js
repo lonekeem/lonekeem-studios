@@ -18,6 +18,7 @@ import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from '.
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
 import { qualHintText, applyQualBoot, resolveQuality, phoneHidesUltra } from './game/quality.js';
+import { uploadPendingCrumb } from './game/crumbs.js';
 import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,6 +32,7 @@ const S = Object.assign({}, DEF, _saved); const saveS = () => LS.setItem('atq3.s
 if (S.ctlRev !== 3) { Object.assign(S, { btnLay: {}, hudv2: false, ctlRev: 3 }); try { saveS(); } catch (e) { } }
 // v1.9.113: ?q=low|med|high|ultra|auto (works with ?atq= cache-bust) and crash-recovery before any renderer.
 const _qualBoot = applyQualBoot(S, saveS);
+try { uploadPendingCrumb(); } catch (e) { /* ignore */ }
 const audio = new AudioSys(S);
 let save = loadSave(LS) || defaultSave(); let game = null, gamePromise = null; let state = 'boot', back = '#title';
 function evictStoryGame() {
@@ -556,7 +558,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.138 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.139 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);

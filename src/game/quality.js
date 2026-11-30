@@ -71,9 +71,12 @@ export function budgetQuality(Q, caps) {
   const css = Math.max(1, c.cssW * c.cssH);
   // v1.9.137: phone DPR is capped per tier (High/Ultra <= 1.5) and applied to the
   // actual `_pr`, not only to prCap. The old cap on prCap was ignored by pixelRatioFor.
-  const PHONE_PR = { low: 1, med: 1.25, high: 1.5, ultra: 1.5 };
-  const PHONE_SM = { low: 512, med: 512, high: 1024, ultra: 1024 };
-  let cap = c.phone ? Math.min(out.prCap || 3, bud.prCap, PHONE_PR[out.name] || 1.5) : (out.prCap || 3);
+  // iOS High/Ultra quietly uses Medium-level resolution and shadow maps (Safari
+  // kills the tab around 1–1.5 GB including GPU). The setting still says High.
+  const iosHigh = !!(c.ios && (out.name === 'high' || out.name === 'ultra'));
+  const PHONE_PR = { low: 1, med: 1.25, high: iosHigh ? 1.25 : 1.5, ultra: iosHigh ? 1.25 : 1.5 };
+  const PHONE_SM = { low: 512, med: 512, high: iosHigh ? 512 : 1024, ultra: iosHigh ? 512 : 1024 };
+  let cap = c.phone ? Math.min(out.prCap || 3, bud.prCap, PHONE_PR[out.name] || 1.25) : (out.prCap || 3);
   if (c.phone && c.mem != null && c.mem <= 2) cap = Math.min(cap, 1);
   let pr = rawPixelRatio(out, c.dpr, cap);
   if (c.phone) pr = Math.min(pr, cap);
@@ -97,11 +100,13 @@ export function budgetQuality(Q, caps) {
   if (out.name === 'ultra' || out.name === 'high') {
     out.trees = Math.min(out.trees || 0, tight ? 300 : 400);
     out.grass = Math.min(out.grass || 0, tight ? 6000 : 8000);
-    out.rain = Math.min(out.rain || 0, 2500);
+    out.rain = Math.min(out.rain || 0, tight ? 1800 : 2200);
     out.motes = Math.min(out.motes || 0, 140);
-    out.lamps = Math.min(out.lamps || 0, 6);
-    out.maxZ = Math.min(out.maxZ || 0, tight ? 14 : 16);
+    out.lamps = Math.min(out.lamps || 0, 5);
+    out.maxZ = Math.min(out.maxZ || 0, tight ? 10 : 14);
   }
+  out._ios = !!c.ios;
+  out._phone = !!c.phone;
   return out;
 }
 

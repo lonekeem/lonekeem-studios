@@ -185,7 +185,7 @@ const cap = (theta) => new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, th
 const ring = (t0, t1) => new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, t0, t1 - t0);
 export const MAT = { std: null, gloss: null, eye: null };
 function partsMat(kind) { const k = kind || 'std'; if (MAT[k]) return MAT[k]; const rough = k === 'eye' ? .14 : k === 'gloss' ? .32 : .55; const rim = k === 'eye' ? .34 : .28;
-  const m = MAT[k] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: k === 'eye' ? .08 : 0 }); m.onBeforeCompile = (sh) => stylizeFrag(sh, 1.14, rim); m.customProgramCacheKey = () => 'parts3' + k; return m; }
+  const m = MAT[k] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: k === 'eye' ? .08 : 0 }); m.userData.shared = 1; m.onBeforeCompile = (sh) => stylizeFrag(sh, 1.14, rim); m.customProgramCacheKey = () => 'parts3' + k; return m; }
 const dark = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
 const mix = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 // curls: many small icospheres scattered over a region of the head ellipsoid

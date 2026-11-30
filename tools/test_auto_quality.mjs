@@ -40,6 +40,9 @@ ok('iphone Ultra vegetation capped', iU.trees <= 400 && iU.grass <= 8000, { tree
 ok('iphone Ultra AO off (tight mem)', iU.ao === false, iU.ao);
 ok('iphone High vegetation capped', iH.trees <= 520 && iH.grass <= 12000, { trees: iH.trees, grass: iH.grass });
 ok('iphone High shadow <= 1024', iH.shadowMap <= 1024, iH.shadowMap);
+ok('iphone High uses Medium-level memory (pr <= 1.25, shadow 512)', iH._pr <= 1.25 && iH.shadowMap <= 512 && iH.maxZ <= 10 && !iH.post, { pr: iH._pr, sm: iH.shadowMap, maxZ: iH.maxZ });
+ok('iphone High still labeled high', iH.name === 'high', iH.name);
+
 
 const pU = budgetQuality(PRESETS.ultra, deviceCaps(pixel7));
 ok('pixel7 Ultra buffer under 3.0M', pU._budgetPx <= 3.0e6 + 1, { px: pU._budgetPx, pr: pU._pr, max: pU._maxPx });

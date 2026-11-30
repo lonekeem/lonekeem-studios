@@ -34,6 +34,7 @@ import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
+import { writeCrumb, installCrumbHooks } from './crumbs.js';
 import { installMemPressure } from './memPressure.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
@@ -128,7 +129,7 @@ export class Game {
     }
     setLoad(0.55); await yieldPaint();
     resetBudget();
-    this.world = await buildWorld(scene, Q, tl, base, CM, yieldPaint); if (this.world.env && !/[?&]sky=0/.test(location.search)) { scene.background = null; scene.fog.color.copy(this.world.env.fogColor); } // v2.1 procedural sky dome + matching fog
+    this.world = await buildWorld(scene, Q, tl, base, CM, yieldPaint); if (Q._ios) { try { scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } } if (this.world.env && !/[?&]sky=0/.test(location.search)) { scene.background = null; scene.fog.color.copy(this.world.env.fogColor); } // v2.1 procedural sky dome + matching fog
     setLoad(0.72); await yieldPaint();
     this.lib = new CharLib(gltf); this.lib.rigs = await loadRigs(base, RIG_CORE, yieldPaint);
     setLoad(0.84); await yieldPaint();
@@ -170,7 +171,7 @@ export class Game {
       qual: () => (this.Q && this.Q.name) || (this.settings && this.settings.qual) || 'med',
       isAlive: () => !!(this.running && this.renderer && this.renderer.domElement && this.renderer.domElement.isConnected),
       shouldHold: () => !this._parked && !!this.running,
-      onLost: () => { this._glLost = true; this._glWasPaused = this.paused; if (this.running && !this._parked) this.paused = true; try { this.audio && this.audio.suspendAll && this.audio.suspendAll(); } catch (e) { /* ignore */ } },
+      onLost: () => { this._glLost = true; this._glWasPaused = this.paused; if (this.running && !this._parked) this.paused = true; try { writeCrumb(this, 'contextlost'); } catch (e) { /* ignore */ } try { this.audio && this.audio.suspendAll && this.audio.suspendAll(); } catch (e) { /* ignore */ } },
       recover: () => {
         try { this.resize(); } catch (e) { /* ignore */ }
         try { recoverTextures(this.renderer, this.scene); } catch (e) { /* ignore */ }
@@ -341,8 +342,31 @@ export class Game {
   // v1.9.1 leak fix: actors removed on retry/step change free their GPU geometry/materials/textures (world + pooled fx are kept)
   keepSet() { const K = this._keep = new WeakSet(); const add = (m) => { if (!m) return; K.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) K.add(v); } const u = m.userData && m.userData.u; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture) K.add(v); } };
     this.scene.traverse(o => { if (o.geometry) K.add(o.geometry); (Array.isArray(o.material) ? o.material : [o.material]).forEach(add); }); this.lib.gltf.scene.traverse(o => { if (o.geometry) K.add(o.geometry); }); }
-  disposeTree(root) { if (!root || !this._keep) return; const K = this._keep; root.traverse(o => { if (o.geometry && !K.has(o.geometry)) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      ms.forEach(m => { if (K.has(m)) return; for (const k in m) { const v = m[k]; if (v && v.isTexture && !K.has(v)) v.dispose(); } const u = m.userData && m.userData.u; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture && !K.has(v)) v.dispose(); } m.dispose(); }); }); }
+  disposeTree(root, force = false) { if (!root) return; const K = this._keep; root.traverse(o => { if (o.geometry && o.geometry.dispose && (force || !K || !K.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } } const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      ms.forEach(m => { if (!m || m.userData && m.userData.shared || (!force && K && K.has(m))) return; const dropTex = (v) => { if (v && v.isTexture && !(v.userData && v.userData.shared) && (force || !K || !K.has(v))) { try { v.dispose(); } catch (e) { /* ignore */ } } }; for (const k in m) dropTex(m[k]); const u = m.userData && m.userData.u; if (u) for (const k in u) dropTex(u[k] && u[k].value); try { m.dispose(); } catch (e) { /* ignore */ } }); }); }
+  retireZ(z) {
+    if (!z || z._retired) return;
+    z._retired = true; z.dead = true;
+    try { if (z.mixer) { z.mixer.stopAllAction(); if (z.model) z.mixer.uncacheRoot(z.model); } } catch (e) { /* ignore */ }
+    try { if (z.root && z.root.parent) this.scene.remove(z.root); } catch (e) { /* ignore */ }
+    try { this.disposeTree(z.root); } catch (e) { /* ignore */ }
+  }
+  trimCorpses() {
+    const Z = this.zombies; if (!Z || !Z.length) return;
+    const phone = !!(this.Q && (this.Q._phone || this.Q._ios)) || (typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ''));
+    const maxDead = phone ? 8 : 16;
+    const maxAge = phone ? 8 : 30;
+    const dead = [];
+    for (let i = 0; i < Z.length; i++) if (Z[i] && Z[i].dead) dead.push(i);
+    if (!dead.length) return;
+    const drop = new Set();
+    for (const i of dead) if ((Z[i].deadT || 0) > maxAge) drop.add(i);
+    const keep = dead.filter(i => !drop.has(i)).sort((a, b) => (Z[b].deadT || 0) - (Z[a].deadT || 0));
+    for (let k = maxDead; k < keep.length; k++) drop.add(keep[k]);
+    if (!drop.size) return;
+    for (const i of drop) this.retireZ(Z[i]);
+    this.zombies = Z.filter((z, i) => !drop.has(i) && !z._retired);
+  }
   async readyRigs({ wait = true, ms = 20000 } = {}) {
     if (this._rigsRestDone || !this._rigsRest) return;
     if (!wait) return;
@@ -644,6 +668,7 @@ export class Game {
     // Pose immediately so a zombie that pops into view (e.g. during a melee-kill hitch / hitstop) is never left in bind T-pose.
     try { c.mixer.update(0); } catch (e) { /* first pose */ }
     { const dm = diffOf(this).hp; if (dm !== 1 && c.hp > 0) { c.hp = Math.max(1, Math.round(c.hp * dm)); c.maxHp = Math.max(1, Math.round((c.maxHp || c.hp) * dm)); } } // v1.9.85 difficulty
+    if (this.Q && (this.Q._ios || this.Q._phone)) { try { c.root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } }
     this.zombies.push(c); return c; }
   horde(n, pts, o = {}) { for (let i = 0; i < n; i++) { const p = pts[i % pts.length]; this.spawnZ(p[0] + rnd(-3, 3), p[1] + rnd(-3, 3), o); } }
   alive() { return this.zombies.filter(z => !z.dead); }
@@ -708,7 +733,8 @@ export class Game {
     this.parts = new THREE.InstancedMesh(this.pGeo, this.pMat, N); this.parts.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.parts.frustumCulled = false; s.add(this.parts);
     this.pd = []; for (let i = 0; i < N; i++) this.pd.push({ p: V3(0, -99, 0), v: V3(), life: 0, s: 0 }); this.pI = 0;
     const bt = bloodTex(); this.decals = []; this.pools = []; this.decalN = 0; const dm = new THREE.MeshStandardMaterial({ map: bt, transparent: true, depthWrite: false, roughness: .15, polygonOffset: true, polygonOffsetFactor: -2 });
-    for (let i = 0; i < 180; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), dm); d.rotation.x = -Math.PI / 2; d.visible = false; d.renderOrder = 1; s.add(d); this.decals.push(d); }
+    const dGeo = this._decalGeo || (this._decalGeo = new THREE.PlaneGeometry(1, 1)); const dN = (this.Q && this.Q._phone) ? 64 : 180;
+    for (let i = 0; i < dN; i++) { const d = new THREE.Mesh(dGeo, dm); d.rotation.x = -Math.PI / 2; d.visible = false; d.renderOrder = 1; s.add(d); this.decals.push(d); }
     const fm = new THREE.SpriteMaterial({ color: '#ffd27a', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,200,90,.9)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })() });
     this.muzzle = new THREE.Sprite(fm); this.muzzle.scale.setScalar(.5); this.muzzle.visible = false; s.add(this.muzzle); this.mLight = new THREE.PointLight('#ffc070', 0, 7, 2); this.mLight.castShadow = false; s.add(this.mLight); this._boomL = new THREE.PointLight('#ff9040', 0, 60, 2); s.add(this._boomL); this._ballGeo = new THREE.SphereGeometry(1, 12, 8);
     this.tracer = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(), V3()]), new THREE.LineBasicMaterial({ color: '#ffe0a0', transparent: true, opacity: .8 })); this.tracer.frustumCulled = false; this.tracer.visible = false; s.add(this.tracer);
@@ -875,7 +901,7 @@ export class Game {
 
   // ---------- frame ----------
   memSnap() { return memSnap(this.renderer); }
-  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this._crumbHooks) { this._crumbHooks = 1; try { installCrumbHooks(() => this); } catch (e) { /* ignore */ } } if (now - (this._crumbT || 0) > 5000) { this._crumbT = now; try { writeCrumb(this, 'play'); } catch (e) { /* ignore */ } } try { this.trimCorpses(); } catch (e) { /* ignore */ } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     this.fpsAcc += rdt; this.fpsN++; if (this.fpsAcc > 3) { const fps = this.fpsN / this.fpsAcc; this.fps = fps; this.fpsAcc = 0; this.fpsN = 0;
       const busy = (this.mT > 0) || (this.state && this.state.shotT > 0) || (this.input && this.input.atk);
       if (!busy && fps < 24 && this.pr > 0.55) { const n = Math.max(0.55, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
@@ -977,7 +1003,7 @@ export class Game {
         } else if (z.restoreDeadPose) z.restoreDeadPose();
         this.zBones(z);
         if (z._deadHeld && !z._seated) { z._seated = 1; try { this.seatOnGround(z); } catch (e) { /* ignore */ } }
-        if (z.deadT > 45) { const deadN = Z.reduce((n, q) => n + (q.dead ? 1 : 0), 0); if (deadN > 24 || (z.deadT > 90 && Z.length > 40)) { try { z.mixer && z.mixer.stopAllAction(); z.mixer && z.model && z.mixer.uncacheRoot(z.model); } catch (e) { /* ignore */ } this.scene.remove(z.root); try { this.disposeTree(z.root); } catch (e) { /* ignore */ } Z.splice(i--, 1); } } continue; }
+        continue; }
       const toP = V3(pp.x - zp.x, 0, pp.z - zp.z); let d = toP.length();
       if (z.st === 'feast') { z.mixer.update(dt); if (Math.random() < dt * 8 && this.settings.gore) { const b = P.root.position.clone(); b.y = .3; this.blood(b, V3(rnd(-1, 1), .5, rnd(-1, 1)), 4, 2); } continue; }
       if (z.st === 'eat') { const det = this.state.crouch ? 4 : 7.5; if ((d < det && !this.cut) || z.hp < z.maxHp) { z.st = 'chase'; z.lk = 0; this.audio.at(zp).groan(.14, z); if (Math.random() < .5) this.audio.zAttack && this.audio.zAttack(.5, z); }
