@@ -30,11 +30,12 @@ ok('phoneHidesUltra desktop', phoneHidesUltra(deviceCaps(desktop)) === false);
 const iU = budgetQuality(PRESETS.ultra, deviceCaps(iphone));
 const iH = budgetQuality(PRESETS.high, deviceCaps(iphone));
 ok('iphone Ultra buffer under 2.6M', iU._budgetPx <= 2.6e6 + 1, { px: iU._budgetPx, pr: iU._pr, max: iU._maxPx });
-ok('iphone Ultra pr stays at or under the phone cap', iU._pr <= 2.15, { u: iU._pr, h: iH._pr });
-ok('iphone Ultra MSAA <= 2', iU.samples <= 2, iU.samples);
+ok('iphone Ultra pr stays at or under 1.5', iU._pr <= 1.5, { u: iU._pr, h: iH._pr });
+ok('iphone High pr stays at or under 1.5', iH._pr <= 1.5, { pr: iH._pr, sm: iH.shadowMap, post: iH.post, samples: iH.samples });
+ok('iphone Ultra MSAA off (phone memory cap)', iU.samples === 0, iU.samples);
 ok('iphone Ultra no double AA', iU.aa === false);
 ok('iphone Ultra shadow <= 1024', iU.shadowMap <= 1024, iU.shadowMap);
-ok('iphone Ultra aniso <= 8', iU.aniso <= 8, iU.aniso);
+ok('iphone Ultra aniso <= 4', iU.aniso <= 4, iU.aniso);
 ok('iphone Ultra vegetation capped', iU.trees <= 400 && iU.grass <= 8000, { trees: iU.trees, grass: iU.grass });
 ok('iphone Ultra AO off (tight mem)', iU.ao === false, iU.ao);
 ok('iphone High vegetation capped', iH.trees <= 520 && iH.grass <= 12000, { trees: iH.trees, grass: iH.grass });
@@ -42,9 +43,9 @@ ok('iphone High shadow <= 1024', iH.shadowMap <= 1024, iH.shadowMap);
 
 const pU = budgetQuality(PRESETS.ultra, deviceCaps(pixel7));
 ok('pixel7 Ultra buffer under 3.0M', pU._budgetPx <= 3.0e6 + 1, { px: pU._budgetPx, pr: pU._pr, max: pU._maxPx });
-ok('pixel7 Ultra shadow <= 2048', pU.shadowMap <= 2048, pU.shadowMap);
-ok('pixel7 Ultra samples <= 4', pU.samples <= 4, pU.samples);
-ok('pixel7 Ultra aniso <= 8', pU.aniso <= 8);
+ok('pixel7 Ultra shadow <= 1024', pU.shadowMap <= 1024, pU.shadowMap);
+ok('pixel7 Ultra samples 0 (no MSAA on phones)', pU.samples === 0, pU.samples);
+ok('pixel7 Ultra aniso <= 4', pU.aniso <= 4, pU.aniso);
 ok('pixel7 Ultra vegetation capped', pU.trees <= 400 && pU.grass <= 8000, { trees: pU.trees, grass: pU.grass });
 
 const wU = budgetQuality(PRESETS.ultra, deviceCaps(weakAnd));
@@ -65,7 +66,7 @@ clearContextLost();
 const S1 = { qual: 'ultra' };
 const r1 = applyQualBoot(S1, () => {}, '?atq=cache&q=low', desktop);
 ok('?q=low with ?atq= saves low', r1.qual === 'low' && S1.qual === 'low' && r1.source === 'url', r1);
-ok('?q=low remakes a launch flag for the new quality', !!(readBootPending() && readBootPending().qual === 'low'), readBootPending());
+ok('?q=low does not set a launch flag before the renderer starts', !readBootPending(), readBootPending());
 
 clearRendererBoot();
 markRendererBoot('ultra');
@@ -111,7 +112,7 @@ clearRendererBoot();
 markRendererBoot('ultra');
 const S8 = { qual: 'ultra' };
 const r8 = applyQualBoot(S8, () => {}, '', iphone);
-ok('iPhone crash on Ultra steps to Medium (not High)', r8.qual === 'med' && r8.source === 'crash', r8);
+ok('iPhone crash on Ultra steps one tier to High', r8.qual === 'high' && r8.source === 'crash', r8);
 
 markRendererBoot('high');
 const S9 = { qual: 'high' };
@@ -127,7 +128,7 @@ clearContextLost();
 markContextLost('ultra');
 const S11 = { qual: 'ultra' };
 const r11 = applyQualBoot(S11, () => {}, '', iphone);
-ok('iPhone context-loss of Ultra steps to Medium', r11.qual === 'med' && r11.source === 'crash', r11);
+ok('iPhone context-loss of Ultra steps one tier to High', r11.qual === 'high' && r11.source === 'crash', r11);
 ok('context-loss flag is cleared after recovery', !readContextLost());
 
 clearRendererBoot();
@@ -137,6 +138,30 @@ ok('boot is not stable immediately', bootIsStable() === false);
 heartbeatBootClear();
 ok('heartbeat leaves the launch flag in the first 20s', !!readBootPending());
 ok('STABLE_MS is ~20s', STABLE_MS === 20000, STABLE_MS);
+
+
+clearRendererBoot({ ok: false });
+clearContextLost();
+LS.removeItem('atq137_qual_restore');
+LS.removeItem('atq_qual_ok');
+LS.removeItem('atq_qual_prev');
+// Legacy ident / pre-renderer flag (no renderer:1) must not step down.
+LS.setItem('atq_boot_pending', JSON.stringify({ qual: 'med', t: Date.now() }));
+const Sident = { qual: 'med' };
+const rIdent = applyQualBoot(Sident, () => {}, '', iphone);
+ok('ident-era boot flag does not step Medium down to Low', rIdent.qual === 'med' && Sident.qual === 'med' && rIdent.source === 'ident', rIdent);
+ok('ident-era boot flag is cleared', !readBootPending());
+
+clearRendererBoot({ ok: false });
+clearContextLost();
+LS.removeItem('atq137_qual_restore');
+LS.removeItem('atq_qual_ok');
+const Srest = { qual: 'low' };
+const rRest = applyQualBoot(Srest, () => {}, '', iphone);
+ok('one-time restore lifts a false Low back to Medium', rRest.qual === 'med' && Srest.qual === 'med' && rRest.source === 'restore', rRest);
+
+markRendererBoot('high');
+ok('markRendererBoot records renderer:1', !!(readBootPending() && readBootPending().renderer === 1), readBootPending());
 
 if (hold) Object.defineProperty(globalThis, 'localStorage', { value: hold, configurable: true });
 

@@ -556,7 +556,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.136 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.137 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -623,7 +623,7 @@ function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.t
   if (k === 'qual' || !k) { try { syncQualOptions(); } catch (e) { /* ignore */ } }
   if (k === 'qual') {
     if (phoneHidesUltra() && S.qual === 'ultra') { S.qual = 'med'; try { saveS(); } catch (e) {} const el = $('#sQual'); if (el) el.value = 'med'; }
-    syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated. Vegetation density applies after you reload the app.' : 'Quality change applies after reloading the app', 2.8);
+    syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated.' : 'Quality change applies when you start playing.', 2.4);
   }
   if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; }
 }
@@ -632,12 +632,20 @@ bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 
 if (_qualBoot && _qualBoot.qual) { const el = $('#sQual'); if (el) el.value = _qualBoot.qual; }
 function showQualBootToast(msg) {
   if (!msg) return;
+  // Never cover the logo ident. #studio starts hidden, so wait until the title menu is actually on screen.
+  const title = document.getElementById('title');
+  const titleOn = !!(title && !title.classList.contains('hidden'));
+  if (!titleOn) {
+    clearTimeout(showQualBootToast._wait);
+    showQualBootToast._wait = setTimeout(() => showQualBootToast(msg), 400);
+    return;
+  }
   // #toast lives inside #stage (under the title screen). The boot notice must sit on the body.
   let e = document.getElementById('atqQualNotice');
   if (!e) {
     e = document.createElement('div');
     e.id = 'atqQualNotice';
-    e.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:80;max-width:min(520px,86vw);background:rgba(5,20,10,.94);border:1px solid #7fd49a;color:#e8f6ec;padding:12px 18px;border-radius:10px;font:15px/1.45 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transition:opacity .35s';
+    e.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:45;max-width:min(520px,86vw);background:rgba(5,20,10,.94);border:1px solid #7fd49a;color:#e8f6ec;padding:12px 18px;border-radius:10px;font:15px/1.45 Georgia,serif;text-align:center;pointer-events:none;box-shadow:0 8px 28px rgba(0,0,0,.5);opacity:0;transition:opacity .35s';
     document.body.appendChild(e);
   }
   e.textContent = msg;
@@ -646,7 +654,7 @@ function showQualBootToast(msg) {
   showQualBootToast._t = setTimeout(() => { e.style.opacity = '0'; }, 10000);
 }
 try { window.__atqQualBoot = _qualBoot; } catch (e) {}
-if (_qualBoot && _qualBoot.toast) { window.__atqQualToast = _qualBoot.toast; const show = () => showQualBootToast(_qualBoot.toast); show(); setTimeout(show, 1200); setTimeout(show, 3000); }
+if (_qualBoot && _qualBoot.toast) { window.__atqQualToast = _qualBoot.toast; const show = () => showQualBootToast(_qualBoot.toast); show(); }
 applySafeDefaults(S, saveS);
 installGateSettings();
 { const langEl = $('#sLang'); if (langEl) { const prev = langEl.onchange; langEl.onchange = ev => { if (isUnder13()) { S.lang = 'clean'; langEl.value = 'clean'; saveS(); return; } prev && prev.call(langEl, ev); }; } }

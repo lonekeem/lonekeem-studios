@@ -265,7 +265,10 @@ export class Game {
       if (this.moon.shadow.map && this.moon.shadow.mapSize.x !== sm) { try { this.moon.shadow.map.dispose(); } catch (e) { /* ignore */ } this.moon.shadow.map = null; }
       this.moon.shadow.mapSize.set(sm, sm);
     }
-    if (this.flash) { this.flash.castShadow = Q.shadows && (Q.name === 'high' || Q.name === 'ultra'); }
+    if (this.flash) {
+      this.flash.castShadow = Q.shadows && (Q.name === 'high' || Q.name === 'ultra');
+      if (this.flash.shadow && this.flash.shadow.map) { try { this.flash.shadow.map.dispose(); } catch (e) { /* ignore */ } this.flash.shadow.map = null; }
+    }
     const indoor = this.world && this.world.flags && this.world.flags.indoor;
     if (this._L0) this._L0.fog = Q.fog;
     if (this.scene && this.scene.fog && this.scene.fog.isFogExp2 && !indoor) this.scene.fog.density = Q.fog;

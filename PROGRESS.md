@@ -195,7 +195,15 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
-# v1.9.136 — Animated Lone Keem Studios app-open logo intro, and Android sound (versionCode 164)
+# v1.9.137 — Full-screen logo ident, ident false-trip graphics restore, and safer phone resolution (versionCode 165)
+
+The logo ident is a 1920×720 (2.67:1) H.264 video with the approved 16:9 picture centered and blurred sides, shown with `object-fit: cover` on a full-viewport `#studio` (`100vw` / `100dvh`). On a 19.5:9 phone it fills the screen edge to edge without cropping the logo or the splash characters. Skip and "Tap for sound" stay in the safe-area insets. The dark rounded pill with the orange icon on the left of Keem's v1.9.136 screenshot is a Samsung Edge panel handle, not a game HUD.
+
+The "did not finish opening / Using Low" toast was a false crash-loop trip: `applyQualBoot` marked a launch flag before the renderer started, so time in the ident (or closing during it) looked like a failed launch and could step graphics down to Low. The flag is now set only when WebGL actually starts (`renderer: 1`). Closing during the ident no longer counts as a crash. The toast is deferred until the ident is gone. A one-time restore puts a false Low back to Medium (or the last saved pre-crash tier).
+
+Phone graphics: picking High no longer uses a desktop-sized framebuffer. Per-tier DPR caps (Low 1.0, Medium 1.25, High/Ultra 1.5) are applied to the real `_pr` (the old prCap cap was ignored). Phone tiers disable post/MSAA/AO, and shadow maps stay at 512 (Low/Medium) or 1024 (High). A failed launch steps down one tier (Ultra→High→Medium→Low), not straight to Low, and stable boots are remembered as OK tiers. Quality still updates live when possible (old render targets are disposed). Heap was measured in Pixel 7 and iPhone Playwright emulation (Chrome heap, not a real Safari/Samsung WebView).
+
+# v1.9.136 — Animated Lone Keem Studios app-open logo ident, and Android sound (versionCode 164)
 
 The app-open ident is now the approved animated Lone Keem Studios logo video (`public/video/atq-studio-ident.mp4`, about 1.0 MB, 1280×720 H.264 + AAC, with a poster frame). It plays on every normal app open after the age/agreement gate, is tap-to-skip, and already contains the approved sting so the ident cannot double up. The video resolves the logo on the ~4.1s hit, then crossfades into the approved opening splash and goes to the title menu. On iOS Safari and the home-screen web app it is `playsinline`, with muted autoplay plus tap-for-sound; if the video cannot start, the still splash and sting play instead so launch is never blocked. Watch Intro in Settings is still the backstory video. `?nostudio=1` skips the logo ident. The Chapter 1 cutscene is unchanged (Chapter 1 only). The purple Dream Jar intro is not used.
 

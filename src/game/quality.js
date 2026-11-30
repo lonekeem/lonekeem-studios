@@ -69,7 +69,14 @@ export function budgetQuality(Q, caps) {
   const out = Object.assign({}, Q);
   const bud = pixelBudget(c);
   const css = Math.max(1, c.cssW * c.cssH);
-  let pr = rawPixelRatio(out, c.dpr, c.phone ? Math.min(out.prCap || 3, bud.prCap) : (out.prCap || 3));
+  // v1.9.137: phone DPR is capped per tier (High/Ultra <= 1.5) and applied to the
+  // actual `_pr`, not only to prCap. The old cap on prCap was ignored by pixelRatioFor.
+  const PHONE_PR = { low: 1, med: 1.25, high: 1.5, ultra: 1.5 };
+  const PHONE_SM = { low: 512, med: 512, high: 1024, ultra: 1024 };
+  let cap = c.phone ? Math.min(out.prCap || 3, bud.prCap, PHONE_PR[out.name] || 1.5) : (out.prCap || 3);
+  if (c.phone && c.mem != null && c.mem <= 2) cap = Math.min(cap, 1);
+  let pr = rawPixelRatio(out, c.dpr, cap);
+  if (c.phone) pr = Math.min(pr, cap);
   if (c.phone && css * pr * pr > bud.maxPx) pr = Math.sqrt(bud.maxPx / css);
   pr = Math.max(0.7, Math.round(pr * 100) / 100);
   out._pr = pr;
@@ -78,29 +85,22 @@ export function budgetQuality(Q, caps) {
   out._budgetPx = Math.round(css * pr * pr);
   out._maxPx = bud.maxPx;
   if (!c.phone) return out;
-  // Phones / tablets / APK / WebView: cap MSAA, shadows, anisotropy, and vegetation.
-  // Ultra on a phone must not use the desktop tree/grass/post budget (that OOMs Safari).
-  if (out.samples > 4) out.samples = 4;
-  if (c.ios) out.samples = Math.min(out.samples || 0, 2);
-  if (c.mem != null && c.mem <= 2) out.samples = 0;
-  if (out.samples > 0) out.aa = false; // don't pay for renderer MSAA and the post target
+  // Phones / tablets / APK / WebView: no desktop post/MSAA/AO, keep shadow maps small.
+  // Higher settings must stay inside a WebView memory budget so they do not kick the player out.
   const tight = c.ios || (c.mem != null && c.mem <= 3);
-  const smCap = tight ? 512 : 1024;
-  out.shadowMap = Math.min(out.shadowMap || 1024, c.mem != null && c.mem <= 2 ? 512 : smCap);
-  out.aniso = Math.min(out.aniso || 1, tight ? 4 : 8);
-  out.prCap = Math.min(out.prCap || 2, c.ios ? 1.25 : 1.5);
+  out.samples = 0;
+  out.aa = false;
+  out.post = false;
+  out.ao = false;
+  out.shadowMap = Math.min(out.shadowMap || 1024, (c.mem != null && c.mem <= 2) ? 512 : (PHONE_SM[out.name] || 1024));
+  out.aniso = Math.min(out.aniso || 1, 4);
   if (out.name === 'ultra' || out.name === 'high') {
-    out.trees = Math.min(out.trees || 0, tight ? 300 : (out.name === 'ultra' ? 400 : 400));
-    out.grass = Math.min(out.grass || 0, tight ? 6000 : (out.name === 'ultra' ? 8000 : 8000));
+    out.trees = Math.min(out.trees || 0, tight ? 300 : 400);
+    out.grass = Math.min(out.grass || 0, tight ? 6000 : 8000);
     out.rain = Math.min(out.rain || 0, 2500);
     out.motes = Math.min(out.motes || 0, 140);
     out.lamps = Math.min(out.lamps || 0, 6);
     out.maxZ = Math.min(out.maxZ || 0, tight ? 14 : 16);
-  }
-  if (tight && out.name === 'ultra') {
-    out.ao = false;
-    out.samples = Math.min(out.samples || 0, 2);
-    out.shadowMap = Math.min(out.shadowMap, 1024);
   }
   return out;
 }
@@ -192,12 +192,51 @@ export function readBootPending() {
   } catch (e) { return null; }
 }
 
-export function markRendererBoot(qual, extra = {}) {
-  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual || 'med', t: Date.now(), ...extra })); } catch (e) { /* ignore */ }
+export const OK_KEY = 'atq_qual_ok';
+export const PREV_KEY = 'atq_qual_prev';
+export const FAILED_KEY = 'atq_qual_failed';
+export const RESTORE137_KEY = 'atq137_qual_restore';
+
+export function readQualOk() {
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(OK_KEY);
+    const o = raw ? JSON.parse(raw) : {};
+    return o && typeof o === 'object' ? o : {};
+  } catch (e) { return {}; }
 }
 
-export function clearRendererBoot() {
-  try { localStorage.removeItem(BOOT_KEY); } catch (e) { /* ignore */ }
+export function markQualOk(qual) {
+  if (!qual) return;
+  try {
+    const o = readQualOk();
+    o[qual] = Date.now();
+    localStorage.setItem(OK_KEY, JSON.stringify(o));
+  } catch (e) { /* ignore */ }
+}
+
+export function markQualFailed(qual) {
+  if (!qual) return;
+  try {
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(FAILED_KEY);
+    const o = raw ? JSON.parse(raw) : {};
+    if (!o || typeof o !== 'object') return;
+    o[qual] = Date.now();
+    localStorage.setItem(FAILED_KEY, JSON.stringify(o));
+  } catch (e) { /* ignore */ }
+}
+
+export function markRendererBoot(qual, extra = {}) {
+  // renderer:1 marks a real WebGL start. Closing during the logo ident must not look like a crash.
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual || 'med', t: Date.now(), renderer: 1, ...extra })); } catch (e) { /* ignore */ }
+}
+
+export function clearRendererBoot(opts) {
+  try {
+    const ok = !opts || opts.ok !== false;
+    const p = readBootPending();
+    if (ok && p && p.qual) markQualOk(p.qual);
+    localStorage.removeItem(BOOT_KEY);
+  } catch (e) { /* ignore */ }
 }
 
 export function markContextLost(qual) {
@@ -233,13 +272,12 @@ export function armBootClear(ms = STABLE_MS) {
 }
 
 export function stepDown(id, caps) {
+  // One tier at a time on every device (Ultra→High→Medium→Low). Never jump straight to Low.
   const q = id === 'auto' ? autoQuality(caps) : id;
-  if (caps && caps.phone) {
-    if (q === 'low') return 'low';
-    if (q === 'med') return 'low';
-    return 'med';
-  }
-  return DOWN[q] || 'low';
+  const order = ['ultra', 'high', 'med', 'low'];
+  const i = order.indexOf(q);
+  if (i < 0 || i >= order.length - 1) return 'low';
+  return order[i + 1];
 }
 
 export function phoneHidesUltra(caps) {
@@ -257,16 +295,18 @@ export function applyQualBoot(S, saveS, search, caps) {
     S.qual = urlQ;
     try { saveS && saveS(); } catch (e) { /* ignore */ }
     clearContextLost();
-    markRendererBoot(S.qual);
-    armBootClear();
+    // Do not set the launch flag until a WebGL renderer actually starts.
     source = 'url';
     return { toast, fromCrash, qual: S.qual, source };
   }
   const pending = readBootPending();
   const lost = readContextLost();
-  if (pending || lost) {
+  const realCrash = !!(lost || (pending && pending.renderer));
+  if (realCrash) {
     const crashed = (pending && pending.qual) || (lost && lost.qual) || S.qual || 'high';
     const next = stepDown(crashed, c);
+    try { localStorage.setItem(PREV_KEY, JSON.stringify({ from: crashed, to: next, t: Date.now() })); } catch (e) { /* ignore */ }
+    markQualFailed(crashed);
     S.qual = next;
     try { saveS && saveS(); } catch (e) { /* ignore */ }
     fromCrash = crashed;
@@ -276,13 +316,35 @@ export function applyQualBoot(S, saveS, search, caps) {
       ? ('The game did not finish opening last time. Using ' + b + '.')
       : ('The game did not finish opening last time, so graphics is now ' + b + '.');
     clearContextLost();
-  } else if (c.phone && S.qual === 'ultra') {
+    clearRendererBoot({ ok: false });
+  } else if (pending) {
+    // v1.9.136 could leave a boot flag after the logo ident or an early close, with no renderer start.
+    // That is not a graphics crash — clear it and do not step down.
+    clearRendererBoot({ ok: false });
+    source = 'ident';
+  }
+
+  // One-time: if the ident false-trip (or a pre-renderer close) already saved Low, put them back.
+  try {
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(RESTORE137_KEY)) {
+      localStorage.setItem(RESTORE137_KEY, '1');
+      const ok = readQualOk();
+      if (S.qual === 'low' && !ok.low && !ok.med && !ok.high && !toast) {
+        let back = 'med';
+        try { const prev = JSON.parse(localStorage.getItem(PREV_KEY) || 'null'); if (prev && prev.from && prev.from !== 'low' && prev.from !== 'ultra') back = prev.from; } catch (e) { /* ignore */ }
+        S.qual = back;
+        try { saveS && saveS(); } catch (e) { /* ignore */ }
+        source = 'restore';
+        toast = 'Graphics is back to ' + (QUAL_LABELS[back] || back) + '.';
+      }
+    }
+  } catch (e) { /* ignore */ }
+
+  if (c.phone && S.qual === 'ultra') {
     S.qual = 'med';
     try { saveS && saveS(); } catch (e) { /* ignore */ }
     source = 'migrate';
     toast = 'Ultra is not stable on phones, so graphics is now Medium.';
   }
-  markRendererBoot(S.qual);
-  armBootClear();
   return { toast, fromCrash, qual: S.qual, source };
 }
