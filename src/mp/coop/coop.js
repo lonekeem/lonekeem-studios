@@ -8,7 +8,7 @@ import { missionById, NO_DOWN_BONUS, FAIL_PAY } from './missions.js';
 import { loadZombieModels } from '../town/zombies.js';
 import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
-import { SPAWN } from '../town/map.js';
+import { SPAWN, BOUNDS } from '../town/map.js';
 
 const CSS = `#coopUI{position:absolute;inset:0;pointer-events:none;z-index:7;font-family:system-ui,sans-serif;color:#fff}
 #coopUI .cpin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;font:600 12px system-ui;text-shadow:0 1px 3px #000;transition:opacity .2s}
@@ -48,7 +48,10 @@ export async function startCoop(T, missionId) {
   let card = null; const showCard = (cls, html) => { if (!card) { card = document.createElement('div'); ui.append(card); } card.className = 'ccard ' + cls; card.innerHTML = html; document.body.classList.add('coopcard'); return card; };
   const hideCard = () => { document.body.classList.remove('coopcard'); if (card) { card.remove(); card = null; } };
   const myName = () => net.me.name || 'Survivor';
-  if (Z && Z.setTarget) Z.setTarget(10); // a few roamers; the mission brings its own waves
+  if (Z && Z.setTarget) Z.setTarget(M.diff === 'scary' ? 16 : M.diff === 'hard' ? 14 : 10); // a few roamers; the mission brings its own waves
+  const applyMood = () => { try { if (M.night != null) T.setDay(M.night); if (M.weather) T.setWeather(M.weather, true); } catch (e) { /* mood */ } };
+  const clearMood = () => { try { if (M.night != null) T.setDay(null); if (M.weather) T.setWeather(null); } catch (e) { /* mood */ } };
+  applyMood();
   H.noCashLoss = true;
 
   // ---------- 3D markers ----------
@@ -81,8 +84,10 @@ export async function startCoop(T, missionId) {
     g.position.set(st.p[0], 0, st.p[1]); grp.add(g); }
 
   // ---------- survivor (rescue mission) ----------
+  const svName = M.survivor || 'Marcus';
+  const svHome = (M.stages.find(s => s.survivor === 'free') || M.stages.find(s => s.kind === 'escort') || M.stages[0]).p || [SPAWN.x, SPAWN.z];
   let sv = null; if (M.stages.some(s => s.kind === 'escort')) { try { const { lib } = await loadZombieModels(); let seed = 41; while (randomLook(seed, false).fem) seed++; const look = Object.assign(randomLook(seed, false), { rig: 'genm', fem: false, outfit: 'flannel' });
-    const c = new Char(lib, look, 1); c.root.position.set(...[M.stages[0].p[0], 0, M.stages[0].p[1]]); c.root.rotation.y = -Math.PI / 2; scene.add(c.root); c.play('Crouch_Idle_Loop', { fade: 0 }); sv = { c, x: c.root.position.x, z: c.root.position.z, ry: -Math.PI / 2, anim: '', tag: tagSprite('Marcus', '#1d6b3acc') }; scene.add(sv.tag); } catch (e) { console.warn('[coop] survivor', e); } }
+    const c = new Char(lib, look, 1); c.root.position.set(svHome[0], 0, svHome[1]); c.root.rotation.y = -Math.PI / 2; scene.add(c.root); c.play('Crouch_Idle_Loop', { fade: 0 }); sv = { c, x: c.root.position.x, z: c.root.position.z, ry: -Math.PI / 2, anim: '', tag: tagSprite(svName, '#1d6b3acc') }; scene.add(sv.tag); } catch (e) { console.warn('[coop] survivor', e); } }
 
   // ---------- state ----------
   let S = null, sFrom = null, sAt = 0; const P = new Map(); // P: latest coP of every other player
@@ -94,7 +99,7 @@ export async function startCoop(T, missionId) {
   const myStatus = () => ({ t: 'coP', run: L.run, down: L.down, sw: L.swT > 0, k: L.kills, zk: L.zk, pk: L.pk, u: L.used, nm: myName() });
   const sendP = () => { net.evt(myStatus()); L.pT = 0; };
   const sendS = () => { if (S) net.evt({ t: 'coS', s: S }); L.sendT = 0; };
-  const newRun = () => ({ m: M.id, run: rid(), ph: 'brief', bt: 12, el: 0, st: 0, prog: 0, hold: 0, wt: 0, taken: crates.map(() => 0), sv: sv ? { x: M.stages[0].p[0], z: M.stages[0].p[1], ry: -Math.PI / 2, hp: 100, st: 'wait' } : null, kills: 0, downs: 0, why: '', host: myName(), seen: {} });
+  const newRun = () => ({ m: M.id, run: rid(), ph: 'brief', bt: 12, el: 0, st: 0, prog: 0, hold: 0, wt: 0, taken: crates.map(() => 0), sv: sv ? { x: svHome[0], z: svHome[1], ry: -Math.PI / 2, hp: 100, st: 'wait' } : null, kills: 0, downs: 0, why: '', host: myName(), seen: {} });
 
   // ---------- net ----------
   const prevEvt = net.onEvt; net.onEvt = (e, id) => { if (!e || typeof e.t !== 'string' || e.t.slice(0, 2) !== 'co') return prevEvt && prevEvt(e, id);
@@ -108,7 +113,7 @@ export async function startCoop(T, missionId) {
   const inView = (x, z) => { cam.updateMatrixWorld(); pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); return fr.containsPoint(tv.set(x, 1, z)); };
   function spawnLocal(x, z, n, inside) { if (!Z || !Z.spawnAt) return 0; const alive = Z.stats ? Z.stats().alive : 0; n = Math.min(n, Math.max(0, 30 - alive)); let made = 0;
     for (let k = 0; k < n * 12 && made < n; k++) { const a = Math.random() * Math.PI * 2, d = inside ? 2 + Math.random() * 9 : 30 + Math.random() * 12; const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-      if (Math.abs(px) > 112 || Math.abs(pz) > 82 || col.hit(px, pz, .5)) continue; const dm = Math.hypot(px - me.x, pz - me.z); if (dm < 9) continue; if (k < n * 8 && dm < 46 && inView(px, pz)) continue; // never pop in on screen when we can avoid it
+      if (Math.abs(px) > BOUNDS.x - 8 || Math.abs(pz) > BOUNDS.z - 8 || col.hit(px, pz, .5)) continue; const dm = Math.hypot(px - me.x, pz - me.z); if (dm < 9) continue; if (k < n * 8 && dm < 46 && inView(px, pz)) continue; // never pop in on screen when we can avoid it
       if (Z.spawnAt(px, pz, { mission: true, runner: Math.random() < .3 })) made++; } return made; }
   const wave = (x, z, n, inside = false) => { if (!S) return; net.evt({ t: 'coW', run: S.run, x, z, n, inside }); spawnLocal(x, z, n, inside); };
 
@@ -147,7 +152,8 @@ export async function startCoop(T, missionId) {
     if (done) { if (st.survivor === 'free' && S.sv) S.sv.st = 'follow'; if (st.kind === 'escort' && S.sv) S.sv.st = 'safe'; if (S.st + 1 >= M.stages.length) { S.ph = 'won'; sendS(); } else enter(S.st + 1); }
   }
   function enter(i) { S.st = i; S.prog = 0; S.hold = 0; const st = M.stages[i]; S.wt = st.waves ? Math.min(6, st.waves.every * .5) : 0;
-    const nx = M.stages[i + 1]; if (st.kind === 'goto' && nx && nx.kind === 'kills' && nx.start) wave(nx.p[0], nx.p[1], nx.start, true); // fill the store while the team is on the way
+    if (st.kind === 'kills' && st.start) wave(st.p[0], st.p[1], st.start, true);
+    const nx = M.stages[i + 1]; if (st.kind === 'goto' && nx && nx.kind === 'kills' && nx.start) wave(nx.p[0], nx.p[1], nx.start, true); // fill the zone while the team is on the way
     sendS(); }
   function tickSurvivor(dt, ps) { const s = S.sv; if (s.st !== 'follow') return; let tg = null, td = 1e9; for (const p of ps) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < td) { td = d; tg = p; } } if (!tg) return;
     if (td > 2.3) { const sp = td > 7 ? 4.4 : td > 4 ? 3.2 : 1.8, dx = (tg.x - s.x) / td, dz = (tg.z - s.z) / td; const r = col.push(s.x + dx * sp * dt, s.z + dz * sp * dt, .32); if (Math.hypot(r[0] - s.x, r[1] - s.z) < sp * dt * .25) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0; s.x = r[0]; s.z = r[1]; s.ry = Math.atan2(dx, dz); }
@@ -163,7 +169,7 @@ export async function startCoop(T, missionId) {
   const downTags = new Map();
   function onRun() { // a new run (first state, or Play again)
     L.run = S.run; L.go = null; L.kills = 0; L.zk = {}; L.pk = []; L.used = {}; L.sw = 1; L.hold = 0; if (L.down) standUp(''); hideCard(); sendP(); }
-  function onGo() { L.go = S.run; const ids = players().map(p => p.id).sort(); const i = Math.max(0, ids.indexOf(net.id)); const x = SPAWN.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.6, z = SPAWN.z; T.setPos(col.hit(x, z, .4) ? SPAWN.x : x, z); me.hp = 100; T.toast(M.icon + ' ' + M.name + ' — go!', 1.8); hideCard(); }
+  function onGo() { L.go = S.run; const ids = players().map(p => p.id).sort(); const i = Math.max(0, ids.indexOf(net.id)); const x = SPAWN.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.6, z = SPAWN.z; T.setPos(col.hit(x, z, .4) ? SPAWN.x : x, z); me.hp = 100; applyMood(); T.toast(M.icon + ' ' + M.name + ' — go!', 1.8); hideCard(); }
   function holdAction() { // what the hold button does right now (revive beats everything)
     if (L.down || me.dead > 0 || !S || S.ph !== 'go') return null;
     for (const p of players()) if (!p.me && p.down && Math.hypot(p.x - me.x, p.z - me.z) < 2.4) return { key: 'rev:' + p.id, label: 'Revive ' + p.name, dur: 3, done: () => { for (let k = 0; k < 3; k++) setTimeout(() => net.evt({ t: 'coE', a: 'rev', to: p.id, by: myName() }), k * 250); T.toast('You revived ' + p.name, 1.6); } };
@@ -209,14 +215,14 @@ export async function startCoop(T, missionId) {
     if (S.ph === 'brief') { const n = ps.length; const html = `<div class="ck">CO-OP MISSION · ${n} PLAYER${n > 1 ? 'S' : ''}</div><h3>${M.icon} ${esc(M.name)}</h3><p>${esc(M.brief)}</p><ol>${M.stages.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol><div class="cpl">Reward $${M.reward} each · +$${NO_DOWN_BONUS} if nobody goes down · Starting in ${Math.max(1, Math.ceil(S.bt))}…</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="start">Start now</button>' : ''}<button data-a="leave">Leave</button></div>`;
       if (!card || card.dataset.h !== html) { const c = showCard('brief', html); c.dataset.h = html; } }
     else if (S.ph === 'won' || S.ph === 'lost') { const won = S.ph === 'won'; if (L.paid !== S.run) { L.paid = S.run; const pay = won ? M.reward + (S.downs ? 0 : NO_DOWN_BONUS) : FAIL_PAY; T.bag.add('cash', pay); L.pay = pay; try { won ? T.aud.pickup() : T.aud.hurt(); } catch (e) { /* ignore */ } }
-      const why = { time: 'Time ran out.', wipe: 'The whole team went down.', survivor: 'Marcus didn\'t make it.' }[S.why] || '';
+      const why = { time: 'Time ran out.', wipe: 'The whole team went down.', survivor: svName + ' didn\'t make it.' }[S.why] || '';
       const html = `<div class="ck">${won ? 'MISSION COMPLETE' : 'MISSION FAILED'}</div><h3>${M.icon} ${esc(M.name)}</h3>${why ? `<p>${why}</p>` : ''}<div class="cst"><div><b>${fmt(S.el)}</b><span>Time</span></div><div><b>${S.kills | 0}</b><span>Team kills</span></div><div><b>${S.downs | 0}</b><span>Downs</span></div><div><b>${ps.length}</b><span>Players</span></div></div><div class="crew">+$${L.pay} cash</div><div class="cpl">${won && !S.downs ? `Includes the $${NO_DOWN_BONUS} no-down bonus · ` : ''}Added to your wallet (shared with Story and Survival)</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="again">Play again</button>' : '<button class="pri" data-a="again">Ask host to replay</button>'}<button data-a="leave">Back to lobby</button></div>`;
       if (!card || card.dataset.h !== html) { const c = showCard(won ? 'won' : 'lost', html); c.dataset.h = html; } }
     else if (card) hideCard();
     // HUD objective line (top centre card, same style as the story objective)
     let line = ''; if (S.ph === 'brief') line = 'Mission briefing'; else if (S.ph === 'won') line = 'Mission complete!'; else if (S.ph === 'lost') line = 'Mission failed'; else if (st) {
       line = st.text; if (st.kind === 'collect') line += ` <b class="cv">${S.prog}/${crates.length}</b>`; else if (st.kind === 'hold') line += ` <b class="cv">${fmt(st.dur - S.hold)}</b>`; else if (st.kind === 'kills') line += ` <b class="cv">${Math.min(S.prog, st.need)}/${st.need}</b>`; else if (st.kind === 'goto' && st.all) line += ` <b class="cv">${S.prog}/${S.need || 1}</b>`;
-      if (S.sv && S.sv.st !== 'wait') line += ` · Marcus ❤ ${Math.ceil(S.sv.hp)}`; }
+      if (S.sv && S.sv.st !== 'wait') line += ` · ${esc(svName)} ❤ ${Math.ceil(S.sv.hp)}`; }
     H.objHtml = `<b>CO-OP · ${esc(M.name.toUpperCase())}</b><span>${line}</span>${S.ph === 'go' ? `<small>⏱ ${fmt(M.limit - S.el)} · Team ${ps.length}${ps.some(p => p.down) ? ` · ${ps.filter(p => p.down).length} down` : ''}</small>` : ''}`;
   };
   H.obj = () => H.objHtml || '';
@@ -231,7 +237,7 @@ export async function startCoop(T, missionId) {
     const tg = targets(); if (tg && tg[3]) { const [x, y] = clampPt(X(tg[0]), Zm(tg[1])); g.fillStyle = '#ffd34a'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath(); g.fill(); g.stroke(); }
     if (S.sv) { const [x, y] = clampPt(X(S.sv.x), Zm(S.sv.z)); g.fillStyle = '#3fbf6a'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
     g.fillStyle = '#ff5a4a'; for (const p of players()) if (!p.me && p.down) { const [x, y] = clampPt(X(p.x), Zm(p.z)); g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 5, y - 1.5, 10, 3); } };
-  H.exit = () => { document.body.classList.remove('coopcard'); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); net.onEvt = prevEvt; try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); } } catch (e) { /* ignore */ } delete window.__coop; };
+  H.exit = () => { document.body.classList.remove('coopcard'); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); net.onEvt = prevEvt; try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); } } catch (e) { /* ignore */ } clearMood(); delete window.__coop; };
   // test hook (localhost only)
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__coop = { get S() { return S; }, L, M, isHost, players, crates, get sv() { return sv; }, restart, standUp, spawnLocal, wave };
   return { M };

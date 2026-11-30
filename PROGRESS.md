@@ -195,6 +195,16 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.130 — Easy, medium, hard and scary co-op missions (versionCode 158)
+
+AQG-71 second increment. Practice Alone and Create Game now group co-op missions by Easy, Medium, Hard and Scary. Four new multi-part jobs use the v1.9.126 wilds: Cabin Check (west cabins, 6 parts), Hold the Bridge (Cedar River, 7 parts, recross twist), South Woods Hunt (8 parts, escort Reed out), and Ridge After Dark (8 parts, night and fog, the trail home is blocked). The older short jobs stay in those same lists. Playable solo or with 1–4 friends. Cash still goes into the shared wallet, with a $50 no-down bonus.
+
+Mission waves can now spawn in the wilds (they were capped to the old town bounds). Escort names are no longer hard-coded to Marcus. A-pillars in the sedan cockpit sit at the screen edges (about 4% and 96% on iPhone landscape) instead of floating inboard.
+
+Proof: tools/proof_130.mjs. Each flagship mission was playtested through every stage on a simulated iPhone (Practice Alone / local only — never the public lobby). Picker checked on iPhone and Pixel. Not tested on a real phone.
+
+Honest limits: cabins are still closed huts you cannot enter; the bridge is a flat deck; mountains are simple hills; Reed can read small in the trees; Ridge After Dark forces midnight and fog, but the fog is soft; hold and kill timers were shortened only in the automated playtest, not in the shipped game. The ElevenLabs-voiced multiplayer story chain is next.
+
 # v1.9.129 — Leaderboard button, Continue checkpoints, smaller steering wheel (versionCode 157)
 
 - Removed the floating "Top Survivors" panel from the title art. A green LEADERBOARD button now sits under Survival and above Settings, and opens the full real-data board. #btnLobby and "Play as Keem" are kept. The stack clears the footer on iPhone landscape.

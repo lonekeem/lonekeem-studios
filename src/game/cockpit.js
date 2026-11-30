@@ -98,8 +98,8 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
     p.position.set(x, 1.02, dashZ + (cab ? 0.16 : 0.24));
     p.rotation.x = -0.20; p.rotation.z = lean; g.add(p);
   };
-  // Asymmetric: the eye is in the left seat, so the left post has to sit farther out
-  pillar(-1.42, -0.16); pillar(0.92, 0.16);
+  // Local +X draws on the left of the screen (camera vs cockpit X is mirrored). 1.08 keeps the left post fully in frame; -1.78 brings the right post to the right edge.
+  pillar(-1.78, -0.10); pillar(1.08, 0.10);
   // Door sills / side ledges
   for (const x of [-0.64, 0.64]) {
     const sill = new THREE.Mesh(new THREE.BoxGeometry(.06, .18, cab ? 1.0 : 1.2), M.paint);
