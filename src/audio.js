@@ -244,7 +244,7 @@ export class AudioSys {
 // Every method falls back to the synthesized version above if its sample has not loaded yet.
 export const vhash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 // Bump SFX_VER whenever public/sfx gun/flame/saw files change so phones fetch the new bytes.
-export const SFX_VER = '19116';
+export const SFX_VER = '19117';
 const BASE = (import.meta.env && import.meta.env.BASE_URL || '/') + 'sfx/';
 const FAM = { thunder: 3, z_growl: 6, z_moan: 4, z_attack: 3, z_eat: 3, z_chew: 4, z_tear: 3, scream: 4, acid_spit: 2, acid_sizzle: 2, acid_splat: 2, tank_charge: 2, tank_stomp: 2, car_hit_soft: 2, car_hit_mid: 2, car_hit_hard: 2, zed_thud: 2, car_glass: 2,
   step_concrete: 5, step_grass: 5, step_wood: 5, punch: 5, bat: 5, flesh: 5, metal: 5, shell: 5, plank: 5, glass: 5, cloth: 2, step_mud: 5, step_asphalt: 5, z_shuffle: 4, breath: 4, jump: 2, land: 2, squelch: 3 };
@@ -286,7 +286,7 @@ P.init = function () { const first = !this.ctx; O.init.call(this); if (!first ||
   fetch(BASE + 'manifest.json?v=' + SFX_VER).then(r => r.json()).then(m => { this.man = m; }).catch(() => {});
   // Decode a small core set now; the rest pump in idle time so chapter load / shader compile is not fighting 200+ decodes.
   this.SFX_VER = SFX_VER;
-  const CORE = new Set(['explosion', 'rain_loop', 'truck_loop', 'boss_roar', 'reload_out', 'reload_in', 'door_open', 'creak', 'knife', 'coins', 'chop', 'roll', 'car_engine_idle', 'car_hit_mid0', 'car_hit_hard0',
+  const CORE = new Set(['explosion', 'rain_loop', 'truck_loop', 'boss_roar', 'reload_out', 'reload_in', 'door_open', 'creak', 'knife', 'coins', 'chop', 'roll', 'car_engine_idle', 'car_hit_soft0', 'car_hit_mid0', 'car_hit_hard0', 'car_glass0', 'metal0', 'glass0',
     'gun_pistol', 'gun_rifle', 'gun_shotgun', 'gun_smg', 'gun_flamer', 'gun_saw', 'flame_loop', 'melee_saw', 'reload_pistol', 'reload_rifle', 'reload_shotgun', 'click_pistol', 'click_rifle',
     'step_concrete0', 'step_concrete1', 'step_grass0', 'step_grass1', 'punch0', 'punch1', 'flesh0', 'flesh1', 'bat0',
     'z_growl0', 'z_growl1', 'z_attack0', 'z_moan0', 'scream0', 'scream1']);
@@ -330,6 +330,8 @@ P.play = function (name, o = {}) { if (!this.ctx) return null; let n = name; if 
   if (pos && d > maxD) return DUMMY; this.nAct = this.nAct || 0;
   if (this.nAct >= MAXV && !o.loop && (pos ? d > 6 : (o.vol ?? 1) < .4)) return DUMMY;
   const b = this.bufs[n]; if (!b) { this.load(n); return null; }
+  const impact = /^(car_hit_|car_glass|zed_thud|metal|glass)/.test(n);
+  if (impact && !o.loop) { this._impN = this._impN || 0; if (this._impN >= 2) return DUMMY; this._impN++; }
   const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; s.loop = !!o.loop; s.playbackRate.value = (o.rate || 1) * (1 + (o.jit ?? .06) * (Math.random() * 2 - 1));
   g.gain.value = o.vol ?? 1; s.connect(g); let out = g;
   if (pos && this.ctx.createPanner) { const p = this.ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = o.ref || 2.5; p.maxDistance = maxD; p.rolloffFactor = o.roll ?? 1.1;
@@ -338,7 +340,7 @@ P.play = function (name, o = {}) { if (!this.ctx) return null; let n = name; if 
     out.connect(p); out = p; s.panner = p; }
   else if (o.pan && this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); out = p; }
   out.connect(o.bus || this.sfx); if (o.verb || d > 20) g.connect(this.verb); else if (this.indoors && !o.loop && !o.flat && o.bus !== this.voiceBus && this.verb) { if (!this._roomSend) { this._roomSend = this.ctx.createGain(); this._roomSend.gain.value = .45; this._roomSend.connect(this.verb); } g.connect(this._roomSend); } // v1.9.52: interiors get a room reverb send
-  if (!o.loop) { this.nAct++; s.onended = () => { this.nAct--; }; }
+  if (!o.loop) { this.nAct++; s.onended = () => { this.nAct--; if (impact) this._impN = Math.max(0, (this._impN || 1) - 1); }; }
   s.start(this.ctx.currentTime + (o.delay || 0)); s.g = g; s._atqName = n; s._atqLoop = !!o.loop;
   if (o.loop) { this._loops = this._loops || new Set(); this._loops.add(s); const prev = s.onended; s.onended = () => { this._loops && this._loops.delete(s); if (typeof prev === 'function') prev(); }; }
   return s; };
@@ -453,8 +455,16 @@ P.tankCharge = function (z, vol = .85) { if (!this.play('tank_charge', { vol, ji
 P.tankStomp = function (vol = .7) { if (!this.play('tank_stomp', { vol, jit: .1, verb: true })) this.thud && this.thud(); };
 P.zHurt = function (z, vol = .55) { return this.zVocal('hurt', z, vol); };
 P.zDeath = function (z, vol = .7) { return this.zVocal('death', z, vol); };
-P.thud = function () { O.thud.call(this); this.play('plank', { vol: .7, rate: .8 }); };
-P.crash = function () { if (!this.play('metal', { vol: 1, rate: .8 })) return O.crash.call(this); this.play('glass', { vol: .8 }); O.thud.call(this); };
+P.thud = function () { if (!this.play('plank', { vol: .7, rate: .8 }) && !this.play('zed_thud', { vol: .55 })) O.thud.call(this); };
+P.crash = function () {
+  const t = performance.now();
+  if (this._crashT && t - this._crashT < 500) return;
+  this._crashT = t;
+  if (this.play('car_hit_hard', { vol: 1, jit: .04 })) { this.play('car_glass', { vol: .7, jit: .06 }); return; }
+  if (this.play('metal', { vol: 1, rate: .8 })) { this.play('glass', { vol: .8 }); return; }
+  // Never fall back to the synth glass storm (8 delayed noise/tone nodes) — that froze phones when a crash retriggered every frame.
+  O.thud.call(this);
+};
 P.carHit = function (kind = 'mid', pos, killed) {
   const k = kind === 'hard' ? 'car_hit_hard' : kind === 'bump' ? 'car_hit_soft' : 'car_hit_mid';
   const vol = kind === 'hard' ? 1 : kind === 'bump' ? .55 : .85;

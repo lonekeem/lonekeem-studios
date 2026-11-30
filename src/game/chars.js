@@ -422,3 +422,25 @@ export function makeRabbit() { if (EXTRA.biscuit) { const g = new THREE.Group(),
   g.head = head; g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); return g; }
 
 if (typeof window !== 'undefined') window.__atqArms = { clipHasArmTracks, armAbduction, isTPoseArms, actionWeights };
+
+// Free a character's GPU meshes without disposing shared rig/library geometry.
+export function collectGeomKeep(root, K = new WeakSet()) {
+  if (!root) return K;
+  const add = (o) => { if (!o) return; const r = o.scene || o; if (!r || !r.traverse) return; r.traverse(x => { if (x.geometry) K.add(x.geometry); const ms = Array.isArray(x.material) ? x.material : (x.material ? [x.material] : []); for (const m of ms) if (m) K.add(m); }); };
+  if (Array.isArray(root)) root.forEach(add);
+  else if (root instanceof Map) root.forEach(add);
+  else if (root && typeof root === 'object' && !root.traverse && !root.scene && !root.isObject3D) Object.values(root).forEach(add);
+  else add(root);
+  return K;
+}
+export function disposeChar(c, scene, keep) {
+  if (!c) return;
+  try { if (c.mixer) { c.mixer.stopAllAction(); if (c.model) c.mixer.uncacheRoot(c.model); } } catch (e) { /* ignore */ }
+  const root = c.root; if (!root) return;
+  try { if (scene && root.parent) scene.remove(root); } catch (e) { /* ignore */ }
+  try {
+    root.traverse(o => {
+      if (o.geometry && o.geometry.dispose && !(keep && keep.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
+    });
+  } catch (e) { /* ignore */ }
+}

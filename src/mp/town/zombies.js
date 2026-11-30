@@ -4,7 +4,7 @@
 // Behaviour: wander the road graph -> notice a player (14 m, 7 m if crouched) -> chase (nav flow field) -> punch. Edge spawns keep the count up (off-camera). Bodies stay.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CharLib, Char } from '../../game/chars.js';
+import { CharLib, Char, collectGeomKeep, disposeChar } from '../../game/chars.js';
 import { loadRigs } from '../../game/avatar.js';
 import { randomLook, zVoiceAssign } from '../../game/looks.js';
 import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones } from '../../game/zedKinds.js';
@@ -43,6 +43,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
   const lib = models.lib, col = W.col, nav = W.nav, rnd = mulberry(seed * 7919 + 1), graph = roadGraph();
+  const keep = collectGeomKeep(lib && lib.gltf && lib.gltf.scene); collectGeomKeep(lib && lib.rigs, keep); const DEAD_KEEP = 20;
   const zs = []; const pools = []; const S = { alive: 0, dead: 0, spawned: 0, killed: 0, rendered: 0 }; const out = { zombies: zs, stats: () => S, target };
   let t = 0, navT = 0, spawnT = 2, zseed = 1, deadT = 0; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tmpV = new THREE.Vector3();
   const R = (a, b) => a + rnd() * (b - a);
@@ -126,7 +127,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   // persistent corpses from the map (k:'h' human victim, k:'z' dead zombie)
   for (const [bi, b] of bodies.entries()) { const hum = b.k === 'h'; // human victims always wear the story NPC human rigs (genm / genf, never the zombie rig or zombie skin); fixed seed per body so they look the same every run
     const look = Object.assign(randomLook(5000 + bi * 131, !hum), hum ? { grime: .35, blood: .75, zed: false } : { grime: 1, blood: 1 }); if (hum) { if (!look.rig || !/^gen[mf]$/.test(look.rig) || !lib.rigs[look.rig]) look.rig = lib.rigs.genm ? 'genm' : null; look.zed = false; } const c = new Char(lib, look, 1); c.root.position.set(b.x, 0, b.z); c.root.rotation.y = b.ry || 0; scene.add(c.root);
-    c.z = !hum; c.victim = hum; c.dead = true; c.deadT = 99; c.play('Death01', { once: true, force: true }); c.mixer.update(5); c.vel = new THREE.Vector3(); c.pool = poolMesh(b.x, b.z, hum ? 1.1 : .8); zs.push(c); }
+    c.z = !hum; c.victim = hum; c.dead = true; c.deadT = 99; c._keepBody = true; c.play('Death01', { once: true, force: true }); c.mixer.update(5); c.vel = new THREE.Vector3(); c.pool = poolMesh(b.x, b.z, hum ? 1.1 : .8); zs.push(c); }
 
   // -------- per-frame AI --------
   function update(dt) {
@@ -212,8 +213,19 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     S.alive = alive; S.dead = dead;
     // keep the count up: spawn at a road end when nobody can see it
     if (alive < Math.round(target * nightMul) && (spawnT -= dt) <= 0) { spawnT = 3; ringSpawn(); } relocate(dt);
-    // bodies stay; only draw the nearest `deadVisible`
-    if ((deadT -= dt) <= 0) { deadT = 1; const ds = zs.filter(z => z.dead); if (ds.length > deadVisible) { ds.forEach(z => { z._d = Math.hypot(z.root.position.x - p0.x, z.root.position.z - p0.z); }); ds.sort((a, b) => a._d - b._d); ds.forEach((z, k) => { z.root.visible = k < deadVisible; if (z.pool) z.pool.visible = k < deadVisible; }); } S.rendered = Math.min(ds.length, deadVisible); }
+    // bodies stay a little while, then the farthest are disposed so long sessions cannot fill iPhone memory
+    if ((deadT -= dt) <= 0) { deadT = 1; const ds = zs.filter(z => z.dead);
+      ds.forEach(z => { z._d = Math.hypot(z.root.position.x - p0.x, z.root.position.z - p0.z); });
+      ds.sort((a, b) => (a._keepBody || a.victim ? -1 : 0) - (b._keepBody || b.victim ? -1 : 0) || a._d - b._d);
+      const kept = ds.filter(z => z._keepBody || z.victim);
+      const drop = ds.filter(z => !(z._keepBody || z.victim));
+      if (drop.length > DEAD_KEEP) {
+        for (const z of drop.slice(DEAD_KEEP)) { try { disposeChar(z, scene, keep); } catch (e) { /* ignore */ } const ix = zs.indexOf(z); if (ix >= 0) zs.splice(ix, 1); }
+        drop.length = DEAD_KEEP;
+      }
+      const show = kept.concat(drop);
+      show.forEach((z, k) => { if (!z.root) return; z.root.visible = k < deadVisible; if (z.pool) z.pool.visible = k < deadVisible; });
+      S.rendered = Math.min(show.length, deadVisible); S.dead = (zs.filter(z => z.dead).length); }
   }
   function zBones(z) { if (z.dead) return; poseKindBones(z, t); }
   // head hitbox, identical to story's shot test (game.js: z.worldOf('DEF-head') + .08*scale, radius .17 m; skip when z.noHead)

@@ -38,6 +38,7 @@ import { attachInfest } from './infest.js';
 import { patchCutaway, setCutaway, occludingWalls, makeRoomLights, updateRoomLights, INDOOR_CAM } from './indoor.js';
 import { nameTagSprite, attachClanBadge } from '../clanBanner.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear } from '../../game/quality.js';
+import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from '../../game/glRecover.js';
 
 function nameTag(text, clan, role) { return nameTagSprite(THREE, text, clan, role); }
 
@@ -72,7 +73,17 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   root.append(canvas, vig, gaugeC, panel, pausePanel, dead); stage.append(root);
   const TQ = resolveQuality().Q;
   markRendererBoot(TQ.name);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !!TQ.aa }); /* v1.9.72 */ { let lostT = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('[gl] context lost (%s)', 'town'); clearTimeout(lostT); lostT = setTimeout(() => { try { if (canvas.isConnected && townOn && window.__atqShowErr) window.__atqShowErr('The graphics on this phone were reset to save memory.<br><small>Tap Reload to keep playing. Your progress is saved.</small>'); } catch (x) { /* ignore */ } }, 4000); }, false); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); console.warn('[gl] context restored (%s)', 'town'); }, false); } renderer.setPixelRatio(pixelRatioFor(TQ)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = TQ.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !!TQ.aa });
+  let glLost = false;
+  installContextRecovery(canvas, {
+    name: 'town',
+    isAlive: () => !!(townOn && canvas.isConnected),
+    shouldHold: () => !!(townOn && canvas.isConnected),
+    onLost: () => { glLost = true; },
+    recover: () => { try { renderer.setSize(innerWidth, innerHeight, false); } catch (e) {} try { recoverTextures(renderer, scene); } catch (e) {} },
+    onRestored: () => { glLost = false; },
+  });
+  renderer.setPixelRatio(pixelRatioFor(TQ)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.shadowMap.enabled = TQ.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); const FOG_FAR = TQ.fogFarTown || 105; scene.background = new THREE.Color('#aab5b8'); scene.fog = new THREE.Fog('#aab5b8', 28, FOG_FAR);
   const hemi = new THREE.HemisphereLight('#dfe8f0', '#59614a', 1.25); scene.add(hemi); const sun = new THREE.DirectionalLight('#ffeccc', 2.1); sun.position.set(36, 60, 28); sun.castShadow = TQ.shadows; sun.shadow.mapSize.set(shadowMapFor(TQ), shadowMapFor(TQ)); const sc = sun.shadow.camera; sc.left = sc.bottom = -34; sc.right = sc.top = 34; sc.near = 5; sc.far = 160; sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; scene.add(sun, sun.target);
   const cam = new THREE.PerspectiveCamera(58, 1, .1, TQ.camFar || 320);
@@ -206,7 +217,13 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     else post(null, look.name || 'Survivor', text, net.me.uid || null);
   };
   net.onEvt = (e) => { if (e.t === 'door') setDoor(doorBy(e.id), e.a, true); else if (e.t === 'loot') { const c = W.containers.find(k => k.id === e.id); if (c) setLooted(c, e.left, true); } else if (e.t === 'shot') { const ww = WEAPONS[e.g]; showTracer(e.x, e.z, e.ex, e.ez, e.y, ww && (ww.flame || ww.gl)); if (ww && ww.flame) flamePuff(e.x, e.z, Math.atan2(e.ex - e.x, e.ez - e.z), e.y); try { aud.at && aud.at({ x: e.x, y: 1, z: e.z }); aud.shot(e.g); } catch (e2) { /* ignore */ } } else if (e.t === 'boom') boomFx(e.x, e.z); else if (e.t === 'smash') { const c = carBy(e.id); if (c) c.smash(); } else if (e.t === 'chat') { if (e.id && chatLog.some(m => m.id === e.id)) return; pushChat(e.name, e.text, false, { id: e.id, uid: e.uid }); } else if (e.t === 'chatdel' && e.id) { const line = chatLog.find(m => m.id === e.id); if (line) { line.deleted = true; renderChat(); } } };
-  for (const c of cars) c.onCrash = sp => { if (c.driver === 'me') { try { if (sp > 8) aud.crash(); else aud.thud(); } catch (e) { /* ignore */ } hurt(Math.max(0, (sp - 6) * 1.6)); toast(sp > 9 ? 'Hard crash!' : 'Bump', .8); noise(c.x, c.z, 40); } };
+  let lastCrashAt = 0; const CRASH_CD = 700; let crashN = 0;
+  for (const c of cars) c.onCrash = (sp) => {
+    if (c.driver !== 'me') return;
+    const now = performance.now(); if (now - lastCrashAt < CRASH_CD) return; lastCrashAt = now; crashN++;
+    try { if (aud.carHit) aud.carHit(sp > 8 ? 'hard' : 'bump', { x: c.x, y: 1, z: c.z }); else if (sp > 8) aud.crash(); else aud.thud(); } catch (e) { /* ignore */ }
+    hurt(Math.max(0, (sp - 6) * 1.6)); toast(sp > 9 ? 'Hard crash!' : 'Bump', .8); noise(c.x, c.z, 40);
+  };
   // ---- panels ----
   let panelKind = null, panelCtx = null; const closePanel = () => { if (panelKind === 'loot' && panelCtx) { setLooted(panelCtx, panelCtx.items); } panel.style.display = 'none'; panelKind = null; panelCtx = null; };
   const wtxt = () => `Bag ${bag.weight.toFixed(1)}/${bag.cap} kg`;
@@ -392,8 +409,12 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     tag.position.copy(_tagP);
     tag.visible = true;
   };
+  const FT = { samples: [], crashN: 0, last: 0 };
   function frame(now) {
-    if (!running) return; requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.min(window.__MP_DTCAP || .05, rawDt); last = now; t += dt; const w = innerWidth, h = innerHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (!running) return; requestAnimationFrame(frame); if (glLost) { last = now; return; }
+    if (FT.last) { FT.samples.push(now - FT.last); if (FT.samples.length > 240) FT.samples.shift(); } FT.last = now; FT.crashN = crashN;
+    try { heartbeatBootClear(); } catch (e) { /* ignore */ }
+    const rawDt = (now - last) / 1000, dt = Math.min(window.__MP_DTCAP || .05, rawDt); last = now; t += dt; const w = innerWidth, h = innerHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     if (me.dead > 0) { if (H.holdDead && H.holdDead(dt)) { /* downed in a co-op mission: coop.js decides */ } else { me.dead -= dt; const cn = dead.querySelector('.cnt'); if (cn) cn.textContent = String(Math.max(1, Math.ceil(me.dead))); if (me.dead <= 0) respawn(); } } else if (me.prot > 0) me.prot = Math.max(0, me.prot - dt);
     const busy = panelKind === 'loot' || pausePanel.style.display === 'flex'; inp.poll(dt); let ix = inp.move.x, iy = inp.move.y; { const il0 = Math.hypot(ix, iy); if (il0 > 1) { ix /= il0; iy /= il0; } } const il = Math.hypot(ix, iy); if (me.dead > 0) { ix = iy = 0; }
     // story controls -> town actions
@@ -492,7 +513,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   W.closed.update(me.x, me.z); renderer.compile(scene, cam);
   INF = attachInfest({ W, net, me, bag, toast, scene, remotes, Z: () => Z });
   const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyArmor, throwGren, gather, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, reopenPause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
-    get ACT() { return ACT; }, WX, setWeather: (k, snap = true) => { if (k == null) { delete window.__wx; delete window.__wxSnap; } else { window.__wx = k; window.__wxSnap = snap; } }, setDay: (p) => { if (p == null) delete window.__dnP; else window.__dnP = p; try { DN.update(0); } catch (e) { /* dn */ } }, setPos: (x, z) => { me.x = x; me.z = z; camInit = false; followSt.d = null; }, key: (k, v) => { inp.keys[k] = v; }, camYaw: v => { camYaw = v; }, setCam: (yaw, pitch, dist) => { if (yaw != null) camYaw = yaw; if (pitch != null) { camPitch = pitch; lookPitch = fpPitch = pitch; } if (dist != null) { camDist = dist; followSt.d = dist; } }, setLook: (yaw, pitch) => { if (yaw != null) camYaw = yaw; if (pitch != null) lookPitch = fpPitch = pitch; }, use: () => { wantUse = true; }, useHold: (v) => { if (v) wantUse = true; }, alt: () => { wantAlt = true; }, hit: () => { wantHit = true; }, enter: car => enterCar(car), exitCar, peers: () => net.peers.size, peerNames: () => [look.name || 'Survivor', ...[...net.peers.values()].map(p => p.name)].filter(Boolean), sendChat, setDoor, openLoot, closePanel, togglePanel, take, lootOf, buyDoor, noise, brakes: v => { hitHeld = v; }, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, closedShown: W.closed.shown, closedHi: W.closed.shownHi }), getShake: () => GR.shake || 0, renderer };
+    get ACT() { return ACT; }, WX, setWeather: (k, snap = true) => { if (k == null) { delete window.__wx; delete window.__wxSnap; } else { window.__wx = k; window.__wxSnap = snap; } }, setDay: (p) => { if (p == null) delete window.__dnP; else window.__dnP = p; try { DN.update(0); } catch (e) { /* dn */ } }, setPos: (x, z) => { me.x = x; me.z = z; camInit = false; followSt.d = null; }, key: (k, v) => { inp.keys[k] = v; }, camYaw: v => { camYaw = v; }, setCam: (yaw, pitch, dist) => { if (yaw != null) camYaw = yaw; if (pitch != null) { camPitch = pitch; lookPitch = fpPitch = pitch; } if (dist != null) { camDist = dist; followSt.d = dist; } }, setLook: (yaw, pitch) => { if (yaw != null) camYaw = yaw; if (pitch != null) lookPitch = fpPitch = pitch; }, use: () => { wantUse = true; }, useHold: (v) => { if (v) wantUse = true; }, alt: () => { wantAlt = true; }, hit: () => { wantHit = true; }, enter: car => enterCar(car), exitCar, peers: () => net.peers.size, peerNames: () => [look.name || 'Survivor', ...[...net.peers.values()].map(p => p.name)].filter(Boolean), sendChat, setDoor, openLoot, closePanel, togglePanel, take, lootOf, buyDoor, noise, brakes: v => { hitHeld = v; }, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, closedShown: W.closed.shown, closedHi: W.closed.shownHi }), getShake: () => GR.shake || 0, getCrashN: () => crashN, frameTimes: () => FT.samples.slice(), memSnap: () => memSnap(renderer), setDrive: (o = {}) => { if (o.gas != null) drv.gas = o.gas ? 1 : 0; if (o.brake != null) drv.brake = o.brake ? 1 : 0; if (o.l != null) drv.l = o.l ? 1 : 0; if (o.r != null) drv.r = o.r ? 1 : 0; }, renderer };
 
   try { attachTownWeaponBar({ bag, ITEMS, WEAPONS, GS, ammoCount, equipWeapon, pauseOpen: () => pausePanel.style.display === 'flex' || me.dead > 0 }); } catch (e) { console.warn('wbar', e); }
   const chat = el('div', { cls: 'chatui' }, el('div', { cls: 'chatlog' }), el('form', { cls: 'chatform', on: { submit: ev => { ev.preventDefault(); const inp = ev.target.querySelector('input'); sendChat(inp.value); inp.value = ''; } } }, el('input', { type: 'text', maxlength: '80', placeholder: 'Chat (Enter)', autocomplete: 'off' })));

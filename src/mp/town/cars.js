@@ -78,16 +78,45 @@ export class Car {
   // collision circles (front, rear)
   circles() { const s = Math.sin(this.ry), c = Math.cos(this.ry), o = this.L / 2 - this.rad; return [[this.x + s * o, this.z + c * o], [this.x - s * o, this.z - c * o]]; }
   get fuelFrac() { return this.fuel / CAP; }
+  // Push this car (and a parked other) fully out of overlap. Returns {hit, other}.
+  _separate(col, others) {
+    let hit = 0, other = null, rad2 = this.rad * 2;
+    for (let pass = 0; pass < 8; pass++) {
+      const cs = this.circles(); let ax = 0, az = 0, moved = false;
+      for (const [cx, cz] of cs) { const [px, pz, h] = col.push(cx, cz, this.rad); if (h) { ax += px - cx; az += pz - cz; hit = Math.max(hit, 1); moved = true; } }
+      for (const o of others) {
+        if (o === this) continue; const oc = o.circles();
+        for (const [cx, cz] of cs) for (const [ox, oz] of oc) {
+          let dx = cx - ox, dz = cz - oz, d = Math.hypot(dx, dz);
+          if (d >= rad2) continue;
+          if (d <= 1e-4) { dx = Math.sin(this.ry) || 1; dz = Math.cos(this.ry); d = 1e-4; }
+          const nx = dx / d, nz = dz / d, need = rad2 - d;
+          const share = o.driver === 'me' ? 1 : .5;
+          ax += nx * need * share; az += nz * need * share;
+          hit = Math.max(hit, 2); other = o; moved = true;
+          if (o.driver !== 'me') { o.x -= nx * need * .5; o.z -= nz * need * .5; o.sync(); }
+        }
+      }
+      if (!moved) break;
+      this.x += ax; this.z += az;
+    }
+    return { hit, other };
+  }
   update(dt, ctl, col, others) { // ctl: {gas -1..1, steer -1..1, brake bool}
     const dr = this.driver === 'me'; if (dr) { const on = this.engine && this.fuel > 0; // v2: the SAME arcade vehicle model as story mode (pctl.stepVehicle): steering right turns right, BRAKE (REV) reverses from a stop, same speeds
       const T = this._T || (this._T = { v: 0, head: this.ry, st: 0 }); T.v = this.v; T.head = this.ry; let crashSp = 0;
       const R = stepVehicle(T, ctl.I, ctl.D, dt, { noGas: !on, move: (fx, fz) => { this.ry = T.head; this.x += fx; this.z += fz;
-        // collisions: circles vs rect colliders and other cars
-        let hit = 0; for (let pass = 0; pass < 2; pass++) { const cs = this.circles(); let ax = 0, az = 0; for (const [cx, cz] of cs) { const [px, pz, h] = col.push(cx, cz, this.rad); if (h) { ax += px - cx; az += pz - cz; hit = Math.max(hit, 1); } } for (const o of others) { if (o === this) continue; const oc = o.circles(); for (const [cx, cz] of cs) for (const [ox, oz] of oc) { const dx = cx - ox, dz = cz - oz, d = Math.hypot(dx, dz); if (d < this.rad * 2 && d > 1e-4) { const k = (this.rad * 2 - d) / d * .5; ax += dx * k * 2; az += dz * k * 2; hit = Math.max(hit, 2); if (o.driver !== 'me') { o.x -= dx * k * .5; o.z -= dz * k * .5; o.sync(); } } } } this.x += ax * .5; this.z += az * .5; }
-        return !!hit; }, onHit: sp => { crashSp = sp; } });
+        // collisions: circles vs rect colliders and other cars — fully separate, and only report a new impact (cooldown per pair) so a stuck overlap cannot retrigger crash sounds/toasts every frame
+        const r = this._separate(col, others); if (!r.hit) { this._inHit = null; return false; }
+        const key = r.other ? r.other.id : 'wall'; const now = performance.now();
+        const fresh = !this._inHit || this._inHit.key !== key || (now - this._inHit.at) > 700;
+        if (fresh && Math.abs(T.v) > 3) { this._inHit = { key, at: now, other: r.other }; crashSp = Math.abs(T.v); return true; }
+        if (Math.abs(T.v) > .2) T.v *= .35; // still overlapping: bleed speed, do not bounce/crash again
+        return false;
+      }, onHit: sp => { if (sp > crashSp) crashSp = sp; } });
       this.v = T.v; this.ry = T.head; this.brk = R.brk; this.steer = -T.st * .5; // wheel visual: positive = left, like before
       if (on) { this.fuel = Math.max(0, this.fuel - (.015 + Math.abs(this.v) * .0042 + R.gas * .012) * dt); if (this.fuel <= 0 && this.engine) { this.engine = false; this.stalled = true; } }
-      if (crashSp > 3) { this.hp = Math.max(0, this.hp - crashSp * 1.5); this.onCrash && this.onCrash(crashSp); }
+      if (crashSp > 3) { this.hp = Math.max(0, this.hp - crashSp * 1.5); this.onCrash && this.onCrash(crashSp, this._inHit && this._inHit.other); }
     } else if (this.net) { const n = this.net; this.x += (n.x - this.x) * Math.min(1, dt * 10); this.z += (n.z - this.z) * Math.min(1, dt * 10); let d = n.ry - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); this.ry += d * Math.min(1, dt * 10); this.v = n.v; this.steer = (n.steer || 0); this.fuel = n.fuel ?? this.fuel; this.engine = !!n.engine; }
     else { this.v *= Math.max(0, 1 - dt * 3); }
     this.spin += this.v * dt / .38; for (const w of this.wheels) { w.rotation.x = this.spin; if (w.name.includes('front')) w.rotation.y = -this.steer * .9; }

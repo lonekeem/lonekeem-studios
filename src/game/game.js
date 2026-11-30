@@ -31,6 +31,7 @@ import { attachGameWeaponBar, syncWeaponBar } from '../ui/weaponBar.js';
 import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading.js';
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
+import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
@@ -74,7 +75,7 @@ export class Game {
     const S = this.settings; const Q = this.Q = resolveQuality(S).Q;
     const canvas = $('#gl'); markRendererBoot(Q.name);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
-    /* v1.9.72: if iOS drops the GL context and never gives it back, say so with a Reload button instead of a frozen, dead screen */ { let lostT = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('[gl] context lost (%s)', 'story'); clearTimeout(lostT); lostT = setTimeout(() => { try { if (canvas.isConnected && window.__atqShowErr) window.__atqShowErr('The graphics on this phone were reset to save memory.<br><small>Tap Reload to keep playing. Your progress is saved.</small>'); } catch (x) { /* ignore */ } }, 4000); }, false); canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); console.warn('[gl] context restored (%s)', 'story'); }, false); }
+    installContextRecovery(canvas, this._glHooks());
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = Q.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -141,13 +142,53 @@ export class Game {
   // render targets (~190 textures, 20 rigs). On iPhone that left the town with too little memory and iOS restarted the page (players saw
   // themselves dropped out of the game, usually on a death/respawn spike). park() frees the GPU side only (images stay in memory, three
   // re-uploads them on the next story frame); unpark() puts the screen size back.
+  _glHooks() {
+    return {
+      name: 'story',
+      isAlive: () => !!(this.running && this.renderer && this.renderer.domElement && this.renderer.domElement.isConnected),
+      shouldHold: () => !this._parked && !!this.running,
+      onLost: () => { this._glLost = true; this._glWasPaused = this.paused; if (this.running && !this._parked) this.paused = true; },
+      recover: () => {
+        try { this.resize(); } catch (e) { /* ignore */ }
+        try { recoverTextures(this.renderer, this.scene); } catch (e) { /* ignore */ }
+        try { if (this.composer) { disposePost(this); setupPost(this, this.Q || resolveQuality().Q); } } catch (e) { /* ignore */ }
+      },
+      onRestored: () => { this._glLost = false; this._glDead = false; if (this.running) this.paused = !!this._glWasPaused; },
+    };
+  }
+  rebuildRenderer() {
+    const Q = this.Q || resolveQuality(this.settings).Q; this.Q = Q;
+    const old = this.renderer, oldC = old && old.domElement;
+    const canvas = document.createElement('canvas'); canvas.id = 'gl';
+    if (oldC) { canvas.className = oldC.className; canvas.style.cssText = oldC.style.cssText; if (oldC.parentNode) oldC.parentNode.replaceChild(canvas, oldC); }
+    else { const stage = document.getElementById('stage'); if (stage) stage.insertBefore(canvas, stage.firstChild); }
+    try { if (old) old.dispose(); } catch (e) { /* ignore */ }
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
+    installContextRecovery(canvas, this._glHooks());
+    this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this._parked ? 1 : this.pr);
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
+    r.shadowMap.enabled = !!Q.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this._needTex = true; this._glLost = false; this._glDead = false;
+    if (!this._parked) { try { this.resize(); } catch (e) { /* ignore */ } }
+    if (this._needPost) { try { if (Q.post) setupPost(this, Q); this._needPost = false; } catch (e) { /* ignore */ } }
+    return r;
+  }
   park() { if (this._parked) return; this._parked = true; const seen = new Set(), r = this.renderer;
     const free = o => { if (!o) return; if (o.geometry && o.geometry.dispose && !seen.has(o.geometry)) { seen.add(o.geometry); try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
       const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []); for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { v.dispose(); } catch (e) { /* ignore */ } } } };
     try { this.scene && this.scene.traverse(free); } catch (e) { /* ignore */ }
-    try { r.renderLists.dispose(); r.setSize(1, 1, false); if (this.composer) this.composer.setSize(1, 1); } catch (e) { /* ignore */ }
+    try {
+      if (this.moon && this.moon.shadow && this.moon.shadow.map) { this.moon.shadow.map.dispose(); this.moon.shadow.map = null; }
+      if (this.flash && this.flash.shadow && this.flash.shadow.map) { this.flash.shadow.map.dispose(); this.flash.shadow.map = null; }
+    } catch (e) { /* ignore */ }
+    try { if (this.composer) { disposePost(this); this._needPost = true; } } catch (e) { /* ignore */ }
+    try {
+      if (this.scene && this.scene.environment && this.scene.environment.dispose) { this.scene.environment.dispose(); this.scene.environment = null; this._needEnv = true; }
+      if (this.scene && this.scene.background && this.scene.background.isTexture) { try { this.scene.background.dispose(); } catch (e) { /* ignore */ } this.scene.background = new THREE.Color('#0f1614'); this._needEnv = true; }
+    } catch (e) { /* ignore */ }
+    try { if (r) { r.renderLists.dispose(); r.setPixelRatio(1); r.setSize(1, 1, false); r.forceContextLoss(); this._glDead = true; } } catch (e) { /* ignore */ }
     this._parkFreed = seen.size; return seen.size; }
-  unpark() { if (!this._parked) return; this._parked = false; this._needTex = true; try { this.resize(); } catch (e) { /* ignore */ } }
+  unpark() { if (!this._parked) return; this._parked = false; if (this._glDead || this._glLost) { try { this.rebuildRenderer(); } catch (e) { console.warn('[gl] rebuild failed', e); } } this._needTex = true; try { this.resize(); } catch (e) { /* ignore */ } }
   resize() { if (this._parked) return; const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.composer) this.composer.setSize(w, h); if (this._grade) this._grade.uniforms.uAsp.value = w / Math.max(1, h); this._xh = null; if (document.documentElement.classList.contains('atq-css-land') && this.renderer && this.renderer.domElement) { this.renderer.domElement.style.width = w + 'px'; this.renderer.domElement.style.height = h + 'px'; } }
   // Live quality: resolution, shadows, fog, view distance, anisotropy, post. Trees/grass/normals/MSAA need a reload.
   applyQuality() {
@@ -181,7 +222,19 @@ export class Game {
     mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists');
     this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); return P; }
   isDriving() { return !!(this.truck && this.truck.driving); }
-  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } if (this._lookKey !== JSON.stringify(playerLook())) this.makePlayer(); step = step || 0; if (!this.holdSave && !this.replay && !(STORY[step] && STORY[step].survival)) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } if (this._lookKey !== JSON.stringify(playerLook())) this.makePlayer(); step = step || 0; if (!this.holdSave && !this.replay && !(STORY[step] && STORY[step].survival)) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async restoreEnv() {
+    if (!this.renderer || !this.scene) return;
+    try {
+      const hdr = await new HDRLoader().loadAsync('./tex/sky.hdr');
+      const pm = new THREE.PMREMGenerator(this.renderer);
+      const env = pm.fromEquirectangular(hdr).texture;
+      this.scene.environment = env; this.scene.environmentIntensity = 0.32;
+      this.scene.background = env; this.scene.backgroundIntensity = 0.06; this.scene.backgroundBlurriness = 0.35;
+      try { hdr.dispose(); } catch (e) { /* ignore */ }
+      try { pm.dispose(); } catch (e) { /* ignore */ }
+    } catch (e) { /* hdr optional */ }
+  }
   // v1.9.85: chapter run stats for star ratings (time in play, damage taken, deaths, lowest difficulty used)
   beginRun(step) { const st = STORY[step]; if (!st || st.survival || this.holdSave) { this.run = null; return; } const ch = chOf(step), d = diffId(this.save), RANK = { easy: 0, normal: 1, hard: 2 };
     let r = this.run || loadRun(this.LS); if (!r || r.ch !== ch || step === CH_START[ch] || !!r.replay !== !!this.replay) r = newRun(ch, d, this.replay); else if (RANK[d] < RANK[r.diff]) r.diff = d;
@@ -716,7 +769,8 @@ export class Game {
   exitTruck() { const T = this.truck; T.driving = false; document.body.classList.remove('driving'); $('#drive')?.classList.add('hidden'); this.drv = {}; this.audio.engine(false); this.audio.tires && this.audio.tires(false); const p = T.g.position; this.player.root.position.set(p.x + Math.cos(T.head) * 2, 0, p.z - Math.sin(T.head) * 2); this.player.root.visible = true; this.updateTruckCol(); }
 
   // ---------- frame ----------
-  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+  memSnap() { return memSnap(this.renderer); }
+  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     this.fpsAcc += rdt; this.fpsN++; if (this.fpsAcc > 3) { const fps = this.fpsN / this.fpsAcc; this.fps = fps; this.fpsAcc = 0; this.fpsN = 0;
       const busy = (this.mT > 0) || (this.state && this.state.shotT > 0) || (this.input && this.input.atk);
       if (!busy && fps < 24 && this.pr > 0.55) { const n = Math.max(0.55, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
@@ -818,7 +872,7 @@ export class Game {
         } else if (z.restoreDeadPose) z.restoreDeadPose();
         this.zBones(z);
         if (z._deadHeld && !z._seated) { z._seated = 1; try { this.seatOnGround(z); } catch (e) { /* ignore */ } }
-        if (z.deadT > 90 && Z.length > 70) { this.scene.remove(z.root); Z.splice(i--, 1); } continue; }
+        if (z.deadT > 45) { const deadN = Z.reduce((n, q) => n + (q.dead ? 1 : 0), 0); if (deadN > 24 || (z.deadT > 90 && Z.length > 40)) { try { z.mixer && z.mixer.stopAllAction(); z.mixer && z.model && z.mixer.uncacheRoot(z.model); } catch (e) { /* ignore */ } this.scene.remove(z.root); try { this.disposeTree(z.root); } catch (e) { /* ignore */ } Z.splice(i--, 1); } } continue; }
       const toP = V3(pp.x - zp.x, 0, pp.z - zp.z); let d = toP.length();
       if (z.st === 'feast') { z.mixer.update(dt); if (Math.random() < dt * 8 && this.settings.gore) { const b = P.root.position.clone(); b.y = .3; this.blood(b, V3(rnd(-1, 1), .5, rnd(-1, 1)), 4, 2); } continue; }
       if (z.st === 'eat') { const det = this.state.crouch ? 4 : 7.5; if ((d < det && !this.cut) || z.hp < z.maxHp) { z.st = 'chase'; z.lk = 0; this.audio.at(zp).groan(.14, z); if (Math.random() < .5) this.audio.zAttack && this.audio.zAttack(.5, z); }
