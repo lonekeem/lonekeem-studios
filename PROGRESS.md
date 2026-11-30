@@ -195,6 +195,10 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.138 — Logo ident back to 16:9 with black side bars (versionCode 166)
+
+Keem preferred the v1.9.136 letterboxed look over the 1920×720 blurred-side ident from v1.9.137. The app-open ident is the original 1280×720 video again, shown with `object-fit: contain` on a black full-viewport `#studio` (`100vw` / `100dvh`). The sides are plain black bars, not a blurred picture. The still-splash fallback also uses `contain` (not cover). All other v1.9.137 fixes stay: ident-time no longer counts as a failed launch, the graphics toast waits for the title menu, a false Low is restored, phone DPR/shadow/post caps, one-tier step-down, and the Android audio resume fixes.
+
 # v1.9.137 — Full-screen logo ident, ident false-trip graphics restore, and safer phone resolution (versionCode 165)
 
 The logo ident is a 1920×720 (2.67:1) H.264 video with the approved 16:9 picture centered and blurred sides, shown with `object-fit: cover` on a full-viewport `#studio` (`100vw` / `100dvh`). On a 19.5:9 phone it fills the screen edge to edge without cropping the logo or the splash characters. Skip and "Tap for sound" stay in the safe-area insets. The dark rounded pill with the orange icon on the left of Keem's v1.9.136 screenshot is a Samsung Edge panel handle, not a game HUD.
