@@ -51,7 +51,7 @@ function nameTag(text, clan, role) { return nameTagSprite(THREE, text, clan, rol
 
 /* v1.9.77: the shared input shim used to be built inside enterTown, so its skipLine() closed over the first town visit and kept that whole town (~190 MB: scene, cars, renderer) alive for the rest of the session */
 /* v1.9.77: same for the one-time audio-unlock listener (it was a closure inside the first town visit) */
-function hookMpAudUnlock() { if (window.__mpAudHooked) return; window.__mpAudHooked = 1; const ul = () => { try { if (window.__mpAud && !window.__mpAud._bgSuspended) window.__mpAud.unlock(true); } catch (e) { /* ignore */ } }; ['touchend', 'click', 'keydown', 'pointerup'].forEach(ev => addEventListener(ev, ul, { capture: true, passive: true })); }
+function hookMpAudUnlock() { if (window.__mpAudHooked) return; window.__mpAudHooked = 1; const ul = () => { try { const a = window.__mpAud; if (!a) return; const vis = !document.hidden && document.visibilityState !== 'hidden'; if (a._bgSuspended && vis && a.resumeAll) a.resumeAll(); if (!a._bgSuspended) a.unlock && a.unlock(true); } catch (e) { /* ignore */ } }; ['touchstart', 'touchend', 'click', 'keydown', 'pointerup'].forEach(ev => addEventListener(ev, ul, { capture: true, passive: true })); }
 function mpShim(SET) { return { settings: SET, paused: false, state: { crouch: false }, skipLine() { /* no dialogue in MP */ }, onPause: null }; }
 export async function enterTown({ look, onExit, room = 'town', solo = false, local = false, mission = null, ...opts } = {}) {
   let ACT = null; // v1.9.66 free-roam jobs / dailies / safe house / horde night / tutorial (activities.js)

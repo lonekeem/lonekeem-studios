@@ -55,7 +55,7 @@
   try{
     var native=window.Capacitor&&(window.Capacitor.isNativePlatform?window.Capacitor.isNativePlatform():window.Capacitor.isNative);
     if(!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
-      navigator.serviceWorker.register('./sw.js?v=1.9.135',{scope:'./'}).catch(function(){});
+      navigator.serviceWorker.register('./sw.js?v=1.9.136',{scope:'./'}).catch(function(){});
     }
   }catch(e){}
   // Home-screen / Safari can keep a stale index.html after a deploy. Compare the hashed bundle name with a no-store fetch and reload once if they differ. Skip Capacitor / file:// (bundled locally).
@@ -94,7 +94,7 @@
   setTimeout(function(){ watchModuleScripts(); checkStaleHtml(); }, 0);
   // v1.9.132: fetch version.json with no-store on launch and on resume. If the live
   // site is newer, unregister the service worker, clear Cache Storage, and reload once.
-  var ATQ_VER='1.9.135';
+  var ATQ_VER='1.9.136';
   function verNewer(remote, local){
     var a=String(remote||'').split('.').map(function(n){return parseInt(n,10)||0;});
     var b=String(local||'').split('.').map(function(n){return parseInt(n,10)||0;});
@@ -189,6 +189,7 @@
 
 <div id="studio" class="hidden has-photo">
   <div class="sbg" style="background-image:url('./tex/opening-splash.jpg')"></div>
+  <video id="studioVid" class="svid" playsinline webkit-playsinline preload="auto" poster="./video/atq-studio-ident-poster.jpg" disablepictureinpicture></video>
   <div class="svig"></div>
   <div class="scard">
     <div class="sp">LONE KEEM</div>
@@ -196,7 +197,9 @@
     <div class="sl"></div>
     <div class="ss">presents</div>
   </div>
-  <div class="skip">Tap or press any key to skip</div>
+  <button type="button" class="s-skip" id="studioSkip">Skip</button>
+  <div class="s-hint hidden" id="studioHint"></div>
+  <div class="skip">Tap Skip or press any key to skip</div>
 </div>
 <div id="loading" class="hidden">
   <div class="lbg" style="background-image:url('./tex/loading-bg.jpg')"></div>
@@ -258,7 +261,7 @@
   </div>
   <button type="button" id="btnInstall" class="atq-install hidden">Install app</button>
   <p id="installHint" class="atq-install-hint hidden">Open in Chrome to install</p>
-  <div class="foot" id="foot">v1.9.135 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
+  <div class="foot" id="foot">v1.9.136 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
 </div>
 <button type="button" id="btnRotate" class="atq-rotate-btn hidden" aria-label="Rotate screen">Rotate</button>
 <div id="settings" class="screen hidden">

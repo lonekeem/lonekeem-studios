@@ -8,6 +8,7 @@ import { installHardwareBack } from './ui/hwBack.js';
 import { installPadNav } from './ui/padnav.js';
 import { installDeviceWatch, installControlsScreen } from './ui/controls.js';
 import { runLaunchFlow, playIntroThen, applySafeDefaults, installGateSettings, isUnder13 } from './ui/gate.js';
+import { playStudioIdent } from './ui/studioIdent.js';
 import { ensureAccount, markCloudReset } from './ui/accountGate.js';
 import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initRewards, attachRewards } from './ui/rewards.js';
@@ -328,8 +329,18 @@ addEventListener('keydown', e => { audio.init(); if (state === 'photo') { e.__at
   if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && state === 'play') { e.preventDefault(); pause(); openInv(); } });
 addEventListener('pointerdown', () => audio.init());
 // v1.5.1 tap-to-unlock: iOS only unlocks Web Audio from touchend/click, so resume (plus a 1-sample buffer) on each tap until 'running'. Respects the silent switch.
-function unlockAudio() { if (audio._bgSuspended) return; try { audio.unlock ? audio.unlock() : audio.init(); } catch (e) {} }
-['touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+function unlockAudio() {
+  try {
+    const vis = !document.hidden && document.visibilityState !== 'hidden';
+    // v1.9.136: if a stale leaveApp() left _bgSuspended on while the app is
+    // actually visible (common on Android WebView blur), recover so the tap
+    // can start WebAudio again instead of being ignored.
+    if (audio._bgSuspended && vis) { try { audio.resumeAll(); } catch (e) {} }
+    if (audio._bgSuspended) return;
+    audio.unlock ? audio.unlock() : audio.init();
+  } catch (e) {}
+}
+['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
 // v1.9.31: pause + mute when the app is backgrounded (visibility, pagehide/blur, Capacitor pause).
 const MENU_STATES = ['title', 'settings', 'credits', 'chapters', 'controls', 'boot', 'ending', 'dead'];
 onAppLeave(() => {
@@ -339,12 +350,15 @@ onAppLeave(() => {
   else if (fromPauseMenu() && game) game.paused = true;
 });
 onAppReturn(() => {
-  // Town owns mute/resume while Free Roam is open (state often stays 'title'). Do not resume story beds here.
+  // v1.9.136: always recover the audio graph when the app is visible again.
+  // Town still opens its own pause menu, but skipping resumeAll here used to
+  // leave _bgSuspended true so later unlock() taps were ignored.
+  try { audio.resumeAll(); } catch (e) {}
   if (window.__mpTown) return;
   if (game && game.paused) game.last = performance.now();
   const menu = MENU_STATES.includes(state) || (['shop', 'inv', 'custom', 'settings'].includes(state) && back !== '#pause');
   if (menu) {
-    try { audio.resumeAll(); if (state === 'title' || state === 'settings' || state === 'credits' || state === 'chapters' || state === 'controls' || state === 'boot') audio.setMood('menu'); } catch (e) {}
+    try { if (state === 'title' || state === 'settings' || state === 'credits' || state === 'chapters' || state === 'controls' || state === 'boot') audio.setMood('menu'); } catch (e) {}
   }
 });
 installBgListeners();
@@ -529,19 +543,12 @@ let subFrom = null; // v1.9.73: Controls / Credits opened from Settings go back 
 $$('.back').forEach(b => b.onclick = () => { const scr = b.closest('.screen'); if (subFrom && scr && (scr.id === 'controls' || scr.id === 'credits')) { const f = subFrom; subFrom = null; showScreen(f); return; } subFrom = null; if (shopOverlay || ($('#shop') && $('#shop').classList.contains('town-overlay'))) { closeTownShop(); return; } if (state === 'custom' && back === '#shop') { openShop(); return; } if (settingsFrom === 'town') { settingsFrom = null; showScreen(null); try { window.__mpTown && window.__mpTown.reopenPause && window.__mpTown.reopenPause(); } catch (e) { /* ignore */ } return; } if (settingsFrom === 'online') { settingsFrom = null; showScreen('#online'); return; } if (back === '#pause') { state = 'paused'; showScreen('#pause'); return; } state = 'title'; showScreen('#title'); });
 $('#btnWarn').onclick = async () => {
   try { audio.init(); audio.unlock && audio.unlock(); } catch (e) {}
-  showScreen(null); const st = $('#studio'); st.classList.remove('hidden'); fadeIn();
-  const tracks = audio.loadTracks().then(() => { try { audio.playSting(); } catch (e) {} });
-  let done = false;
-  const finish = () => { if (done) return; done = true; st.classList.add('hidden'); toTitle(); }; // v1.9.134: opening cutscene is Chapter 1 only, not after the studio ident
-  const onSkip = () => finish();
-  st.addEventListener('pointerdown', onSkip, { once: true });
-  addEventListener('keydown', onSkip, { once: true });
-  let left = 8000, then = performance.now(); // v1.9.135: approved sting is ~7.6s
-  const studioTick = () => { if (done) return; const now = performance.now(); if (!isAway()) left -= now - then; then = now; if (left <= 0) finish(); else requestAnimationFrame(studioTick); };
-  requestAnimationFrame(studioTick);
+  showScreen(null); fadeIn();
   { const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || /[?&]noload=1/.test(location.search); if (!phone) ensureGame({ quiet: true }).catch(e => console.error(e)); }
-  hideLoading(); // preload quietly behind the intro
-  await tracks.catch(() => {});
+  hideLoading();
+  // v1.9.136: animated logo ident (video already has the approved sting). Chapter 1 cutscene stays Chapter 1 only.
+  await new Promise(resolve => playStudioIdent({ hasGesture: true, audio, onDone: resolve }));
+  toTitle();
 };
 $('#btnNew').onclick = async () => { const had = hasStoryProgress(loadSave(LS)); const acc = await ensureAccount({ must: !had }); if (!acc.ok) return; save = loadSave(LS) || save; if (hasStoryProgress(save) && !confirm('Start a new game? Your current progress (level, cash, weapons) will be reset.')) return; if (hasStoryProgress(save)) markCloudReset(); clearSave(LS); save = defaultSave(); writeSave(LS, save); play(0); };
 $('#btnWatchIntro').onclick = () => { const ret = back === '#pause' ? '#pause' : '#settings'; showScreen(null); playIntroThen({ hasGesture: true, onDone: () => { if (ret === '#pause') { state = 'paused'; showScreen('#pause'); } else { state = 'settings'; showScreen('#settings'); } } }); };
@@ -549,7 +556,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.135 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.136 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -666,7 +673,7 @@ initMenu();
 initDailies();
 initRewards();
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
-try { window.__atq.play = (step, o) => play(step, o); } catch (e) {}
+try { window.__atq.play = (step, o) => play(step, o); window.__atq.audSnapshot = () => audio.audSnapshot && audio.audSnapshot(); window.__atq.audio = audio; } catch (e) {}
 window.__atqBooted = true;
 installHardwareBack(); installPadNav(); installDeviceWatch(); installControlsScreen();
 // v1.9.52: soft UI sounds on menu buttons (never during live gameplay)

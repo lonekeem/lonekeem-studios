@@ -47,8 +47,13 @@ export function installBgListeners() {
   });
   addEventListener('pagehide', leaveApp);
   addEventListener('pageshow', returnApp);
+  // v1.9.136: only treat blur as background when the document is actually
+  // hidden. Android WebView (and Chrome) fires blur on orientation lock,
+  // status-bar peek, and splash hide while the page is still visible. That
+  // used to call leaveApp() → suspendAll(), then unlock() refused every tap
+  // because _bgSuspended stayed true, so a lot of the game had no sound.
   addEventListener('blur', () => {
-    if (document.visibilityState === 'hidden' || (typeof document.hasFocus === 'function' && !document.hasFocus())) leaveApp();
+    if (document.hidden || document.visibilityState === 'hidden') leaveApp();
   });
   addEventListener('focus', () => {
     if (!document.hidden && document.visibilityState === 'visible') returnApp();

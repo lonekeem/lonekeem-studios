@@ -4,6 +4,7 @@
 
 import './gate.css';
 import { playIntroVideo, preloadIntro, skipIntroIfOpen, isIntroPlaying, gateToast } from './introVideo.js';
+import { playStudioIdent, preloadStudioIdent, skipStudioIfOpen, skipStudioQuery } from './studioIdent.js';
 
 export const AGREEMENT_VERSION = 1;
 export const GATE_KEY = 'atq.gate';
@@ -229,7 +230,7 @@ export async function runLaunchFlow({ audio, onDone, applySettings } = {}) {
 
   if (!hasAgreed()) await waitAgree({ mustAccept: true });
   hideGates();
-  try { preloadIntro(); } catch (e) { /* ignore */ }
+  try { preloadStudioIdent(); preloadIntro(); } catch (e) { /* ignore */ }
 
   // Unlock audio from the last tap when we have one (age/agreement). Cold returns may not.
   const tapped = hasBirthYear() && hasAgreed(); // always true here
@@ -237,8 +238,20 @@ export async function runLaunchFlow({ audio, onDone, applySettings } = {}) {
 
   // Returning visits did not just tap; first-launch just did (accept / continue).
   // We cannot perfectly know, so: if agreement or age was shown this session, we have a gesture.
-  // runLaunchFlow is called at boot. Use a flag:
-  return playAndFinish({ audio, onDone, hasGesture: !!runLaunchFlow._gestured });
+  // v1.9.136: the app-open ident is the animated logo (sting mixed into the video),
+  // then the title menu. Watch Intro in Settings still plays the backstory video.
+  const hasGesture = !!runLaunchFlow._gestured;
+  if (skipStudioQuery()) {
+    try { onDone && onDone('skip'); } catch (e) { /* ignore */ }
+    return 'skip';
+  }
+  return new Promise(resolve => {
+    playStudioIdent({
+      hasGesture,
+      audio,
+      onDone: why => { try { onDone && onDone(why); } catch (e) { /* ignore */ } resolve(why); },
+    });
+  });
 }
 
 function playAndFinish({ onDone, hasGesture }) {
@@ -257,6 +270,7 @@ export function playIntroThen({ hasGesture = true, onDone } = {}) {
 
 /** Android/hardware back. Returns true if consumed. */
 export function handleGateBack() {
+  if (skipStudioIfOpen()) return true;
   if (skipIntroIfOpen()) return true;
   if (document.getElementById('gateKids') && !document.getElementById('gateKids').classList.contains('hidden')) {
     document.getElementById('gateKids').classList.add('hidden');

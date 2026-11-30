@@ -106,7 +106,7 @@ export class AudioSys {
     g.gain.linearRampToValueAtTime(to, t + d);
   }
   _startTrack(key, { loop = false, fade = 0.6, gain = 1 } = {}) {
-    if (this._bgSuspended || !this.ctx || !this._tbuf || !this._tbuf[key]) return null;
+    if (this._bgSuspended || !this.ctx || !this._tbuf || !this._tbuf[key]) { this._logAud && this._logAud('track-skip', { key, bg: !!this._bgSuspended, has: !!(this._tbuf && this._tbuf[key]) }); return null; }
     this._stopTrack(key, 0.04);
     const src = this.ctx.createBufferSource();
     src.buffer = this._tbuf[key]; src.loop = !!loop;
@@ -118,6 +118,7 @@ export class AudioSys {
     const rec = { src, g };
     this._tplay[key] = rec;
     src.onended = () => { if (this._tplay && this._tplay[key] === rec) delete this._tplay[key]; };
+    this._logAud && this._logAud('track', { key });
     return rec;
   }
   _stopTrack(key, fade = 0.5) {
@@ -170,6 +171,7 @@ export class AudioSys {
     try { if (navigator.audioSession) navigator.audioSession.type = 'none'; } catch (e) { /* ignore */ }
   }
   suspendAll() {
+    this._logAud && this._logAud('suspend');
     this._bgSuspended = true;
     this._muteBuses();
     try { this.stopScored && this.stopScored(0.01); } catch (e) { /* ignore */ }
@@ -191,10 +193,28 @@ export class AudioSys {
   resumeAll() {
     if (typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden')) return;
     this._bgSuspended = false;
+    this._logAud && this._logAud('resume');
     try { this.applyVolumes && this.applyVolumes(); } catch (e) { /* ignore */ }
-    try { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); } catch (e) { /* ignore */ }
+    try {
+      const c = this.ctx;
+      // Android/iOS can leave the context 'interrupted' or stuck after suspend().
+      // Resume whenever it is not running, not only when state === 'suspended'.
+      if (c && c.state !== 'closed' && c.state !== 'running') {
+        c.resume().catch(() => {});
+        try {
+          const src = c.createBufferSource();
+          src.buffer = c.createBuffer(1, 1, 22050);
+          src.connect(c.destination);
+          src.start(0);
+        } catch (e) { /* ignore */ }
+      }
+    } catch (e) { /* ignore */ }
     try {
       document.querySelectorAll('video, audio').forEach(el => {
+        // _silenceMedia muted EVERY media element and zeroed volume; only
+        // playing ones were tagged. Restore volume on all, and only auto-play
+        // the ones we paused.
+        try { if (el.volume === 0) el.volume = 1; } catch (err) { /* ignore */ }
         if (el.dataset.atqBg === '1') {
           delete el.dataset.atqBg;
           try { el.muted = false; } catch (err) { /* ignore */ }
@@ -208,6 +228,22 @@ export class AudioSys {
         const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; this._windSrc = src;
         src.connect(this.windF); src.start();
       }
+    } catch (e) { /* ignore */ }
+  }
+  audSnapshot() {
+    const g = (node) => { try { return node && +node.gain.value.toFixed(3); } catch (e) { return null; } };
+    return {
+      ctx: this.ctx ? this.ctx.state : 'none',
+      bg: !!this._bgSuspended,
+      master: g(this.master), music: g(this.music), sfx: g(this.sfx),
+      log: (this._audLog || []).slice(-24),
+    };
+  }
+  _logAud(kind, extra) {
+    try {
+      this._audLog = this._audLog || [];
+      this._audLog.push({ t: Date.now(), kind, ctx: this.ctx ? this.ctx.state : 'none', bg: !!this._bgSuspended, ...(extra || {}) });
+      if (this._audLog.length > 40) this._audLog.shift();
     } catch (e) { /* ignore */ }
   }
   tone(freq, dur, type = 'sine', vol = 0.05, dest, attack = 0.8) { if (!this.ctx) return;
@@ -390,7 +426,7 @@ P.listen = function (cam, indoors) { if (!this.ctx) return; const L = this.ctx.l
   else { L.setPosition(x, y, z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
   if (indoors !== this.indoors) { this.indoors = indoors; if (this._session === 'story') { this.rain(this.rainOn !== false, indoors ? .05 : .16); this.wind(true, indoors ? .02 : .1); } } };
 P.dist = function (p) { const l = this.lpos; if (!l || !p) return 0; const dx = p.x - l.x, dy = (p.y ?? 1) - l.y, dz = p.z - l.z; return Math.sqrt(dx * dx + dy * dy + dz * dz); };
-P.play = function (name, o = {}) { if (!this.ctx || this._bgSuspended) return null; let n = name; if (FAM[name]) n = name + Math.floor(Math.random() * FAM[name]);
+P.play = function (name, o = {}) { if (!this.ctx || this._bgSuspended) { this._logAud && this._logAud('sfx-skip', { name, ctx: this.ctx ? this.ctx.state : 'none' }); return null; } let n = name; if (FAM[name]) n = name + Math.floor(Math.random() * FAM[name]);
   const pos = o.pos || (o.flat ? null : this._at); const d = pos ? this.dist(pos) : 0; const maxD = o.maxD || 70;
   if (pos && d > maxD) return DUMMY; this.nAct = this.nAct || 0;
   if (this.nAct >= MAXV && !o.loop && (pos ? d > 6 : (o.vol ?? 1) < .4)) return DUMMY;
@@ -408,6 +444,7 @@ P.play = function (name, o = {}) { if (!this.ctx || this._bgSuspended) return nu
   if (!o.loop) { this.nAct++; s.onended = () => { this.nAct--; if (impact) this._impN = Math.max(0, (this._impN || 1) - 1); }; }
   s.start(this.ctx.currentTime + (o.delay || 0)); s.g = g; s._atqName = n; s._atqLoop = !!o.loop;
   if (o.loop) { this._loops = this._loops || new Set(); this._loops.add(s); const prev = s.onended; s.onended = () => { this._loops && this._loops.delete(s); if (typeof prev === 'function') prev(); }; }
+  this._logAud && this._logAud('sfx', { name: n });
   return s; };
 P.move = function (src, p) { if (src && src.panner && p) { const q = src.panner; if (q.positionX) { q.positionX.value = p.x; q.positionY.value = p.y ?? 1; q.positionZ.value = p.z; } else q.setPosition(p.x, p.y ?? 1, p.z); } };
 // loop emitter attached to an object (car alarm, burning car, engine of NPC cars)
@@ -574,7 +611,7 @@ P.engine = function (on, rpm = 0) { if (!this.ctx) return; const t = this.ctx.cu
 P.ambientTick = function () { O.ambientTick.call(this); if (!this.ctx || this.ctx.state !== 'running') return; if (this._session !== 'story') return; if (this.lpos && Math.random() < .035) { const an = Math.random() * 6.283, d = 45 + Math.random() * 60, p = { x: this.lpos.x + Math.cos(an) * d, y: 2, z: this.lpos.z + Math.sin(an) * d }; if (Math.random() < .5) this.play('scream', { vol: .5, pos: p, maxD: 200 }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) setTimeout(() => { if (this._session !== 'story') return; this.play(this.bufs.gun_rifle ? 'gun_rifle' : 'gun_pistol', { vol: .45, pos: p, maxD: 200 }); }, i * (120 + Math.random() * 200)); } }
   if ((this.mode === 'night' || this.mode === 'tense') && Math.random() < .035) this.thunder(.5 + Math.random() * .4); };
 // ---- voices ----
-P.voice = function (who, text, bleeps) { this.stopVoice(); if (this.noKeem && /keem/i.test(who)) return Promise.resolve(0); if (!this.ctx || this.s.voices === false || who === 'note') return Promise.resolve(0); if (!/[A-Za-z0-9]/.test(text || '')) return Promise.resolve(0);
+P.voice = function (who, text, bleeps) { this._logAud && this._logAud('voice', { who }); this.stopVoice(); if (this.noKeem && /keem/i.test(who)) return Promise.resolve(0); if (!this.ctx || this.s.voices === false || who === 'note') return Promise.resolve(0); if (!/[A-Za-z0-9]/.test(text || '')) return Promise.resolve(0);
   const n = 'v/' + vhash(who + '|' + text); const tok = this.vTok = (this.vTok || 0) + 1;
   return this.load(n).then(b => { if (!b || tok !== this.vTok) return 0; this.vSrc = this.play(n, { bus: this.voiceBus, jit: 0 }); this.lastBark = performance.now(); this.vEnd = this.ctx.currentTime + b.duration;
     if (bleeps && bleeps.length && this.vSrc) { const t0 = this.ctx.currentTime + 0.05, sp = Math.max(.3, b.duration - .15), g0 = this.vSrc.g.gain.value;
@@ -582,7 +619,7 @@ P.voice = function (who, text, bleeps) { this.stopVoice(); if (this.noKeem && /k
         const o = this.ctx.createOscillator(), og = this.ctx.createGain(); o.frequency.value = 1000; og.gain.value = 0; og.gain.setValueAtTime(.22, ta); og.gain.setValueAtTime(0, tb); o.connect(og); og.connect(this.voiceBus); o.start(ta); o.stop(tb + .05); }); }
     return b.duration; }); };
 P.stopVoice = function () { this.vTok = (this.vTok || 0) + 1; if (this.vSrc) { try { this.vSrc.stop(); } catch {} this.vSrc = null; } };
-P.shout = function (key, force, pos) { if (this.noKeem && /^keem/.test(key)) return; if (pos) this.at(pos); const at = this._at; if (!this.ctx || this.s.voices === false) return; const now = performance.now(); if (!force && now - this.lastBark < 4000) return;
+P.shout = function (key, force, pos) { this._logAud && this._logAud('shout', { key }); if (this.noKeem && /^keem/.test(key)) return; if (pos) this.at(pos); const at = this._at; if (!this.ctx || this.s.voices === false) return; const now = performance.now(); if (!force && now - this.lastBark < 4000) return;
   if (!force && this.ctx.currentTime < (this.vEnd || 0)) return; this.lastBark = now;
   if (this.s.lang !== 'clean' && this.s.lang !== 'bleep' && this.man && this.man.barks[key + '_x'] && Math.random() < .5) key = key + '_x';
   const n = (this.man && this.man.barks[key]) || 2; if (!force && /_chat/.test(key)) { this.chatCd = this.chatCd || {}; if (now - (this.chatCd[key] || -1e9) < 45000) return; this.chatCd[key] = now; }
