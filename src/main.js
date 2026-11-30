@@ -270,6 +270,7 @@ function installPwaPrompt() {
   });
 }
 async function play(step, o = {}) {
+  try { audio.cancelSting && audio.cancelSting(); } catch (e) {}
   // v1.9.134: the opening cutscene plays every time Chapter 1 starts from the beginning
   // (New Game, Chapter Select on Ch 1, or Continue at step 0). Not on app launch, not mid-chapter, not other chapters.
   // ?noprologue=1 skips it so test:ctl and other step=0 harnesses can enter gameplay directly.
@@ -327,7 +328,7 @@ addEventListener('keydown', e => { audio.init(); if (state === 'photo') { e.__at
   if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && state === 'play') { e.preventDefault(); pause(); openInv(); } });
 addEventListener('pointerdown', () => audio.init());
 // v1.5.1 tap-to-unlock: iOS only unlocks Web Audio from touchend/click, so resume (plus a 1-sample buffer) on each tap until 'running'. Respects the silent switch.
-function unlockAudio() { if (audio._bgSuspended) return; try { audio.init(); const c = audio.ctx; if (!c || c.state === 'running') return; c.resume().catch(() => {}); const src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, 22050); src.connect(c.destination); src.start(0); } catch (e) {} }
+function unlockAudio() { if (audio._bgSuspended) return; try { audio.unlock ? audio.unlock() : audio.init(); } catch (e) {} }
 ['touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
 // v1.9.31: pause + mute when the app is backgrounded (visibility, pagehide/blur, Capacitor pause).
 const MENU_STATES = ['title', 'settings', 'credits', 'chapters', 'controls', 'boot', 'ending', 'dead'];
@@ -535,7 +536,7 @@ $('#btnWarn').onclick = async () => {
   const onSkip = () => finish();
   st.addEventListener('pointerdown', onSkip, { once: true });
   addEventListener('keydown', onSkip, { once: true });
-  let left = 7000, then = performance.now();
+  let left = 8000, then = performance.now(); // v1.9.135: approved sting is ~7.6s
   const studioTick = () => { if (done) return; const now = performance.now(); if (!isAway()) left -= now - then; then = now; if (left <= 0) finish(); else requestAnimationFrame(studioTick); };
   requestAnimationFrame(studioTick);
   { const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || /[?&]noload=1/.test(location.search); if (!phone) ensureGame({ quiet: true }).catch(e => console.error(e)); }
@@ -548,7 +549,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.134 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.135 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);

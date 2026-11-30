@@ -4,7 +4,11 @@ export class AudioSys {
   /** iOS Safari: Web Audio only starts from a touchend/click. Call from those events until it reports 'running' (state can also be 'interrupted' after a call/lock). `playback` = ignore the silent switch (multiplayer asks for it). */
   unlock(playback) {
     try { this.init(); const c = this.ctx; if (!c) return false; if (this._bgSuspended) return false; if (playback && navigator.audioSession) navigator.audioSession.type = 'playback';
-      if (c.state !== 'running') { c.resume().catch(() => {}); const src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, 22050); src.connect(c.destination); src.start(0); }
+      if (c.state !== 'running') {
+        c.resume().then(() => { if (this._wantSting && !this._bgSuspended) this._trySting(); }).catch(() => {});
+        const src = c.createBufferSource(); src.buffer = c.createBuffer(1, 1, 22050); src.connect(c.destination); src.start(0);
+      }
+      if (c.state === 'running' && this._wantSting) this._trySting();
       return c.state === 'running'; } catch (e) { return false; }
   }
   init() {
@@ -76,7 +80,7 @@ export class AudioSys {
   async loadTracks() {
     if (this._tracksP) return this._tracksP;
     const base = (import.meta.env && import.meta.env.BASE_URL) || './';
-    const files = { menu: 'music/atq-menu-theme.mp3', sting: 'music/atq-studio-intro.mp3', loading: 'music/atq-loading-loop.mp3' };
+    const files = { menu: 'music/atq-menu-theme.mp3', sting: 'music/atq-studio-sting.mp3', loading: 'music/atq-loading-loop.mp3' }; // v1.9.135: approved original voice + new bed; keep atq-studio-intro.mp3 in the repo
     this._tracksP = Promise.all(Object.entries(files).map(async ([k, rel]) => {
       try {
         const r = await fetch(base + rel);
@@ -122,7 +126,27 @@ export class AudioSys {
     this._fadeGain(rec.g, 0, fade);
     try { rec.src.stop(this.ctx.currentTime + Math.max(0.05, fade) + 0.05); } catch (e) { /* already stopped */ }
   }
-  playSting() { this.init(); if (this._tbuf && this._tbuf.sting) this._startTrack('sting', { loop: false, fade: 0.06, gain: 1 }); else this.sting(); }
+  playSting() { this._wantSting = true; this._trySting(); }
+  // v1.9.135: iOS Safari often leaves AudioContext suspended until a later tap. Keep the ident
+  // pending and retry from unlock() / first-tap, but cancel once a chapter starts.
+  _trySting() {
+    if (!this._wantSting || this._bgSuspended) return false;
+    if (this._tplay && this._tplay.sting) { this._wantSting = false; return true; }
+    this.init();
+    if (!this.ctx || this._bgSuspended) return false;
+    if (this.ctx.state !== 'running') {
+      try { this.ctx.resume().then(() => { if (this._wantSting && !this._bgSuspended) this._trySting(); }).catch(() => {}); } catch (e) { /* ignore */ }
+      if (this.ctx.state !== 'running') return false;
+    }
+    if (this._tbuf && this._tbuf.sting) {
+      const rec = this._startTrack('sting', { loop: false, fade: 0.06, gain: 1 });
+      if (rec) { this._wantSting = false; return true; }
+      return false;
+    }
+    this.sting();
+    return false;
+  }
+  cancelSting() { this._wantSting = false; try { this._stopTrack('sting', 0.2); } catch (e) { /* ignore */ } }
   playMenuTheme() { this.init(); if (this._tplay && this._tplay.menu) return; this._stopTrack('loading', 0.5); this._startTrack('menu', { loop: true, fade: 0.9, gain: 0.9 }); }
   playLoadingLoop() { this.init(); if (this._tplay && this._tplay.loading) return; this._stopTrack('menu', 0.45); this._startTrack('loading', { loop: true, fade: 0.5, gain: 0.85 }); }
   stopScored(fade = 0.6) { this._stopTrack('menu', fade); this._stopTrack('loading', fade); this._stopTrack('sting', Math.min(0.35, fade)); }
