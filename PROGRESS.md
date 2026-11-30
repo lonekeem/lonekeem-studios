@@ -195,6 +195,12 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.134 — Chapter 1 opening cutscene and opening splash (versionCode 162)
+
+The studio ident opening picture is the approved 1920×1080 splash, made from the official title art (Keem, Dad, Nia, and Biscuit). It shows on the web studio screen, the title menu, the iOS PWA startup image, and the Android launch/splash screens (letterboxed in portrait, cover in landscape). Launch chrome uses the game green-black `#050b08` instead of the old purple bar. The current Lone Keem Studios app-open sting is unchanged (the original `atq-studio-intro.mp3`); a remix with that original voice over a new music bed is waiting on Keem's approval and is not in this build.
+
+The opening cutscene now plays every time Chapter 1 starts from the beginning (New Game, Chapter Select on Chapter 1, or Continue at step 0), and only then — not on app launch, not mid-chapter, and not in other chapters. The loading card hides as soon as the cutscene starts so the 3D scene is visible under the letterbox, and the prologue clock still advances if Web Audio is suspended. Watch Intro is still the backstory video. `?prologue=` still forces the cutscene; `?noprologue=1` skips it for `test:ctl`.
+
 # v1.9.133 — Phone memory reduction (versionCode 161)
 
 The JS heap in town was about 840–880 MB on earlier Vite measurements, and about 880 MB in a fair v1.9.132 baseline (Playwright iPhone UA, Medium, Practice Alone, forced GC). That is enough to get a tab or the Android app killed. This pass cuts what actually holds the heap on phone settings.

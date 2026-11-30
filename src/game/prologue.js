@@ -1,4 +1,4 @@
-// v1.9.27 opening cutscene ("Prologue"): plays the first time the game opens (after the warning and studio ident, before the title menu), and from Watch Intro. Skippable. New Game no longer replays it.
+// v1.9.134 opening cutscene ("Prologue"): plays every time Chapter 1 starts from the beginning (New Game, Chapter Select on Ch 1, or Continue at step 0), and via ?prologue=. Skippable. Not on app launch, not mid-chapter, not in other chapters.
 // Everything on screen is the real game: the Riverside map, the story rigs for Keem / Dad / Nia (+ Biscuit in her hoodie)
 // and the in-game zombies, filmed with scripted cameras. Audio is one pre-mixed ElevenLabs track (narrator, character
 // lines in their in-game voices, score, SFX): public/music/atq-prologue.mp3. Timeline + subtitles: src/data/prologue.json.
@@ -105,7 +105,7 @@ export function runPrologue(g, done) {
   }
   function tick(dt) {
     if (ended) return; dt = Math.min(.1, Math.max(0, dt || 0));
-    if (src && !capture) { const at = A.ctx.currentTime - t0; t = Math.max(t, at); } else t += dt;
+    if (src && !capture && A.ctx && A.ctx.state === 'running') { const at = A.ctx.currentTime - t0; if (at > t) t = at; else t += dt; } else t += dt;
     // which cut
     let ci = 0; for (let i = 0; i < CUTS.length; i++) if (t >= CUTS[i][1]) ci = i;
     if (ci !== cur) { cur = ci; enterShot(CUTS[ci][0]); }

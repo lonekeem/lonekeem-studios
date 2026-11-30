@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 import fs from 'fs';
 
-const URL = process.env.ATQ_URL || 'http://127.0.0.1:4176/?step=0&god';
+const URL = process.env.ATQ_URL || 'http://127.0.0.1:4176/?step=0&god&noprologue=1';
 const OUT = process.env.ATQ_PROOF || '/workspace/atq-controls-proof';
 fs.mkdirSync(OUT, { recursive: true });
 

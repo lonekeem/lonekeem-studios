@@ -63,20 +63,7 @@ function openSettingsFrom(from) {
 }
 
 function fadeIn() { $('#fade').style.opacity = 0; }
-const prologueSeen = () => LS.getItem('atq_prologue_seen') === '1';
-async function playPrologueToMenu() {
-  goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
-  showLoading({ message: 'THE NIGHT BEFORE', title: 'Riverside' });
-  import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {});
-  try {
-    const g = await ensureGame(); g.save = save; g.settings = S; audio.init();
-    showLoading({ message: 'THE NIGHT BEFORE', title: 'Riverside' }); await yieldPaint();
-    $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
-    try { const m = await import('./game/prologue.js'); await Promise.race([m.preloadPrologue(audio), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-    g.onPrologueEnd = () => { g.cut = null; g._lk = null; g.holdSave = false; toTitle(); };
-    g.holdSave = true; g.wantPrologue = true; await g.start(0, { overlay: true }); hideLoading(); if (isAway()) pause();
-  } catch (e) { console.error(e); hideLoading(); toTitle(); }
-}
+const prologueSeen = () => LS.getItem('atq_prologue_seen') === '1'; // kept for any older callers; the opening cutscene now plays when Chapter 1 starts, not on app launch
 
 function refreshTitleProgress() { save = loadSave(LS) || save; try { const sv = loadSave(LS), has = hasStoryProgress(sv); const b = $('#btnContinue'); if (b) { b.classList.toggle('hidden', !has); if (has) { const st = (sv && sv.ck && sv.ck.step != null) ? sv.ck.step : ((sv && sv.step) || 0); b.textContent = 'Continue · Chapter ' + chOf(st) + (CHN[chOf(st)] ? ' · ' + CHN[chOf(st)] : ''); } } } catch (e) {} try { renderDailies(); } catch (e) {} try { renderSurvivalBtn(); } catch (e) {} }
 function toTitle() { state = 'title'; if (game) { try { game.leave(); } catch (e) {} } $('#stage').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden'); try { audio.stopGameplay && audio.stopGameplay(); } catch (e) {} try { audio.resumeAll(); } catch (e) {} audio.beat && audio.beat(0); audio.setMood('menu'); refreshTitleProgress(); showScreen('#title'); back = '#title'; try { offerTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle }); } catch (e) { /* ignore */ } }
@@ -231,7 +218,8 @@ function syncRotateBtn() {
   if (!btn) return;
   if (isIOS() || isNativeApp() || !isAndroid()) { btn.classList.add('hidden'); return; }
   const menu = Array.from(document.querySelectorAll('.screen')).some(s => !s.classList.contains('hidden'));
-  btn.classList.toggle('hidden', !menu);
+  const studioOn = document.getElementById('studio') && !document.getElementById('studio').classList.contains('hidden');
+  btn.classList.toggle('hidden', !menu || studioOn);
 }
 function installRotateButton() {
   if (isIOS() || isNativeApp() || !isAndroid()) return;
@@ -281,7 +269,15 @@ function installPwaPrompt() {
     }
   });
 }
-async function play(step, o = {}) { if (o.prologue) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {}); goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
+async function play(step, o = {}) {
+  // v1.9.134: the opening cutscene plays every time Chapter 1 starts from the beginning
+  // (New Game, Chapter Select on Ch 1, or Continue at step 0). Not on app launch, not mid-chapter, not other chapters.
+  // ?noprologue=1 skips it so test:ctl and other step=0 harnesses can enter gameplay directly.
+  const skipOpen = /[?&]noprologue=1/.test(location.search) || !!o.skipPrologue;
+  const ch1Start = !o.tutorial && !o.survPick && step !== SURVIVAL_STEP && chOf(step || 0) === 1 && (step || 0) === 0;
+  const wantOpen = !skipOpen && !!(o.prologue || ch1Start);
+  if (wantOpen) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {});
+  goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
   showChLoad(); await yieldPaint();
   let g;
@@ -289,8 +285,25 @@ async function play(step, o = {}) { if (o.prologue) import('./game/prologue.js')
   g.save = save; g.settings = S; g.replay = o.replay || null; g.run = null; audio.init();
   showChLoad(); await yieldPaint();
   $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
-  if (o.prologue) { g.wantPrologue = true; try { const m = await import('./game/prologue.js'); await Promise.race([m.preloadPrologue(audio), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } }
+  let prologueDone = Promise.resolve();
+  if (wantOpen) {
+    g.wantPrologue = true; g.holdSave = true;
+    try { const m = await import('./game/prologue.js'); await Promise.race([m.preloadPrologue(audio), new Promise(r => setTimeout(r, 6000))]); } catch (e) { }
+    prologueDone = Promise.race([
+      new Promise(r => {
+        g.onPrologueEnd = () => { g.onPrologueEnd = null; g.cut = null; g._lk = null; g.holdSave = false; try { g.loadStep(0); } catch (e) { /* start gameplay */ } r(); };
+      }),
+      new Promise(r => setTimeout(() => { if (g.onPrologueEnd) { g.onPrologueEnd = null; g.holdSave = false; try { g.loadStep(0); } catch (e) {} r(); } }, 90000)),
+    ]);
+  }
   try { await g.start(step, { overlay: true, survPick: o.survPick }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
+  // v1.9.134: hide the loading card as soon as the cutscene starts, otherwise #loading (z 35)
+  // sits under #cine (z 40) and the opening would play over the loading art once the black fade lifts.
+  if (wantOpen) {
+    hideLoading();
+    if (g && !isAway()) { g.paused = false; g.last = performance.now(); }
+    await prologueDone;
+  }
   await yieldPaint();
   hideLoading(); state = 'play';
   $('#hud').classList.remove('hidden'); $('#touch').classList.toggle('hidden', !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
@@ -518,7 +531,7 @@ $('#btnWarn').onclick = async () => {
   showScreen(null); const st = $('#studio'); st.classList.remove('hidden'); fadeIn();
   const tracks = audio.loadTracks().then(() => { try { audio.playSting(); } catch (e) {} });
   let done = false;
-  const finish = () => { if (done) return; done = true; st.classList.add('hidden'); if (!prologueSeen()) playPrologueToMenu(); else toTitle(); };
+  const finish = () => { if (done) return; done = true; st.classList.add('hidden'); toTitle(); }; // v1.9.134: opening cutscene is Chapter 1 only, not after the studio ident
   const onSkip = () => finish();
   st.addEventListener('pointerdown', onSkip, { once: true });
   addEventListener('keydown', onSkip, { once: true });
@@ -535,7 +548,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.133 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.134 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -652,6 +665,7 @@ initMenu();
 initDailies();
 initRewards();
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
+try { window.__atq.play = (step, o) => play(step, o); } catch (e) {}
 window.__atqBooted = true;
 installHardwareBack(); installPadNav(); installDeviceWatch(); installControlsScreen();
 // v1.9.52: soft UI sounds on menu buttons (never during live gameplay)
