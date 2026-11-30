@@ -229,7 +229,10 @@ const plateTex = (txt) => {
 
 function addMerged(parent, geos, mat, name) {
   const g = geos.filter(Boolean); if (!g.length) return null;
-  const mg = mergeGeometries(g); if (!mg) return null;
+  let mg = null;
+  try { mg = mergeGeometries(g); } catch (e) { mg = null; }
+  if (!mg) return null;
+  mg.computeBoundingSphere();
   const m = new THREE.Mesh(mg, mat); m.castShadow = false; m.receiveShadow = true; m.name = name || 'carDetail'; m.userData.vis = 1; parent.add(m); return m;
 }
 
@@ -290,20 +293,30 @@ export function dressCar(group, o = {}) {
   bakeHubs(group, d);
 }
 
+function onlyPNU(geo) {
+  const g = geo.clone();
+  for (const name of Object.keys(g.attributes)) {
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+  }
+  g.morphAttributes = {};
+  return g;
+}
 function bakeHubs(group, d) {
   const segs = d >= 2 ? 10 : 7;
   for (const n of ['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']) {
     const w = group.getObjectByName(n); if (!w || !w.geometry || w.userData.visHub) continue;
     const side = /left/.test(n) ? 'L' : 'R';
     const key = 'whub:' + w.geometry.uuid + ':' + side + ':' + segs;
-    if (!_G[key]) {
+    if (_G[key] === undefined) {
       const hub = new THREE.CylinderGeometry(.09, .1, .04, segs);
       hub.rotateZ(Math.PI / 2);
       hub.translate(side === 'L' ? .12 : -.12, 0, 0);
-      _G[key] = mergeGeometries([w.geometry.clone(), hub]);
+      let mg = null;
+      try { mg = mergeGeometries([onlyPNU(w.geometry), onlyPNU(hub)]); } catch (e) { mg = null; }
       hub.dispose();
+      _G[key] = mg; // may be null; don't assign a failed merge
     }
-    w.geometry = _G[key]; w.userData.visHub = 1;
+    if (_G[key]) { _G[key].computeBoundingSphere(); w.geometry = _G[key]; w.userData.visHub = 1; }
   }
 }
 
@@ -371,7 +384,7 @@ export function resetHouseExtras() { _hb.T = []; _hb.F = []; _hb.M = []; _hb.N =
 export function flushHouseExtras() {
   const scene = _hb.scene; if (!scene) { resetHouseExtras(); return; }
   const M = houseMats(_hb.Q);
-  const put = (arr, mat, name) => { if (!arr.length) return; const mg = mergeGeometries(arr); if (!mg) return; const m = new THREE.Mesh(mg, mat); m.castShadow = true; m.receiveShadow = true; m.name = name; scene.add(m); };
+  const put = (arr, mat, name) => { if (!arr.length) return; let mg = null; try { mg = mergeGeometries(arr); } catch (e) { mg = null; } if (!mg) return; mg.computeBoundingSphere(); const m = new THREE.Mesh(mg, mat); m.castShadow = true; m.receiveShadow = true; m.name = name; scene.add(m); };
   put(_hb.T, M.trim, 'visHouseTrim'); put(_hb.F, M.found, 'visHouseFound'); put(_hb.M, M.metal, 'visHouseMetal');
   for (const num of Object.keys(_hb.N)) {
     const t = _tex['hn:' + num] || (_tex['hn:' + num] = ctex(cv(64, 48, (g, W, H) => { g.fillStyle = '#e8e0d0'; g.fillRect(0, 0, W, H); g.strokeStyle = '#3a2a1a'; g.strokeRect(2, 2, W - 4, H - 4); g.fillStyle = '#2a1a10'; g.font = 'bold 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, W / 2, H / 2 + 2); }), true, false));
