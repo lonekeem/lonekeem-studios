@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.123 — Cars that look like cars (versionCode 151)
+
+Redo of AQG-69 after v1.9.122. The last pass still looked like faceted slabs with hidden wheels and a huge KL hood badge. Vehicles in Story, Survival, and multiplayer now use a rebuilt procedural kit: the body sits above the tires, with arched fenders, so wheels and multi-spoke rims stay visible. Hoods, roofs, and bumpers are rounded (beveled extrusions), glass is tinted, interiors are visible through the windows, headlights and taillights have distinct shapes and glow at night (parking glow when parked, bright beams when the engine is running), plus chrome trim, door handles, and mirrors. The big KL hood emblem is gone; at most a tiny grille badge remains. Types: sedan, SUV, luxury SUV, hatchback, van, pickup, police, taxi, ambulance, box truck, semi, and military truck. No brand logos. Shared materials, merged meshes, LODs, try/catch.
+
+Medium on a software renderer: p50 16.6 ms (same as v1.9.122's 16.7 ms), ~392 draw calls, ~1.26M tris. The town minimap was blank in some earlier day screenshots because it painted only after the first 0.12 s; it now draws once on enter so it is not a leftover empty circle. `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.
+
+Proof: `tools/proof_123_studio.mjs`, `proof_123_ingame.mjs`, `proof_123_modes.mjs` on iPhone landscape and in Story / Survival (SwiftShader, not a real phone). Before/after at the same angles: `123-compare-sedan-day.png`, `123-compare-pickup-night.png`, `123-compare-semi-day.png`. Screenshots in `/workspace/atq-car-proof/`. `npm run test:ctl` must pass before this ships. Not tested on a real phone.
+
 # v1.9.122 — Name tags above hats, full vehicle makeover (versionCode 150)
 
 AQG-69. Multiplayer name tags sit above hats and hair (height is taken from the avatar bounds, plus a small screen-space lift) so they no longer cover a cap, beanie, or tall hair. `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.

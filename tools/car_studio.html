@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ATQ car studio</title>
+<style>
+  html,body{margin:0;background:#6a7a72;overflow:hidden;font:13px system-ui,sans-serif;color:#fff}
+  canvas{display:block;width:100%;height:100vh}
+  #hud{position:fixed;left:10px;top:10px;background:#0008;padding:8px 10px;border-radius:8px;pointer-events:none}
+</style>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import { buildCarModel, CAR_KINDS } from '/src/mp/town/carKit.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+const dayBg = '#9aab9e', nightBg = '#0c1220';
+scene.background = new THREE.Color(dayBg);
+scene.fog = new THREE.Fog(dayBg, 18, 46);
+const hemi = new THREE.HemisphereLight('#e8eef4', '#4a5340', 1.15);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#ffefd2', 2.2);
+sun.position.set(8, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun, sun.target);
+const fill = new THREE.DirectionalLight('#cfe4ff', .7);
+fill.position.set(-8, 6, -4); scene.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(20, 48), new THREE.MeshStandardMaterial({ color: '#5a6158', roughness: .92 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .1, 80);
+const state = { kind: 'sedan', i: 0, night: false, yaw: 0.7, pitch: 0.22, dist: 6.2, lookY: 0.7 };
+const Q = { name: (new URLSearchParams(location.search).get('q')) || 'med' };
+const TINT = {
+  sedan: '#7a2d32', suv: '#2d4a6a', 'suv-luxury': '#1a1a1e', 'hatchback-sports': '#c45a1a',
+  van: '#cfc8b8', truck: '#6a3e24', police: '#c8c8c8', taxi: '#d6b01a', ambulance: '#d0d4d8',
+  boxtruck: '#3d5a73', semi: '#5d6b3a', military: '#4a5a3a',
+};
+
+let car = null;
+function rebuild() {
+  if (car) scene.remove(car);
+  car = buildCarModel(state.kind, Q, { tint: TINT[state.kind] || '#888' });
+  if (car) { car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(car); }
+  document.getElementById('hud').textContent = state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name;
+}
+rebuild();
+
+function applyNight(on) {
+  state.night = on;
+  scene.background = new THREE.Color(on ? nightBg : dayBg);
+  scene.fog.color.set(on ? nightBg : dayBg);
+  hemi.intensity = on ? .25 : 1.15;
+  sun.intensity = on ? .12 : 2.2;
+  if (car) car.traverse(o => {
+    if (o.name === 'headLenses' && o.material) { o.material.emissive = new THREE.Color(on ? '#fff3d0' : '#fff4c8'); o.material.emissiveIntensity = on ? 4.2 : 1.2; }
+    if (o.name === 'tailLenses' && o.material) { o.material.emissive = new THREE.Color(on ? '#ff1a12' : '#ff2218'); o.material.emissiveIntensity = on ? 2.4 : .85; }
+  });
+  document.getElementById('hud').textContent = state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name;
+}
+
+function frame() {
+  const cY = Math.sin(state.pitch) * state.dist + state.lookY;
+  const cH = Math.cos(state.pitch) * state.dist;
+  cam.position.set((state.lookX||0) + Math.sin(state.yaw) * cH, cY, (state.lookZ||0) + Math.cos(state.yaw) * cH);
+  cam.lookAt(state.lookX || 0, state.lookY, state.lookZ || 0);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.render(scene, cam);
+}
+
+addEventListener('resize', frame);
+addEventListener('keydown', ev => {
+  if (ev.key === 'ArrowRight' || ev.key === 'n') { state.i = (state.i + 1) % CAR_KINDS.length; state.kind = CAR_KINDS[state.i]; rebuild(); applyNight(state.night); }
+  if (ev.key === 'ArrowLeft' || ev.key === 'p') { state.i = (state.i + CAR_KINDS.length - 1) % CAR_KINDS.length; state.kind = CAR_KINDS[state.i]; rebuild(); applyNight(state.night); }
+  if (ev.key === 'd') applyNight(false);
+  if (ev.key === 'N') applyNight(true);
+  if (ev.key === '[') state.dist = Math.max(2.4, state.dist - .4);
+  if (ev.key === ']') state.dist = Math.min(14, state.dist + .4);
+  frame();
+});
+
+window.__studio = {
+  kinds: CAR_KINDS,
+  show(kind, night = false, yaw = 0.7, dist = 6.2, lookY = 0.7, pitch = 0.22, lookX = 0, lookZ = 0) {
+    state.kind = kind; state.i = Math.max(0, CAR_KINDS.indexOf(kind)); state.yaw = yaw; state.dist = dist; state.lookY = lookY; state.pitch = pitch; state.lookX = lookX; state.lookZ = lookZ;
+    rebuild(); applyNight(!!night); frame();
+  },
+  shot() { frame(); },
+};
+frame();
+</script>

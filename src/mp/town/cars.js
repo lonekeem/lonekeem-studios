@@ -52,8 +52,8 @@ export class Car {
       if (!proc) { const tint = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .12).multiplyScalar(1.05);
       m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; const key = o.material.uuid + (spec.noTint ? 'livery' : spec.tint); o.material = mcache[key] || (mcache[key] = (() => { const mm = o.material.clone(); mm.roughness = .62; mm.metalness = .2; if (!spec.noTint) mm.color.copy(tint); return mm; })()); }); }
       else { try { m.traverse(o => { if (o.isMesh && o.name === 'body' && o.material && o.material.color && !spec.noTint) { const mm = o.material.clone(); mm.color = new THREE.Color(spec.tint || '#888').lerp(new THREE.Color('#ffffff'), .1).multiplyScalar(1.04); o.material = mm; } }); } catch (e) { /* tint */ } } }
-    // KL emblem front grille + rear
-    const kl = new THREE.Mesh(new THREE.CircleGeometry(.15, 20), klMat()); kl.position.set(0, .66, this.L / 2 + .035); this.g.add(kl); const kl2 = kl.clone(); kl2.position.set(0, .8, -this.L / 2 - .035); kl2.rotation.y = Math.PI; this.g.add(kl2);
+    // Tiny KL grille badge only (no hood emblem)
+    const kl = new THREE.Mesh(new THREE.CircleGeometry(.045, 16), klMat()); kl.position.set(0, .52, this.L / 2 + .04); this.g.add(kl);
     // v1.9.62 lights: head/tail lenses placed from the model's own bounds, additive beams + road pool when the engine runs (brighter at night),
     // brake/reverse lamps, flashing roof lights on police + ambulance. No real lights per car (phone budget); town.js moves ONE spot light onto the car you drive.
     const bb = this.m ? new THREE.Box3().setFromObject(this.m) : new THREE.Box3(new THREE.Vector3(-.9, 0, -this.L / 2), new THREE.Vector3(.9, 1.5, this.L / 2));
@@ -141,9 +141,13 @@ export class Car {
     this.lights(dt);
     this.sync(); }
   lights(dt) { const on = this.engine && this.hp > 0, nk = NIGHT.k; const rev = this.v < -.3, brake = on && (this.brk > .05 || (this.net && this._pv != null && this.v < this._pv - dt * 4)); this._pv = this.v;
-    this.headM.emissive.setHex(on ? 0xfff3d0 : 0); this.headM.emissiveIntensity = on ? 1.6 + nk * 2.5 : 1;
-    this.tailM.emissive.setHex(on ? (rev ? 0xffffff : 0xff1a0a) : 0x100000); this.tailM.emissiveIntensity = on ? (brake || rev ? 3 : 1.1 + nk) : 1;
-    this.beams.visible = on && nk > .02; this.tails.visible = on; if (this.tails.visible) for (const t of this.tails.children) t.scale.setScalar(brake ? 1.35 : .8 + nk * .3);
+    // Parked cars still show parking-light glow at night so lenses read as lights; engine-on is much brighter and casts beams.
+    const park = !on && nk > .25 && this.hp > 0;
+    this.headM.emissive.setHex((on || park) ? 0xfff3d0 : 0x222018);
+    this.headM.emissiveIntensity = on ? 2.4 + nk * 4.2 : park ? 1.15 + nk * 1.4 : .35;
+    this.tailM.emissive.setHex(on ? (rev ? 0xffffff : 0xff1a0a) : park ? 0xff2218 : 0x180000);
+    this.tailM.emissiveIntensity = on ? (brake || rev ? 4.2 : 1.8 + nk * 1.6) : park ? .9 + nk : .4;
+    this.beams.visible = on && nk > .02; this.tails.visible = on || park; if (this.tails.visible) for (const t of this.tails.children) t.scale.setScalar(brake ? 1.35 : .8 + nk * .3);
     if (this.siren) { const ph = (performance.now() / 1000 + this.L) * 3.2; const a = on ? (Math.sin(ph * Math.PI) > 0 ? 1 : .08) : 0, b = on ? (Math.sin(ph * Math.PI) > 0 ? .08 : 1) : 0; this.siren[0].material.opacity = a * .95; this.siren[1].material.opacity = b * .95; this.siren[2].material.opacity = on ? (Math.sin(ph * Math.PI * 2) > .6 ? .7 : 0) : 0; } }
   netState() { return { id: this.id, x: this.x, z: this.z, ry: this.ry, v: this.v, steer: this.steer, fuel: this.fuel, engine: this.engine ? 1 : 0, broken: this.broken ? 1 : 0 }; }
 }

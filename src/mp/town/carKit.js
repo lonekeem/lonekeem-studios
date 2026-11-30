@@ -1,6 +1,7 @@
-// Procedural car and truck bodies for Story, Survival, and multiplayer.
-// Rounded extruded silhouettes, interiors, rims, lights, bumpers — original
-// cartoon style, no brand marks. Shared materials, merged meshes, LODs, try/catch.
+// Procedural cartoon cars and trucks for Story, Survival, and multiplayer.
+// Smooth rounded bodies, arched wheel wells with visible tires and spokes,
+// tinted glass, glowing lights, chrome trim. Original style, no brand marks.
+// Shared materials, merged meshes, LODs, try/catch.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { preloadCarTex } from './carLook.js';
@@ -19,29 +20,42 @@ function shared(key, make) {
 function mats(Q) {
   const d = detailOf(Q);
   return {
-    paint: (tint) => shared('kitP|' + (tint || '#888') + '|' + d, () => {
-      const usePhys = d >= 3 && typeof THREE.MeshPhysicalMaterial === 'function';
+    paint: (tint) => shared('kitP2|' + (tint || '#888') + '|' + d, () => {
+      const usePhys = d >= 1 && typeof THREE.MeshPhysicalMaterial === 'function';
       const mm = usePhys ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
-      mm.color = new THREE.Color(tint || '#8a8a8a').lerp(new THREE.Color('#ffffff'), .16).multiplyScalar(1.08);
-      mm.metalness = d >= 2 ? .32 : .2;
-      mm.roughness = d >= 2 ? .34 : .48;
-      mm.envMapIntensity = d >= 2 ? 1.2 : .9;
-      if (usePhys) { try { mm.clearcoat = .6; mm.clearcoatRoughness = .22; } catch (e) { /* ignore */ } }
+      mm.color = new THREE.Color(tint || '#8a8a8a').lerp(new THREE.Color('#ffffff'), .18).multiplyScalar(1.1);
+      mm.metalness = d >= 2 ? .28 : .18;
+      mm.roughness = d >= 2 ? .32 : .42;
+      mm.envMapIntensity = d >= 1 ? 1.15 : .9;
+      if (usePhys) { try { mm.clearcoat = .55; mm.clearcoatRoughness = .28; } catch (e) { /* ignore */ } }
       return mm;
     }),
-    glass: shared('kitG|' + d, () => new THREE.MeshStandardMaterial({
-      color: '#93b8cc', metalness: .25, roughness: .07, transparent: true,
-      opacity: d >= 1 ? .38 : .55, envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide,
-    })),
-    chrome: shared('kitC|' + d, () => new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: .88, roughness: .2, envMapIntensity: 1.25 })),
-    dark: shared('kitD', () => new THREE.MeshStandardMaterial({ color: '#16181c', metalness: .2, roughness: .62 })),
-    rubber: shared('kitR|' + d, () => new THREE.MeshStandardMaterial({ color: '#1a1a1a', metalness: .06, roughness: .86 })),
-    rim: shared('kitRim|' + d, () => new THREE.MeshStandardMaterial({ color: '#c5c8ce', metalness: .82, roughness: .28, envMapIntensity: 1.15 })),
-    interior: shared('kitI', () => new THREE.MeshStandardMaterial({ color: '#2a2724', metalness: .08, roughness: .78 })),
-    seat: shared('kitS', () => new THREE.MeshStandardMaterial({ color: '#3a3530', metalness: .05, roughness: .82 })),
-    head: shared('kitH', () => new THREE.MeshStandardMaterial({ color: '#e8e6d8', emissive: '#c8c4a8', emissiveIntensity: .35, roughness: .2, metalness: .3, transparent: true, opacity: .92 })),
-    tail: shared('kitT', () => new THREE.MeshStandardMaterial({ color: '#5a1010', emissive: '#3a0000', emissiveIntensity: .4, roughness: .35, metalness: .2 })),
-    plastic: shared('kitPl', () => new THREE.MeshStandardMaterial({ color: '#1c1c1e', metalness: .15, roughness: .55 })),
+    glass: shared('kitG2|' + d, () => {
+      const usePhys = d >= 1 && typeof THREE.MeshPhysicalMaterial === 'function';
+      const mm = usePhys ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
+      mm.color = new THREE.Color('#6a8ea8');
+      mm.metalness = .55;
+      mm.roughness = .06;
+      mm.transparent = true;
+      mm.opacity = d >= 1 ? .42 : .55;
+      mm.envMapIntensity = 1.8;
+      mm.depthWrite = false;
+      mm.side = THREE.DoubleSide;
+      if (usePhys) {
+        try { mm.transmission = 0; mm.reflectivity = .7; mm.clearcoat = .4; mm.clearcoatRoughness = .1; } catch (e) { /* ignore */ }
+      }
+      return mm;
+    }),
+    chrome: shared('kitC2|' + d, () => new THREE.MeshStandardMaterial({ color: '#eef0f4', metalness: .95, roughness: .14, envMapIntensity: 1.4, emissive: '#2a2c30', emissiveIntensity: .2 })),
+    dark: shared('kitD2', () => new THREE.MeshStandardMaterial({ color: '#16181c', metalness: .22, roughness: .58 })),
+    rubber: shared('kitR2|' + d, () => new THREE.MeshStandardMaterial({ color: '#141414', metalness: .05, roughness: .9 })),
+    rim: shared('kitRim2|' + d, () => new THREE.MeshStandardMaterial({ color: '#f0f2f6', metalness: .95, roughness: .16, envMapIntensity: 1.4, emissive: '#3a3c40', emissiveIntensity: .35 })),
+    interior: shared('kitI2', () => new THREE.MeshStandardMaterial({ color: '#2a2724', metalness: .08, roughness: .78 })),
+    seat: shared('kitS2', () => new THREE.MeshStandardMaterial({ color: '#3a3530', metalness: .05, roughness: .82 })),
+    head: shared('kitH2', () => new THREE.MeshStandardMaterial({ color: '#f4f1de', emissive: '#fff4c8', emissiveIntensity: 1.2, roughness: .12, metalness: .4, transparent: true, opacity: .95 })),
+    tail: shared('kitT2', () => new THREE.MeshStandardMaterial({ color: '#7a1212', emissive: '#ff1a12', emissiveIntensity: .85, roughness: .28, metalness: .25 })),
+    plastic: shared('kitPl2', () => new THREE.MeshStandardMaterial({ color: '#1c1c1e', metalness: .15, roughness: .55 })),
+    glassMirror: shared('kitGM2', () => new THREE.MeshStandardMaterial({ color: '#1a2830', metalness: .7, roughness: .08, envMapIntensity: 1.6 })),
   };
 }
 
@@ -71,6 +85,7 @@ function mergeSafe(geos) {
     const g = mergeGeometries(flat, false);
     if (g) {
       flat.forEach(x => { try { x.dispose(); } catch (e) { /* ignore */ } });
+      try { g.computeVertexNormals(); } catch (e) { /* ignore */ }
       return g;
     }
   } catch (e) { /* fall through */ }
@@ -91,7 +106,7 @@ export const CAR_KINDS = ['sedan', 'suv', 'suv-luxury', 'hatchback-sports', 'van
 
 export const CAR_LEN = {
   sedan: 4.55, suv: 4.78, 'suv-luxury': 4.95, 'hatchback-sports': 4.18, van: 5.15,
-  truck: 5.35, police: 4.62, taxi: 4.55, ambulance: 5.85, boxtruck: 6.7, semi: 7.6, military: 5.75,
+  truck: 5.35, police: 4.62, taxi: 4.55, ambulance: 5.85, boxtruck: 6.9, semi: 8.4, military: 5.95,
 };
 
 function specOf(kind) {
@@ -106,330 +121,540 @@ function specOf(kind) {
   const isMil = kind === 'military';
   const isPolice = kind === 'police';
   const isTaxi = kind === 'taxi';
-  let W = 1.82, ride = .17, tireR = .32, tireW = .22, wb = 2.70, hood = .74, belt = .86, roof = 1.46;
-  if (isSUV) { W = isLux ? 1.94 : 1.90; ride = .22; tireR = .35; tireW = .24; wb = isLux ? 2.88 : 2.80; hood = .86; belt = 1.02; roof = isLux ? 1.72 : 1.74; }
-  if (isHatch) { W = 1.78; ride = .15; tireR = .31; tireW = .21; wb = 2.52; hood = .70; belt = .82; roof = 1.38; }
-  if (isVan) { W = kind === 'ambulance' ? 2.05 : 1.96; ride = .20; tireR = .34; tireW = .23; wb = kind === 'ambulance' ? 3.35 : 3.15; hood = .92; belt = 1.15; roof = kind === 'ambulance' ? 2.28 : 1.98; }
-  if (isPickup) { W = 1.92; ride = .24; tireR = .38; tireW = .25; wb = 3.15; hood = .88; belt = 1.05; roof = 1.82; }
-  if (isBox) { W = 2.22; ride = .28; tireR = .40; tireW = .26; wb = 3.85; hood = 1.05; belt = 1.35; roof = 1.95; }
-  if (isSemi) { W = 2.35; ride = .32; tireR = .48; tireW = .28; wb = 4.2; hood = 1.22; belt = 1.45; roof = 2.15; }
-  if (isMil) { W = 2.18; ride = .38; tireR = .46; tireW = .30; wb = 3.40; hood = 1.08; belt = 1.25; roof = 2.05; }
-  if (isPolice) { W = 1.86; ride = .17; tireR = .33; tireW = .22; wb = 2.78; hood = .76; belt = .88; roof = 1.48; }
+  let W = 1.86, ride = .16, tireR = .33, tireW = .23, wb = 2.72, hood = .78, belt = .92, roof = 1.48;
+  if (isSUV) { W = isLux ? 1.96 : 1.92; ride = .22; tireR = .36; tireW = .25; wb = isLux ? 2.90 : 2.82; hood = .90; belt = 1.08; roof = isLux ? 1.76 : 1.78; }
+  if (isHatch) { W = 1.80; ride = .15; tireR = .32; tireW = .22; wb = 2.52; hood = .72; belt = .88; roof = 1.42; }
+  if (isVan) { W = kind === 'ambulance' ? 2.08 : 1.98; ride = .20; tireR = .35; tireW = .24; wb = kind === 'ambulance' ? 3.38 : 3.18; hood = .86; belt = 1.22; roof = kind === 'ambulance' ? 2.22 : 1.98; }
+  if (isPickup) { W = 1.96; ride = .26; tireR = .40; tireW = .26; wb = 3.20; hood = .90; belt = 1.10; roof = 1.78; }
+  if (isBox) { W = 2.20; ride = .30; tireR = .42; tireW = .27; wb = 3.95; hood = 1.12; belt = 1.42; roof = 2.05; }
+  if (isSemi) { W = 2.40; ride = .36; tireR = .52; tireW = .30; wb = 4.55; hood = 1.28; belt = 1.55; roof = 2.35; }
+  if (isMil) { W = 2.22; ride = .42; tireR = .50; tireW = .32; wb = 3.45; hood = 1.12; belt = 1.32; roof = 2.12; }
+  if (isPolice) { W = 1.88; ride = .16; tireR = .33; tireW = .23; wb = 2.78; hood = .78; belt = .94; roof = 1.50; }
   const wheelZ = [wb / 2, -wb / 2];
-  if (isBox || isSemi) wheelZ.push(-wb / 2 - .7);
+  if (isBox || isSemi) wheelZ.push(-wb / 2 - (isSemi ? 1.15 : .72));
+  if (isSemi) wheelZ.push(-wb / 2 - 1.85);
   return { kind, L, W, hw: W / 2, y0: ride, ride, tireR, tireW, wb, hood, belt, roof, wheelZ, isSUV, isLux, isHatch, isVan, isPickup, isBox, isSemi, isMil, isPolice, isTaxi };
 }
 
-function wellAngles(S) {
-  const R = S.tireR + .06, cy = S.tireR, y0 = S.ride;
-  const dy = y0 - cy;
-  const span = Math.sqrt(Math.max(1e-4, R * R - dy * dy));
-  const a0 = Math.atan2(dy, -span); // rear of well
-  const a1 = Math.atan2(dy, span);  // front of well
-  return { R, cy, span, a0, a1 };
+function rrect(w, d, r) {
+  const sh = new THREE.Shape();
+  const hw = w * .5, hd = d * .5;
+  const rr = Math.max(.001, Math.min(r, hw - .001, hd - .001));
+  sh.moveTo(-hw + rr, -hd);
+  sh.lineTo(hw - rr, -hd);
+  sh.quadraticCurveTo(hw, -hd, hw, -hd + rr);
+  sh.lineTo(hw, hd - rr);
+  sh.quadraticCurveTo(hw, hd, hw - rr, hd);
+  sh.lineTo(-hw + rr, hd);
+  sh.quadraticCurveTo(-hw, hd, -hw, hd - rr);
+  sh.lineTo(-hw, -hd + rr);
+  sh.quadraticCurveTo(-hw, -hd, -hw + rr, -hd);
+  return sh;
 }
 
-function addWell(sh, wz, S) {
-  const w = wellAngles(S);
-  sh.lineTo(wz - w.span, S.ride);
-  sh.absarc(wz, w.cy, w.R, w.a0, w.a1, false);
+// Rounded box whose bottom sits at y=0, centered in x and z.
+function rbox(w, h, d, r, segs) {
+  const bev = Math.min(r * .55, h * .28, w * .14, d * .14);
+  const depth = Math.max(.02, h - (bev > .004 ? bev * 2 : 0));
+  const g = new THREE.ExtrudeGeometry(rrect(w, d, r), {
+    depth,
+    bevelEnabled: bev > .004,
+    bevelThickness: bev,
+    bevelSize: bev,
+    bevelSegments: Math.max(1, segs),
+    curveSegments: Math.max(8, segs * 2),
+    steps: 1,
+  });
+  g.rotateX(-Math.PI / 2);
+  g.computeBoundingBox();
+  const b = g.boundingBox;
+  g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  g.computeVertexNormals();
+  return g;
 }
 
-// Side-view shape in (z, y). Top path front→back, underside back→front with wheel wells.
+function boxAt(w, h, d, r, segs, x, yBottom, z) {
+  const g = rbox(w, h, d, r, segs);
+  g.translate(x, yBottom, z);
+  return g;
+}
+
+// Side-view shape in (z, y), extruded along X, then recentered.
+function extrudeZY(shape, width, bevel, segs, curve = 20) {
+  if (!shape) return null;
+  const depth = Math.max(.12, width - (bevel > 0 ? bevel * 2 : 0));
+  const g = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: bevel > .004,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: Math.max(1, segs),
+    curveSegments: curve,
+    steps: 1,
+  });
+  g.rotateY(Math.PI / 2);
+  g.computeBoundingBox();
+  const b = g.boundingBox;
+  g.translate(-(b.min.x + b.max.x) / 2, 0, 0);
+  g.computeVertexNormals();
+  return g;
+}
+
+function cabZs(S) {
+  const zF = S.L / 2;
+  // cabA = windshield base (front of cabin), cabC = rear of cabin
+  if (S.isSemi) return { cabA: zF - 1.85, cabC: zF - 3.35, zF, zR: -S.L / 2 };
+  if (S.isBox) return { cabA: zF - 1.15, cabC: zF - 2.45, zF, zR: -S.L / 2 };
+  if (S.isVan) return { cabA: zF - 1.00, cabC: -S.L / 2 + .55, zF, zR: -S.L / 2 };
+  if (S.isPickup || S.isMil) return { cabA: zF - 1.28, cabC: zF - 2.55, zF, zR: -S.L / 2 };
+  if (S.isHatch) return { cabA: zF - 1.22, cabC: -S.L / 2 + .42, zF, zR: -S.L / 2 };
+  return { cabA: zF - 1.32, cabC: -1.05, zF, zR: -S.L / 2 };
+}
+
+// Main painted shell sits ABOVE the tires so wheels stay visible. Curved hood, not a wedge.
 function hullShape(S) {
   const sh = new THREE.Shape();
-  const hz = S.L / 2, y0 = S.ride, hood = S.hood, belt = S.belt;
-  const zF = hz, zR = -hz;
-  const cabA = S.isBox || S.isSemi ? zF - 1.35 : (S.isVan ? zF - 1.05 : zF - 1.35);
-  const cabC = S.isPickup || S.isMil ? -.2 : (S.isBox || S.isSemi ? zF - 2.55 : (S.isHatch ? zR + .55 : -1.15));
-  const trunkH = S.isHatch || S.isVan || S.isPickup || S.isMil || S.isBox || S.isSemi ? belt : hood;
-
-  sh.moveTo(zF - .02, y0 + .05);
-  sh.lineTo(zF, y0 + .16);
-  sh.lineTo(zF, hood * .62);
-  sh.quadraticCurveTo(zF - .08, hood, zF - .28, hood);
-  sh.lineTo(cabA + .15, hood);
-  sh.lineTo(cabA, belt);
-  sh.lineTo(cabC, belt);
+  const { cabA, cabC, zF, zR } = cabZs(S);
+  const yB = S.tireR + .10; // bottom of the wide body — above the tires
+  const hood = S.hood, belt = S.belt;
+  const nose = S.isSemi || S.isMil || S.isBox ? .22 : .18;
+  // Front bumper up onto a rounded hood, into the cowl, along the belt, down the rear.
+  sh.moveTo(zF - nose, yB);
+  sh.quadraticCurveTo(zF, yB, zF, yB + .16);
+  sh.quadraticCurveTo(zF + .02, hood * .55, zF - .12, hood * .78);
+  sh.quadraticCurveTo(zF - .28, hood + .02, zF - .55, hood);
   if (!(S.isBox || S.isSemi)) {
-    sh.lineTo(cabC - .12, trunkH);
-    sh.lineTo(zR + .28, trunkH);
+    sh.lineTo(cabA + .22, hood);
+    sh.quadraticCurveTo(cabA + .06, hood, cabA, belt);
+  } else {
+    sh.lineTo(cabA + .1, hood);
+    sh.lineTo(cabA, belt);
   }
-  sh.lineTo(zR + .1, Math.min(trunkH, belt) * .7);
-  sh.lineTo(zR, y0 + .16);
-  sh.lineTo(zR + .02, y0 + .05);
-  // Underside sits above the wheel mid so tires stay visible in the wells; no through-cut.
-  const floorY = Math.max(y0, S.tireR * .52);
-  sh.lineTo(zR + .02, floorY);
-  sh.lineTo(zF - .02, floorY);
-  sh.lineTo(zF - .02, y0 + .05);
+  if (S.isPickup || S.isMil) {
+    sh.lineTo(cabC, belt);
+    sh.lineTo(cabC, yB + .08);
+    sh.lineTo(zF - nose, yB); // close early; bed is a separate piece
+    return sh;
+  }
+  if (S.isBox || S.isSemi) {
+    sh.lineTo(cabC, belt);
+    sh.lineTo(cabC, yB);
+    sh.lineTo(zF - nose, yB);
+    return sh;
+  }
+  const trunkH = S.isHatch || S.isVan ? belt : hood * .92;
+  sh.lineTo(cabC, belt);
+  if (S.isHatch || S.isVan) {
+    sh.quadraticCurveTo(zR + .15, belt * .85, zR + .08, yB + .2);
+  } else {
+    sh.quadraticCurveTo(cabC - .08, trunkH, cabC - .25, trunkH);
+    sh.lineTo(zR + .45, trunkH);
+    sh.quadraticCurveTo(zR + .12, trunkH, zR + .04, trunkH * .55);
+    sh.quadraticCurveTo(zR, yB + .18, zR + .06, yB);
+  }
+  sh.lineTo(zF - nose, yB);
   return sh;
 }
 
 function roofShape(S) {
   if (S.isBox || S.isSemi) return null;
+  const { cabA, cabC } = cabZs(S);
   const sh = new THREE.Shape();
-  const zF = S.L / 2;
-  const cabA = S.isBox || S.isSemi ? zF - 1.35 : (S.isVan ? zF - 1.05 : zF - 1.35);
-  const cabC = S.isPickup || S.isMil ? -.2 : (S.isBox || S.isSemi ? zF - 2.55 : (S.isHatch ? -S.L / 2 + .55 : -1.15));
-  const y0 = S.belt - .01, y1 = S.roof;
+  const y0 = S.belt - .02, y1 = S.roof;
   const zA = cabA - .02, zC = cabC + .02;
-  sh.moveTo(zA + .2, y0);
-  sh.lineTo(zA - .05, y1 - .04);
-  sh.quadraticCurveTo((zA + zC) / 2, y1 + .03, zC + .08, y1 - .04);
-  if (S.isHatch || S.isVan) sh.lineTo(zC - .2, y0 + (y1 - y0) * .35);
-  sh.lineTo(zC, y0);
-  sh.lineTo(zA + .2, y0);
+  sh.moveTo(zA + .18, y0);
+  sh.quadraticCurveTo(zA - .02, y1 - .02, zA + .22, y1);
+  sh.quadraticCurveTo((zA + zC) / 2, y1 + .05, zC - .08, y1);
+  if (S.isHatch || S.isVan) sh.quadraticCurveTo(zC - .15, y0 + (y1 - y0) * .45, zC, y0);
+  else sh.quadraticCurveTo(zC + .06, y1 - .04, zC, y0);
+  sh.lineTo(zA + .18, y0);
   return sh;
 }
 
-function extrudeZY(shape, width, bevel, segs) {
-  if (!shape) return null;
-  const depth = Math.max(.2, width - bevel * 2);
-  const g = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: bevel > 0,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: Math.max(1, segs),
-    curveSegments: 16,
-    steps: 1,
-  });
-  // shape x=z, y=y, extrude +Z = width. Map to x=width, y=y, z=length.
-  g.rotateY(Math.PI / 2);
-  g.translate(depth / 2 + (bevel || 0), 0, 0);
-  // After rotateY(90): (x,y,z) -> (-z, y, x). Old x (length) -> z. Old z (0..depth) -> -x.
-  // Then translate X by depth/2+bevel to center. Verify in tests.
-  g.computeVertexNormals();
-  return g;
-}
-
-function recenterX(geo) {
-  if (!geo) return geo;
-  geo.computeBoundingBox();
-  const b = geo.boundingBox;
-  const mid = (b.min.x + b.max.x) / 2;
-  if (Math.abs(mid) > 1e-4) geo.translate(-mid, 0, 0);
-  return geo;
-}
-
-function addPillars(buckets, S) {
-  const zF = S.L / 2;
-  const cabA = S.isBox || S.isSemi ? zF - 1.35 : (S.isVan ? zF - 1.05 : zF - 1.35);
-  const cabC = S.isPickup || S.isMil ? -.2 : (S.isBox || S.isSemi ? zF - 2.55 : (S.isHatch ? -S.L / 2 + .55 : -1.15));
-  const y0 = S.belt, y1 = S.roof - .03, h = y1 - y0;
-  if (h < .15) return;
-  const t = .07, x = S.hw - .06;
-  const zs = S.isHatch || S.isVan || S.isPickup || S.isBox || S.isSemi ? [cabA - .05, cabC + .05] : [cabA - .05, (cabA + cabC) / 2, cabC + .05];
-  for (const z of zs) for (const s of [-1, 1]) {
-    const g = new THREE.BoxGeometry(t, h, t * 1.2);
-    g.translate(s * x, (y0 + y1) / 2, z);
-    buckets.paint.push(g);
+function addCabFill(buckets, S, segs) {
+  if (!(S.isPickup || S.isMil || S.isBox || S.isSemi || S.isVan)) return;
+  const { cabA, cabC } = cabZs(S);
+  const yB = S.tireR + .10;
+  const h = Math.max(.2, S.belt - yB);
+  const len = Math.max(.4, Math.abs(cabA - cabC) - .06);
+  for (const s of [-1, 1]) {
+    buckets.paint.push(boxAt(.07, h, len, .03, segs, s * (S.hw - .09), yB, (cabA + cabC) / 2));
   }
+  buckets.paint.push(boxAt(S.W * .8, Math.max(.16, h * .65), .18, .04, segs, 0, yB + h * .15, cabA + .02));
+}
+
+function addHood(buckets, S, segs) {
+  const { cabA, zF } = cabZs(S);
+  const yB = S.tireR + .10;
+  const zFront = zF - (S.isSemi || S.isBox || S.isMil ? .16 : .12);
+  const zBack = cabA + .06;
+  const len = zFront - zBack;
+  if (len < .28) return;
+  const h = Math.max(.22, S.hood - yB + .02);
+  buckets.paint.push(boxAt(S.W * .86, h, len, .10, segs, 0, yB, (zFront + zBack) / 2));
+}
+
+function addFenders(buckets, S, segs) {
+  const Rin = S.tireR + .035;
+  const Rout = S.tireR + (S.isMil || S.isSemi ? .18 : .13);
+  const yC = S.tireR;
+  const a0 = Math.PI + .22; // just below the sides, arch over the top
+  const a1 = -.22;
+  const thick = S.isMil || S.isSemi ? .20 : .15;
+  const wellZs = S.wheelZ;
+  for (const wz of wellZs) {
+    const sh = new THREE.Shape();
+    // Clockwise outer arc from rear-down over the TOP to front-down, then inner arc back.
+    sh.absarc(0, yC, Rout, a0, a1, true);
+    sh.absarc(0, yC, Rin, a1, a0, false);
+    const g0 = new THREE.ExtrudeGeometry(sh, {
+      depth: thick,
+      bevelEnabled: true,
+      bevelThickness: .025,
+      bevelSize: .02,
+      bevelSegments: Math.max(1, segs - 1),
+      curveSegments: 18,
+      steps: 1,
+    });
+    // shape x=z, y=y, extrude +Z = thickness. Clone per side, then map into car space.
+    for (const side of [-1, 1]) {
+      const g = g0.clone();
+      g.rotateY(Math.PI / 2);
+      g.computeBoundingBox();
+      const b = g.boundingBox;
+      const targetOuter = side * S.hw;
+      const outer = side > 0 ? b.max.x : b.min.x;
+      g.translate(targetOuter - outer, 0, wz);
+      buckets.paint.push(g);
+    }
+    try { g0.dispose(); } catch (e) { /* ignore */ }
+  }
+}
+
+function addRocker(buckets, S, segs) {
+  // Full-width panel only BETWEEN the front and rear wheel wells.
+  const R = S.tireR + .16;
+  const zFront = S.wheelZ[0] - R;
+  const zRear = S.wheelZ[1] + R;
+  const len = zFront - zRear;
+  if (len < .35) return;
+  const h = Math.max(.16, S.belt - (S.tireR + .10) - .04);
+  const yB = S.tireR + .10;
+  buckets.paint.push(boxAt(S.W * .96, h, len, .05, segs, 0, yB, (zFront + zRear) / 2));
+}
+
+function addChassis(buckets, S, segs) {
+  const w = Math.max(.6, S.W - 2 * S.tireW - .22);
+  const h = Math.max(.10, S.tireR * .45);
+  const d = S.L * (S.isSemi ? .92 : .78);
+  buckets.dark.push(boxAt(w, h, d, .04, Math.max(2, segs - 2), 0, .06, S.isSemi ? -.15 : 0));
 }
 
 function addWindows(buckets, S, segs) {
-  const zF = S.L / 2;
-  const cabA = S.isBox || S.isSemi ? zF - 1.35 : (S.isVan ? zF - 1.05 : zF - 1.35);
-  const cabC = S.isPickup || S.isMil ? -.2 : (S.isBox || S.isSemi ? zF - 2.55 : (S.isHatch ? -S.L / 2 + .55 : -1.15));
-  const y0 = S.belt + .04, y1 = S.roof - .07, h = y1 - y0;
+  const { cabA, cabC } = cabZs(S);
+  const y0 = S.belt + .04, y1 = S.roof - .08, h = y1 - y0;
   if (h < .15) return;
-  const hw = S.hw - .02;
-  const zA = cabA - .02, zC = cabC + .02, mid = (zA + zC) / 2, sideL = Math.abs(zA - zC) - .16;
-  if (sideL > .35) {
+  const hw = S.hw - .03;
+  const zA = cabA - .02, zC = cabC + .02, mid = (zA + zC) / 2, sideL = Math.abs(zA - zC) - .18;
+  if (sideL > .3) {
     for (const s of [-1, 1]) {
-      const g = new THREE.PlaneGeometry(sideL, h, segs, 1);
+      const g = new THREE.PlaneGeometry(sideL, h, Math.max(1, segs), 1);
       g.rotateY(s * Math.PI / 2);
-      g.translate(s * (hw + .012), (y0 + y1) / 2, mid);
+      g.translate(s * (hw + .01), (y0 + y1) / 2, mid);
       buckets.glass.push(g);
     }
   }
-  // windshield
-  const wW = S.W * .78, wH = Math.hypot(cabA - (cabA - .4), S.roof - S.hood) * .9;
-  const wind = new THREE.PlaneGeometry(wW, wH, segs, 2);
+  const wW = S.W * .72, wH = Math.max(.28, (S.roof - S.hood) * .95);
+  const wind = new THREE.PlaneGeometry(wW, wH, Math.max(2, segs), 3);
   const pos = wind.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i);
     const t = y / wH + .5;
-    pos.setXYZ(i, x, S.hood + .06 + (S.roof - .08 - S.hood) * t, cabA + .08 - t * .42);
+    const xt = x * (1 - t * .08);
+    pos.setXYZ(i, xt, S.hood + .05 + (S.roof - .1 - S.hood) * t, cabA + .1 - t * .45);
   }
   wind.computeVertexNormals();
   buckets.glass.push(wind);
-  // rear window
   if (!(S.isBox || S.isSemi || S.isPickup || S.isMil)) {
-    const rW = S.W * .7, rH = h * (S.isHatch ? 1.05 : .85);
-    const rear = new THREE.PlaneGeometry(rW, rH, Math.max(1, segs - 1), 1);
+    const rW = S.W * .66, rH = h * (S.isHatch ? 1.05 : .85);
+    const rear = new THREE.PlaneGeometry(rW, rH, Math.max(1, segs), 1);
     const rp = rear.attributes.position;
     for (let i = 0; i < rp.count; i++) {
       const x = rp.getX(i), y = rp.getY(i);
       const t = y / rH + .5;
-      rp.setXYZ(i, x, y0 + h * t, zC - .04 - t * (S.isHatch ? .22 : .12));
+      rp.setXYZ(i, x, y0 + h * t, zC - .05 - t * (S.isHatch ? .24 : .12));
     }
     rear.computeVertexNormals();
     buckets.glass.push(rear);
   }
 }
 
+function addPillars(buckets, S) {
+  const { cabA, cabC } = cabZs(S);
+  const y0 = S.belt, y1 = S.roof - .04, h = y1 - y0;
+  if (h < .15) return;
+  const t = .055, x = S.hw - .07;
+  const zs = S.isHatch || S.isVan || S.isPickup || S.isBox || S.isSemi || S.isMil
+    ? [cabA - .04, cabC + .04]
+    : [cabA - .04, (cabA + cabC) / 2, cabC + .04];
+  for (const z of zs) for (const s of [-1, 1]) {
+    const g = new THREE.BoxGeometry(t, h, t * 1.15);
+    g.translate(s * x, (y0 + y1) / 2, z);
+    buckets.paint.push(g);
+  }
+}
+
 function addInterior(buckets, S, Qd) {
-  const zF = S.L / 2;
-  const cabA = S.isBox || S.isSemi ? zF - 1.35 : (S.isVan ? zF - 1.05 : zF - 1.35);
-  const cabC = S.isPickup || S.isMil ? -.2 : (S.isBox || S.isSemi ? zF - 2.55 : (S.isHatch ? -S.L / 2 + .55 : -1.15));
+  const { cabA, cabC } = cabZs(S);
   const cabL = Math.abs(cabA - cabC);
-  if (cabL < .6) return;
+  if (cabL < .55) return;
   const mid = (cabA + cabC) / 2;
-  const floor = new THREE.BoxGeometry(S.W * .78, .04, cabL * .88);
-  floor.translate(0, S.belt - .32, mid);
+  const floor = new THREE.BoxGeometry(S.W * .72, .04, cabL * .88);
+  floor.translate(0, S.belt - .34, mid);
   buckets.interior.push(floor);
-  const dashZ = cabA - .28;
-  const dash = new THREE.BoxGeometry(S.W * .78, .18, .3);
-  dash.translate(0, S.belt - .04, dashZ);
+  const dashZ = cabA - .30;
+  const dash = new THREE.BoxGeometry(S.W * .72, .16, .28);
+  dash.translate(0, S.belt - .02, dashZ);
   buckets.interior.push(dash);
-  const cluster = new THREE.BoxGeometry(.36, .1, .04);
-  cluster.translate(-.32, S.belt + .08, dashZ + .12);
+  const cluster = new THREE.BoxGeometry(.34, .09, .04);
+  cluster.translate(-.30, S.belt + .09, dashZ + .12);
   buckets.dark.push(cluster);
   const seat = (x, z) => {
-    const base = new THREE.BoxGeometry(.4, .1, .4);
-    base.translate(x, S.belt - .2, z);
+    const base = rbox(.42, .11, .42, .05, 3);
+    base.translate(x, S.belt - .26, z);
     buckets.seat.push(base);
-    const back = new THREE.BoxGeometry(.4, .4, .08);
-    back.translate(x, S.belt + .02, z - .18);
+    const back = rbox(.42, .42, .09, .04, 3);
+    back.translate(x, S.belt - .04, z - .18);
     buckets.seat.push(back);
   };
-  seat(-.36, dashZ - .65);
-  seat(.36, dashZ - .65);
+  seat(-.36, dashZ - .62);
+  seat(.36, dashZ - .62);
   if (cabL > 1.55 && !S.isPickup && !S.isBox && !S.isSemi && !S.isMil) {
-    const bench = new THREE.BoxGeometry(S.W * .7, .1, .36);
-    bench.translate(0, S.belt - .2, cabC + .45);
+    const bench = rbox(S.W * .66, .1, .36, .04, 3);
+    bench.translate(0, S.belt - .26, cabC + .45);
     buckets.seat.push(bench);
-    const back = new THREE.BoxGeometry(S.W * .7, .38, .08);
-    back.translate(0, S.belt + .02, cabC + .28);
+    const back = rbox(S.W * .66, .38, .08, .04, 3);
+    back.translate(0, S.belt - .04, cabC + .28);
     buckets.seat.push(back);
   }
   if (Qd >= 1) {
-    const wheel = new THREE.TorusGeometry(.15, .018, 6, 14);
+    const wheel = new THREE.TorusGeometry(.15, .018, 8, 16);
     wheel.rotateY(Math.PI / 2);
     wheel.rotateZ(.4);
     wheel.translate(-.36, S.belt + .12, dashZ + .02);
     buckets.dark.push(wheel);
-    const col = new THREE.CylinderGeometry(.02, .02, .22, 6);
+    const col = new THREE.CylinderGeometry(.02, .02, .22, 8);
     col.rotateX(.85);
     col.translate(-.36, S.belt + .02, dashZ - .08);
     buckets.dark.push(col);
   }
 }
 
-function addTrim(buckets, S, Qd) {
-  const hz = S.L / 2, hw = S.hw;
-  const fb = new THREE.BoxGeometry(S.W * .86, .14, .16);
-  fb.translate(0, S.ride + .16, hz - .02);
-  buckets.chrome.push(fb);
-  const rb = new THREE.BoxGeometry(S.W * .86, .14, .16);
-  rb.translate(0, S.ride + .16, -hz + .02);
-  buckets.chrome.push(rb);
-  const grille = new THREE.BoxGeometry(S.W * .4, .2, .04);
-  grille.translate(0, S.hood * .6, hz + .01);
+function addTrim(buckets, S, Qd, segs) {
+  const { zF, zR, cabA, cabC } = cabZs(S);
+  const hw = S.hw;
+  // Bumpers
+  const bW = S.W * .92, bH = .16, bD = .18;
+  buckets.chrome.push(boxAt(bW, bH, bD, .06, segs, 0, S.tireR * .55, zF - .02));
+  if (!(S.isPickup || S.isMil || S.isBox || S.isSemi)) {
+    buckets.chrome.push(boxAt(bW, bH, bD, .06, segs, 0, S.tireR * .55, zR + .02));
+  }
+  // Grille
+  const gW = S.W * (S.isSemi || S.isMil || S.isBox ? .5 : .38);
+  const gH = S.isSemi || S.isMil ? .32 : .18;
+  const grille = rbox(gW, gH, .05, .03, segs);
+  grille.translate(0, S.hood * .52, zF + .01);
   buckets.dark.push(grille);
-  if (Qd >= 2) {
-    for (let i = -2; i <= 2; i++) {
-      const bar = new THREE.BoxGeometry(.014, .16, .025);
-      bar.translate(i * .055, S.hood * .6, hz + .03);
+  if (Qd >= 1) {
+    const bars = S.isSemi || S.isMil ? 6 : 5;
+    for (let i = 0; i < bars; i++) {
+      const bar = new THREE.BoxGeometry(.012, gH * .8, .02);
+      bar.translate((i - (bars - 1) / 2) * (gW / (bars + .4)), S.hood * .52, zF + .03);
       buckets.chrome.push(bar);
     }
   }
+  // Side mirrors
   for (const s of [-1, 1]) {
-    const arm = new THREE.BoxGeometry(.08, .03, .04);
-    arm.translate(s * (hw + .05), S.belt + .1, S.wb / 2 - .2);
+    const arm = rbox(.07, .03, .05, .01, 2);
+    arm.translate(s * (hw + .04), S.belt + .14, cabA + .02);
     buckets.chrome.push(arm);
-    const cap = new THREE.BoxGeometry(.1, .09, .14);
-    cap.translate(s * (hw + .14), S.belt + .12, S.wb / 2 - .2);
+    const cap = rbox(.09, .1, .16, .03, segs);
+    cap.translate(s * (hw + .14), S.belt + .14, cabA + .02);
     buckets.dark.push(cap);
+    const glass = new THREE.PlaneGeometry(.07, .08);
+    glass.rotateY(s * Math.PI / 2);
+    glass.translate(s * (hw + .185), S.belt + .14, cabA + .02);
+    buckets.glassMirror.push(glass);
   }
-  if (Qd >= 2) {
+  // Door handles + door seams
+  if (Qd >= 1) {
     for (const s of [-1, 1]) {
-      const h1 = new THREE.BoxGeometry(.035, .03, .13);
-      h1.translate(s * (hw + .02), S.belt + .02, .12);
+      const h1 = rbox(.03, .025, .12, .01, 2);
+      h1.translate(s * (hw + .01), S.belt + .02, (cabA + cabC) * .5 + .12);
       buckets.chrome.push(h1);
+      // vertical door seams
+      const seam = new THREE.BoxGeometry(.012, Math.max(.28, S.belt - (S.tireR + .12)), .012);
+      seam.translate(s * (hw + .005), (S.tireR + .12 + S.belt) / 2, cabA - .35);
+      buckets.dark.push(seam);
+      if (!S.isPickup && !S.isBox && !S.isSemi && !S.isMil) {
+        const seam2 = seam.clone();
+        seam2.translate(0, 0, cabC + .2 - (cabA - .35));
+        buckets.dark.push(seam2);
+      }
     }
   }
-  // compact lenses (cars.js will drive emissive on these for proc cars)
+  // Headlights — distinctive rounded capsules with a chrome bezel
+  const ly = S.hood * .52;
+  const hx = hw - (S.isSemi || S.isBox || S.isMil ? .42 : .34);
   for (const s of [-1, 1]) {
-    const head = new THREE.BoxGeometry(.26, .11, .06);
-    head.translate(s * (hw - .3), S.hood * .58, hz + .01);
-    buckets.head.push(head);
-    const tail = new THREE.BoxGeometry(.28, .1, .06);
-    tail.translate(s * (hw - .32), S.belt * .65, -hz - .01);
-    buckets.tail.push(tail);
+    const bezel = rbox(.30, .14, .08, .05, segs);
+    bezel.translate(s * hx, ly - .07, zF - .01);
+    buckets.chrome.push(bezel);
+    const lens = rbox(.26, .11, .07, .05, segs);
+    lens.translate(s * hx, ly - .055, zF + .02);
+    buckets.head.push(lens);
+  }
+  // Taillights
+  if (!(S.isBox || S.isSemi)) {
+    const tz = (S.isPickup || S.isMil) ? zR + .06 : zR - .01;
+    const ty = S.isPickup || S.isMil ? S.belt * .55 : S.hood * .55;
+    for (const s of [-1, 1]) {
+      const bezel = rbox(.28, .12, .07, .04, segs);
+      bezel.translate(s * (hw - .32), ty - .06, tz);
+      buckets.chrome.push(bezel);
+      const lens = rbox(.24, .1, .06, .04, segs);
+      lens.translate(s * (hw - .32), ty - .05, tz + (S.isPickup || S.isMil ? -.03 : -.02));
+      buckets.tail.push(lens);
+    }
   }
 }
 
-function addExtras(buckets, S) {
+function addExtras(buckets, S, segs) {
+  const { cabC, zR, zF } = cabZs(S);
   if (S.isPickup || S.isMil) {
-    const bedL = S.L * (S.isMil ? .46 : .4);
-    const bedZ = -S.L / 2 + bedL / 2 + .12;
-    const floor = new THREE.BoxGeometry(S.W * .88, .06, bedL);
-    floor.translate(0, S.belt - .1, bedZ);
-    buckets.paint.push(floor);
+    const bedL = Math.abs(cabC - zR) - .12;
+    const bedZ = (cabC + zR) / 2;
+    const floorY = S.belt - .08;
+    const wallH = S.isMil ? .48 : .38;
+    buckets.paint.push(boxAt(S.W * .9, .07, bedL, .03, segs, 0, floorY, bedZ));
     for (const s of [-1, 1]) {
-      const rail = new THREE.BoxGeometry(.05, .4, bedL);
-      rail.translate(s * (S.hw - .05), S.belt + .12, bedZ);
-      buckets.paint.push(rail);
+      buckets.paint.push(boxAt(.06, wallH, bedL, .03, segs, s * (S.hw - .08), floorY, bedZ));
     }
-    const gate = new THREE.BoxGeometry(S.W * .88, .4, .06);
-    gate.translate(0, S.belt + .12, -S.L / 2 + .1);
-    buckets.paint.push(gate);
+    buckets.paint.push(boxAt(S.W * .9, wallH, .07, .03, segs, 0, floorY, zR + .06));
     if (S.isMil) {
-      const cover = new THREE.BoxGeometry(S.W * .84, .08, bedL * .9);
-      cover.translate(0, S.roof - .12, bedZ);
-      buckets.dark.push(cover);
+      const coverL = bedL * .9;
+      const tentH = .42;
+      // Simple canvas tent over the bed
+      const tent = rbox(S.W * .84, tentH, coverL, .08, segs);
+      tent.translate(0, floorY + wallH, bedZ);
+      buckets.dark.push(tent);
     }
   }
   if (S.isBox) {
-    const boxL = S.L * .6, boxH = 2.1, boxZ = -S.L / 2 + boxL / 2 + .2;
-    const box = new THREE.BoxGeometry(S.W * .96, boxH, boxL);
-    box.translate(0, S.ride + .15 + boxH / 2, boxZ);
-    buckets.paint.push(box);
+    // Cargo box sits on the frame, well above the tires, with a visible cab/box seam
+    const boxL = Math.abs(cabC - .08 - zR) - .1;
+    const boxZ = (cabC - .08 + zR + .08) / 2;
+    const boxBottom = Math.max(S.tireR + .55, 1.0);
+    const boxH = 2.15;
+    buckets.paint.push(boxAt(S.W * .98, boxH, boxL, .06, segs, 0, boxBottom, boxZ));
+    // thin lip under the box
+    buckets.dark.push(boxAt(S.W * .7, .08, boxL * .9, .02, 2, 0, boxBottom - .08, boxZ));
+    // rear door seam + taillights on the box
+    const rearZ = boxZ - boxL / 2 - .01;
+    buckets.dark.push(boxAt(.02, boxH * .9, .02, .01, 2, 0, boxBottom + .05, rearZ));
+    for (const s of [-1, 1]) {
+      const lens = rbox(.22, .12, .06, .03, segs);
+      lens.translate(s * (S.hw - .28), boxBottom + .18, rearZ - .02);
+      buckets.tail.push(lens);
+    }
   }
   if (S.isSemi) {
-    const boxL = 3.5, boxH = 2.25, boxZ = -S.L / 2 + boxL / 2 + .25;
-    const box = new THREE.BoxGeometry(S.W * .94, boxH, boxL);
-    box.translate(0, S.ride + .2 + boxH / 2, boxZ);
-    buckets.paint.push(box);
+    // Tractor ends at cabC; a gap, then a distinct trailer on its own chassis
+    const trailFront = cabC - .55;
+    const trailL = Math.abs(trailFront - zR) - .08;
+    const trailZ = (trailFront + zR) / 2;
+    const trailBottom = Math.max(S.tireR + .7, 1.15);
+    const trailH = 2.35;
+    // Trailer chassis
+    buckets.dark.push(boxAt(S.W * .7, .14, trailL * .95, .03, 2, 0, S.tireR + .12, trailZ));
+    // Landing gear
+    for (const s of [-1, 1]) {
+      const leg = new THREE.CylinderGeometry(.04, .04, trailBottom - .08, 8);
+      leg.translate(s * .45, (trailBottom - .08) / 2 + .08, trailFront - .25);
+      buckets.chrome.push(leg);
+    }
+    buckets.paint.push(boxAt(S.W * 1.0, trailH, trailL, .07, segs, 0, trailBottom, trailZ));
+    const rearZ = trailZ - trailL / 2 - .01;
+    buckets.dark.push(boxAt(.02, trailH * .9, .02, .01, 2, 0, trailBottom + .05, rearZ));
+    for (const s of [-1, 1]) {
+      const lens = rbox(.24, .14, .07, .03, segs);
+      lens.translate(s * (S.hw - .3), trailBottom + .2, rearZ - .02);
+      buckets.tail.push(lens);
+    }
+    // Exhaust stack on the tractor
+    const stack = new THREE.CylinderGeometry(.05, .06, .9, 8);
+    stack.translate(S.hw * .55, S.roof + .2, cabC + .15);
+    buckets.chrome.push(stack);
   }
   if (S.isPolice) {
-    const stripe = new THREE.BoxGeometry(.025, .12, S.L * .68);
+    // Light bar on the roof
+    const bar = rbox(.7, .1, .28, .03, segs);
+    bar.translate(0, S.roof + .02, (cabZs(S).cabA + cabZs(S).cabC) / 2);
+    buckets.dark.push(bar);
     for (const s of [-1, 1]) {
-      const g = stripe.clone();
-      g.translate(s * (S.hw + .01), S.belt - .06, 0);
-      buckets.dark.push(g);
+      const stripe = new THREE.BoxGeometry(.02, .1, S.L * .62);
+      stripe.translate(s * (S.hw + .005), S.belt - .04, 0);
+      buckets.dark.push(stripe);
     }
   }
   if (S.isTaxi) {
-    const sign = new THREE.BoxGeometry(.48, .14, .2);
-    sign.translate(0, S.roof + .1, -.05);
+    const sign = rbox(.5, .14, .22, .03, segs);
+    sign.translate(0, S.roof + .02, -.05);
     buckets.paint.push(sign);
+  }
+  if (S.isVan && S.kind === 'ambulance') {
+    const bar = rbox(.7, .1, .28, .03, segs);
+    bar.translate(0, S.roof + .02, cabZs(S).cabA - .2);
+    buckets.dark.push(bar);
   }
 }
 
 function makeWheel(S, Qd, M) {
-  const r = S.tireR, w = S.tireW, segs = Qd >= 2 ? 16 : Qd >= 1 ? 12 : 8;
+  const r = S.tireR, w = S.tireW;
+  const segs = Qd >= 2 ? 20 : Qd >= 1 ? 16 : 12;
   const g = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, segs), M.rubber);
-  tire.rotation.z = Math.PI / 2;
-  tire.castShadow = tire.receiveShadow = true;
-  tire.name = 'tire';
-  g.add(tire);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * .62, r * .62, w * .55, segs), M.rim);
-  rim.rotation.z = Math.PI / 2;
-  rim.name = 'rim';
-  g.add(rim);
-  if (Qd >= 2) {
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * .16, r * .16, w * .62, 8), M.chrome);
-    hub.rotation.z = Math.PI / 2;
-    g.add(hub);
-    const spokeG = new THREE.BoxGeometry(r * .08, w * .2, r * .55);
-    for (let i = 0; i < 5; i++) {
+  // Open sidewall so the rim is visible through the center
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, segs, 1, true), M.rubber);
+  wall.rotation.z = Math.PI / 2;
+  wall.castShadow = wall.receiveShadow = true;
+  wall.name = 'tire';
+  g.add(wall);
+  const ringG = new THREE.RingGeometry(r * .70, r, segs);
+  for (const s of [-1, 1]) {
+    const ring = new THREE.Mesh(ringG, M.rubber);
+    ring.rotation.y = s * Math.PI / 2;
+    ring.position.x = s * (w * .5);
+    ring.castShadow = true;
+    g.add(ring);
+  }
+  // Rim lip + spokes sit on the outer FACE of the wheel so they read from the side.
+  const lipFace = new THREE.RingGeometry(r * .58, r * .72, segs);
+  const nSpoke = Qd >= 2 ? 6 : 5;
+  const spokeG = new THREE.BoxGeometry(w * .06, r * .11, r * .46);
+  for (const s of [-1, 1]) {
+    const f = new THREE.Mesh(lipFace, M.chrome);
+    f.name = s === 1 ? 'rim' : '';
+    f.rotation.y = s * Math.PI / 2;
+    f.position.x = s * (w * .5 + .006);
+    g.add(f);
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(r * .17, 12), M.chrome);
+    cap.rotation.y = s * Math.PI / 2;
+    cap.position.x = s * (w * .5 + .008);
+    g.add(cap);
+    for (let i = 0; i < nSpoke; i++) {
       const sp = new THREE.Mesh(spokeG, M.rim);
-      sp.rotation.x = i * Math.PI * 2 / 5;
+      sp.rotation.x = i * Math.PI * 2 / nSpoke;
+      sp.position.x = s * (w * .5 + .004);
       g.add(sp);
     }
   }
@@ -455,20 +680,27 @@ export function buildCarModel(kind, Q = { name: 'med' }, opt = {}) {
     root.userData.L = S.L;
     root.userData.kind = S.kind;
 
-    const buckets = { paint: [], glass: [], chrome: [], dark: [], interior: [], seat: [], head: [], tail: [] };
-    const bevel = Qd >= 2 ? .1 : .08;
-    const bseg = Qd >= 2 ? 4 : 3;
-    const hull = recenterX(extrudeZY(hullShape(S), S.W, bevel, bseg));
+    const buckets = { paint: [], glass: [], chrome: [], dark: [], interior: [], seat: [], head: [], tail: [], glassMirror: [] };
+    const bevel = Qd >= 2 ? .13 : Qd >= 1 ? .11 : .08;
+    const bseg = Qd >= 2 ? 7 : Qd >= 1 ? 5 : 3;
+    const curve = Qd >= 2 ? 28 : 20;
+
+    addChassis(buckets, S, bseg);
+    const hull = extrudeZY(hullShape(S), S.W, bevel, bseg, curve);
     if (hull) buckets.paint.push(hull);
+    addHood(buckets, S, bseg);
+    addCabFill(buckets, S, bseg);
     const roof = roofShape(S);
     if (roof) {
-      const rg = recenterX(extrudeZY(roof, S.W * .9, Math.max(.04, bevel * .7), bseg));
+      const rg = extrudeZY(roof, S.W * .86, Math.max(.05, bevel * .7), bseg, curve);
       if (rg) buckets.paint.push(rg);
     }
+    addFenders(buckets, S, bseg);
+    addRocker(buckets, S, bseg);
     addPillars(buckets, S);
-    addWindows(buckets, S, Qd >= 2 ? 3 : 1);
-    addTrim(buckets, S, Qd);
-    addExtras(buckets, S);
+    addWindows(buckets, S, Qd >= 2 ? 4 : 2);
+    addTrim(buckets, S, Qd, bseg);
+    addExtras(buckets, S, bseg);
     if (Qd >= 1) addInterior(buckets, S, Qd);
 
     addMesh(root, mergeSafe(buckets.paint), M.paint(opt.noTint ? '#e8e8e8' : tint), 'body', true);
@@ -480,8 +712,10 @@ export function buildCarModel(kind, Q = { name: 'med' }, opt = {}) {
     addMesh(root, mergeSafe(buckets.seat), M.seat, 'seats', false);
     addMesh(root, mergeSafe(buckets.head), M.head, 'headLenses', false);
     addMesh(root, mergeSafe(buckets.tail), M.tail, 'tailLenses', false);
+    addMesh(root, mergeSafe(buckets.glassMirror), M.glassMirror, 'mirrorGlass', false);
 
-    const xw = S.hw - S.tireW * .35;
+    // Wheels sit in the arches, slightly inset from the fender outer face so the rim is visible
+    const xw = S.hw - S.tireW * .22;
     const names = [
       ['wheel-front-left', xw, S.wheelZ[0]],
       ['wheel-front-right', -xw, S.wheelZ[0]],
@@ -489,6 +723,7 @@ export function buildCarModel(kind, Q = { name: 'med' }, opt = {}) {
       ['wheel-back-right', -xw, S.wheelZ[1]],
     ];
     if (S.wheelZ[2] != null) names.push(['wheel-tag-left', xw, S.wheelZ[2]], ['wheel-tag-right', -xw, S.wheelZ[2]]);
+    if (S.wheelZ[3] != null) names.push(['wheel-tag2-left', xw, S.wheelZ[3]], ['wheel-tag2-right', -xw, S.wheelZ[3]]);
     for (const [name, x, z] of names) {
       const w = makeWheel(S, Qd, M);
       w.name = name;
