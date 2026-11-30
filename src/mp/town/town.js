@@ -14,7 +14,8 @@ import { stepMove, startRoll, startJump, stepFollowCam, CAM } from '../../game/p
 import { makeMotion, driveRemote, makeKeemChar } from '../motion.js';
 import { Net } from '../net.js';
 import { buildTown, BOUNDS, CAR_SPAWNS, BODIES, SPAWN, CFG, SPECIAL } from './map.js';
-import { ITEMS, rollTable, Bag, DOOR_PRICE } from './loot.js';
+import { ITEMS, rollTable, Bag, DOOR_PRICE, ensureWeaponItem } from './loot.js';
+import { attachArmorVisual } from '../../game/shopVisuals.js';
 import { attachTownWeaponBar, detachWeaponBar, attachGameWeaponBar, syncWeaponBar } from '../../ui/weaponBar.js';
 import { Car, loadCarModels, createCars, CAP, setCarNight } from './cars.js';
 import { townWeather } from './weather.js';
@@ -22,6 +23,7 @@ import { townActivities } from './activities.js';
 import { addGas, pumpNear, fillCan, gasActions } from './gas.js';
 import { addLoot, updateLoot } from './loot.js';
 import { createZombies } from './zombies.js';
+import { vibrateHit } from '../../game/haptics.js';
 import { prime, setLevel } from './lod.js';
 import { Input } from '../../game/input.js';
 import { mulberry, angDiff, clamp } from './kit.js';
@@ -86,7 +88,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const seedLoadout = () => {
     const sv = window.__atq && window.__atq.save; if (!sv) return;
     bag.items.cash = Math.max(0, sv.cash | 0); if (!bag.items.cash) delete bag.items.cash;
-    for (const id of (sv.owned || [])) { if (id && id !== 'fists' && ITEMS[id] && (ITEMS[id].gun || ITEMS[id].melee) && !bag.count(id)) bag.add(id, 1); }
+    for (const id of (sv.owned || [])) { try { ensureWeaponItem(id); } catch (e) {} if (id && id !== 'fists' && ITEMS[id] && (ITEMS[id].gun || ITEMS[id].melee) && !bag.count(id)) (bag.give ? bag.give(id, 1) : bag.add(id, 1)); }
     for (const [k, bid] of Object.entries(AMMO_BAG)) { const n = (sv.ammo && sv.ammo[k]) | 0, have = bag.count(bid); if (n > have) bag.add(bid, n - have); }
     if ((sv.grenades | 0) > bag.count('grenade')) bag.add('grenade', (sv.grenades | 0) - bag.count('grenade'));
     if ((sv.meds | 0) > bag.count('medkit')) bag.add('medkit', (sv.meds | 0) - bag.count('medkit'));
@@ -140,7 +142,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // ---- zombie / corpse LOD (lod.js): decimated meshes by distance, only 2 full-detail zombies, corpses hidden far away ----
   const zOrder = []; const zombieLOD = () => { zOrder.length = 0; for (const z of Z.zombies) { const p = z.root.position; z._d = Math.hypot(p.x - me.x, p.z - me.z); if (!z._fc) { z._fc = 1; prime(z.root); z.root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = true; }); } zOrder.push(z); }
     zOrder.sort((a, b) => a._d - b._d); let full = 0; for (const z of zOrder) { const d = z._d, prev = z._lv ?? 2; const lv = d < (prev === 0 ? 42 : 38) ? 0 : d < (prev <= 1 ? 78 : 72) ? 1 : 2; if (lv === 0) full++; if (z.dead) { const vis = z.root.visible, lim = vis ? 104 : 100; z.root.visible = d < lim; if (z.pool) z.pool.visible = z.root.visible; } setLevel(z, lv); } };
-  let lastGroan = 0; const zEvent = (ev, z) => { try { if (!aud.ctx) return; const p = z.root.position; if (ev === 'notice') { const n = performance.now(); if (n - lastGroan > 700) { lastGroan = n; aud.at(p).groan(.12, z); } } else if (ev === 'hurt') aud.at(p).zHurt && aud.zHurt(z, .5); else if (ev === 'kill') { aud.at(p).zDeath && aud.zDeath(z, .65); aud.at(p).squelch(.5); } } catch (e) { /* ignore */ } try { H.zev && H.zev(ev, z); } catch (e) { /* ignore */ } };
+  let lastGroan = 0; const zEvent = (ev, z) => { try { if (!aud.ctx) return; const p = z.root.position; if (ev === 'notice') { const n = performance.now(); if (n - lastGroan > 700) { lastGroan = n; aud.at(p).groan(.12, z); } } else if (ev === 'hurt') aud.at(p).zHurt && aud.zHurt(z, .5); else if (ev === 'kill') { aud.at(p).zDeath && aud.zDeath(z, .65); aud.at(p).squelch(.5); } else if (ev === 'thud') { aud.zedThud && aud.zedThud({ x: p.x, y: 0, z: p.z }); } } catch (e) { /* ignore */ } try { H.zev && H.zev(ev, z); } catch (e) { /* ignore */ } };
   const Z = await createZombies({ scene, W, camera: cam, bodies: BODIES, fogFar: 105, deadVisible: 90, target: 12, getPlayers: () => [{ x: me.x, z: me.z, ry: me.ry, drv: !!me.drv, id: 'me', crouch: false }, ...[...remotes.values()].filter(r => r.av).map(r => ({ x: r.x, z: r.z, id: r.id, drv: false }))], onHitPlayer: (dmg, from) => { if (!from || from.id === 'me') hurt(dmg); }, onEvent: (ev, z) => zEvent(ev, z) });
   let INF = null, bedsIndoor = false, roomL = null;
   // ---- toasts / hurt ----
@@ -256,6 +258,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const fillPause = () => {
     pausePanel.innerHTML = '';
     const btns = [el('h3', {}, 'Paused'), el('button', { on: { click: () => { pausePanel.style.display = 'none'; try { aud.resumeAll(); } catch (e) { /* ignore */ } } } }, 'Resume')];
+    btns.push(el('button', { on: { click: () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('town'); } catch (e) { /* ignore */ } } } }, 'Settings'));
     /* v1.9.90: controller players can't reach the top bar, so the pause menu carries the main town panels too */
     [['Jobs', () => { if (ACT) ACT.openPanel(); }], ['Bag', () => togglePanel('bag')], ['Shop', () => openArmory()]].forEach(([t, fn]) => {
       btns.push(el('button', { on: { click: () => { pausePanel.style.display = 'none'; try { aud.resumeAll(); } catch (e) { /* ignore */ } fn(); } } }, t));
@@ -296,7 +299,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     }) : [el('div', { cls: 'small' }, 'No signed-in players nearby.')];
     openSheet('Staff tools', rows);
   };
-  const openPause = () => { if (pausePanel.style.display === 'flex') return; pausePanel.style.display = 'flex'; fillPause(); };
+  const openPause = () => { if (pausePanel.style.display === 'flex') { fillPause(); return; } pausePanel.style.display = 'flex'; fillPause(); };
+  const reopenPause = () => { pausePanel.style.display = 'flex'; fillPause(); };
   const togglePause = () => { const on = pausePanel.style.display !== 'flex'; if (on) openPause(); else { pausePanel.style.display = 'none'; try { aud.resumeAll(); } catch (e) { /* ignore */ } } };
   shim.onPause = togglePause; const pauseB = $q('#btnPause'); const pauseH = e => { e.preventDefault(); e.stopPropagation(); togglePause(); }; pauseB.addEventListener('touchstart', pauseH, { passive: false }); pauseB.addEventListener('click', pauseH);
   // Online can't freeze the world, but leaving the app should open pause, drop input, and mute until Resume.
@@ -407,7 +411,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     { const showA = hold.act || prim || alt; const pe = $q('#prompt'); if (showA && !busy && !(me.dead > 0)) { const a = hold.act || prim; let txt = a ? useGlyph() + ' ' + a.label + (hold.act ? ' · ' + Math.round(Math.min(100, hold.t / hold.act.dur * 100)) + '%' : a.dur ? ' (hold ' + a.dur.toFixed(1) + 's)' : '') : ''; if (alt && !hold.act) txt += (txt ? '   ·   ' : '') + '⟳ ' + alt.label; pe.textContent = txt; } else pe.textContent = ''; }
     if (wantHit) { wantHit = false; if (!me.drv && !busy) { if (curGun()) fireGun(); else swingHit(); } } me.hitCd = Math.max(0, me.hitCd - dt); me.swing = Math.max(0, me.swing - dt * 3);
     // movement
-    const c = me.drv; if (c) { c.update(dt, { I: inp, D: drv }, col, cars); me.x = c.x; me.z = c.z; me.ry = c.ry; me.sp = Math.abs(c.v) / 6; if (Z && Z.runOver && Math.abs(c.v) > 3.5) { const n = Z.runOver(c); if (n) { toast('Splat', .6); c.v *= .93; } } sendAcc += dt; if (sendAcc > .09) { sendAcc = 0; net.car(c.netState()); }
+    const c = me.drv; if (c) { c.update(dt, { I: inp, D: drv }, col, cars); me.x = c.x; me.z = c.z; me.ry = c.ry; me.sp = Math.abs(c.v) / 6; if (Z && Z.runOver && Math.abs(c.v) > 1.2) { const n = Z.runOver(c); const H = Z.lastHit; if (n && H) { const still = !!(SET.still); const sh = H.kind === 'hard' ? .7 : H.kind === 'mid' ? .35 : .14; GR.shake = Math.max(GR.shake || 0, still ? sh * .25 : sh); try { aud.carHit && aud.carHit(H.kind, { x: c.x, y: 1, z: c.z }, !!H.killed); } catch (e) { /* ignore */ } try { vibrateHit(H.kind); } catch (e) { /* ignore */ } } } sendAcc += dt; if (sendAcc > .09) { sendAcc = 0; net.car(c.netState()); }
       if (c.fuel <= 0 && c.engine === false && c.stalled) { c.stalled = false; toast('Out of fuel! Find gas.', 3); } }
     else if (!busy && me.dead <= 0) { const root = me.av.root; root.position.set(me.x, 0, me.z); root.rotation.y = me.ry; S.crouch = shim.state.crouch; const R = stepMove(CTX(), dt); me.x = root.position.x; me.z = root.position.z; me.y = S.y; me.ry = root.rotation.y; me.sp = Math.min(2, (S.spd || 0) / 3.1); }
     else { me.sp = 0; S.spd = 0; S.roll = 0; S.atk = 0; S.vy = 0; S.y = 0; me.y = 0; const P = me.av.motion; if (P && me.dead <= 0 && !P.oneShot) P.play('Idle_Loop'); }
@@ -460,7 +464,12 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = p.role || r.role || null; if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role); scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); if (hit && hit.role && hit.role !== r.role) { r.role = hit.role; if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role); scene.add(r.tag); } }).catch(() => {}); };
   net.onLeave = p => { const r = remotes.get(p.id); if (r) { r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && scene.remove(r.tag); remotes.delete(p.id); } };
 
-  const applyArmor = () => { /* damage reduction is applied in hurt(); the equipped name is shown on the HUD */ };
+  const applyArmor = () => {
+    try {
+      const id = window.__atq && window.__atq.save && window.__atq.save.armor;
+      attachArmorVisual(me && me.av, id || null);
+    } catch (e) { /* visual only */ }
+  };
   const wearLook = async (lk) => {
     if (!lk) return;
     if (!lk.exclusive) delete look.exclusive; if (!lk.sk) delete look.sk; // switching bodies must not keep the old Story Keem flag / colours
@@ -483,7 +492,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   function exit(edit) { if (exit.done) return; exit.done = 1; townOn = false; running = false; try { WX.dispose(); } catch (e) { /* weather */ } try { ACT && ACT.dispose(); } catch (e) { /* activities */ } try { H.exit && H.exit(); } catch (e) { /* ignore */ } try { offLeave(); offReturn(); } catch (e) { /* ignore */ } try { document.exitPointerLock && document.pointerLockElement && document.exitPointerLock(); } catch (e) { /* ignore */ } try { aud.resumeAll(); aud.engine(false); aud.tires && aud.tires(false); aud.noKeem = false; aud.setMood('menu'); } catch (e) { /* ignore */ } removeEventListener('keydown', kd); removeEventListener('mouseup', mouseUp); shim.onPause = oldPause; shim.state.crouch = false; for (const [e, dn, up] of drvBind.filter(Boolean)) { e.classList.remove('on'); e.removeEventListener('pointerdown', dn); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => e.removeEventListener(t, up)); } /* v1.9.72: the town's touchstart preventDefault on #btnPause stayed after exit and swallowed the story's pause tap (dead buttons until the app was closed) */ try { pauseB.removeEventListener('touchstart', pauseH, { passive: false }); pauseB.removeEventListener('click', pauseH); } catch (e) { /* pause */ } for (const [e, d] of saved) e.style.display = d; try { if (objEl && objHTML != null) { objEl.innerHTML = objHTML; objEl.style.display = ''; } } catch (e) { /* obj */ } glEl && (glEl.style.display = ''); hudr2.remove(); document.body.classList.remove('driving'); driveEl && driveEl.classList.add('hidden'); hudEl.classList.add('hidden'); touchEl.classList.add('hidden'); stage.classList.add('hidden'); try { if (statusIv) clearInterval(statusIv); } catch (e) { /* status */ } try { staffOff && staffOff(); } catch (e) { /* staff */ } try { net.close(); } catch (e) { /* net */ } freeGL(); root.remove(); try { detachWeaponBar('town'); if (G) attachGameWeaponBar(G); } catch (e) { /* ignore */ } try { G && G.unpark && G.unpark(); } catch (e) { /* ignore */ } try { if (window.__atq) delete window.__atq.applyTownQuality; } catch (e) { /* ignore */ } delete window.__mpTown; delete window.__mpLobby; /* v1.9.77: window.__mpChat.send closed over the whole town (scene, W, renderer, ACT) and kept ~190 MB alive after every exit; the heap grew per visit until iOS reloaded the page */ if (window.__mpChat && window.__mpChat.send === sendChat) delete window.__mpChat; if (edit === true) { import('../creator.js').then(m => m.openCreator({ onClose: onExit, onPlay: l => enterTown({ look: l, onExit, room }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
   W.closed.update(me.x, me.z); renderer.compile(scene, cam);
   INF = attachInfest({ W, net, me, bag, toast, scene, remotes, Z: () => Z });
-  const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyArmor, throwGren, gather, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
+  const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyArmor, throwGren, gather, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, reopenPause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
     get ACT() { return ACT; }, WX, setWeather: (k, snap = true) => { if (k == null) { delete window.__wx; delete window.__wxSnap; } else { window.__wx = k; window.__wxSnap = snap; } }, setDay: (p) => { if (p == null) delete window.__dnP; else window.__dnP = p; try { DN.update(0); } catch (e) { /* dn */ } }, setPos: (x, z) => { me.x = x; me.z = z; camInit = false; followSt.d = null; }, key: (k, v) => { inp.keys[k] = v; }, camYaw: v => { camYaw = v; }, setCam: (yaw, pitch, dist) => { if (yaw != null) camYaw = yaw; if (pitch != null) { camPitch = pitch; lookPitch = fpPitch = pitch; } if (dist != null) { camDist = dist; followSt.d = dist; } }, setLook: (yaw, pitch) => { if (yaw != null) camYaw = yaw; if (pitch != null) lookPitch = fpPitch = pitch; }, use: () => { wantUse = true; }, useHold: (v) => { if (v) wantUse = true; }, alt: () => { wantAlt = true; }, hit: () => { wantHit = true; }, enter: car => enterCar(car), exitCar, peers: () => net.peers.size, peerNames: () => [look.name || 'Survivor', ...[...net.peers.values()].map(p => p.name)].filter(Boolean), sendChat, setDoor, openLoot, closePanel, togglePanel, take, lootOf, buyDoor, noise, brakes: v => { hitHeld = v; }, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, closedShown: W.closed.shown, closedHi: W.closed.shownHi }), renderer };
 
   try { attachTownWeaponBar({ bag, ITEMS, WEAPONS, GS, ammoCount, equipWeapon, pauseOpen: () => pausePanel.style.display === 'flex' || me.dead > 0 }); } catch (e) { console.warn('wbar', e); }

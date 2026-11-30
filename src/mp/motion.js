@@ -38,5 +38,11 @@ export async function makeKeemChar(look) {
   const lib = await getLib(); if (!lib.rigs || !lib.rigs.keem) lib.rigs = Object.assign(lib.rigs || {}, await loadRigs(BASE_URL, ['keem']));
   const { DEFAULT_LOOK } = await import('../game/looks.js'); const P = new Char(lib, Object.assign({}, DEFAULT_LOOK, { rig: 'keem' }), STORY_SCALE);
   P.motion = P; P.isKeem = true; P.dispose = () => { try { if (P._lkOrigMat && P.skin && P.skin.material !== P._lkOrigMat) P.skin.material.dispose(); } catch (e) { /* ignore */ } };
-  if (look) { try { applyStoryTints(P, look); } catch (e) { console.warn('story tints', e); } } return P; // a Char already has root / bones / play / locomote / mixer; `.motion` points at itself so the town drives it like an avatar
+  if (look) { try { applyStoryTints(P, look); } catch (e) { console.warn('story tints', e); } }
+  try {
+    const { applyStoryShopLook, currentStoreOutfitId } = await import('../game/shopVisuals.js');
+    const armorId = (typeof window !== 'undefined' && window.__atq && window.__atq.save && window.__atq.save.armor) || null;
+    applyStoryShopLook(P, { outfitId: (look && look.outfit) || currentStoreOutfitId(), armorId, baseLook: look });
+  } catch (e) { /* outfit overlay optional */ }
+  return P; // a Char already has root / bones / play / locomote / mixer; `.motion` points at itself so the town drives it like an avatar
 }

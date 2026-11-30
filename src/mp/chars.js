@@ -15,7 +15,15 @@ const rd = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e
 const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* quota / private mode */ } };
 const rid = () => 'c-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
 
-export function keemLook() { return { exclusive: 'skin.keem_story', name: 'Keem', base: 'mp_m1' }; }
+export function keemLook() {
+  const L = { exclusive: 'skin.keem_story', name: 'Keem', base: 'mp_m1' };
+  try {
+    const sel = JSON.parse(localStorage.getItem('atq3.look') || 'null');
+    if (sel && sel.outfit) L.outfit = sel.outfit;
+    if (sel && sel.sk) L.sk = sel.sk;
+  } catch (e) { /* ignore */ }
+  return L;
+}
 
 function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return o; } }
 // v1.9.103: a saved character can use the real Story Keem model as its body (sel.story, admin's Character screen only; the server
@@ -114,17 +122,48 @@ export function setActiveId(id) {
 
 export function getChar(id) { return listPlayable().find(c => c.id === id) || null; }
 
-/** Look actually spawned in town and sent to peers. Custom looks never carry the Story Keem exclusive flag. */
+/** True when the player picked a store outfit or cosmetic piece (not just the default Story Keem clothes). */
+export function hasStoreWear(sel, look) {
+  const oid = (sel && sel.outfit) || null;
+  if (oid && oid !== 'classic' && oid !== 'varsityB') return true;
+  const parts = (sel && sel.parts) || (look && look.parts) || {};
+  for (const v of Object.values(parts)) if (v && v !== 'none') return true;
+  if (look && look.worn && oid && oid !== 'classic') return true;
+  return false;
+}
+
+/** Write a shop / creator look onto the active playable character so the next town spawn wears it. */
+export function applyLookToActive(look, sel) {
+  try { if (look) K.saveLook(look); } catch (e) { /* ignore */ }
+  try {
+    const r = roster();
+    const id = getActiveId();
+    if (id && id !== KEEM_ID) {
+      const s = r.slots.find(x => x.id === id);
+      if (s) {
+        if (sel) s.sel = Object.assign({}, s.sel || {}, sel);
+        if (look) s.look = clone(look);
+        s.updatedAt = Date.now();
+        writeRoster(r);
+      }
+    }
+    // Keem is not a roster slot; outfit is stored in atq3.look (set by the shop) and read back by keemLook().
+  } catch (e) { /* ignore */ }
+}
+
+/** Look actually spawned in town and sent to peers.
+ *  Play as Keem keeps the v1.9.70 Story Keem mesh; a chosen store outfit rides on that look (L.outfit) and is drawn on the model. */
 export function getPlayLook(id) {
   const cid = id || getActiveId();
   if (cid === KEEM_ID) return keemLook();
   const s = roster().slots.find(x => x.id === cid);
-  if (!s) return keemLook(); // no custom character saved — fall back to Keem
+  if (!s) return keemLook();
   const name = s.name || 'Survivor';
   const L = s.sel ? lookFromSel(s.sel, name, s.look) : K.normalize(clone(s.look || K.defaultLook('mp_m1')));
   L.name = name;
   withStory(L, s.sel);
   if (!L.base) L.base = 'mp_m1';
+  if (s.sel && s.sel.outfit) L.outfit = s.sel.outfit;
   return L;
 }
 

@@ -244,9 +244,9 @@ export class AudioSys {
 // Every method falls back to the synthesized version above if its sample has not loaded yet.
 export const vhash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 // Bump SFX_VER whenever public/sfx gun/flame/saw files change so phones fetch the new bytes.
-export const SFX_VER = '1908';
+export const SFX_VER = '19116';
 const BASE = (import.meta.env && import.meta.env.BASE_URL || '/') + 'sfx/';
-const FAM = { thunder: 3, z_growl: 6, z_moan: 4, z_attack: 3, z_eat: 3, z_chew: 4, z_tear: 3, scream: 4, acid_spit: 2, acid_sizzle: 2, acid_splat: 2, tank_charge: 2, tank_stomp: 2,
+const FAM = { thunder: 3, z_growl: 6, z_moan: 4, z_attack: 3, z_eat: 3, z_chew: 4, z_tear: 3, scream: 4, acid_spit: 2, acid_sizzle: 2, acid_splat: 2, tank_charge: 2, tank_stomp: 2, car_hit_soft: 2, car_hit_mid: 2, car_hit_hard: 2, zed_thud: 2, car_glass: 2,
   step_concrete: 5, step_grass: 5, step_wood: 5, punch: 5, bat: 5, flesh: 5, metal: 5, shell: 5, plank: 5, glass: 5, cloth: 2, step_mud: 5, step_asphalt: 5, z_shuffle: 4, breath: 4, jump: 2, land: 2, squelch: 3 };
 // Per-profile ElevenLabs zombie vocals (public/sfx/zvo_{profile}_{kind}{i}.mp3). Missing files fall back to the old synth banks.
 const ZVO_CIV = { idle: 3, alert: 2, attack: 3, hurt: 2, death: 2 };
@@ -273,7 +273,7 @@ const GUN_VOL = { pistol: .95, revolver: 1, smg: .72, shotgun: 1, rifle: .75, sa
 const NO_SHELL = { shotgun: 1, auto12: 1, flamer: 1, crossbow: 1, harpoon: 1, launcher: 1, minigun: 1 };
 const RELOAD_OF = { pistol: 'pistol', handcannon: 'pistol', revolver: 'revolver', smg: 'smg', shotgun: 'shotgun', auto12: 'shotgun', rifle: 'rifle', sniper: 'rifle', saw: 'heavy', minigun: 'heavy', lever: 'lever', crossbow: 'crossbow', flamer: 'flamer', launcher: 'launcher', harpoon: 'harpoon' };
 const CLICK_OF = { pistol: 'pistol', smg: 'pistol', handcannon: 'pistol', revolver: 'revolver', shotgun: 'shotgun', auto12: 'shotgun', rifle: 'rifle', saw: 'rifle', minigun: 'rifle', lever: 'rifle', sniper: 'rifle', crossbow: 'pistol', flamer: 'rifle', launcher: 'shotgun', harpoon: 'rifle' };
-const ONE = ['explosion', 'rain_loop', 'truck_loop', 'boss_roar', 'reload_out', 'reload_in', 'door_open', 'creak', 'knife', 'coins', 'chop', 'roll', 'alarm_loop', 'wind_loop', 'tire_loop',
+const ONE = ['explosion', 'rain_loop', 'truck_loop', 'boss_roar', 'reload_out', 'reload_in', 'door_open', 'creak', 'knife', 'coins', 'chop', 'roll', 'alarm_loop', 'wind_loop', 'tire_loop', 'car_engine_idle', 'car_engine_rev', 'tire_skid', 'car_horn',
   ...GUN_IDS.map(id => 'gun_' + id), 'flame_loop', 'melee_saw', 'reload_pistol', 'reload_revolver', 'reload_smg', 'reload_shotgun', 'reload_rifle', 'reload_lever', 'reload_heavy', 'reload_crossbow', 'reload_flamer', 'reload_launcher', 'reload_harpoon',
   'click_pistol', 'click_revolver', 'click_shotgun', 'click_rifle'];
 const P = AudioSys.prototype, O = {};
@@ -286,7 +286,7 @@ P.init = function () { const first = !this.ctx; O.init.call(this); if (!first ||
   fetch(BASE + 'manifest.json?v=' + SFX_VER).then(r => r.json()).then(m => { this.man = m; }).catch(() => {});
   // Decode a small core set now; the rest pump in idle time so chapter load / shader compile is not fighting 200+ decodes.
   this.SFX_VER = SFX_VER;
-  const CORE = new Set(['explosion', 'rain_loop', 'truck_loop', 'boss_roar', 'reload_out', 'reload_in', 'door_open', 'creak', 'knife', 'coins', 'chop', 'roll',
+  const CORE = new Set(['explosion', 'rain_loop', 'truck_loop', 'boss_roar', 'reload_out', 'reload_in', 'door_open', 'creak', 'knife', 'coins', 'chop', 'roll', 'car_engine_idle', 'car_hit_mid0', 'car_hit_hard0',
     'gun_pistol', 'gun_rifle', 'gun_shotgun', 'gun_smg', 'gun_flamer', 'gun_saw', 'flame_loop', 'melee_saw', 'reload_pistol', 'reload_rifle', 'reload_shotgun', 'click_pistol', 'click_rifle',
     'step_concrete0', 'step_concrete1', 'step_grass0', 'step_grass1', 'punch0', 'punch1', 'flesh0', 'flesh1', 'bat0',
     'z_growl0', 'z_growl1', 'z_attack0', 'z_moan0', 'scream0', 'scream1']);
@@ -353,7 +353,7 @@ P.jumpS = function () { this.play('jump', { vol: .45, flat: true }); };
 P.land = function (vol = .6) { this.play('land', { vol, flat: true }); this.play('cloth', { vol: .25, flat: true }); };
 P.rollS = function () { if (!this.play('roll', { vol: .6, flat: true })) this.swing(); this.play('cloth', { vol: .35, rate: .8, flat: true }); };
 P.squelch = function (vol = .7) { if (!this.play('squelch', { vol, jit: .12 })) this.splat(); };
-P.tires = function (on, amt = 0) { if (!this.ctx) return; if (on && !this.tireSrc) this.tireSrc = this.play('tire_loop', { loop: true, vol: 0, jit: 0, flat: true }); if (this.tireSrc) this.tireSrc.g.gain.setTargetAtTime(on ? Math.min(.5, amt) : 0, this.ctx.currentTime, .08); };
+P.tires = function (on, amt = 0) { if (!this.ctx) return; const name = this.bufs.tire_skid ? 'tire_skid' : 'tire_loop'; if (on && !this.tireSrc) this.tireSrc = this.play(name, { loop: true, vol: 0, jit: 0, flat: true }); if (this.tireSrc) this.tireSrc.g.gain.setTargetAtTime(on ? Math.min(.55, amt) : 0, this.ctx.currentTime, .08); };
 P.shot = function (kind = 'pistol') { if (this._bgSuspended) return; const id = kind;
   if (id === 'flamer') { this.flame(true); return; }
   const vol = GUN_VOL[id] ?? 1, verb = id !== 'crossbow';
@@ -455,6 +455,16 @@ P.zHurt = function (z, vol = .55) { return this.zVocal('hurt', z, vol); };
 P.zDeath = function (z, vol = .7) { return this.zVocal('death', z, vol); };
 P.thud = function () { O.thud.call(this); this.play('plank', { vol: .7, rate: .8 }); };
 P.crash = function () { if (!this.play('metal', { vol: 1, rate: .8 })) return O.crash.call(this); this.play('glass', { vol: .8 }); O.thud.call(this); };
+P.carHit = function (kind = 'mid', pos, killed) {
+  const k = kind === 'hard' ? 'car_hit_hard' : kind === 'bump' ? 'car_hit_soft' : 'car_hit_mid';
+  const vol = kind === 'hard' ? 1 : kind === 'bump' ? .55 : .85;
+  const played = this.play(k, { vol, jit: .04, pos: pos || null, flat: !pos, maxD: 50 });
+  if (!played) { if (kind === 'bump') this.play('metal', { vol: .4, rate: 1.15, pos, flat: !pos }); else this.crash(); }
+  if (kind === 'hard') { this.play('car_glass', { vol: .7, jit: .06, pos: pos || null, flat: !pos, maxD: 50 }) || this.play('glass', { vol: .7, pos, flat: !pos }); }
+  if (killed && kind !== 'bump') this.play('zed_thud', { vol: .7, jit: .08, pos: pos || null, flat: !pos, maxD: 50 });
+};
+P.zedThud = function (pos) { if (!this.play('zed_thud', { vol: .8, jit: .08, pos: pos || null, flat: !pos, maxD: 50 })) this.thud(); };
+P.horn = function (pos) { if (!this.play('car_horn', { vol: .8, jit: .02, pos: pos || null, flat: !pos, maxD: 40 })) this.play('metal', { vol: .35, rate: 1.4, pos, flat: !pos }); };
 P.glass = function () { if (!this.play('glass', { vol: .9 })) O.glass.call(this); };
 P.explode = function () { if (!this.play('explosion', { vol: 1, verb: true, jit: 0 })) return O.explode.call(this); this.boom(); };
 P.splat = function () { if (!this.play('flesh', { vol: .8, rate: .85 })) O.splat.call(this); };
@@ -475,11 +485,17 @@ P.rain = function (on, vol = .16) { if (!this.ctx) return;
   this.rainOn = !!on; const t = this.ctx.currentTime; const gen = this._gen || 0;
   if (on && !this.rainSrc) { this.rainSrc = this.play('rain_loop', { loop: true, vol: 0, bus: this.amb, jit: 0, flat: true }); this.wind(true, .1); if (!this.rainSrc) { setTimeout(() => { if ((this._gen || 0) !== gen || this._session !== 'story') return; this.rain(on, vol); }, 800); return; } }
   if (this.rainSrc) this.rainSrc.g.gain.setTargetAtTime(on ? vol : 0, t, 1.2); };
-P.engine = function (on, rpm = 0) { if (!this.ctx) return; const t = this.ctx.currentTime;
-  if (on && !this.truckSrc) this.truckSrc = this.play('truck_loop', { loop: true, vol: 0, jit: 0, flat: true });
+P.engine = function (on, rpm = 0) { if (!this.ctx) return; const t = this.ctx.currentTime; rpm = Math.max(0, Math.min(1, rpm || 0));
+  const idleName = this.bufs.car_engine_idle ? 'car_engine_idle' : 'truck_loop';
+  if (on && !this.truckSrc) this.truckSrc = this.play(idleName, { loop: true, vol: 0, jit: 0, flat: true });
   if (!this.truckSrc) return O.engine.call(this, on, rpm);
-  this.truckSrc.g.gain.setTargetAtTime(on ? .45 + rpm * .35 : 0, t, .15); this.truckSrc.playbackRate.setTargetAtTime(.8 + rpm * .9, t, .2);
-  if (!on) { const s = this.truckSrc; this.truckSrc = null; setTimeout(() => { try { s.stop(); } catch {} }, 600); } };
+  this.truckSrc.g.gain.setTargetAtTime(on ? .38 + rpm * .22 : 0, t, .15);
+  this.truckSrc.playbackRate.setTargetAtTime(this.bufs.car_engine_idle ? (.92 + rpm * .35) : (.8 + rpm * .9), t, .2);
+  if (this.bufs.car_engine_rev) {
+    if (on && !this.revSrc) this.revSrc = this.play('car_engine_rev', { loop: true, vol: 0, jit: 0, flat: true });
+    if (this.revSrc && this.revSrc.g) this.revSrc.g.gain.setTargetAtTime(on ? rpm * .55 : 0, t, .12);
+  }
+  if (!on) { const s = this.truckSrc, r = this.revSrc; this.truckSrc = null; this.revSrc = null; setTimeout(() => { try { s && s.stop(); } catch {} try { r && r.stop(); } catch {} }, 600); } };
 P.ambientTick = function () { O.ambientTick.call(this); if (!this.ctx || this.ctx.state !== 'running') return; if (this._session !== 'story') return; if (this.lpos && Math.random() < .035) { const an = Math.random() * 6.283, d = 45 + Math.random() * 60, p = { x: this.lpos.x + Math.cos(an) * d, y: 2, z: this.lpos.z + Math.sin(an) * d }; if (Math.random() < .5) this.play('scream', { vol: .5, pos: p, maxD: 200 }); else { const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) setTimeout(() => { if (this._session !== 'story') return; this.play(this.bufs.gun_rifle ? 'gun_rifle' : 'gun_pistol', { vol: .45, pos: p, maxD: 200 }); }, i * (120 + Math.random() * 200)); } }
   if ((this.mode === 'night' || this.mode === 'tense') && Math.random() < .035) this.thunder(.5 + Math.random() * .4); };
 // ---- voices ----
@@ -520,6 +536,7 @@ P.stopGameplay = function () {
   this._stopSrc(this.rainSrc); this.rainSrc = null;
   this._stopSrc(this.windSrc); this.windSrc = null;
   this._stopSrc(this.truckSrc); this.truckSrc = null;
+  this._stopSrc(this.revSrc); this.revSrc = null;
   this._stopSrc(this.tireSrc); this.tireSrc = null;
   if (this._en) { try { this._en.o.stop(); } catch (e) { /* ignore */ } this._en = null; }
   if (this._loops) { for (const s of [...this._loops]) this._stopSrc(s); this._loops.clear(); }

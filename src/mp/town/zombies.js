@@ -80,15 +80,44 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   seedScatter();
 
   // -------- damage / death --------
-  function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++; z.play('Death01', { once: true, force: true, speed: o.car ? 1.6 : 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * (o.car ? 7 : 2.2), 0, dir.z * (o.car ? 7 : 2.2));
+  function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++;
+    if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
+    else { z.play('Death01', { once: true, force: true, speed: o.car ? 1.6 : 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * (o.car ? 7 : 2.2), 0, dir.z * (o.car ? 7 : 2.2)); }
     z.pool = poolMesh(z.root.position.x, z.root.position.z, .5); z.poolGrow = 1; onEvent && onEvent('kill', z); }
-  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
+  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
   out.hurt = (z, dmg, dir, o) => hurt(z, dmg, dir, o);
   out.alive = () => zs.filter(z => !z.dead);
   out.killNear = (x, z, r, dmg, dir0) => { let n = 0; for (const q of zs) { if (q.dead) continue; const p = q.root.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const l = d || 1; hurt(q, dmg, dir0 || { x: dx / l, z: dz / l }); n++; } } return n; };
   // hitscan: nearest living zombie within .45 m of the ray (origin ox,oz heading dx,dz unit) inside `range`; returns {t,dead} or null
   out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = hurt(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
-  out.runOver = (car) => { if (!car || Math.abs(car.v) < 3) return 0; let n = 0; const cs = car.circles(); for (const q of zs) { if (q.dead || q.hitCar > t) continue; const p = q.root.position; for (const [cx, cz] of cs) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz < 1.5 * 1.5) { q.hitCar = t + .5; const dd = { x: Math.sin(car.ry) * Math.sign(car.v), z: Math.cos(car.ry) * Math.sign(car.v) }; hurt(q, Math.abs(car.v) * 12, dd, { car: true }); car.v *= .965; car.hp = Math.max(0, car.hp - .6); n++; break; } } } return n; };
+  out.lastHit = null;
+  out.runOver = (car) => {
+    out.lastHit = null; if (!car) return 0; const sp = Math.abs(car.v); if (sp < 1.25) return 0;
+    let n = 0, killed = 0, kind = 'bump'; const cs = car.circles();
+    const sx = Math.sin(car.ry) * Math.sign(car.v || 1), sz = Math.cos(car.ry) * Math.sign(car.v || 1);
+    for (const q of zs) {
+      if (q.dead || q.air || (q.hitCar > t)) continue; const p = q.root.position;
+      for (const [cx, cz] of cs) {
+        const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz >= 1.55 * 1.55) continue;
+        q.hitCar = t + (sp >= 9 ? 1.15 : .45);
+        const len = Math.hypot(dx, dz) || 1;
+        let ux = sx * .82 + (dx / len) * .18, uz = sz * .82 + (dz / len) * .18; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+        const k = sp < 4 ? 'bump' : sp < 9 ? 'mid' : 'hard';
+        if (k === 'hard') kind = 'hard'; else if (k === 'mid' && kind === 'bump') kind = 'mid';
+        if (k === 'bump') { q.vel.set(ux * (2.2 + sp * .35), 0, uz * (2.2 + sp * .35)); q.hurtT = .18; }
+        else {
+          const dmg = k === 'hard' ? sp * 16 : (sp - 2) * 10;
+          const fly = k === 'hard' || (k === 'mid' && sp >= 7 && !q.tank);
+          const push = k === 'hard' ? 8 + sp * .45 : 4 + sp * .35;
+          if (fly) { q.air = true; q.vy = (k === 'hard' ? 3.6 : 2.2) + Math.min(5, (sp - 7) * .45); q.spinX = (Math.random() - .5) * (k === 'hard' ? 10 : 6); q.spinZ = (Math.random() - .5) * (k === 'hard' ? 10 : 6); }
+          const dead = hurt(q, dmg, { x: ux, z: uz }, { car: true, fly }); q.vel.set(ux * push, 0, uz * push); if (dead) killed++;
+        }
+        car.hp = Math.max(0, car.hp - (k === 'hard' ? 2.2 : k === 'mid' ? 1 : .25)); n++; break;
+      }
+    }
+    if (n) { car.v *= kind === 'hard' ? .74 : kind === 'mid' ? .88 : .97; out.lastHit = { n, killed, kind, sp }; }
+    return n;
+  };
   out.spawnAt = (x, z, o) => make(x, z, o);
   out.near = (x, z, r) => { for (const q of zs) { if (q.dead) continue; const p = q.root.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; } return false; };
   out.list = () => zs.map(q => ({ x: q.root.position.x, z: q.root.position.z, dead: q.dead }));
@@ -107,6 +136,22 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     tickKindFx(scene, dt, { x: p0.x, y: 0, z: p0.z }, (n, from) => { onHitPlayer && onHitPlayer(n, { x: from.x, z: from.z, id: 'me' }); }, aud, !!p0.drv);
     let alive = 0, dead = 0;
     for (let i = 0; i < zs.length; i++) { const z = zs[i], pp = z.root.position; if (z.hp < z.hp0) { { const vl = Math.hypot(z.vel.x, z.vel.z); if (vl > .05) wound(z, { x: z.vel.x / vl, z: z.vel.z / vl }, false); } z.hp0 = z.hp; if (z.hp > 0) z.mat.userData.u.uBlood.value = Math.min(1.3, z.mat.userData.u.uBlood.value + .15); }
+      if (z.air) {
+        z.vy = (z.vy || 0) - 22 * dt; pp.y += z.vy * dt;
+        const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .35); pp.x = nx; pp.z = nz;
+        z.vel.multiplyScalar(Math.max(0, 1 - dt * .7));
+        z.root.rotation.x += (z.spinX || 0) * dt; z.root.rotation.z += (z.spinZ || 0) * dt;
+        const visAir = z.root.visible !== false;
+        if (visAir) { try { z.mixer.update(dt * .25); zBones(z); } catch (e) { /* ignore */ } }
+        if (pp.y <= 0) {
+          pp.y = 0; z.air = false; z.vy = 0; z.spinX = 0; z.spinZ = 0; z.root.rotation.x = 0; z.root.rotation.z = 0;
+          if (z.dead) { try { z.play('Death01', { once: true, force: true, speed: 1.3, fade: .05 }); } catch (e) { /* ignore */ } z.deadT = 0; }
+          else { z.hurtT = Math.max(z.hurtT || 0, .2); try { z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.5, fade: .08, cb: () => { z.curName = ''; } }); } catch (e) { /* ignore */ } }
+          onEvent && onEvent(z.dead ? 'thud' : 'hurt', z);
+        }
+        if (z.dead) dead++; else alive++;
+        continue;
+      }
       if (z.dead) { dead++; z.deadT += dt;
         if (!z._deadHeld) {
           z.mixer.update(dt);

@@ -5,9 +5,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BASE, klTex, mulberry } from './kit.js';
 import { CAR_SPAWNS } from './map.js';
+import { dressCar, preloadCarTex } from './carLook.js';
+import { resolveQuality } from '../../game/quality.js';
 
 const KEYS = ['sedan', 'suv', 'truck', 'van', 'hatchback-sports', 'suv-luxury', 'police', 'taxi', 'ambulance', 'debris-tire', 'debris-door', 'debris-bumper'];
-export async function loadCarModels() { const M = {}; await Promise.all(KEYS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e)))); return M; }
+export async function loadCarModels() { const M = {}; await Promise.all(KEYS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e)))); try { await Promise.race([preloadCarTex(), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* textures optional */ } return M; }
 const LEN = { truck: 5.2, van: 5, 'hatchback-sports': 4, sedan: 4.5, suv: 4.6, 'suv-luxury': 4.7, police: 4.6, taxi: 4.5, ambulance: 5.6 };
 const _klMat = { m: null }; const klMat = () => _klMat.m || (_klMat.m = new THREE.MeshBasicMaterial({ map: klTex(), transparent: false }));
 const mcache = {}; const tmpB = new THREE.Box3(); const lenOf = {};
@@ -69,6 +71,7 @@ export class Car {
     if (spec.crashed) this.crashed = true; this.sync();
     if (spec.wreck && models['debris-tire']) { const t = models['debris-tire'].clone(true); t.scale.setScalar(1.27); t.position.set(1.7, .2, .4); t.rotation.set(0, .8, 1.4); this.g.add(t); }
     if (this.broken && this.lock === 2) this.smash(true);
+    try { dressCar(this, resolveQuality().Q); } catch (e) { /* carLook must never blank the game */ }
   }
   smash() { this.broken = true; if (this.m) { /* shatter: darken glass-ish by tinting window mesh is not possible (single mesh), show shards on the ground */ } this.shards = this.shards || (() => { const g = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7), new THREE.MeshStandardMaterial({ color: '#9fc3d6', transparent: true, opacity: .55, roughness: .1 })); g.rotation.x = -Math.PI / 2; g.position.set(this.spec.id.length % 2 ? -1.6 : 1.6, .03, .6); this.g.add(g); return g; })(); }
   sync() { this.g.position.set(this.x, 0, this.z); this.g.rotation.y = this.ry; this.cabin.x = this.trunk.x = this.x; this.cabin.z = this.trunk.z = this.z; const s = Math.sin(this.ry), c = Math.cos(this.ry); this.trunk.x = this.x - s * (this.L / 2 + .2); this.trunk.z = this.z - c * (this.L / 2 + .2); this.cabin.x = this.x + c * 1.3; this.cabin.z = this.z - s * 1.3; }

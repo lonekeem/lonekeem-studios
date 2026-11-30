@@ -15,9 +15,10 @@ import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from '.
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
 import { qualHintText, applyQualBoot, resolveQuality } from './game/quality.js';
+import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const DEF = { vol: 0.9, auto: true, music: 0.6, text: 1, subs: true, playSubs: false, gore: true, lang: 'on', qteEasy: false, still: false, hints: true, qual: 'auto', sens: 1, fp: false, sfxVol: 1, voiceVol: 1, voices: true,
+const DEF = { vol: 0.9, auto: true, music: 0.6, text: 1, subs: true, playSubs: false, gore: true, lang: 'on', qteEasy: false, still: false, hints: true, qual: 'auto', sens: 1, fp: false, sfxVol: 1, voiceVol: 1, voices: true, vibrate: true, showFps: false,
   ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, btnLay: {}, hudv2: false, smoothMove: false, ctlRev: 0 };
 const LS = (() => { try { const k = '__t'; localStorage.setItem(k, 1); localStorage.removeItem(k); return localStorage; } catch { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
 let _saved = {}; try { _saved = JSON.parse(LS.getItem('atq3.settings') || '{}') || {}; } catch {}
@@ -31,10 +32,24 @@ const audio = new AudioSys(S);
 let save = loadSave(LS) || defaultSave(); let game = null, gamePromise = null; let state = 'boot', back = '#title';
 window.__atq = { get story() { return STORY; }, get audio() { return audio; }, get game() { return game; }, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
   leaveApp, returnApp, isAway,
-  reloadSave: () => { save = loadSave(LS) || save; if (state === 'title') refreshTitleProgress(); }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
+  reloadSave: () => { save = loadSave(LS) || save; if (state === 'title') refreshTitleProgress(); }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
+  openSettings: (from) => openSettingsFrom(from) }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
 try { audio.loadTracks(); } catch (e) { /* ignore */ }
 
 function showScreen(id) { $$('.screen').forEach(s => s.classList.add('hidden')); if (id) $(id).classList.remove('hidden'); try { syncRotateBtn(); } catch (e) {} }
+let settingsFrom = null;
+function openSettingsFrom(from) {
+  settingsFrom = from || 'title';
+  try { applyS(); } catch (e) { /* ignore */ }
+  if (from === 'town' || from === 'online') {
+    showScreen('#settings');
+    return;
+  }
+  if (from === 'pause') { back = '#pause'; state = 'settings'; }
+  else { back = '#title'; state = 'settings'; }
+  showScreen('#settings');
+}
+
 function fadeIn() { $('#fade').style.opacity = 0; }
 const prologueSeen = () => LS.getItem('atq_prologue_seen') === '1';
 async function playPrologueToMenu() {
@@ -281,7 +296,7 @@ function pause() {
   showScreen('#pause'); back = '#pause';
 }
 function resume() { state = 'play'; showScreen(null); try { audio.resumeAll(); } catch (e) {} if (game) { game.paused = false; game.last = performance.now(); } }
-addEventListener('keydown', e => { audio.init(); if (state === 'photo') { e.__atqHandled = 1; if (e.key === 'Escape') photoClose(game); return; } if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && state !== 'play') { e.__atqHandled = 1; /* v1.9.90: the game's own key listener must not re-pause on this same press */ if (state === 'paused') resume(); else if (['shop', 'inv', 'settings'].includes(state) && back === '#pause') { state = 'paused'; showScreen('#pause'); } }
+addEventListener('keydown', e => { audio.init(); if (state === 'photo') { e.__atqHandled = 1; if (e.key === 'Escape') photoClose(game); return; } if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && state !== 'play') { e.__atqHandled = 1; /* v1.9.90: the game's own key listener must not re-pause on this same press */ if (settingsFrom === 'town' && !$('#settings').classList.contains('hidden')) { settingsFrom = null; showScreen(null); try { window.__mpTown && window.__mpTown.reopenPause && window.__mpTown.reopenPause(); } catch (err) {} return; } if (settingsFrom === 'online' && !$('#settings').classList.contains('hidden')) { settingsFrom = null; showScreen('#online'); return; } if (state === 'paused') resume(); else if (['shop', 'inv', 'settings'].includes(state) && back === '#pause') { state = 'paused'; showScreen('#pause'); } }
   if ((e.key === 'i' || e.key === 'I' || e.key === 'Tab') && state === 'play') { e.preventDefault(); pause(); openInv(); } });
 addEventListener('pointerdown', () => audio.init());
 // v1.5.1 tap-to-unlock: iOS only unlocks Web Audio from touchend/click, so resume (plus a 1-sample buffer) on each tap until 'running'. Respects the silent switch.
@@ -328,12 +343,18 @@ async function applyStoreOutfit(id) {
     K.saveLook(L);
     const p = getProfile();
     if (p) saveProfile({ sel: Object.assign({}, p.sel || {}, { outfit: id, parts: {} }), look: L, owned: save.outfits, cash: save.cash }, { silent: true });
+    try { const { applyLookToActive } = await import('./mp/chars.js'); applyLookToActive(L, { outfit: id, parts: {} }); } catch (e) {}
     const town = window.__mpTown;
     if (town && town.wearLook) {
       const cur = town.net && town.net.me && town.net.me.look;
-      if (cur && cur.exclusive === 'skin.keem_story') { try { town.toast && town.toast('Saved for your character. Story Keem keeps his look.', 2.2); } catch (e) {} }
-      else await town.wearLook(Object.assign({}, L, { name: (cur && cur.name) || L.name }));
+      const asKeem = !!(cur && cur.exclusive === 'skin.keem_story') || !!(town.me && town.me.av && town.me.av.isKeem);
+      const wear = asKeem
+        ? Object.assign({}, cur || {}, { exclusive: 'skin.keem_story', name: (cur && cur.name) || 'Keem', outfit: id, base: 'mp_m1' })
+        : Object.assign({}, L, { name: (cur && cur.name) || L.name });
+      if (!asKeem) { delete wear.exclusive; delete wear.sk; }
+      await town.wearLook(wear);
     }
+    try { if (game && game.refreshShopVisuals) game.refreshShopVisuals(); } catch (e) {}
   } catch (e) { console.warn('outfit', e); }
 }
 async function applyStorePiece(slot, id, opts = {}) {
@@ -353,18 +374,25 @@ async function applyStorePiece(slot, id, opts = {}) {
     K.saveLook(L);
     const p = getProfile();
     if (p) saveProfile({ sel: Object.assign({}, p.sel || {}, sel, { parts: sel.parts }), look: L, cosmetics: save.cosmetics || [], cash: save.cash }, { silent: true });
+    try { const { applyLookToActive } = await import('./mp/chars.js'); applyLookToActive(L, Object.assign({}, sel, { parts: sel.parts })); } catch (e) {}
     const town = window.__mpTown;
     if (town && town.wearLook) {
       const cur = town.net && town.net.me && town.net.me.look;
-      if (cur && cur.exclusive === 'skin.keem_story') { try { town.toast && town.toast('Saved for your character. Story Keem keeps his look.', 2.2); } catch (e) {} }
-      else await town.wearLook(Object.assign({}, L, { name: (cur && cur.name) || L.name }));
+      const asKeem = !!(cur && cur.exclusive === 'skin.keem_story') || !!(town.me && town.me.av && town.me.av.isKeem);
+      const wear = asKeem
+        ? Object.assign({}, cur || {}, { exclusive: 'skin.keem_story', name: (cur && cur.name) || 'Keem', outfit: sel.outfit, base: 'mp_m1' })
+        : Object.assign({}, L, { name: (cur && cur.name) || L.name });
+      if (!asKeem) { delete wear.exclusive; delete wear.sk; }
+      await town.wearLook(wear);
     }
+    try { if (game && game.refreshShopVisuals) game.refreshShopVisuals(); } catch (e) {}
   } catch (e) { console.warn('cosmetic', e); }
 }
 function equipStoreArmor(id) {
   save.armors = [...new Set([...(save.armors || []), id])];
   save.armor = id;
   try { if (window.__mpTown && window.__mpTown.applyArmor) window.__mpTown.applyArmor(); } catch (e) {}
+  try { if (game && game.refreshShopVisuals) game.refreshShopVisuals(); } catch (e) {}
 }
 
 // ---------- shop ----------
@@ -396,7 +424,7 @@ function renderShop() {
   const buy = (n) => { if (save.cash < n) return false; save.cash -= n; return true; };
   if (shopTab === 'guns' || shopTab === 'melee') WEAPON_ORDER.filter(id => (WEAPONS[id].type === 'gun') === (shopTab === 'guns') && id !== 'fists').forEach(id => { const w = WEAPONS[id], s = stat(save, id), own = save.owned.includes(id);
     const st = w.type === 'gun' ? `DMG ${Math.round(s.dmg)}${w.pellets ? '×' + w.pellets : ''} · MAG ${s.mag} · RLD ${s.reload.toFixed(1)}s · ${w.auto ? 'auto' : 'semi'} · ${w.ammo || ''} ammo` : `DMG ${Math.round(s.dmg)} · ${w.sever ? 'can sever limbs' : 'blunt'}${w.bonk ? ' · BONK' : ''}${w.pry ? ' · pries doors' : ''}${w.blade ? ' · blade' : ''}`;
-    const lockCh = !shopOverlay && w.ch && !(save.done || (save.ch || 1) >= w.ch); const btns = lockCh ? [['Chapter ' + w.ch + ' unlock', () => {}, true]] : own ? [[save.cur === id ? 'Equipped' : 'Equip', () => { save.cur = id; if (game && !shopOverlay && state !== 'title') game.equip(id, true); if (shopOverlay && window.__mpTown && window.__mpTown.equipWeapon) try { window.__mpTown.seedLoadout && window.__mpTown.seedLoadout(); window.__mpTown.equipWeapon(id); } catch (e) {} }, save.cur === id]] : [[w.price ? `Buy $${w.price}` : 'Take (free)', () => { if (!w.price || buy(w.price)) { if (!save.owned.includes(id)) save.owned.push(id); if (w.type === 'gun') save.mags[id] = s.mag; save.cur = id; } }, !!(w.price && save.cash < w.price)]];
+    const lockCh = !shopOverlay && w.ch && !(save.done || (save.ch || 1) >= w.ch); const btns = lockCh ? [['Chapter ' + w.ch + ' unlock', () => {}, true]] : own ? [[save.cur === id ? 'Equipped' : 'Equip', () => { save.cur = id; if (game && !shopOverlay && state !== 'title') game.equip(id, true); if (shopOverlay && window.__mpTown && window.__mpTown.equipWeapon) try { window.__mpTown.seedLoadout && window.__mpTown.seedLoadout(); window.__mpTown.equipWeapon(id); } catch (e) {} }, save.cur === id]] : [[w.price ? `Buy $${w.price}` : 'Take (free)', () => { if (!w.price || buy(w.price)) { if (!save.owned.includes(id)) save.owned.push(id); if (w.type === 'gun') save.mags[id] = s.mag; save.cur = id; if (game && !shopOverlay && state !== 'title' && game.equip) game.equip(id, true); if (shopOverlay && window.__mpTown && window.__mpTown.equipWeapon) try { window.__mpTown.seedLoadout && window.__mpTown.seedLoadout(); window.__mpTown.equipWeapon(id); } catch (e) {} } }, !!(w.price && save.cash < w.price)]];
     card(`<b>${w.name}</b><div class="st">${st}</div><div class="small">${w.desc || ''}</div>`, btns, save.cur === id); });
   if (shopTab === 'up') { const owned = WEAPON_ORDER.filter(id => save.owned.includes(id) && id !== 'fists'); if (!owned.length) L.innerHTML = '<p class="small">Find or buy a weapon first.</p>';
     owned.forEach(id => { const w = WEAPONS[id]; const u = save.up[id] = save.up[id] || {}; const keys = w.type === 'gun' ? ['dmg', 'mag', 'rel', 'acc'] : ['dmg'];
@@ -469,7 +497,7 @@ function renderInv() { const s = save; const need = xpFor(s.level);
 
 // ---------- buttons ----------
 let subFrom = null; // v1.9.73: Controls / Credits opened from Settings go back to Settings, not the title
-$$('.back').forEach(b => b.onclick = () => { const scr = b.closest('.screen'); if (subFrom && scr && (scr.id === 'controls' || scr.id === 'credits')) { const f = subFrom; subFrom = null; showScreen(f); return; } subFrom = null; if (shopOverlay || ($('#shop') && $('#shop').classList.contains('town-overlay'))) { closeTownShop(); return; } if (state === 'custom' && back === '#shop') { openShop(); return; } if (back === '#pause') { state = 'paused'; showScreen('#pause'); return; } state = 'title'; showScreen('#title'); });
+$$('.back').forEach(b => b.onclick = () => { const scr = b.closest('.screen'); if (subFrom && scr && (scr.id === 'controls' || scr.id === 'credits')) { const f = subFrom; subFrom = null; showScreen(f); return; } subFrom = null; if (shopOverlay || ($('#shop') && $('#shop').classList.contains('town-overlay'))) { closeTownShop(); return; } if (state === 'custom' && back === '#shop') { openShop(); return; } if (settingsFrom === 'town') { settingsFrom = null; showScreen(null); try { window.__mpTown && window.__mpTown.reopenPause && window.__mpTown.reopenPause(); } catch (e) { /* ignore */ } return; } if (settingsFrom === 'online') { settingsFrom = null; showScreen('#online'); return; } if (back === '#pause') { state = 'paused'; showScreen('#pause'); return; } state = 'title'; showScreen('#title'); });
 $('#btnWarn').onclick = async () => {
   try { audio.init(); audio.unlock && audio.unlock(); } catch (e) {}
   showScreen(null); const st = $('#studio'); st.classList.remove('hidden'); fadeIn();
@@ -492,7 +520,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.115 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.116 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -526,10 +554,10 @@ $('#btnDeadQuit').onclick = toTitle; $('#btnEndTitle').onclick = toTitle;
 const bindS = (id, k, kind) => { const el = $(id); if (!el) return; if (kind === 'chk') { el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; saveS(); applyS(k); }; } else if (kind === 'sel') { el.value = S[k]; el.onchange = () => { S[k] = el.value; saveS(); applyS(k); }; } else { el.value = S[k]; el.oninput = () => { S[k] = +el.value; saveS(); applyS(k); }; } };
 function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); }
 function syncQualHint() { const el = $('#sQualHint'); if (el) el.textContent = qualHintText(S); }
-function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp;
+function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp; try { syncFpsFromSettings(S); } catch (e) { /* ignore */ }
   if (k === 'qual') { syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated. Vegetation density applies after you reload the app.' : 'Quality change applies after reloading the app', 2.8); }
   if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; } }
-bindS('#sVol', 'vol'); bindS('#sMusic', 'music'); bindS('#sSfx', 'sfxVol'); bindS('#sVoiceVol', 'voiceVol'); bindS('#sVoices', 'voices', 'chk'); bindS('#sPlaySubs', 'playSubs', 'chk'); bindS('#sText', 'text'); bindS('#sAuto', 'auto', 'chk'); bindS('#sGore', 'gore', 'chk'); bindS('#sQte', 'qteEasy', 'chk'); bindS('#sMotion', 'still', 'chk'); bindS('#sHints', 'hints', 'chk');
+bindS('#sVol', 'vol'); bindS('#sMusic', 'music'); bindS('#sSfx', 'sfxVol'); bindS('#sVoiceVol', 'voiceVol'); bindS('#sVoices', 'voices', 'chk'); bindS('#sPlaySubs', 'playSubs', 'chk'); bindS('#sText', 'text'); bindS('#sAuto', 'auto', 'chk'); bindS('#sGore', 'gore', 'chk'); bindS('#sQte', 'qteEasy', 'chk'); bindS('#sMotion', 'still', 'chk'); bindS('#sHints', 'hints', 'chk'); bindS('#sVibrate', 'vibrate', 'chk'); bindS('#sFps', 'showFps', 'chk');
 bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualHint();
 if (_qualBoot && _qualBoot.qual) { const el = $('#sQual'); if (el) el.value = _qualBoot.qual; }
 function showQualBootToast(msg) { const e = $('#toast'); if (!e || !msg) return; e.textContent = msg; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 4500); }

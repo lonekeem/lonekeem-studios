@@ -29,6 +29,16 @@ export const ITEMS = {
   machete: meleeItem('machete'), axe: meleeItem('axe'), chainsaw: meleeItem('chainsaw'), katana: meleeItem('katana'), tomahawk: meleeItem('tomahawk'), longsword: meleeItem('longsword'),
   keys: { n: 'Car keys', w: .1, ic: '🔑', cat: 'tool' }, battery: { n: 'Car battery', w: 6, ic: '🔋', cat: 'material' },
 };
+// Every Story weapon must have an ITEMS entry so town seedLoadout() can copy it.
+const AMMO_ITEM = { light: 'ammo_light', shell: 'ammo_shell', rifle: 'ammo_rifle', bolt: 'ammo_bolt', fuel: 'ammo_fuel', gl: 'ammo_gl' };
+const GUN_W = { pistol: 1, revolver: 1.4, smg: 2.4, shotgun: 3.2, rifle: 3.6, saw: 5.5, lever: 3.2, auto12: 4, handcannon: 1.8, harpoon: 4, minigun: 9, crossbow: 2.6, flamer: 6, launcher: 5.5, sniper: 4.2 };
+function itemFromWeapon(id) {
+  const w = WEAPONS[id]; if (!w) return null;
+  if (w.type === 'melee') return meleeItem(id);
+  return { n: w.name, w: GUN_W[id] || 3, ic: '🔫', cat: 'weapon', gun: id, ammo: AMMO_ITEM[w.ammo] || 'ammo_light' };
+}
+for (const id of Object.keys(WEAPONS)) { if (id === 'fists') continue; if (!ITEMS[id]) ITEMS[id] = itemFromWeapon(id); }
+export function ensureWeaponItem(id) { if (id && id !== 'fists' && !ITEMS[id] && WEAPONS[id]) ITEMS[id] = itemFromWeapon(id); return ITEMS[id]; }
 // [item, weight, min, max]
 export const TABLES = {
   kitchen: [['cash', 2, 5, 15], ['food', 6, 1, 3], ['water', 5, 1, 2], ['pan', 1, 1, 1], ['rags', 2, 1, 2], ['bandage', 1, 1, 1], ['emptycan', 0.3, 1, 1]],
@@ -58,10 +68,11 @@ export function rollTable(name, rnd) { const T = TABLES[name] || TABLES.living; 
 export const DOOR_PRICE = 40; // shop / house-upgrade list: 'Door'
 export class Bag {
   constructor(cap = 24) { this.cap = cap; this.items = {}; this.onChange = null; }
-  get weight() { let w = 0; for (const k in this.items) w += ITEMS[k].w * this.items[k]; return w; }
+  get weight() { let w = 0; for (const k in this.items) { const it = ITEMS[k]; if (!it || it.gun || it.melee) continue; w += it.w * this.items[k]; } return w; }
   count(id) { return this.items[id] || 0; }
-  can(id, n = 1) { return this.weight + ITEMS[id].w * n <= this.cap + 1e-6; }
-  add(id, n = 1) { let got = 0; for (let i = 0; i < n; i++) { if (!this.can(id)) break; this.items[id] = (this.items[id] || 0) + 1; got++; } if (got) this.onChange && this.onChange(); return got; }
+  can(id, n = 1) { if (!ITEMS[id]) return false; if (ITEMS[id].gun || ITEMS[id].melee) return true; return this.weight + ITEMS[id].w * n <= this.cap + 1e-6; }
+  add(id, n = 1) { if (!ITEMS[id]) return 0; let got = 0; for (let i = 0; i < n; i++) { if (!this.can(id)) break; this.items[id] = (this.items[id] || 0) + 1; got++; } if (got) this.onChange && this.onChange(); return got; }
+  give(id, n = 1) { if (!id || !ITEMS[id]) return 0; this.items[id] = (this.items[id] || 0) + n; this.onChange && this.onChange(); return n; }
   remove(id, n = 1) { if (this.count(id) < n) return false; this.items[id] -= n; if (!this.items[id]) delete this.items[id]; this.onChange && this.onChange(); return true; }
   best() { const fists = { name: 'fists', dmg: 1, reach: 1.2 }; if (this.pref === 'fists') return fists; if (this.pref && this.items[this.pref] && ITEMS[this.pref] && ITEMS[this.pref].melee) return ITEMS[this.pref].melee; let b = fists; for (const k in this.items) { const m = ITEMS[k] && ITEMS[k].melee; if (m && m.dmg > b.dmg) b = m; } return b; }
   hasPry() { return this.count('crowbar') > 0; }

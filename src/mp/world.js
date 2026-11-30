@@ -128,7 +128,7 @@ export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnli
 function buildUI() {
   const root = document.createElement('div'); root.id = 'online'; root.className = 'screen hidden';
   root.innerHTML = `<div class="panel wpanel">
-    <div class="whead"><button class="wback" aria-label="Back">‹ Back</button><h2>ONLINE</h2><span class="wnet" id="wNet">○ connecting…</span></div>
+    <div class="whead"><button class="wback" aria-label="Back">‹ Back</button><h2>ONLINE</h2><div class="wheadR"><button type="button" class="wset" id="wSettings">Settings</button><span class="wnet" id="wNet">○ connecting…</span></div></div>
     <div class="wprof" id="wProf"></div>
     <div class="wflash hidden" id="wFlash" role="status"></div>
     <div class="wwel hidden" id="wWel"></div>
@@ -168,6 +168,7 @@ function buildUI() {
     askName: then => editName(then),
   };
   q('.wback').onclick = () => { ui.hide(); $('#title').classList.remove('hidden'); };
+  q('#wSettings').onclick = () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('online'); } catch (e) { /* ignore */ } };
   root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.onclick = () => setTab(b.dataset.t));
   root.querySelectorAll('.wsort button[data-s]').forEach(b => b.onclick = () => { sort = b.dataset.s; loadBoard(); });
   function setTab(t) { tab = (t === 'board' || t === 'clans' || t === 'staff') ? t : 'games'; root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.classList.toggle('sel', b.dataset.t === tab)); const games = q('#wGames'), board = q('#wBoard'), clans = q('#wClans'), staff = q('#wStaff'); if (games) games.classList.toggle('hidden', tab !== 'games'); if (board) board.classList.toggle('hidden', tab !== 'board'); if (clans) clans.classList.toggle('hidden', tab !== 'clans'); if (staff) staff.classList.toggle('hidden', tab !== 'staff'); if (tab === 'board') loadBoard(); if (tab === 'clans' && ui._clans) ui._clans.show(); if (tab === 'staff' && ui._staff) ui._staff.show(); }

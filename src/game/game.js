@@ -8,6 +8,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { townUpdate, townReset } from './townlife.js';
 import { buildWorld } from './world.js';
 import { CAST, randomLook, raiderLook, DEFAULT_LOOK, zVoiceAssign } from './looks.js';
+import { applyStoryShopLook, currentStoreOutfitId } from './shopVisuals.js';
 import { resolveKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, kindMinimapColor, kindKillXP, knockFrom } from './zedKinds.js';
 import { bossProp, wrap, walkie } from './props.js';
 import { CharLib, Char, backpack, weaponMesh, makeDog, makeRabbit } from './chars.js';
@@ -267,7 +268,7 @@ export class Game {
     this.state = { roll: 0, atk: 0, atkHit: 0, combo: 0, comboT: 0, vy: 0, y: 0, crouch: false, run: false, aim: false, reload: 0, fireCd: 0, stun: 0 };
     P.root.visible = true; P.model.visible = true; for (const k in P.bones) P.bones[k].scale.set(1, 1, 1);
     const cp = st.cp; P.root.position.set(cp[0], 0, cp[1]); P.root.rotation.y = cp[2] || 0; this.cam.yaw = (cp[2] || 0) + Math.PI; this.cam.pitch = -0.1;
-    this.pack.visible = this.save.items.includes('backpack') || !!this.player.wantsPack; this.equip(this.save.cur || 'fists', true);
+    this.pack.visible = this.save.items.includes('backpack') || !!this.player.wantsPack; this.equip(this.save.cur || 'fists', true); try { this.refreshShopVisuals(); } catch (e) {}
     if (!(await yn(0.2))) return;
     this.survival = !!st.survival; const ch = chOf(i);
     // Chapter 1 starts on core rigs. Later chapters and Survival wait (with a cap) for the background set.
@@ -346,6 +347,10 @@ export class Game {
     this.ws = stat(this.save, id); if (!silent) { this.toast(w.name, 1.1, 'wep'); this.audio.click(); } this.state && (this.state.reload = 0); this.rldSync && this.rldSync(); if (this.audio && this.audio.flame && !(w && w.flame)) this.audio.flame(false); try { syncWeaponBar(); } catch (e) { /* ignore */ } }
   swap(dir = 1) { const o = WEAPON_ORDER.filter(k => this.save.owned.includes(k)); const i = o.indexOf(this.save.cur); this.equip(o[(i + dir + o.length) % o.length]); this.audio.play('cloth', { vol: .35, flat: true }); this.audio.play('reload_in', { vol: .4, delay: .18, rate: 1.2, flat: true }); }
   give(id) { if (!this.save.owned.includes(id)) this.save.owned.push(id); this.equip(id); }
+  refreshShopVisuals() {
+    try { applyStoryShopLook(this.player, { outfitId: currentStoreOutfitId(), armorId: this.save && this.save.armor }); } catch (e) { /* visual only */ }
+    try { syncWeaponBar(true); } catch (e) { /* bar */ }
+  }
   addXP(n, why) { const s = this.save; s.xp += n; let up = false; while (s.xp >= xpFor(s.level)) { s.xp -= xpFor(s.level); s.level++; up = true; }
     if (up) { const pk = PERKS[s.level]; this.toast(`LEVEL ${s.level}!` + (pk ? ` Perk: ${pk.name} — ${pk.desc}` : ''), 3); this.audio.pickup(); if (perk(s, 2) || perk(s, 9)) { this.maxHp = 100 + (perk(s, 2) ? 20 : 0) + (perk(s, 9) ? 20 : 0) + (this.settings.qteEasy ? 50 : 0); } this.hp = this.maxHp; } }
   addCash(n) { n = Math.round(n * (perk(this.save, 4) ? 1.3 : 1)); this.save.cash += n; this.floatText('+$' + n, '#9be37a'); }
