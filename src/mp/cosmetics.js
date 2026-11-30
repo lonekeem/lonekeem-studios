@@ -9,7 +9,7 @@ export const FREE = new Set([
   'jeans', 'joggers', 'shorts', 'leggings', 'midiskirt', 'sweatpants',
   'sneaker', 'lowtop', 'loafer', 'ankleboot', 'flat', 'socks', 'kneesock', 'slides', 'midtop',
   'slipon', 'flipflop', 'moccasin', 'ballet', 'court',
-  'capflat', 'beanie', 'bandana', 'headband', 'wrap',
+  'capflat', 'capback', 'beanie', 'bandana', 'headband', 'wrap',
   'squareclear', 'roundclear', 'thinclear',
   'studTiny', 'studSmall', 'hoopTiny', 'hoopSmall', 'hoopMedium',
   'nose', 'noseR',

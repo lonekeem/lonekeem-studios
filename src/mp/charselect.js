@@ -91,10 +91,13 @@ export function pickCharacter() {
         card.append(
           el('div', { cls: 'av', style: { background: skinBg(c) } }, (c.name || '?').trim()[0].toUpperCase()),
           el('div', { cls: 'nm' }, c.name || 'Survivor'),
-          el('div', { cls: 'tag' }, c.kind === 'keem' ? 'Story look' : c.story ? 'Story Keem body' : 'Your character')
+          el('div', { cls: 'tag' }, c.kind === 'keem' ? (c.look && c.look.keemCustom ? 'Your look' : 'Original look') : c.story ? 'Story Keem body' : 'Your character')
         );
         if (c.kind === 'keem') {
-          card.append(el('div', { cls: 'row' }, el('span', { cls: 'tag', style: { opacity: '1', color: '#f0c070' } }, 'Play as Keem')));
+          card.append(el('div', { cls: 'row' },
+            el('span', { cls: 'tag', style: { opacity: '1', color: '#f0c070' } }, 'Play as Keem'),
+            el('button', { type: 'button', on: { click: (e) => { e.stopPropagation(); edit(c.id); } } }, 'Customize')
+          ));
         } else {
           card.append(el('div', { cls: 'row' },
             el('button', { type: 'button', on: { click: (e) => { e.stopPropagation(); edit(c.id); } } }, 'Edit'),
@@ -122,7 +125,7 @@ export function pickCharacter() {
       const p = await openProfile({ mode: 'edit', slotId: id });
       root.style.display = '';
       if (p) {
-        upsertChar({ id, name: p.name, sel: p.sel, look: p.look });
+        if (id !== KEEM_ID) upsertChar({ id, name: p.name, sel: p.sel, look: p.look });
         selected = id;
       }
       render();

@@ -55,6 +55,14 @@ async function fillSurvPicker() {
     const id = chars.getActiveId && chars.getActiveId();
     const mine = slots.find(s => s.id === id) || slots[0];
     if (nameEl) nameEl.textContent = mine && mine.name ? mine.name : 'Create one';
+    try {
+      const keemBtn = document.getElementById('btnSurvKeem');
+      const small = keemBtn && keemBtn.querySelector('small');
+      if (small) {
+        const L = chars.getPlayLook && chars.getPlayLook(chars.KEEM_ID);
+        small.textContent = (L && L.keemCustom) ? 'Your look' : 'Story look';
+      }
+    } catch (e) { /* ignore */ }
     return { slots, mine, chars };
   } catch (e) { if (nameEl) nameEl.textContent = 'Create one'; return { slots: [], mine: null }; }
 }

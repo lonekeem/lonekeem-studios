@@ -5,6 +5,7 @@ import { applySel, ALL_PARTS } from './storeLook.js';
 import { OUTFIT } from '../game/looks.js';
 import { DEFAULT_SEL, hasProfile, getProfile, saveProfile } from './profile.js';
 import { KEEM_SKIN, storyTints } from './keemStory.js';
+import { isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom } from './keemCustom.js';
 
 export const KEEM_ID = 'keem';
 export const MAX_CHARS = 8;
@@ -16,6 +17,8 @@ const wr = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 const rid = () => 'c-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
 
 export function keemLook() {
+  const custom = loadKeemCustom();
+  if (custom && isKeemCustomLook(custom)) return custom;
   const L = { exclusive: 'skin.keem_story', name: 'Keem', base: 'mp_m1' };
   try {
     const sel = JSON.parse(localStorage.getItem('atq3.look') || 'null');
@@ -147,12 +150,15 @@ export function applyLookToActive(look, sel) {
         writeRoster(r);
       }
     }
-    // Keem is not a roster slot; outfit is stored in atq3.look (set by the shop) and read back by keemLook().
+    else if (id === KEEM_ID && look) {
+      if (look.keemCustom || look.worn) saveKeemCustom(look); else clearKeemCustom();
+    }
+    // Default Keem is not a roster slot; outfit tints stay in atq3.look and a full custom look in atq.mp.keemLook.
   } catch (e) { /* ignore */ }
 }
 
 /** Look actually spawned in town and sent to peers.
- *  Play as Keem keeps the v1.9.70 Story Keem mesh; a chosen store outfit rides on that look (L.outfit) and is drawn on the model. */
+ *  Play as Keem keeps the exact v1.9.70 Story Keem mesh until he customizes; then peers get the full modular look. */
 export function getPlayLook(id) {
   const cid = id || getActiveId();
   if (cid === KEEM_ID) return keemLook();
@@ -229,4 +235,4 @@ export function importRoster(data) {
   return r;
 }
 
-if (typeof window !== 'undefined') window.__atqChars = { KEEM_ID, listPlayable, listSlots, getActiveId, setActiveId, getPlayLook, upsertChar, removeChar, migrateRoster, exportRoster, importRoster };
+if (typeof window !== 'undefined') window.__atqChars = { KEEM_ID, listPlayable, listSlots, getActiveId, setActiveId, getPlayLook, upsertChar, removeChar, migrateRoster, exportRoster, importRoster, keemLook };

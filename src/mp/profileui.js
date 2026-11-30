@@ -10,6 +10,7 @@ import * as K from './look.js';
 import { applySel, ALL_PARTS } from './storeLook.js';
 import { getProfile, saveProfile, hasProfile, pullProfile, DEFAULT_SEL } from './profile.js';
 import { upsertChar, setActiveId, getChar, KEEM_ID } from './chars.js';
+import { keemDefaultLook, KEEM_DEFAULT_SEL, isDefaultKeemDress, isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom, selFromKeemLook } from './keemCustom.js';
 import { OUTFITS, OUTFIT, HAIRS, HAIR_COLORS, SKINS, FACES, BEARDS, EYES } from '../game/looks.js';
 import * as COS from './cosmetics.js';
 import * as C from './catalog.js';
@@ -65,6 +66,15 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
     let storyAdmin = false; // v1.9.103: the admin may give a saved character the real Story Keem body (set once the role is known)
     if (asNew) { mode = 'create'; sel = Object.assign({}, DEFAULT_SEL); name = ''; base = K.defaultLook('mp_m1'); touched = new Set(ALL_PARTS); }
     else if (slotId && slotId !== KEEM_ID) { const ch = getChar(slotId); if (ch) { mode = mode === 'auto' ? 'edit' : mode; sel = Object.assign({}, DEFAULT_SEL, ch.sel || {}); name = ch.name || name; base = ch.look || base; touched = new Set(ALL_PARTS); } }
+    const editingKeem = slotId === KEEM_ID;
+    if (editingKeem) {
+      mode = 'edit';
+      name = 'Keem';
+      const saved = loadKeemCustom();
+      base = saved ? saved : keemDefaultLook();
+      sel = selFromKeemLook(base);
+      touched = new Set();
+    }
     const storyAtOpen = !!sel.story; const storyOK = () => storyAdmin || storyAtOpen;
     const wallet = () => { const s = (window.__atq && window.__atq.save) || {}; return s; };
     const root = el('div', { id: 'prof' }); document.body.append(root);
@@ -83,7 +93,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
     build();
 
     function build() { root.innerHTML = '';
-      const top = el('div', { cls: 'top' }, el('h2', {}, mode === 'create' ? 'Create your profile' : 'Your profile'), el('div', { cls: 'cash', id: 'profCash' }), el('button', { cls: 'x', on: { click: () => finish(null) } }, mode === 'create' ? 'Cancel' : 'Close'));
+      const top = el('div', { cls: 'top' }, el('h2', {}, editingKeem ? 'Customize Lone Keem' : (mode === 'create' ? 'Create your profile' : 'Your profile')), el('div', { cls: 'cash', id: 'profCash' }), el('button', { cls: 'x', on: { click: () => finish(null) } }, mode === 'create' ? 'Cancel' : 'Close'));
       { // admin (Keem's own account) only: play online as the real story Keem (story look + voice) instead of the custom character; the custom one is saved and kept, so he can switch back on any visit
         const kb = el('button', { cls: 'keemBtn', style: 'display:none;background:#b8741c;border:1px solid #e0a050;color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;margin-left:auto;margin-right:8px', on: { click: () => { const p = saveProfile({ name: name || 'Survivor', sel, look: look() }); finish(Object.assign({}, p, { playAsKeem: true, look: Object.assign({}, p.look, { exclusive: 'skin.keem_story', name: 'Keem', outfit: sel.outfit }) })); } } }, '★ Play as Keem');
         top.insertBefore(kb, top.lastChild); window.__profKeemBtn = kb;
@@ -102,9 +112,18 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         if (auto) { swayT += dt; rot = .45 * Math.sin(swayT * .5); } /* gentle sway around the FRONT: never drifts to the back, even after a slow load / Google redirect */ const zf = CLOSE[STEPS[step][0]] && !(av && av.isKeem && STEPS[step][0] === 'skin') ? 1 : 0; /* Story Keem colours: show the whole outfit */ zoom += (zf - zoom) * Math.min(1, dt * 5); const s = av ? av.root.scale.y : 1; const fit = Math.max(1, .9 / cam.aspect);
         if (av) { av.root.rotation.y = rot; if (av.isKeem) { try { av.mixer.update(dt); } catch (e) { /* ignore */ } } else { try { animate(av, t, 0); } catch (e) { /* ignore */ } try { if (look().acc && look().acc.chair) poseChair(av, t); } catch (e) { /* ignore */ } } } cam.position.set(0, (1.0 + zoom * .56) * s, (3.9 - zoom * 2.0) * fit); cam.lookAt(0, (.9 + zoom * .6) * s, 0); renderer.render(scene, cam); };
       requestAnimationFrame(frame);
-      const look = () => { const L = applySel(base, sel, [...touched], OUTFIT); L.name = name || 'Survivor'; if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; } return L; };
+      const look = () => { const L = applySel(base, sel, [...touched], OUTFIT); L.name = editingKeem ? 'Keem' : (name || 'Survivor');
+        if (editingKeem) {
+          L.exclusive = KEEM_SKIN; L.name = 'Keem'; L.base = 'mp_m1';
+          if (L.acc && L.acc.hat && L.acc.hat.id === 'hijab') L.acc.hat = null;
+          L.keemCustom = !isDefaultKeemDress(L);
+          if (!L.keemCustom) delete L.keemCustom;
+          return L;
+        }
+        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; } return L; };
       const rebuild = async () => { const L = look(); const g = ++gen;
-        if (L.exclusive === KEEM_SKIN) { L.outfit = sel.outfit; if (av && av.isKeem) { try { applyStoryTints(av, L); } catch (e) {} try { const { applyStoryShopLook } = await import('../game/shopVisuals.js'); applyStoryShopLook(av, { outfitId: sel.outfit, baseLook: L }); } catch (e) {} return; } const { makeKeemChar } = await import('./motion.js'); const P = await makeKeemChar(L); if (g !== gen || !running) { P.dispose(); return; } if (av) { scene.remove(av.root); av.dispose(); } av = P; P.play('Idle_Loop', { fade: 0 }); scene.add(av.root); return; }
+        const useStoryMesh = L.exclusive === KEEM_SKIN && !isKeemCustomLook(L) && !(editingKeem && L.keemCustom);
+        if (useStoryMesh) { L.outfit = sel.outfit; if (av && av.isKeem) { try { applyStoryTints(av, L); } catch (e) {} try { const { applyStoryShopLook } = await import('../game/shopVisuals.js'); applyStoryShopLook(av, { outfitId: sel.outfit, baseLook: L }); } catch (e) {} return; } const { makeKeemChar } = await import('./motion.js'); const P = await makeKeemChar(L); if (g !== gen || !running) { P.dispose(); return; } if (av) { scene.remove(av.root); av.dispose(); } av = P; P.play('Idle_Loop', { fade: 0 }); scene.add(av.root); return; }
         const tpl = await loadBase(L.base); if (g !== gen || !running) return; if (!av || av.isKeem || av.tpl !== tpl) { if (av) { scene.remove(av.root); av.dispose(); } av = new Avatar(tpl); scene.add(av.root); } try { dress(av, L); } catch (e) { console.error('dress', e); } };
       const set = (part, fn) => { if (fn() === false) return; touched.add(part); rebuild(); render(); };
       const card = (title, { on, tag, tagCls = '', chips, lock, click }) => el('button', { cls: 'card' + (on ? ' on' : '') + (lock ? ' lock' : ''), on: { click } }, chips ? el('div', { cls: 'chips' }, chips.map(c => el('i', { style: 'background:' + c }))) : null, el('b', {}, title), tag ? el('span', { cls: 'tag ' + tagCls }, tag) : null);
@@ -129,7 +148,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         name: () => { const inp = el('input', { cls: 'name', value: name, maxLength: 18, placeholder: 'Your name', on: { input: e => { name = e.target.value; nm.textContent = name; } } }); setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 50);
           return [inp, el('div', { cls: 'lbl' }, 'Ideas'), el('div', { cls: 'grid' }, NAMES.slice(0, 8).map(n => card(n, { click: () => { name = n; inp.value = n; nm.textContent = n; } })))]; },
         skin: () => { const story = !!(sel.story && storyOK());
-          const bodies = el('div', { cls: 'grid' }, [['mp_m1', 'Guy'], ['mp_f1', 'Girl']].map(([id, n]) => card(n, { on: !story && (sel.base || 'mp_m1') === id, click: () => set('skin', () => { sel.story = false; sel.base = id; base = Object.assign({}, base, { base: id }); }) })),
+          const bodies = editingKeem ? el('div', { cls: 'note', style: 'font-size:13px;color:#cfe6d6;margin:0 0 8px' }, 'This is Lone Keem. Change his skin tone, eyes, hair, clothes and hat — the original look is still the default until you save a change.') : el('div', { cls: 'grid' }, [['mp_m1', 'Guy'], ['mp_f1', 'Girl']].map(([id, n]) => card(n, { on: !story && (sel.base || 'mp_m1') === id, click: () => set('skin', () => { sel.story = false; sel.base = id; base = Object.assign({}, base, { base: id }); }) })),
             storyOK() ? card('Story Keem', { on: story, tag: story ? 'Wearing' : 'Real model', tagCls: story ? 'wear' : 'own', click: () => set('skin', () => { sel.story = true; }) }) : null);
           if (!story) return [el('div', { cls: 'lbl' }, 'Body'), bodies, el('div', { cls: 'lbl' }, 'Skin tone'), swatches('skin', SKINS, 'skin'), el('div', { cls: 'lbl' }, 'Eye colour'), swatches('eyes', EYES, 'skin')];
           const sk = sel.sk || {}; const out = [el('div', { cls: 'lbl' }, 'Body'), bodies, el('div', { cls: 'note storyNote', style: 'font-size:12px;opacity:.85;margin:6px 0' }, "The real Story Mode Keem. His face, hair, beard, cap and glasses are sculpted into the model, so you change his colours here.")];
@@ -198,23 +217,41 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
       };
       const save = () => {
         if (sel.story && !storyOK()) sel.story = false;
-        const L = dropUnpaid(); L.name = name || 'Survivor';
+        const L = dropUnpaid();
+        if (editingKeem) {
+          L.name = 'Keem'; L.exclusive = KEEM_SKIN; L.base = 'mp_m1';
+          if (L.acc && L.acc.hat && L.acc.hat.id === 'hijab') L.acc.hat = null;
+          const saved = isDefaultKeemDress(L) ? clearKeemCustom() : saveKeemCustom(L);
+          setActiveId(KEEM_ID);
+          finish({ name: 'Keem', sel, look: saved || { exclusive: KEEM_SKIN, name: 'Keem', base: 'mp_m1' }, slotId: KEEM_ID, playAsKeem: true });
+          return;
+        }
+        L.name = name || 'Survivor';
         const slot = upsertChar({ id: (slotId && slotId !== KEEM_ID) ? slotId : undefined, name: L.name, sel, look: L });
         if (slot) setActiveId(slot.id);
         // Editing a slot should not rename the account when they already have a profile name
         const p = (asNew || slotId) && hasProfile() ? saveProfile({ sel, look: L }) : saveProfile({ name: L.name, sel, look: L });
         finish(Object.assign({}, p || {}, { name: L.name, sel, look: L, slotId: slot && slot.id }));
       };
+      const resetKeem = () => {
+        if (!editingKeem) return;
+        clearKeemCustom();
+        base = keemDefaultLook();
+        sel = selFromKeemLook(base);
+        touched = new Set();
+        previewId = null;
+        rebuild().then(render);
+      };
       function render() { const [key, label] = STEPS[step]; const W = wallet(); document.getElementById('profCash').textContent = '$' + (W.cash | 0); nm.textContent = name;
         stepsEl.innerHTML = ''; STEPS.forEach(([k, n], i) => stepsEl.append(el('button', { cls: (i === step ? 'on' : '') + (done.has(i) ? ' done' : ''), on: { click: () => { if (mode === 'create' && i > step && !name.trim()) return; step = i; render(); } } }, (mode === 'create' ? (i + 1) + '. ' : '') + n)));
-        h3.textContent = (mode === 'create' ? `Step ${step + 1} of ${STEPS.length} · ` : '') + label; sub.textContent = SUB[key]; const sc = body.scrollTop; body.innerHTML = ''; if (sel.story && storyOK() && !/^(skin|name)$/.test(key)) body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Wearing the Story Keem body. Outfits you own can be worn on Keem — his face, hair, cap and glasses stay the same. Colour tints are in Skin & eyes.')); body.append(...PAGES[key]()); body.scrollTop = sc; foot.innerHTML = '';
+        h3.textContent = (mode === 'create' ? `Step ${step + 1} of ${STEPS.length} · ` : '') + label; sub.textContent = SUB[key]; const sc = body.scrollTop; body.innerHTML = ''; if (editingKeem && key !== 'name') body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Default is the original v1.9.70 look. Hair, brows, clothes, hats and earrings are real swaps. Earrings hide when hair covers the ears. Reset to go back to the original.')); else if (sel.story && storyOK() && !/^(skin|name)$/.test(key)) body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Wearing the Story Keem body. Outfits you own can be worn on Keem — his face, hair, cap and glasses stay the same. Colour tints are in Skin & eyes.')); body.append(...PAGES[key]()); body.scrollTop = sc; foot.innerHTML = '';
         const pid = previewId && isUnpaid(previewId) ? previewId : null;
         if (pid) foot.append(el('button', { cls: 'pri', on: { click: () => { if (buyPiece(pid)) { previewId = null; render(); } } } }, 'Buy ' + COS.itemName(pid) + ' · $' + COS.priceOf(pid)));
         if (mode === 'create') { foot.append(el('button', { on: { click: () => { if (step) { step--; body.scrollTop = 0; render(); } else finish(null); } } }, step ? '‹ Back' : 'Cancel'),
             el('button', { cls: 'pri', on: { click: () => { if (key === 'name' && !name.trim()) { toast('Type a name first (or tap an idea).'); return; } done.add(step); if (step < STEPS.length - 1) { step++; body.scrollTop = 0; render(); } else save(); } } }, step < STEPS.length - 1 ? 'Next ›' : 'Finish ✓')); }
-        else foot.append(el('button', { on: { click: () => finish(null) } }, 'Cancel'), el('button', { cls: 'pri', on: { click: save } }, 'Save'));
+        else { if (editingKeem) foot.append(el('button', { on: { click: resetKeem }, id: 'btnKeemReset' }, 'Reset to original')); foot.append(el('button', { on: { click: () => finish(null) } }, 'Cancel'), el('button', { cls: 'pri', on: { click: save } }, 'Save')); }
       }
-      window.__profUI = { get step() { return step; }, setStep: i => { step = i; render(); }, get sel() { return sel; }, rot: v => { rot = v; auto = false; }, av: () => av, apply: (o, parts = ALL_PARTS) => { Object.assign(sel, o); parts.forEach(x => touched.add(x)); return rebuild().then(render); } }; // test hook
+      window.__profUI = { get step() { return step; }, setStep: i => { step = i; render(); }, get sel() { return sel; }, rot: v => { rot = v; auto = false; }, av: () => av, look, resetKeem, editingKeem, apply: (o, parts = ALL_PARTS) => { Object.assign(sel, o); if (o.parts) sel.parts = Object.assign({}, sel.parts || {}, o.parts); parts.forEach(x => touched.add(x)); return rebuild().then(render); } }; // test hook
       rebuild(); render();
     }
   });

@@ -224,7 +224,8 @@ export class Game {
   // Survival-only: dress the player as the shared multiplayer-created character (same creator / roster).
   // Story mode always stays canon Keem. Cleared whenever a non-survival step starts.
   async wearSurvivor(look) {
-    if (!look || look.exclusive === 'skin.keem_story' || look.rig === 'keem' && !look.base) return;
+    if (!look || look.rig === 'keem' && !look.base) return;
+    if (look.exclusive === 'skin.keem_story' && !look.keemCustom) return;
     try {
       const { loadBase, Avatar } = await import('../mp/avatar.js');
       const { dress } = await import('../mp/dress.js');
@@ -239,7 +240,7 @@ export class Game {
         P.root.rotation.y = old.root.rotation.y;
         try { this.scene.remove(old.root); } catch (e) { /* ignore */ }
       }
-      this.player = P; this._survWorn = true; this._lookKey = JSON.stringify(look);
+      this.player = P; P.look = look; if (look.exclusive === 'skin.keem_story') P.isKeem = true; this._survWorn = true; this._lookKey = JSON.stringify(look);
       this.scene.add(P.root);
       try { P.attach('DEF-spine.003', this.pack); this.pack.position.set(0, 0.12, -0.2); this.pack.rotation.set(0.1, 0, 0); this.pack.scale.setScalar(1); this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); } catch (e) { /* pack */ }
       try { mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists'); } catch (e) { /* hold */ }
@@ -247,7 +248,7 @@ export class Game {
     } catch (e) { console.warn('[surv] character look', e); }
   }
   isDriving() { return !!(this.truck && this.truck.driving); }
-  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && this.survPick === 'mp' && !this._survWorn) { try { const chars = await import('../mp/chars.js'); const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && !this._survWorn) { try { const chars = await import('../mp/chars.js'); if (this.survPick === 'mp') { const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } else if (this.survPick === 'keem') { const L = chars.getPlayLook(chars.KEEM_ID); if (L && L.keemCustom) await this.wearSurvivor(L); } } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
   async restoreEnv() {
     if (!this.renderer || !this.scene) return;
     try {

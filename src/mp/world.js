@@ -263,7 +263,7 @@ function buildUI() {
   }
   // existing multiplayer character creator; the result becomes the profile's character (and syncs if signed in)
   async function makeCharacter() {
-    ui.hide(); $('#title').classList.add('hidden'); const aid = getActiveId(); await openProfileScreen('edit', { slotId: aid !== KEEM_ID ? aid : undefined }); $('#title').classList.remove('hidden'); ui.show();
+    ui.hide(); $('#title').classList.add('hidden'); const aid = getActiveId(); await openProfileScreen('edit', { slotId: aid }); $('#title').classList.remove('hidden'); ui.show();
   }
   function editName(then) {
     const el = q('#wProf'); el.innerHTML = `<form class="wnameform"><input id="wNameIn" maxlength="16" placeholder="Your nickname" value="${esc(prof && prof.name || '')}" autocomplete="off"><button class="primary" type="submit">Save</button><button type="button" id="wNameX">Cancel</button></form>`;

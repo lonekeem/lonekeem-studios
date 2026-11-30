@@ -71,11 +71,12 @@ function solidFan(B, mat, cx, cy, cz, sz, o) { const nT = o.nT || 36, nR = o.nR 
   if (!full) { wall(T[0].map((p, j) => [p, Bm[0][j]])); wall(T[nT].map((p, j) => [p, Bm[nT][j]])); } }
 // ---------- hats ----------
 export const HAT = {
-  cap(B, c, o) { const R = c.rx * 1.05, sz = c.rz / c.rx, H = c.ry * 1.02, y0 = c.crownY - .012; // rounded crown with panel seams + button, curved bill in front
-    lathe(B, 'a', dome(R, H, 10, .9), 0, y0, c.zc, sz, null, (x, y, z, rel) => [x, y + .006 * rel * Math.max(0, z / R), z]);
+  cap(B, c, o) { const R = c.rx * 1.05, sz = c.rz / c.rx, H = c.ry * 1.02, y0 = c.crownY - .012; // rounded crown with panel seams + button, curved bill in front (or back if o.back)
+    const back = !!o.back, mid = back ? Math.PI : 0;
+    lathe(B, 'a', dome(R, H, 10, .9), 0, y0, c.zc, sz, null, (x, y, z, rel) => [x, y + .006 * rel * Math.max(0, (back ? -z : z) / R), z]);
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + .26; const pts = []; for (let m = 0; m <= 10; m++) { const t = m / 10 * Math.PI / 2 * .97; pts.push([Math.sin(a) * R * Math.cos(t) * 1.006, y0 + H * Math.sin(t) * 1.006 + .001, c.zc + Math.cos(a) * R * Math.cos(t) * sz * 1.006]); } B.tube(pts, .0028, 'b', false, 16, 4); }
     B.sphere(.011, [0, y0 + H * 1.0, c.zc], [1, .7, 1], 'b');
-    const L = o.brim ?? .09; solidFan(B, 'a', 0, y0 + .012, c.zc, sz, { t0: -1.12, t1: 1.12, nT: 28, nR: 6, th: .006, rIn: () => R * .985, rOut: th => R * .985 + L * (1 - .25 * (th / 1.12) ** 2), y: (th, t) => -(.035 * Math.pow(t, 1.5) * (L / .09) + .013 * Math.sin(th) ** 2 * t) });
+    const L = o.brim ?? .09; solidFan(B, 'a', 0, y0 + .012, c.zc, sz, { t0: mid - 1.12, t1: mid + 1.12, nT: 28, nR: 6, th: .006, rIn: () => R * .985, rOut: th => R * .985 + L * (1 - .25 * ((th - mid) / 1.12) ** 2), y: (th, t) => -(.035 * Math.pow(t, 1.5) * (L / .09) + .013 * Math.sin(th - mid) ** 2 * t) });
     ring(B, 'b', 0, y0 + .006, c.zc, R * 1.0, R * 1.0 * sz, .004); },
   beanie(B, c, o) { const R = c.rx * 1.05, sz = c.rz / c.rx, tall = o.tall ?? 1.1, H = c.ry * tall * 1.0, y0 = c.crownY - .02; // knit dome that hugs the head + a folded cuff
     lathe(B, 'a', dome(R * 1.0, H, 10, .8), 0, y0 + .018, c.zc - .004, sz, [.012, 46], tall > 1.3 ? (x, y, z, rel) => [x, y, z - .02 * rel * rel] : null);

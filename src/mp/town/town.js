@@ -12,6 +12,7 @@ import { animate } from '../anim.js';
 import { poseChair } from '../chair.js';
 import { stepMove, startRoll, startJump, stepFollowCam, CAM } from '../../game/pctl.js';
 import { makeMotion, driveRemote, makeKeemChar } from '../motion.js';
+import { isKeemCustomLook } from '../keemCustom.js';
 import { Net } from '../net.js';
 import { buildTown, BOUNDS, CAR_SPAWNS, BODIES, SPAWN, CFG, SPECIAL } from './map.js';
 import { ITEMS, rollTable, Bag, DOOR_PRICE, ensureWeaponItem } from './loot.js';
@@ -136,7 +137,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     for (const c of cars) { c.g.traverse(m => { if (m.isMesh) m.castShadow = false; }); const bl = new THREE.Mesh(new THREE.PlaneGeometry(c.L * .92 + .6, 2.5).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), bm); bl.position.y = .07; bl.renderOrder = 1; bl.name = 'blob'; c.g.add(bl); } }
   const carBy = id => cars.find(c => c.id === id);
   const S = { roll: 0, atk: 0, atkHit: 0, vy: 0, y: 0, crouch: false, aim: false, shotT: 0, stun: 0, combo: 0, spd: 0 }; const me = { av: null, y: 0, x: SPAWN.x, z: SPAWN.z, ry: SPAWN.ry, sp: 0, drv: null, hp: 100, swing: 0, dead: 0, hitCd: 0, prot: 0 }; const remotes = new Map();
-  const mkAvatar = async lk => { const L = lk || {}; const bare = !L.exclusive && !L.skin && !L.v; /* v1.9.54: a look with no dress data (missing/old/partial save) shows Keem instead of an undressed base body */ if (L.exclusive === 'skin.keem_story' || bare) { try { return await makeKeemChar(bare ? null : L); /* v1.9.103: the admin's colour edits on the real Story Keem */ } catch (e) { console.warn('keem', e); } } const base = L.base || 'mp_m1'; const tpl = await loadBase(base); const av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, L.exclusive === 'skin.keem_story' ? {} : { exclusive: undefined })); } catch (e) { console.warn('dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); } return av; };
+  const mkAvatar = async lk => { const L = lk || {}; const bare = !L.exclusive && !L.skin && !L.v; const storyDefault = L.exclusive === 'skin.keem_story' && !isKeemCustomLook(L); /* v1.9.54: a look with no dress data shows Keem instead of an undressed base body. Customized Lone Keem uses the modular Avatar. */ if (storyDefault || bare) { try { return await makeKeemChar(bare ? null : L); } catch (e) { console.warn('keem', e); } } const base = L.base || 'mp_m1'; const tpl = await loadBase(base); const av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); } if (L.exclusive === 'skin.keem_story') av.isKeem = true; return av; };
   me.av = await mkAvatar(look); scene.add(me.av.root); try { attachClanBadge(me.av, clan, THREE); } catch (e) { console.warn('clan badge', e); } let myTag = nameTag(net.me.name, clan, net.me.role); scene.add(myTag);
   // ---- bodies (persistent corpses, drawn by the zombies module if present) ----
   // sounds: the story game's AudioSys (samples + synth fallback); fails silent if audio is blocked
@@ -466,6 +467,21 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       const gw = curGun() && WEAPONS[curGun()];
       stepFollowCam({ cam, yaw: syaw, pitch: lookPitch, px: me.x, py: me.y, pz: me.z, aim: aimOn, crouch: !!(shim.state && shim.state.crouch), indoor: !!inb, dt, zoom: gw && gw.zoom, state: followSt, hitDist, minDist: inb ? INDOOR_CAM.minDist : undefined, height: inb ? INDOOR_CAM.height : undefined });
       camPos.copy(cam.position); camInit = true; camDist = followSt.d; }
+    // Optional close-up photo framing for proofs / inspect (window.__atqPhoto). Does not change default play camera.
+    try {
+      const P = (typeof window !== 'undefined' && window.__atqPhoto) || null;
+      if (P) {
+        const yaw = P.yaw != null ? P.yaw : me.ry;
+        const dist = P.dist != null ? P.dist : 1.2;
+        const hy = P.y != null ? P.y : 1.42;
+        const lookY = P.lookY != null ? P.lookY : 1.32;
+        if (P.fov) { cam.fov = P.fov; cam.updateProjectionMatrix(); }
+        const tx = P.x != null ? P.x : me.x, tz = P.z != null ? P.z : me.z;
+        cam.position.set(tx + Math.sin(yaw) * dist, hy, tz + Math.cos(yaw) * dist);
+        cam.lookAt(tx, lookY, tz);
+        camPos.copy(cam.position);
+      }
+    } catch (e) { /* photo */ }
     cam.updateMatrixWorld(true);
     placeNameTag(myTag, me.x, 1.50 + me.y, me.z, !c && !fp);
     // ceiling stays; only tuck the roof away if the camera has risen through it. Fade occluding walls so the arm never has to clip into the head.
