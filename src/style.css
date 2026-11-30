@@ -469,16 +469,54 @@ body.cine #rotate{display:none!important}
   #settings .panel #btnCtlSet,#settings .panel #btnReplayTut,#settings .panel .back{flex:none;position:relative;z-index:2;background:#08160e;box-shadow:0 -10px 12px #08160e}
 }
 
+/* AQG-68: main-menu dock — Multiplayer front and center, real-score board beside it, clear of the camera cutout */
+#title .titleDock{position:relative;z-index:2;display:flex;flex-direction:row;align-items:flex-end;justify-content:flex-end;gap:10px;width:100%;margin-top:auto;box-sizing:border-box;padding:0 max(12px, env(safe-area-inset-right, 0px), var(--atq-safe-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px), var(--atq-safe-left, 0px))}
+#title .titleDock .menu.mm{margin:0;align-self:flex-end;width:min(280px,42vw)}
+#title .mm .mplay.mhero{min-height:58px;font-size:22px;letter-spacing:.14em;box-shadow:0 0 22px rgba(127,212,154,.42),inset 0 1px 0 rgba(255,255,255,.22);background:linear-gradient(180deg,rgba(72,158,104,.98),rgba(28,90,56,.98))}
+#title .mm .mplay.mhero:hover,#title .mm .mplay.mhero:active,#title .mm .mplay.mhero.open{background:linear-gradient(180deg,rgba(88,176,116,.98),rgba(36,104,64,.98))}
+#title .mm .mplay.locked,#title .mm #btnSurvival.locked{opacity:.82;background:linear-gradient(180deg,rgba(40,56,46,.95),rgba(20,32,24,.95));box-shadow:none}
+#title .mm .mplay .lockI{font-size:14px;letter-spacing:0;margin-right:4px}
+#title .tboard{flex:0 0 auto;width:min(230px,30vw);max-height:min(280px,78vh);overflow:auto;padding:8px 10px 10px;border-radius:16px;background:rgba(4,12,8,.72);border:1px solid rgba(47,107,69,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#eafff0;box-sizing:border-box}
+#title .tboard h3{margin:0;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c8efd4}
+#title .tboard .tboardSub{margin:2px 0 8px;font:500 11px system-ui,sans-serif;opacity:.7}
+#title .tboardRows{display:flex;flex-direction:column;gap:4px;min-height:48px}
+#title .trow{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:center;font:600 12px/1.2 system-ui,sans-serif;padding:3px 4px;border-radius:8px;background:rgba(255,255,255,.04)}
+#title .trow.me{background:rgba(127,212,154,.16)}
+#title .trow .trk{opacity:.7;text-align:center}
+#title .trow .tnm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#title .trow .twv{opacity:.85;font-variant-numeric:tabular-nums}
+#title .tboard .tempty{font:500 12px/1.35 system-ui,sans-serif;opacity:.75;padding:8px 2px}
+#title .tboard #btnBoardMore{display:block;width:100%;margin-top:8px;min-height:32px;font:600 12px system-ui,sans-serif;border-radius:8px;padding:6px 8px}
+@media (max-aspect-ratio:4/3){
+  #title .titleDock{flex-direction:column-reverse;align-items:center;justify-content:flex-end}
+  #title .titleDock .menu.mm{width:min(360px,86vw);align-self:center}
+  #title .tboard{width:min(360px,86vw);max-height:32vh}
+}
 /* landscape phones: compact stack on the right so the cover art stays visible */
 @media (min-aspect-ratio:4/3){
-  #title .menu.mm{width:min(300px,40vw);margin:auto 14px max(8px,env(safe-area-inset-bottom)) auto;align-self:flex-end;gap:6px;padding:8px}
+  #title .menu.mm{width:min(280px,40vw);margin:0;align-self:flex-end;gap:6px;padding:8px}
+  #title .titleDock .menu.mm{width:min(260px,38vw)}
   #title .mm .mplay{min-height:42px;font-size:16px;letter-spacing:.08em;padding:8px 12px}
+  #title .mm .mplay.mhero{min-height:50px;font-size:18px;letter-spacing:.1em}
   #title .mm #btnContinue{font-size:14px;letter-spacing:.03em}
   #title .mm .mpane button{min-height:38px;font-size:14px}
+  #title .tboard{width:min(210px,28vw);max-height:min(260px,82vh);padding:7px 8px 8px}
+  #title .tboard h3{font-size:12px}
+  #title .trow{font-size:11px}
 }
-@media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:5px;padding:7px}#title .mm .mplay{min-height:40px;font-size:15px}#title .mm .mpane button{min-height:36px}#title .mm .mplay small{font-size:10px}}
+@media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:5px;padding:7px}#title .mm .mplay{min-height:40px;font-size:15px}#title .mm .mplay.mhero{min-height:46px;font-size:17px}#title .mm .mpane button{min-height:36px}#title .mm .mplay small{font-size:10px}#title .tboard{max-height:min(240px,80vh)}}
+#title .titleDock{max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch}
+#title:has(#btnRotate:not(.hidden)) .titleDock{padding-top:42px}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  #title .menu.mm:has(.mpane.on){gap:3px;padding:5px}
+  #title .menu.mm:has(.mpane.on) .mplay{min-height:30px;font-size:13px;padding:4px 8px}
+  #title .menu.mm:has(.mpane.on) .mplay.mhero{min-height:36px;font-size:14px;letter-spacing:.08em}
+  #title .menu.mm:has(.mpane.on) .mpane button{min-height:28px;font-size:12px;padding:3px 6px}
+  #title .menu.mm:has(.mpane.on) .mplay small{font-size:9px}
+  #title .menu.mm:has(.mpane.on) #btnContinue{font-size:12px}
+}
 @media (max-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:6px;padding:8px}#title .mm .mplay{min-height:48px;font-size:18px}#title .mm .mpane button{min-height:42px}}
-@media (max-height:340px){#title .mm .mplay{min-height:34px;font-size:14px;padding:4px 8px}#title .mm .mpane button{min-height:32px;font-size:13px}}
+@media (max-height:340px){#title .mm .mplay{min-height:34px;font-size:14px;padding:4px 8px}#title .mm .mplay.mhero{min-height:38px;font-size:15px}#title .mm .mpane button{min-height:32px;font-size:13px}#title .tboard{display:none}}
 
 /* ---- Online: world lobby + leaderboard ---- */
 #online{z-index:35;background:#050b08;align-items:stretch;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}

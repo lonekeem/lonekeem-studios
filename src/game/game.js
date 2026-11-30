@@ -8,7 +8,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { townUpdate, townReset } from './townlife.js';
 import { buildWorld } from './world.js';
 import { CAST, randomLook, raiderLook, DEFAULT_LOOK, zVoiceAssign } from './looks.js';
-import { applyStoryShopLook, currentStoreOutfitId } from './shopVisuals.js';
+import { applyStoryShopLook, currentStoreOutfitId, attachArmorVisual } from './shopVisuals.js';
 import { resolveKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, kindMinimapColor, kindKillXP, knockFrom } from './zedKinds.js';
 import { bossProp, wrap, walkie } from './props.js';
 import { CharLib, Char, backpack, weaponMesh, makeDog, makeRabbit } from './chars.js';
@@ -221,8 +221,33 @@ export class Game {
     P.attach('DEF-spine.003', this.pack); this.pack.position.set(0, 0.12, -0.2); this.pack.rotation.set(0.1, 0, 0); if (P.skin) { this.pack.scale.setScalar(.6); this.pack.position.set(0, -0.03, -0.05); } else this.pack.scale.setScalar(1);
     mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists');
     this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); return P; }
+  // Survival-only: dress the player as the shared multiplayer-created character (same creator / roster).
+  // Story mode always stays canon Keem. Cleared whenever a non-survival step starts.
+  async wearSurvivor(look) {
+    if (!look || look.exclusive === 'skin.keem_story' || look.rig === 'keem' && !look.base) return;
+    try {
+      const { loadBase, Avatar } = await import('../mp/avatar.js');
+      const { dress } = await import('../mp/dress.js');
+      const { makeMotion } = await import('../mp/motion.js');
+      const tpl = await loadBase(look.base || 'mp_m1');
+      const av = new Avatar(tpl);
+      dress(av, Object.assign({ base: look.base || 'mp_m1' }, look, { exclusive: undefined }));
+      const P = await makeMotion(av);
+      const old = this.player;
+      if (old && old.root) {
+        P.root.position.copy(old.root.position);
+        P.root.rotation.y = old.root.rotation.y;
+        try { this.scene.remove(old.root); } catch (e) { /* ignore */ }
+      }
+      this.player = P; this._survWorn = true; this._lookKey = JSON.stringify(look);
+      this.scene.add(P.root);
+      try { P.attach('DEF-spine.003', this.pack); this.pack.position.set(0, 0.12, -0.2); this.pack.rotation.set(0.1, 0, 0); this.pack.scale.setScalar(1); this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); } catch (e) { /* pack */ }
+      try { mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists'); } catch (e) { /* hold */ }
+      try { attachArmorVisual(P, this.save && this.save.armor); } catch (e) { /* armor */ }
+    } catch (e) { console.warn('[surv] character look', e); }
+  }
   isDriving() { return !!(this.truck && this.truck.driving); }
-  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } if (this._lookKey !== JSON.stringify(playerLook())) this.makePlayer(); step = step || 0; if (!this.holdSave && !this.replay && !(STORY[step] && STORY[step].survival)) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && this.survPick === 'mp' && !this._survWorn) { try { const chars = await import('../mp/chars.js'); const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
   async restoreEnv() {
     if (!this.renderer || !this.scene) return;
     try {
@@ -403,7 +428,7 @@ export class Game {
   swap(dir = 1) { const o = WEAPON_ORDER.filter(k => this.save.owned.includes(k)); const i = o.indexOf(this.save.cur); this.equip(o[(i + dir + o.length) % o.length]); this.audio.play('cloth', { vol: .35, flat: true }); this.audio.play('reload_in', { vol: .4, delay: .18, rate: 1.2, flat: true }); }
   give(id) { if (!this.save.owned.includes(id)) this.save.owned.push(id); this.equip(id); }
   refreshShopVisuals() {
-    try { applyStoryShopLook(this.player, { outfitId: currentStoreOutfitId(), armorId: this.save && this.save.armor }); } catch (e) { /* visual only */ }
+    try { if (!this._survWorn) applyStoryShopLook(this.player, { outfitId: currentStoreOutfitId(), armorId: this.save && this.save.armor }); else attachArmorVisual(this.player, this.save && this.save.armor); } catch (e) { /* visual only */ }
     try { syncWeaponBar(true); } catch (e) { /* bar */ }
   }
   addXP(n, why) { const s = this.save; s.xp += n; let up = false; while (s.xp >= xpFor(s.level)) { s.xp -= xpFor(s.level); s.level++; up = true; }

@@ -1,8 +1,63 @@
-// Title menu: one vertical list of big buttons (Continue, Story, Survival, Online, Settings).
-// Every original button keeps its id, so handlers in main.js work unchanged.
+// Title menu: Continue, Multiplayer (front and center), Story, Survival, Settings,
+// plus a real-score leaderboard panel. Every original button keeps its id.
+import { survivalOpen, loadSurvChar } from './survivalGate.js';
+import { onlineAllowed } from './gate.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const LSget = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, LSset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
 const world = () => import('../mp/world.js');
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function currentSave() {
+  try { if (window.__atq && window.__atq.save) return window.__atq.save; } catch (e) { /* ignore */ }
+  try { return JSON.parse(localStorage.getItem('atq3_save') || localStorage.getItem('atq3_save.bak') || 'null') || {}; } catch (e) { return {}; }
+}
+
+export function renderSurvivalBtn() {
+  const btn = $('#btnSurvival'), sub = $('#survBestTxt'); if (!btn) return survivalOpen(currentSave(), localStorage);
+  const acc = survivalOpen(currentSave(), localStorage);
+  const best = +(LSget('atq3.survBest') || 0);
+  btn.classList.toggle('locked', !acc.ok);
+  if (sub) {
+    if (!acc.ok) sub.textContent = 'Finish Chapter 5 to unlock';
+    else sub.textContent = best ? 'Endless waves · your best: wave ' + best : 'Endless waves · pick a character';
+  }
+  let lock = btn.querySelector('.lockI');
+  if (!acc.ok) { if (!lock) { lock = document.createElement('span'); lock.className = 'lockI'; lock.textContent = '🔒'; btn.insertBefore(lock, btn.firstChild); } }
+  else if (lock) lock.remove();
+  try { const badge = document.getElementById('survBadge'); if (badge && !acc.ok) badge.hidden = true; } catch (e) { /* ignore */ }
+  return acc;
+}
+
+async function fillTitleBoard() {
+  const box = $('#titleBoardRows'); if (!box) return;
+  if (!onlineAllowed()) { box.innerHTML = '<div class="tempty">Leaderboard is turned off with this age setting.</div>'; return; }
+  box.innerHTML = '<div class="tempty">Loading…</div>';
+  try {
+    const m = await world();
+    const d = await m.topPlayers('wave', { real: true });
+    const rows = (d && Array.isArray(d.rows) ? d.rows : []).slice(0, 5);
+    if (!rows.length) { box.innerHTML = '<div class="tempty">No scores yet.<br>Finish a Survival run to be the first on the board.</div>'; return; }
+    box.innerHTML = rows.map(r => {
+      const wave = r.best_wave | 0, name = esc(r.name || 'Survivor');
+      const rk = r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : (r.rank || '');
+      return `<div class="trow${r.me ? ' me' : ''}"><span class="trk">${rk}</span><span class="tnm">${name}</span><span class="twv">wave ${wave}</span></div>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="tempty">Can't load the leaderboard.<br>${esc((e && e.message) || 'Try again later.')}</div>`;
+  }
+}
+
+async function fillSurvPicker() {
+  const nameEl = $('#survMpName');
+  try {
+    const chars = await import('../mp/chars.js');
+    const slots = (chars.listSlots && chars.listSlots()) || [];
+    const id = chars.getActiveId && chars.getActiveId();
+    const mine = slots.find(s => s.id === id) || slots[0];
+    if (nameEl) nameEl.textContent = mine && mine.name ? mine.name : 'Create one';
+    return { slots, mine, chars };
+  } catch (e) { if (nameEl) nameEl.textContent = 'Create one'; return { slots: [], mine: null }; }
+}
 
 export function initMenu() {
   const toggle = t => {
@@ -10,21 +65,33 @@ export function initMenu() {
     const on = !pane.classList.contains('on');
     $$('#title .mpane').forEach(p => p.classList.remove('on'));
     $$('#title .mplay.open').forEach(b => b.classList.remove('open'));
-    if (on) { pane.classList.add('on'); const btn = t === 'story' ? $('#btnStory') : t === 'online' ? $('#btnOnline') : null; if (btn) btn.classList.add('open'); }
+    if (on) {
+      pane.classList.add('on');
+      const btn = t === 'story' ? $('#btnStory') : t === 'online' ? $('#btnOnline') : t === 'surv' ? $('#btnSurvival') : null;
+      if (btn) btn.classList.add('open');
+    }
   };
   $('#btnStory').addEventListener('click', () => toggle('story'));
   $('#btnOnline').addEventListener('click', () => toggle('online'));
+  $('#btnSurvival').addEventListener('click', ev => {
+    const acc = renderSurvivalBtn();
+    if (!acc.ok) { ev.preventDefault(); ev.stopImmediatePropagation(); $$('#title .mpane').forEach(p => p.classList.remove('on')); $$('#title .mplay.open').forEach(b => b.classList.remove('open')); const sub = $('#survBestTxt'); if (sub) sub.textContent = 'Finish Chapter 5 to unlock'; return; }
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    fillSurvPicker();
+    toggle('surv');
+  }, true);
   const play = $('#btnPlay'); if (play) play.addEventListener('click', () => $('#btnNew').click());
   $('#btnLobby').addEventListener('click', () => world().then(m => m.openOnline('games')));
   $('#btnBoard').addEventListener('click', () => world().then(m => m.openOnline('board')));
+  const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));
   const bc = $('#btnClans'); if (bc) bc.addEventListener('click', () => world().then(m => m.openOnline('clans')));
-  const best = () => { const b = +(LSget('atq3.survBest') || 0); const el = $('#survBestTxt'); if (el) el.textContent = b ? 'Endless waves · your best: wave ' + b : 'Endless waves'; };
-  best(); new MutationObserver(best).observe($('#title'), { attributes: true, attributeFilter: ['class'] });
+  const refresh = () => { renderSurvivalBtn(); fillTitleBoard(); fillSurvPicker(); };
+  refresh();
+  const title = $('#title');
+  if (title) new MutationObserver(() => { if (!title.classList.contains('hidden')) refresh(); }).observe(title, { attributes: true, attributeFilter: ['class'] });
   setTimeout(() => import('../mp/cloud.js').then(m => { m.watchTitle(); m.autoSync().catch(() => {}); }).catch(() => {}), 1500);
   if ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || LSget('atq.online.resume')) world().then(m => m.bootOnline()).catch(() => {});
-  // localhost: preload the online module so test hooks (private rooms) are ready
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) world().catch(() => {});
-
 }
 
 // Survival stats for the worldwide leaderboard: kills, headshots and wave of each run (counted here, no game.js changes).

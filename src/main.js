@@ -1,7 +1,8 @@
 import { initLayout } from './game/layout.js';
 import { showLoading, hideLoading, setProgress, yieldPaint } from './ui/loading.js';
 import { AudioSys } from './audio.js';
-import { initMenu, trackGame } from './ui/menu.js';
+import { initMenu, trackGame, renderSurvivalBtn } from './ui/menu.js';
+import { survivalOpen, markSurvivalPlayed, saveSurvChar } from './ui/survivalGate.js';
 import { initTutorial, offerTutorial, onGameReady as onTutReady } from './ui/tutorial.js';
 import { installHardwareBack } from './ui/hwBack.js';
 import { installPadNav } from './ui/padnav.js';
@@ -66,7 +67,7 @@ async function playPrologueToMenu() {
   } catch (e) { console.error(e); hideLoading(); toTitle(); }
 }
 
-function refreshTitleProgress() { save = loadSave(LS) || save; try { const sv = loadSave(LS), has = !!(sv && (sv.played || sv.step > 0)); const b = $('#btnContinue'); if (b) { b.classList.toggle('hidden', !has); if (has) b.textContent = 'Continue · Chapter ' + chOf(sv.step || 0) + (CHN[chOf(sv.step || 0)] ? ' · ' + CHN[chOf(sv.step || 0)] : ''); } } catch (e) {} try { renderDailies(); } catch (e) {} }
+function refreshTitleProgress() { save = loadSave(LS) || save; try { const sv = loadSave(LS), has = !!(sv && (sv.played || sv.step > 0)); const b = $('#btnContinue'); if (b) { b.classList.toggle('hidden', !has); if (has) b.textContent = 'Continue · Chapter ' + chOf(sv.step || 0) + (CHN[chOf(sv.step || 0)] ? ' · ' + CHN[chOf(sv.step || 0)] : ''); } } catch (e) {} try { renderDailies(); } catch (e) {} try { renderSurvivalBtn(); } catch (e) {} }
 function toTitle() { state = 'title'; if (game) { try { game.leave(); } catch (e) {} } $('#stage').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden'); try { audio.stopGameplay && audio.stopGameplay(); } catch (e) {} try { audio.resumeAll(); } catch (e) {} audio.beat && audio.beat(0); audio.setMood('menu'); refreshTitleProgress(); showScreen('#title'); back = '#title'; try { offerTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle }); } catch (e) { /* ignore */ } }
 
 async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) return gamePromise;
@@ -278,7 +279,7 @@ async function play(step, o = {}) { if (o.prologue) import('./game/prologue.js')
   showChLoad(); await yieldPaint();
   $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
   if (o.prologue) { g.wantPrologue = true; try { const m = await import('./game/prologue.js'); await Promise.race([m.preloadPrologue(audio), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } }
-  try { await g.start(step, { overlay: true }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
+  try { await g.start(step, { overlay: true, survPick: o.survPick }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
   await yieldPaint();
   hideLoading(); state = 'play';
   $('#hud').classList.remove('hidden'); $('#touch').classList.toggle('hidden', !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
@@ -520,7 +521,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.119 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.120 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -535,7 +536,27 @@ $('#btnChapters').onclick = () => { renderChapters(); showScreen('#chapters'); }
 const startCh = (c) => { save = loadSave(LS) || defaultSave(); const pc = progCh(save); if (c < pc) { save.rp = { ch: c, step: CHS[c] }; writeSave(LS, save); play(c === 1 ? 0 : CHS[c], { replay: { ch: c } }); return; } if (c > 1) save.ch = c; writeSave(LS, save); play(c === 1 ? 0 : CHS[c]); };
 for (let c = 1; c <= LAST_CH; c++) $('#btnCh' + c).onclick = () => startCh(c);
 $('#btnEndSel').onclick = () => { toTitle(); renderChapters(); showScreen('#chapters'); };
-$('#btnSurvival').onclick = () => { save = loadSave(LS) || defaultSave(); writeSave(LS, save); play(SURVIVAL_STEP); };
+async function startSurvival(pick) {
+  save = loadSave(LS) || defaultSave();
+  const acc = survivalOpen(save, LS);
+  if (!acc.ok) { try { renderSurvivalBtn(); } catch (e) {} return; }
+  markSurvivalPlayed(LS);
+  let kind = pick === 'mp' ? 'mp' : 'keem';
+  if (kind === 'mp') {
+    const chars = await import('./mp/chars.js');
+    const slots = (chars.listSlots && chars.listSlots()) || [];
+    if (!slots.length) { openCustom('#title'); return; }
+    saveSurvChar(chars.getActiveId && chars.getActiveId() || slots[0].id, LS);
+  } else saveSurvChar('keem', LS);
+  writeSave(LS, save);
+  play(SURVIVAL_STEP, { survPick: kind });
+}
+$('#btnSurvival').onclick = () => { /* picker in initMenu */ };
+const bindSurv = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+bindSurv('#btnSurvKeem', () => startSurvival('keem'));
+bindSurv('#btnSurvMp', () => startSurvival('mp'));
+bindSurv('#btnSurvCustom', () => openCustom('#title'));
+
 $('#btnContinue').onclick = () => { save = loadSave(LS) || defaultSave(); play(save.step || 0); };
 $('#btnCustom').textContent = 'My Character'; $('#btnCustom').onclick = () => openCustom('#title'); $('#btnShopCustom').onclick = () => openCustom(back === '#pause' ? '#pause' : '#shop');
 $('#btnArmory').onclick = () => { back = '#title'; openShop(); }; $('#btnInvT').onclick = () => { back = '#title'; openInv(); };

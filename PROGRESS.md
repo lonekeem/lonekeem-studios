@@ -195,6 +195,12 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.120 — Main menu, Survival Chapter 5 lock, Survival character pick (versionCode 148)
+
+AQG-68. The title screen is now a normal game main menu: Multiplayer is the front-and-center action (World Lobby, leaderboard, clans, dailies, My Character stay under it, `#btnLobby` kept), with Story/Continue, Survival, and Settings beside a Top Survivors panel that loads real `lb_top` scores only (no mock names, no fake posts). Survival is locked until Story Chapter 5 is finished, with a lock and "Finish Chapter 5 to unlock." Anyone who already has Survival progress (`atq3.survBest` or a previous Survival start) keeps access. Starting Survival opens a picker: Play as Keem (Story look) or the player's multiplayer-created character, and Customize character uses the same creator as multiplayer. Story Keem is unchanged. "Play as Keem" text is kept. Touch-control layout was not changed. Kemy was not touched.
+
+Proof: `tools/proof_120_menu.mjs` on iPhone landscape (59px camera cutout) and Pixel 7. Locked / unlocked / grandfathered access, character picker, real leaderboard rows (Lone Keem, Nova, Kemoy Li, and others from the live board), 0 page errors, 0 unexpected 404s. Screenshots in `/workspace/atq-menu-proof/`. `npm run test:ctl` must pass before this ships. Not tested on a real phone.
+
 # v1.9.119 — Host-authoritative multiplayer zombie sync (versionCode 147)
 
 AQG-56. In a shared multiplayer room the elected host (sticky while that host is still sending) simulates roaming zombies and broadcasts a compact snapshot (id, position, rotation, anim, hp, kind, look seed) at 8 Hz. Clients interpolate (~140 ms). Hits, melee, cars, guns, and grenades from any player go to the host and apply for everyone; dead zombies play a short death then despawn on every client. If the host leaves or goes silent for about 4 seconds, remaining peers re-elect and the new host takes over at the last interpolated poses without re-seeding a new town. A late joiner with a lower net id does not steal the live host. Practice Alone with no other tab does not broadcast (no added lag). Private test rooms (`test-…` / `local: true`) stay on BroadcastChannel and never join the live lobby.
