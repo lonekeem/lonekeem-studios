@@ -56,10 +56,10 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   const dashZ = cab ? 0.70 : 0.82;
   const dash = new THREE.Mesh(new THREE.BoxGeometry(1.26, dashH, .30), M.dash);
   dash.position.set(0, 0.78, dashZ); dash.rotation.x = 0.22; g.add(dash);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .05, .16), M.dash);
-  brow.position.set(0, 0.94, dashZ - 0.04); g.add(brow);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .04, .14), M.dash);
+  brow.position.set(0, 0.88, dashZ - 0.04); g.add(brow);
 
-  const cluster = new THREE.Group(); cluster.position.set(-0.36, 0.88, dashZ - 0.10); g.add(cluster);
+  const cluster = new THREE.Group(); cluster.position.set(-0.36, 0.82, dashZ - 0.10); g.add(cluster);
   const bezel = new THREE.Mesh(new THREE.BoxGeometry(.40, .12, .04), M.plastic);
   cluster.add(bezel);
   const gauge = (x, glow) => {
@@ -83,22 +83,23 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   // Steering column + wheel. Tilt is ~22° from vertical (top of the rim away
   // from the driver) so a level look sees a real wheel face, not a flat sliver.
   const col = new THREE.Group(); col.name = 'column';
-  col.position.set(-0.36, cab ? 0.88 : 0.86, cab ? dashZ - 0.28 : dashZ - 0.32);
+  // Smaller, lower wheel so the road and vehicles ahead stay clear above the rim
+  col.position.set(-0.36, cab ? 0.74 : 0.72, cab ? dashZ - 0.28 : dashZ - 0.30);
   col.rotation.x = -1.18; g.add(col);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.022, .028, .36, 8), M.plastic);
   shaft.position.set(0, -0.16, 0); col.add(shaft);
   const wheel = makeWheel(M); wheel.name = 'steerWheel';
   wheel.position.set(0, 0, 0); col.add(wheel);
 
-  // A-pillars and windshield opening
-  const pillar = (x) => {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(.055, 0.9, .055), M.paint);
-    p.position.set(x, 1.15, dashZ + (cab ? 0.14 : 0.22));
-    p.rotation.x = -0.35; p.rotation.z = x > 0 ? 0.12 : -0.12; g.add(p);
+  // Thin A-pillars at the edges of the driver's view. No roof header — it sat
+  // across the top of the frame and crossed the minimap and objective bar.
+  const pillar = (x, lean) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(.026, 0.58, .026), M.paint);
+    p.position.set(x, 1.02, dashZ + (cab ? 0.16 : 0.24));
+    p.rotation.x = -0.20; p.rotation.z = lean; g.add(p);
   };
-  pillar(-0.62); pillar(0.62);
-  const header = new THREE.Mesh(new THREE.BoxGeometry(1.2, .045, .08), M.paint);
-  header.position.set(0, 1.62, dashZ + (cab ? 0.04 : 0.08)); g.add(header);
+  // Asymmetric: the eye is in the left seat, so the left post has to sit farther out
+  pillar(-1.42, -0.16); pillar(0.92, 0.16);
   // Door sills / side ledges
   for (const x of [-0.64, 0.64]) {
     const sill = new THREE.Mesh(new THREE.BoxGeometry(.06, .18, cab ? 1.0 : 1.2), M.paint);
@@ -126,8 +127,8 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
   // Camera eye (US left-hand seat)
   const eye = new THREE.Object3D(); eye.name = 'cockpit-eye';
-  // Just above and behind the wheel so a level look puts the rim in the lower-middle
-  // of the frame, with the dash and hood visible through the top of the wheel.
+  // Above and behind the wheel so a level look keeps the rim in the lower third,
+  // with the road and any cars ahead clearly visible above it.
   eye.position.set(-0.36, cab ? 1.12 : 1.08, cab ? -0.02 : 0.00);
   g.add(eye);
 
@@ -142,16 +143,17 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
 function makeWheel(M) {
   const g = new THREE.Group();
-  const R = 0.25, tube = 0.032;
+  // ~63% of the v1.9.127 radius so the wheel no longer covers the road ahead
+  const R = 0.157, tube = 0.020;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 10, 32), M.wheel);
   rim.rotation.x = Math.PI / 2; g.add(rim);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .04, 14), M.chrome);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .032, 14), M.chrome);
   hub.rotation.x = Math.PI / 2; g.add(hub);
-  const horn = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .042, 14), M.plastic);
+  const horn = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .034, 14), M.plastic);
   horn.rotation.x = Math.PI / 2; g.add(horn);
   for (let i = 0; i < 3; i++) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(.03, .20, .016), M.wheel);
-    sp.position.set(0, 0.105, 0);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(.019, .125, .012), M.wheel);
+    sp.position.set(0, 0.066, 0);
     const wrap = new THREE.Group(); wrap.rotation.z = i * (Math.PI * 2 / 3); wrap.add(sp); g.add(wrap);
   }
   // Torus lies in XY after the rim tilt; steer is rotation around Z (the column axis).

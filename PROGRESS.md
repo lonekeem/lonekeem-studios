@@ -195,6 +195,14 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.129 — Leaderboard button, Continue checkpoints, smaller steering wheel (versionCode 157)
+
+- Removed the floating "Top Survivors" panel from the title art. A green LEADERBOARD button now sits under Survival and above Settings, and opens the full real-data board. #btnLobby and "Play as Keem" are kept. The stack clears the footer on iPhone landscape.
+- Continue now shows for anyone with saved Story progress, including chapter 1 (step 0) once play has started. Quitting, pausing, or backgrounding saves a mid-chapter pose (`save.ck`). Continue resumes at that pose, not the chapter or beat start. Death/retry still uses the beat checkpoint.
+- Cause: Continue only appeared when `save.played` or `save.step > 0`, but `checkpoint()` ran late in `loadStep` (after rig waits) and `start()` did not write `played`. Chapter 1 stays on step 0, so a mid-chapter quit left no Continue. Quit also did not snapshot position, and `loadStep` always respawned at `st.cp`.
+- Steering wheel is about 63% of the v1.9.127 size and sits lower so the road and cars ahead stay visible. Thin A-pillars at the view edges; the roof bar is gone.
+- Proof: tools/proof_129.mjs, tools/test_continue.mjs. Simulated iPhone and Pixel, not a real phone.
+
 # v1.9.128 — iPhone Ultra crash-loop hotfix (versionCode 156)
 
 - Saved Ultra on a phone is migrated to Medium on the next launch (no need to clear data), with a short on-screen notice.

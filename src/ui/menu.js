@@ -92,6 +92,7 @@ export function initMenu() {
   $('#btnLobby').addEventListener('click', () => world().then(m => m.openOnline('games')));
   $('#btnBoard').addEventListener('click', () => world().then(m => m.openOnline('board')));
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));
+  const lb = $('#btnLeaderboard'); if (lb) lb.addEventListener('click', () => world().then(m => m.openOnline('board')));
   const bc = $('#btnClans'); if (bc) bc.addEventListener('click', () => world().then(m => m.openOnline('clans')));
   const refresh = () => { renderSurvivalBtn(); fillTitleBoard(); fillSurvPicker(); };
   refresh();

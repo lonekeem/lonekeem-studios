@@ -504,9 +504,11 @@ body.cine #rotate{display:none!important}
   #title .tboard h3{font-size:12px}
   #title .trow{font-size:11px}
 }
-@media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:5px;padding:7px}#title .mm .mplay{min-height:40px;font-size:15px}#title .mm .mplay.mhero{min-height:46px;font-size:17px}#title .mm .mpane button{min-height:36px}#title .mm .mplay small{font-size:10px}#title .tboard{max-height:min(240px,80vh)}}
+@media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:5px;padding:7px}#title .mm .mplay{min-height:38px;font-size:15px}#title .mm .mplay.mhero{min-height:44px;font-size:17px}#title .mm .mpane button{min-height:34px}#title .mm .mplay small{font-size:10px}#title .tboard{display:none}#title .foot{padding:3px 0 5px}}
 #title .titleDock{max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch}
 #title:has(#btnRotate:not(.hidden)) .titleDock{padding-top:42px}
+/* #btnRotate is a sibling of #title, so :has() on #title never matches. Keep it off the right-hand menu. */
+#title:not(.hidden) ~ #btnRotate.atq-rotate-btn { right: auto; left: 10px; }
 @media (min-aspect-ratio:4/3) and (max-height:560px){
   #title .menu.mm:has(.mpane.on){gap:3px;padding:5px}
   #title .menu.mm:has(.mpane.on) .mplay{min-height:30px;font-size:13px;padding:4px 8px}
@@ -929,3 +931,6 @@ kbd.kk{display:inline-block;min-width:1.5em;padding:1px 6px;margin:0 2px;border-
 #settings:not(.hidden){z-index:70}
 #online .wheadR{display:flex;align-items:center;gap:8px;justify-content:flex-end}
 #online .wset{min-width:76px;min-height:44px}
+
+/* v1.9.129: Top Survivors panel removed from the cover art; leaderboard is a green menu button. */
+#title .tboard{display:none!important}

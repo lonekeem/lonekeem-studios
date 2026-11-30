@@ -11,7 +11,7 @@ import { runLaunchFlow, playIntroThen, applySafeDefaults, installGateSettings, i
 import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
-import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER } from './game/data.js';
+import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
@@ -68,7 +68,7 @@ async function playPrologueToMenu() {
   } catch (e) { console.error(e); hideLoading(); toTitle(); }
 }
 
-function refreshTitleProgress() { save = loadSave(LS) || save; try { const sv = loadSave(LS), has = !!(sv && (sv.played || sv.step > 0)); const b = $('#btnContinue'); if (b) { b.classList.toggle('hidden', !has); if (has) b.textContent = 'Continue · Chapter ' + chOf(sv.step || 0) + (CHN[chOf(sv.step || 0)] ? ' · ' + CHN[chOf(sv.step || 0)] : ''); } } catch (e) {} try { renderDailies(); } catch (e) {} try { renderSurvivalBtn(); } catch (e) {} }
+function refreshTitleProgress() { save = loadSave(LS) || save; try { const sv = loadSave(LS), has = hasStoryProgress(sv); const b = $('#btnContinue'); if (b) { b.classList.toggle('hidden', !has); if (has) { const st = (sv && sv.ck && sv.ck.step != null) ? sv.ck.step : ((sv && sv.step) || 0); b.textContent = 'Continue · Chapter ' + chOf(st) + (CHN[chOf(st)] ? ' · ' + CHN[chOf(st)] : ''); } } } catch (e) {} try { renderDailies(); } catch (e) {} try { renderSurvivalBtn(); } catch (e) {} }
 function toTitle() { state = 'title'; if (game) { try { game.leave(); } catch (e) {} } $('#stage').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden'); try { audio.stopGameplay && audio.stopGameplay(); } catch (e) {} try { audio.resumeAll(); } catch (e) {} audio.beat && audio.beat(0); audio.setMood('menu'); refreshTitleProgress(); showScreen('#title'); back = '#title'; try { offerTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle }); } catch (e) { /* ignore */ } }
 
 async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) return gamePromise;
@@ -294,6 +294,7 @@ function pause() {
   if (!inGameplay()) return;
   state = 'paused'; game.paused = true;
   if (document.pointerLockElement) document.exitPointerLock();
+  try { game.checkpoint && game.checkpoint(); } catch (e) {}
   try { writeSave(LS, save); } catch (e) {}
   showScreen('#pause'); back = '#pause';
 }
@@ -516,13 +517,13 @@ $('#btnWarn').onclick = async () => {
   hideLoading(); // preload quietly behind the intro
   await tracks.catch(() => {});
 };
-$('#btnNew').onclick = () => { if (loadSave(LS) && loadSave(LS).step > 0 && !confirm('Start a new game? Your current progress (level, cash, weapons) will be reset.')) return; clearSave(LS); save = defaultSave(); writeSave(LS, save); play(0); };
+$('#btnNew').onclick = () => { if (hasStoryProgress(loadSave(LS)) && !confirm('Start a new game? Your current progress (level, cash, weapons) will be reset.')) return; clearSave(LS); save = defaultSave(); writeSave(LS, save); play(0); };
 $('#btnWatchIntro').onclick = () => { const ret = back === '#pause' ? '#pause' : '#settings'; showScreen(null); playIntroThen({ hasGesture: true, onDone: () => { if (ret === '#pause') { state = 'paused'; showScreen('#pause'); } else { state = 'settings'; showScreen('#settings'); } } }); };
 $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.min(LAST_CH, Math.max(2, save.ch || 2)); if (chOf(save.step || 0) !== nc) save.step = CH_START[nc]; writeSave(LS, save); play(save.step); };
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.128 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.129 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -558,7 +559,7 @@ bindSurv('#btnSurvKeem', () => startSurvival('keem'));
 bindSurv('#btnSurvMp', () => startSurvival('mp'));
 bindSurv('#btnSurvCustom', () => openCustom('#title'));
 
-$('#btnContinue').onclick = () => { save = loadSave(LS) || defaultSave(); play(save.step || 0); };
+$('#btnContinue').onclick = () => { save = loadSave(LS) || defaultSave(); const st = (save.ck && save.ck.step != null) ? save.ck.step : (save.step || 0); play(st); };
 $('#btnCustom').textContent = 'My Character'; $('#btnCustom').onclick = () => openCustom('#title'); $('#btnShopCustom').onclick = () => openCustom(back === '#pause' ? '#pause' : '#shop');
 $('#btnArmory').onclick = () => { back = '#title'; openShop(); }; $('#btnInvT').onclick = () => { back = '#title'; openInv(); };
 $('#btnPShop').onclick = () => { back = '#pause'; openShop(); }; $('#btnPInv').onclick = () => { back = '#pause'; openInv(); };
@@ -569,9 +570,9 @@ $('#btnPauseSettings').onclick = () => { back = '#pause'; state = 'settings'; sh
 $('#btnResume').onclick = resume; $('#btnPause').onclick = e => { e.stopPropagation(); pause(); };
 $('#skipObj').onclick = () => game && game.skipObjective();
 $('#btnRestartCp').onclick = () => { resume(); game.restartCheckpoint(); };
-$('#btnQuit').onclick = () => { writeSave(LS, save); toTitle(); };
+$('#btnQuit').onclick = () => { try { game && game.checkpoint && game.checkpoint(); } catch (e) {} try { writeSave(LS, save); } catch (e) {} toTitle(); };
 $('#btnRetry').onclick = () => { showScreen(null); state = 'play'; save = loadSave(LS) || save; game.save = save; game.paused = false; game.last = performance.now(); if (!game.survival) game.step = game.replay && save.rp && save.rp.ch === game.replay.ch ? save.rp.step : save.step; game.restartCheckpoint(); };
-$('#btnDeadQuit').onclick = toTitle; $('#btnEndTitle').onclick = toTitle;
+$('#btnDeadQuit').onclick = () => { try { writeSave(LS, save); } catch (e) {} toTitle(); }; $('#btnEndTitle').onclick = toTitle;
 // ---------- settings ----------
 const bindS = (id, k, kind) => { const el = $(id); if (!el) return; if (kind === 'chk') { el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; saveS(); applyS(k); }; } else if (kind === 'sel') { el.value = S[k]; el.onchange = () => { S[k] = el.value; saveS(); applyS(k); }; } else { el.value = S[k]; el.oninput = () => { S[k] = +el.value; saveS(); applyS(k); }; } };
 function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); }

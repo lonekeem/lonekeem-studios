@@ -258,7 +258,7 @@ export class Game {
     } catch (e) { console.warn('[surv] character look', e); }
   }
   isDriving() { return !!(this.truck && this.truck.driving); }
-  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) this.save.step = step; this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && !this._survWorn) { try { const chars = await import('../mp/chars.js'); if (this.survPick === 'mp') { const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } else if (this.survPick === 'keem') { const L = chars.getPlayLook(chars.KEEM_ID); if (L && L.keemCustom) await this.wearSurvivor(L); } } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) { this.save.step = step; this.save.played = true; this._restoreCk = !!(this.save.ck && this.save.ck.step === step); if (!this._restoreCk) this.save.ck = null; try { writeSave(this.LS, this.save); } catch (e) {} } this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && !this._survWorn) { try { const chars = await import('../mp/chars.js'); if (this.survPick === 'mp') { const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } else if (this.survPick === 'keem') { const L = chars.getPlayLook(chars.KEEM_ID); if (L && L.keemCustom) await this.wearSurvivor(L); } } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
   async restoreEnv() {
     if (!this.renderer || !this.scene) return;
     try {
@@ -277,6 +277,7 @@ export class Game {
     this.run = r; saveRun(this.LS, r); }
   leave() {
     this._gen = (this._gen || 0) + 1;
+    try { this.checkpoint(); } catch (e) { /* ignore */ }
     this.paused = true; this.running = false; this.cut = null;
     this.stepTok = (this.stepTok || 0) + 1;
     try { if (this.truck && this.truck.driving) this.exitTruck(); } catch (e) { /* ignore */ }
@@ -358,7 +359,7 @@ export class Game {
     this.maxHp = 100 + (perk(this.save, 2) ? 20 : 0) + (perk(this.save, 9) ? 20 : 0) + (this.settings.qteEasy ? 50 : 0); this.hp = this.maxHp;
     this.state = { roll: 0, atk: 0, atkHit: 0, combo: 0, comboT: 0, vy: 0, y: 0, crouch: false, run: false, aim: false, reload: 0, fireCd: 0, stun: 0 };
     P.root.visible = true; P.model.visible = true; for (const k in P.bones) P.bones[k].scale.set(1, 1, 1);
-    const cp = st.cp; P.root.position.set(cp[0], 0, cp[1]); P.root.rotation.y = cp[2] || 0; this.cam.yaw = (cp[2] || 0) + Math.PI; this.cam.pitch = -0.1;
+    const ck = (this._restoreCk && this.save && this.save.ck && this.save.ck.step === i) ? this.save.ck : null; this._restoreCk = false; const cp = ck ? [ck.x, ck.z, ck.yaw] : st.cp; P.root.position.set(cp[0], 0, cp[1]); P.root.rotation.y = cp[2] || 0; this.cam.yaw = (cp[2] || 0) + Math.PI; this.cam.pitch = -0.1;
     this.pack.visible = this.save.items.includes('backpack') || !!this.player.wantsPack; this.equip(this.save.cur || 'fists', true); try { this.refreshShopVisuals(); } catch (e) {}
     if (!(await yn(0.2))) return;
     this.survival = !!st.survival; const ch = chOf(i);
@@ -410,8 +411,21 @@ export class Game {
     const A = this.alive(); if (A.length) { A.forEach(z => this.damageZ(z, 1e7, z.root.position.clone().normalize(), {})); return; }
     if (this.wpTarget) { P.x = this.wpTarget[0]; P.z = this.wpTarget[2]; return; }
     if (this.step < STORY.length - 1 && !STORY[this.step].survival && !STORY[this.step + 1].survival) this.loadStep(this.step + 1); }
-  restartCheckpoint() { this.stepTok = (this.stepTok || 0) + 1; this.paused = false; this.last = performance.now(); Promise.resolve(this.loadStep(this.step)).catch((e) => { console.error(e); this.clearActors(); this.cut = null; this.dying = null; this.dead = false; const cp = STORY[this.step].cp; this.player.root.position.set(cp[0], 0, cp[1]); }); }
-  checkpoint() { if (this.holdSave) return; if (!this.survival) { if (this.replay) { this.save.rp = { ch: this.replay.ch, step: this.step }; } else { this.save.step = this.step; this.save.played = true; } } writeSave(this.LS, this.save); if (this.run) saveRun(this.LS, this.run); }
+  restartCheckpoint() { this.stepTok = (this.stepTok || 0) + 1; this._restoreCk = false; this.paused = false; this.last = performance.now(); Promise.resolve(this.loadStep(this.step)).catch((e) => { console.error(e); this.clearActors(); this.cut = null; this.dying = null; this.dead = false; const cp = STORY[this.step].cp; this.player.root.position.set(cp[0], 0, cp[1]); }); }
+  checkpoint() {
+    if (this.holdSave) return;
+    if (!this.survival) {
+      if (this.replay) { this.save.rp = { ch: this.replay.ch, step: this.step }; }
+      else {
+        this.save.step = this.step;
+        this.save.played = true;
+        const P = this.player && this.player.root;
+        if (P) this.save.ck = { step: this.step, x: +P.position.x.toFixed(3), z: +P.position.z.toFixed(3), yaw: P.rotation.y, at: Date.now() };
+      }
+    }
+    writeSave(this.LS, this.save);
+    if (this.run) saveRun(this.LS, this.run);
+  }
   setDoor(open) { const w = this.world; w.doorCol.x0 = open ? 999 : 11.9; w.doorCol.x1 = open ? 999 : 12.1; w.doorBoards.forEach(b => b.visible = !open); w.frontDoor.rotation.y = open ? -1.6 : 0; }
   setTruck(i) { if (!this.truck) { const g = this.world.car(22, -64, 0, '#7a2218', { truck: true, lights: true }); this.truck = { g, v: 0, head: 0, driving: false }; this.truck.col = g.userData.col; }
     const T = this.truck; T.g.position.set(22, 0, -64); T.head = 0; T.v = 0; T.g.rotation.y = 0; T.driving = false; this.updateTruckCol(); if (i >= 7) { T.g.position.set(1.5, 0, -95); T.g.rotation.y = 0.5; this.updateTruckCol(); } }
@@ -806,7 +820,7 @@ export class Game {
 
   // ---------- frame ----------
   memSnap() { return memSnap(this.renderer); }
-  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     this.fpsAcc += rdt; this.fpsN++; if (this.fpsAcc > 3) { const fps = this.fpsN / this.fpsAcc; this.fps = fps; this.fpsAcc = 0; this.fpsN = 0;
       const busy = (this.mT > 0) || (this.state && this.state.shotT > 0) || (this.input && this.input.atk);
       if (!busy && fps < 24 && this.pr > 0.55) { const n = Math.max(0.55, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
