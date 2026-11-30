@@ -140,6 +140,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     [-.6, .6].forEach(hx => { const h = new THREE.Mesh(new THREE.BoxGeometry(.3, .13, .04), hl); h.position.set(hx, .78, L / 2 + .02); g.add(h); const t = new THREE.Mesh(new THREE.BoxGeometry(.28, .1, .04), tl); t.position.set(hx, .85, -L / 2 - .02); g.add(t); });
     }
     g.position.set(x, 0, z); g.rotation.y = rot + (opt.noVar ? 0 : (hj(6) - .5) * .06); scene.add(g);
+    g.userData.kind = kind; g.userData.tint = col;
     if (!opt.nocol) { const along = Math.abs(Math.sin(rot)) > .7; const hw = along ? L / 2 : 1, hd = along ? 1 : L / 2; const cc = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, car: g }; colliders.push(cc); g.userData.col = cc; }
     if (opt.burnt) fire(x, 1.3, z, 0.8);
     carList.push({ g, x, z, rot, kind, L, opt }); return g; }
@@ -151,6 +152,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     const wm = new THREE.MeshStandardMaterial({ color: '#111', roughness: .9 }); [[-.95, 1.4], [.95, 1.4], [-.95, -1.4], [.95, -1.4]].forEach(([wx, wz]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .3, 14), wm); w.rotation.z = Math.PI / 2; w.position.set(wx, .38, wz * L / 4.4); g.add(w); });
     const hl = new THREE.MeshStandardMaterial({ color: '#333', emissive: opt.lights ? '#fff3d0' : '#000', emissiveIntensity: 2 }); [-.6, .6].forEach(hx => { const h = new THREE.Mesh(new THREE.BoxGeometry(.3, .15, .05), hl); h.position.set(hx, .85, L / 2 + .01); g.add(h); });
     g.position.set(x, 0, z); g.rotation.y = rot; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g);
+    g.userData.kind = opt.kind || (opt.truck ? 'truck' : 'sedan'); g.userData.tint = col;
     if (!opt.nocol) { const along = Math.abs(Math.sin(rot)) > .7; const hw = along ? L / 2 : 1, hd = along ? 1 : L / 2; const cc = { x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, car: g }; colliders.push(cc); g.userData.col = cc; }
     if (opt.burnt) fire(x, 1.3, z, 0.8);
     return g; }

@@ -195,6 +195,12 @@ Based on `feat/mp-town` a091c98. New files: `src/mp/town/camcol.js`, `src/mp/tow
 - Store cover used as the title background, Android splash, and `og:image`.
 
 
+# v1.9.125 — First-person viewmodel, driving cockpit, higher-detail weapons (versionCode 153)
+
+AQG-70. Keem chose to keep the v1.9.124 Kenney cars (no Meshy). First-person walking now has a proper viewmodel: arms, sleeves, and the held weapon, with the body hidden, a nearer clip plane, wall-pull so the gun does not clip into walls, and a 75° FP FOV (68° in the cockpit; third-person stays 62°). First-person driving puts you in a cockpit with a dashboard and a 3-spoke steering wheel that turns with steer input, for the Kenney cars and trucks. Kenney windows are painted, not see-through, so the exterior cabin is hidden while the cockpit is on and a custom dash, hood, and A-pillars are shown. Weapons use higher-detail original procedural meshes (slides, serrations, triggers, rails, muzzle brakes, wood furniture) with no brand logos — no third-party gun pack and no Fal or Meshy spend. Shared in Story, Survival, and multiplayer town. The flashlight origin was moved ahead of the viewmodel so it does not blow out the gun at night. `#btnLobby` and "Play as Keem" are kept. Touch-control layout was not changed. Kemy was not touched.
+
+Honest limits: weapons are still stylized and boxy, not photoreal; fists are blocky palms; in the town sedan the 3D wheel can sit small and low, and the existing 2D speed/fuel gauge covers the cluster; Kenney interiors stay unused because the windows are painted. Proofs are simulated iPhone landscape and Pixel 7 (SwiftShader), not a real phone. Screenshots in `/workspace/atq-fp-proof/`.
+
 # v1.9.124 — Kenney Car Kit vehicles (versionCode 152)
 
 Redo of AQG-69 after v1.9.123. Up close, the procedural sedan still read as a 1930s box: tall flat cabin, slab door, and rims that were dark discs. Vehicles in Story, Survival, and multiplayer now use Kenney Car Kit 3.1 GLBs (CC0 1.0; official pack SHA-256 fac7dacac5c7874348cf19729af3ef205f3d366493edaf0a827d93f4fdf3d0c4, downloaded from the OpenGameArt mirror after kenney.nl returned 403). Recolored to the game palette. Custom 5-spoke rims replace Kenney's disc wheels. Semi uses the Kenney delivery-flat tractor plus an original trailer; military uses delivery-flat plus an original canvas cover. Night headlights still glow. Sources and licenses are in CREDITS.md and public/models/cars/KENNEY_LICENSE.txt. No brand logos. No Fal or Meshy spend.

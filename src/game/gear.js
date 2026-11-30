@@ -2,6 +2,7 @@
 // Each model is a handful of parts merged per material => 2-4 draw calls per item. Frame: grip at origin, barrel along +Z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildWeaponHQ } from './weaponsHQ.js';
 const MATS = {};
 const mat = (k, c, m = .1, r = .6, extra = {}) => MATS[k] || (MATS[k] = new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, ...extra }));
 const M = () => ({
@@ -58,7 +59,7 @@ const MELEE = {
   flashlight(b) { b.cz('poly', .018, .12, 0, 0, .07, .018, 10); b.cz('gun', .026, .05, 0, 0, .155, .022, 10); b.cz('lens', .02, .012, 0, 0, .185, .02, 10); b.cz('steel', .01, .02, 0, .0, .01, .01, 8); b.box('gun', .01, .02, .03, 0, .03, .08); },
 };
 const MEL_L = {};
-export function buildWeapon(id) { if (MELEE[id]) { const b = new B(); MELEE[id](b); return b.build(null); } if (GUNS[id]) { const b = new B(); const L = GUNS[id](b); return b.build(L); } return null; }
+export function buildWeapon(id) { try { const hq = buildWeaponHQ(id); if (hq) return hq; } catch (e) { /* canvas / HQ unavailable */ } if (MELEE[id]) { const b = new B(); MELEE[id](b); return b.build(null); } if (GUNS[id]) { const b = new B(); const L = GUNS[id](b); return b.build(L); } return null; }
 
 // ---------- pickups (world props, ~0.3 m) ----------
 const labelTex = (txt, bg, fg) => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 128, 64); g.fillStyle = fg; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(txt, 64, 28); g.fillRect(14, 36, 100, 4); g.fillRect(14, 46, 70, 4); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(40,30,20,${Math.random() * .25})`; g.fillRect(Math.random() * 128, Math.random() * 64, 2, 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };

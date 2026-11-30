@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>ATQ FP / weapons studio</title>
+<style>
+  html,body{margin:0;background:#1a1d20;color:#eee;font:13px/1.3 sans-serif;height:100%}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;top:8px;left:8px;background:#0008;padding:6px 10px;border-radius:6px}
+</style>
+<div id="hud"></div>
+<script type="module">
+import * as THREE from 'three';
+import { buildWeapon } from '/src/game/gear.js';
+import { WEAPON_ORDER, WEAPONS } from '/src/game/data.js';
+import { makeViewmodel, setViewWeapon, updateViewmodel } from '/src/game/viewmodel.js';
+import { makeCockpit, updateCockpit } from '/src/game/cockpit.js';
+
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode') || 'weapon'; // weapon | vm | cockpit
+const id = params.get('id') || 'pistol';
+const kind = params.get('kind') || 'sedan';
+const yaw = +(params.get('yaw') || (mode === 'weapon' ? 0.9 : 0));
+const pitch = +(params.get('pitch') || (mode === 'weapon' ? 0.2 : 0));
+const dist = +(params.get('dist') || (mode === 'weapon' ? 0.85 : 0));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(2); renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(mode === 'vm' ? '#4a5560' : '#3b4348', 1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#3b4348', 6, 16);
+const cam = new THREE.PerspectiveCamera(mode === 'vm' || mode === 'cockpit' ? 75 : 40, innerWidth / innerHeight, 0.04, 40);
+scene.add(cam);
+const light = new THREE.DirectionalLight('#fff4e4', 2.6); light.position.set(2, 3, 2); scene.add(light, new THREE.AmbientLight('#c4c8ce', 1.0));
+const fill = new THREE.DirectionalLight('#b8c4d0', 1.1); fill.position.set(-2, 1.5, 1); scene.add(fill);
+const hemi = new THREE.HemisphereLight('#c8d4e0', '#3a3228', 0.6); scene.add(hemi);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#5a6158', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = mode === 'cockpit' ? 0 : (mode === 'vm' ? -1.2 : -0.2); scene.add(ground);
+
+const clock = new THREE.Clock();
+if (mode === 'weapon') {
+  const w = buildWeapon(id) || new THREE.Group();
+  scene.add(w);
+  cam.position.set(Math.sin(yaw) * dist, 0.12 + Math.sin(pitch) * dist, Math.cos(yaw) * dist);
+  cam.lookAt(0, 0.04, id === 'pistol' || id === 'revolver' ? 0.05 : 0.2);
+  document.getElementById('hud').textContent = `weapon ${id}`;
+  renderer.render(scene, cam);
+  window.__studio = { ready: true, mode, id };
+} else if (mode === 'vm') {
+  cam.position.set(0, 0, 0); cam.rotation.order = 'YXZ'; cam.rotation.set(0, 0, 0);
+  const vm = makeViewmodel({ look: { outfit: 'varsityB', skin: '#6a4430' } });
+  cam.add(vm);
+  const mesh = id !== 'fists' ? buildWeapon(id) : null;
+  setViewWeapon(vm, mesh, id);
+  const t0 = performance.now();
+  function loop() {
+    const t = (performance.now() - t0) / 1000;
+    updateViewmodel(vm, { dt: 0.016, t, cam, moving: 1, aim: params.get('aim') === '1', walls: [] });
+    renderer.render(scene, cam);
+    if (t < 0.4) requestAnimationFrame(loop);
+  }
+  loop();
+  document.getElementById('hud').textContent = `viewmodel ${id}`;
+  window.__studio = { ready: true, mode, id, vm };
+} else if (mode === 'cockpit') {
+  const ck = makeCockpit(kind, params.get('color') || '#c23a2a');
+  ck.visible = true; scene.add(ck);
+  updateCockpit(ck, { steer: +(params.get('steer') || 0.45), speed: 12, fuel: 0.6 });
+  const eye = ck.getObjectByName('cockpit-eye');
+  eye.updateWorldMatrix(true, false);
+  const p = eye.getWorldPosition(new THREE.Vector3());
+  cam.position.copy(p);
+  cam.lookAt(p.x, p.y - 0.12, p.z + 2);
+  // mild environment in front of the hood
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 3), new THREE.MeshStandardMaterial({ color: '#6a7a5a' }));
+  box.position.set(0, 0.6, 6); scene.add(box);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(8, 30), new THREE.MeshStandardMaterial({ color: '#3a3c40' }));
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, 8); scene.add(road);
+  document.getElementById('hud').textContent = `cockpit ${kind} steer=${params.get('steer') || 0.45}`;
+  renderer.render(scene, cam);
+  window.__studio = { ready: true, mode, kind };
+}
+window.__studioShot = () => renderer.render(scene, cam);
+</script>

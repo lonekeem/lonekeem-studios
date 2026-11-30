@@ -72,7 +72,7 @@ export const CAM = {
   minDist: 0.75, maxDist: 3.05, indoorMin: 1.55,
   shoulder: 0.48, aimShoulder: 0.58,
   height: 1.5, crouchHeight: 1.05,
-  fov: 62, aimFov: 62, defaultZoom: 1.35, minFov: 28, maxFov: 70
+  fov: 62, aimFov: 62, defaultZoom: 1.35, minFov: 28, maxFov: 80, fpFov: 75, cockpitFov: 68
 };
 export function followTargetDist(aim, indoor, crouch) {
   let d = indoor ? (aim ? CAM.indoorAim : CAM.indoorDist) : (aim ? CAM.aimDist : CAM.dist);

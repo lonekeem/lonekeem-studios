@@ -20,6 +20,8 @@ import { V3, clamp, lerp, rnd, angLerp, bloodTex } from './util.js';
 import { clampHudMarker } from './layout.js';
 import { Input } from './input.js';
 import { stepMove, startRoll, startJump, stepVehicle, stepFollowCam, clampCamToPlayer, CAM } from './pctl.js';
+import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from './viewmodel.js';
+import { setCockpitOn, updateCockpit, cockpitEyeWorld } from './cockpit.js';
 import { syncWounds, addWound, bloodyMouth, makePool, tickPools, setHandBlood } from './gore.js';
 import { STORY, LOOT, chOf, TOTAL_PAGES, SPEAKER_NAMES, CH_START } from './story.js';
 import { buddyUpdate, buddyReset } from './biscuitBuddy.js';
@@ -128,8 +130,8 @@ export class Game {
     this.pack = backpack(); this.hand = new THREE.Group(); this.makePlayer();
     // flashlight
     const fl = this.flash = new THREE.SpotLight('#fff4dc', 17, 26, 0.42, 0.5, 1.6); fl.castShadow = Q.shadows && (Q.name === 'high' || Q.name === 'ultra'); fl.shadow.mapSize.set(Q.name === 'ultra' ? 1024 : 512, Q.name === 'ultra' ? 1024 : 512); scene.add(fl, fl.target);
-    // FP viewmodel
-    this.vm = new THREE.Group(); cam.add(this.vm); this.vm.position.set(0.22, -0.2, -0.45);
+    // FP viewmodel (arms + weapon)
+    this.vm = makeViewmodel({ look: (this.player && this.player.look) || { outfit: 'varsityB', skin: '#6a4430' } }); attachViewmodel(cam, this.vm); this.vm.visible = false;
     this.weaponMeshes = {}; WEAPON_ORDER.forEach(id => { const m = weaponMesh(id); this.weaponMeshes[id] = m; });
     // FX pools
     this.initFX(); initGfxFx(this); this.input = new Input(this); attachGameWeaponBar(this);
@@ -430,7 +432,7 @@ export class Game {
   equip(id, silent) { if (!this.save.owned.includes(id)) id = 'fists'; this.save.cur = id; const w = WEAPONS[id] || { name: id, type: 'melee' };
     this.hand.clear(); const m = this.weaponMeshes[id] || (id !== 'fists' && buildWeapon(id)); if (m) { this.hand.add(m); if (!this.weaponMeshes[id]) this.weaponMeshes[id] = m; }
     mountHeld(this.player, this.hand, id);
-    this.vm.clear(); if (m) { const vmm = m.clone(); const hold = getHold(id); const vg = new THREE.Group(); vg.add(vmm); if (hold.vmPos) vg.position.set(...hold.vmPos); if (hold.vmRot) vg.rotation.set(...hold.vmRot); this.vm.add(vg); this.vmMesh = vmm; }
+    { const vmm = m ? m.clone(true) : null; setViewWeapon(this.vm, vmm, id); this.vmMesh = this.vm.userData.vmMesh; }
     if (w.type === 'gun' && this.save.mags[id] == null) this.save.mags[id] = stat(this.save, id).mag;
     this.ws = stat(this.save, id); if (!silent) { this.toast(w.name, 1.1, 'wep'); this.audio.click(); } this.state && (this.state.reload = 0); this.rldSync && this.rldSync(); if (this.audio && this.audio.flame && !(w && w.flame)) this.audio.flame(false); try { syncWeaponBar(); } catch (e) { /* ignore */ } }
   swap(dir = 1) { const o = WEAPON_ORDER.filter(k => this.save.owned.includes(k)); const i = o.indexOf(this.save.cur); this.equip(o[(i + dir + o.length) % o.length]); this.audio.play('cloth', { vol: .35, flat: true }); this.audio.play('reload_in', { vol: .4, delay: .18, rate: 1.2, flat: true }); }
@@ -799,7 +801,7 @@ export class Game {
     if (!this.isDriving() && this.stepData.canDrive && Math.hypot(this.truck.g.position.x - P.x, this.truck.g.position.z - P.z) < 3.4) best = { fn: (g) => g.enterTruck(), label: 'Drive the truck' };
     return best; }
   enterTruck() { this.truck.driving = true; this.truck.ch = null; document.body.classList.add('driving'); $('#drive')?.classList.remove('hidden'); this.player.root.visible = false; this.updateTruckCol(); this.audio.engine(true, 0); this.stepData.onDrive && this.stepData.onDrive(this); }
-  exitTruck() { const T = this.truck; T.driving = false; document.body.classList.remove('driving'); $('#drive')?.classList.add('hidden'); this.drv = {}; this.audio.engine(false); this.audio.tires && this.audio.tires(false); const p = T.g.position; this.player.root.position.set(p.x + Math.cos(T.head) * 2, 0, p.z - Math.sin(T.head) * 2); this.player.root.visible = true; this.updateTruckCol(); }
+  exitTruck() { const T = this.truck; T.driving = false; try { setCockpitOn(T.g, false, (T.g.userData && T.g.userData.kind) || 'truck', T.g.userData && T.g.userData.tint); } catch (e) { /* cockpit */ } document.body.classList.remove('driving'); $('#drive')?.classList.add('hidden'); this.drv = {}; this.audio.engine(false); this.audio.tires && this.audio.tires(false); const p = T.g.position; this.player.root.position.set(p.x + Math.cos(T.head) * 2, 0, p.z - Math.sin(T.head) * 2); this.player.root.visible = true; this.updateTruckCol(); }
 
   // ---------- frame ----------
   memSnap() { return memSnap(this.renderer); }
@@ -1029,30 +1031,40 @@ export class Game {
     if (this.cut && this.cut.snap) { if (cam.fov !== this.cut.fov) { cam.fov = this.cut.fov || 62; cam.updateProjectionMatrix(); } cam.position.copy(this.cut.cam); this._lk = this.cut.look.clone(); cam.lookAt(this._lk); }
     else if (this.cut && this.cut.cam) { if (this.cut.fov && Math.abs(cam.fov - this.cut.fov) > .05) { cam.fov += (this.cut.fov - cam.fov) * Math.min(1, rdt * 3); cam.updateProjectionMatrix(); } /* v1.9.80: lerped cutscene shots may narrow the lens */ cam.position.lerp(this.cut.cam, Math.min(1, rdt * 3)); const lk = this.cut.look; this._lk = this._lk ? this._lk.lerp(lk, Math.min(1, rdt * 3)) : lk.clone(); cam.lookAt(this._lk); }
     else if (this.dying) { const p = P.root.position; const want = V3(p.x + Math.sin(this.t * .3) * 2.4, 1.1, p.z + Math.cos(this.t * .3) * 2.4); cam.position.lerp(want, rdt * 2); cam.lookAt(p.x, .4, p.z); }
-    else if (T && T.driving) { const p = T.g.position; T.ch = T.ch == null ? T.head : angLerp(T.ch, T.head, Math.min(1, rdt * 3)); const dd = 7.5 + Math.abs(T.v) * .12; const desired = V3(p.x - Math.sin(T.ch) * dd, 3.3, p.z - Math.cos(T.ch) * dd); cam.position.lerp(desired, Math.min(1, rdt * 4)); cam.lookAt(p.x + Math.sin(T.ch) * 4, 1.2, p.z + Math.cos(T.ch) * 4); C.yaw = T.ch + Math.PI; }
+    else if (T && T.driving) { const p = T.g.position; T.ch = T.ch == null ? T.head : angLerp(T.ch, T.head, Math.min(1, rdt * 3)); const kind = (T.g.userData && T.g.userData.kind) || 'truck'; const tint = (T.g.userData && T.g.userData.tint) || '#7a2218';
+      if (C.fp && !this.photo) {
+        const ck = setCockpitOn(T.g, true, kind, tint); updateCockpit(ck, { steer: -(T.st || 0) * .5, speed: T.v || 0, fuel: .7 });
+        const eye = cockpitEyeWorld(ck, V3()); if (eye) cam.position.copy(eye);
+        cam.rotation.order = 'YXZ'; cam.rotation.set(C.pitch * .65, T.head + Math.PI, 0); C.yaw = T.head + Math.PI;
+      } else {
+        try { setCockpitOn(T.g, false, kind, tint); } catch (e) { /* cockpit */ }
+        const dd = 7.5 + Math.abs(T.v) * .12; const desired = V3(p.x - Math.sin(T.ch) * dd, 3.3, p.z - Math.cos(T.ch) * dd); cam.position.lerp(desired, Math.min(1, rdt * 4)); cam.lookAt(p.x + Math.sin(T.ch) * 4, 1.2, p.z + Math.cos(T.ch) * 4); C.yaw = T.ch + Math.PI;
+      } }
     else if (C.fp) { cam.position.copy(P.root.position).setY(P.root.position.y + (this.state.crouch ? 1.04 : 1.52)); const f = V3(-Math.sin(C.yaw), 0, -Math.cos(C.yaw)); cam.position.addScaledVector(f, .14); // eye height, a touch forward of the (hidden) head
       cam.rotation.set(0, 0, 0, 'YXZ'); cam.rotation.order = 'YXZ'; cam.rotation.y = C.yaw; cam.rotation.x = C.pitch; }
     else { const hitDist = (origin, dir, far) => { const rc = this._camRc || (this._camRc = new THREE.Raycaster()); rc.set(origin, dir); rc.near = 0; rc.far = far; const h = rc.intersectObjects(this.shotWalls(), false)[0]; return h ? h.distance : far; };
       const st = this._camFollow || (this._camFollow = {});
       stepFollowCam({ cam, yaw: C.yaw, pitch: C.pitch, px: P.root.position.x, py: P.root.position.y, pz: P.root.position.z, aim, crouch: !!(this.state && this.state.crouch), dt: rdt, zoom: ws.zoom, state: st, hitDist }); }
     // first person (v1.9.17): hide the player's whole body (mannequin, avatar skin, head/hair/hat/face parts, held weapon) and use a tight near plane so nothing of Keem is ever in the view
-    const fpOn = !!(C.fp && !this.photo && !this.cut && !this.dying && !(T && T.driving)); this.setFPBody(fpOn); if (!fpOn) this.pushCamOutOfChars();
-    const wantNear = fpOn ? .06 : .12; if (cam.near !== wantNear) { cam.near = wantNear; cam.updateProjectionMatrix(); }
+    const fpOn = !!(C.fp && !this.photo && !this.cut && !this.dying && !(T && T.driving)); const cockpitOn = !!(C.fp && T && T.driving && !this.photo && !this.cut && !this.dying); this.setFPBody(fpOn); if (!fpOn) this.pushCamOutOfChars();
+    const wantNear = cockpitOn ? .08 : (fpOn ? .06 : .12); if (cam.near !== wantNear) { cam.near = wantNear; cam.updateProjectionMatrix(); }
+    { const fovT = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp(CAM.aimFov / (ws.zoom || CAM.defaultZoom), CAM.minFov, CAM.maxFov) : CAM.fpFov) : (this.cut || (T && T.driving) ? (cam.fov || CAM.fov) : cam.fov);
+      if (!(this.cut) && (fpOn || cockpitOn || (T && T.driving))) { const tgt = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp((CAM.fpFov - 12) / (ws.zoom || 1), CAM.minFov, CAM.maxFov) : CAM.fpFov) : CAM.fov; if (Math.abs(cam.fov - tgt) > .05) { cam.fov += (tgt - cam.fov) * Math.min(1, rdt * 12); cam.updateProjectionMatrix(); } } }
     // shake
     if (this.trauma > 0) { const k = this.trauma * this.trauma * .18; cam.position.x += (this._kickX || 0) * k; cam.position.y += (this._kickY || 1) * k; cam.rotation.z += (this._kickR || 0) * k * .35; this.trauma = Math.max(0, this.trauma - rdt * 2.2); }
     // viewmodel
-    this._fpWallD = 99; this.vm.visible = !!(C.fp && !this.photo && !(T && T.driving) && !this.cut && !this.dying); if (this.vm.visible) { const s = this.state; const bob = Math.sin(this.t * 9) * .012 * Math.min(1, this.input.move.length()); this.vm.position.set(aim ? 0.0 : .22, (aim ? -.14 : -.2) + bob, -.45);
-      const w = WEAPONS[this.save.cur]; this.vm.rotation.set(s.atk > 0 && w.type === 'melee' ? -1.2 + s.atk / this.ws.rate * 2.4 : (s.reload > 0 ? .6 : 0), w.type === 'melee' ? .3 : 0, 0);
-      // never let the held weapon poke through a wall: measure how far its tip reaches along the view and pull it back toward the camera when a wall is closer
-      cam.updateMatrixWorld(true); this.vm.updateMatrixWorld(true); const fwd = V3(); cam.getWorldDirection(fwd); const rc = this._fpRay || (this._fpRay = new THREE.Raycaster()); rc.set(cam.position, fwd); rc.near = 0; rc.far = 2.6; const wh = rc.intersectObjects(this.shotWalls(), false)[0]; this._fpWallD = wh ? wh.distance : 99;
-      let pull = 0; if (wh) { const bx = this._fpBox || (this._fpBox = new THREE.Box3()); bx.setFromObject(this.vm); let tip = 0; for (let i = 0; i < 8; i++) { const c = V3(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z); tip = Math.max(tip, c.sub(cam.position).dot(fwd)); } pull = clamp(tip - (wh.distance - .1), 0, 1.1); }
-      this._fpPull = lerp(this._fpPull || 0, pull, Math.min(1, rdt * 14)); this.vm.position.z += this._fpPull; this.vm.position.y -= this._fpPull * .7; this.vm.rotation.x -= this._fpPull * .5; if (this._fpPull > .62) this.vm.visible = false; /* weapon lowered out of view when your face is against a wall */ }
+    this._fpWallD = 99; this.vm.visible = !!(C.fp && !this.photo && !(T && T.driving) && !this.cut && !this.dying);
+    if (this.vm.visible) {
+      const s = this.state; let walls = []; try { walls = this.shotWalls() || []; } catch (e) { walls = []; }
+      updateViewmodel(this.vm, { dt: rdt, t: this.t, cam, moving: this.input.move.length(), aim, reload: s.reload || 0, atk: s.atk || 0, rate: this.ws && this.ws.rate, walls });
+      this._fpWallD = this.vm.userData.wallD; this._fpPull = this.vm.userData.pull;
+    }
     this.rldSync(); $('#xhair').classList.toggle('hidden', !(WEAPONS[this.save?.cur]?.type === 'gun' || C.fp) || !!(T && T.driving) || !!this.cut || !!this.dying);
     // flashlight from chest
     const fl = this.flash; const fpos = P.root.position.clone(); fpos.y += 1.3; const fdir = V3(); if (this.photo && this.photo.fdir) fdir.copy(this.photo.fdir); else cam.getWorldDirection(fdir); if (T && T.driving) { fpos.copy(T.g.position).y += 1; fdir.set(Math.sin(T.head), -.1, Math.cos(T.head)); }
     // first person: the torch sits at the eye (slightly low/right) instead of the chest and dims as a wall gets close, so a wall in your face is not a blown-out white blob
     const fpT = fpOn && !(T && T.driving); if (fpT) { fpos.copy(cam.position); const rgt = V3(Math.cos(C.yaw), 0, -Math.sin(C.yaw)); fpos.addScaledVector(rgt, .02); fpos.y -= .04; } const wd = fpT ? this._fpWallD || 99 : 99; this._flI = lerp(this._flI == null ? 17 : this._flI, 17 * clamp(Math.pow(Math.max(wd, .05) / 2.5, 1.6) * (wd < 1.2 ? Math.pow(wd / 1.2, .85) : 1), .002, 1), Math.min(1, rdt * 30)); fl.intensity = this._flI; fl.angle = lerp(.42, .85, clamp((1.4 - wd) / 1.2, 0, 1));
-    fl.position.copy(fpos).addScaledVector(fdir, fpT ? 0 : .3); fl.target.position.copy(fpos).addScaledVector(fdir, 10); fl.visible = !this.cut || this.cut.flash;
+    fl.position.copy(fpos).addScaledVector(fdir, fpT ? .85 : .3); fl.target.position.copy(fpos).addScaledVector(fdir, 10); fl.visible = !this.cut || this.cut.flash;
     // moon shadow follows
     const mp = P.root.position; this.moon.position.set(mp.x - 20, 40, mp.z + 14); this.moon.target.position.copy(mp); survivalDN(this, rdt || 0); // v1.9.52 Survival day/night (moves the sun/moon, sky, fog, lamps, torch)
     if (this.player && this.scene) { if (!this.faceL) { this.faceL = new THREE.PointLight('#ffe6cc', 0, 4.5, 1.6); this.faceL.castShadow = false; this.scene.add(this.faceL); } this.faceL.visible = true; this.faceL.intensity = this.cut ? 0.7 : 0; /* v1.9.10: face fill only in cutscenes (made the player glow white in play); keep the light in the scene so shaders are not recompiled */ const hp = this.cut && this.cut.look ? this.cut.look : this.player.root.position, hy = this.cut && this.cut.look ? hp.y + .25 : hp.y + 1.7, cp = cam.position; this.faceL.position.set(hp.x + (cp.x - hp.x) * .45, hy, hp.z + (cp.z - hp.z) * .45); }
