@@ -172,17 +172,20 @@ export function attachInfest(T) {
 
   function spawnPack(id, fromNet) {
     const bd = byId.get(id), s = states.get(id), Z = getZ(); if (!bd || !s || s.st !== 'infested' || s.spawned) return 0;
-    if (!Z || !Z.spawnAt) return 0;
+    if (!Z) return 0;
     planPack(id);
     const home = { x0: bd.rect.x0, x1: bd.rect.x1, z0: bd.rect.z0, z1: bd.rect.z1 };
     s.zeds = [];
-    for (let i = 0; i < s.spots.length; i++) {
-      const p = s.spots[i];
-      const z = Z.spawnAt(p.x, p.z, { kind: p.kind || (s.kinds && s.kinds[i]) || 'walker', chase: false, home, bid: id, packI: i });
-      if (z) { z.home = home; z.bid = id; z.packI = i; z.st = 'wander'; z.lose = 0; s.zeds.push(z); }
+    // Clients do not spawn their own pack: the host simulates and the snapshot creates them.
+    if (Z.authority !== false && Z.spawnAt) {
+      for (let i = 0; i < s.spots.length; i++) {
+        const p = s.spots[i];
+        const z = Z.spawnAt(p.x, p.z, { kind: p.kind || (s.kinds && s.kinds[i]) || 'walker', chase: false, home, bid: id, packI: i });
+        if (z) { z.home = home; z.bid = id; z.packI = i; z.st = 'wander'; z.lose = 0; s.zeds.push(z); }
+      }
     }
     s.spawned = true; s.at = Date.now();
-    if (!fromNet && net) net.evt({ t: 'infZ', id, wave: s.wave, seed: s.seed, spots: s.spots, kinds: s.kinds });
+    if (!fromNet && net && Z.authority !== false) net.evt({ t: 'infZ', id, wave: s.wave, seed: s.seed, spots: s.spots, kinds: s.kinds });
     return s.zeds.length;
   }
 
@@ -351,6 +354,7 @@ export function attachInfest(T) {
     // clear check + kill sync
     for (const [id, s] of states) {
       if (s.st !== 'infested' || !s.spawned) continue;
+      try { const Z = getZ(); if (Z && Z.byBid) { const got = Z.byBid(id); if (got && got.length) s.zeds = got; } } catch (e) { /* sync */ }
       let live = 0;
       for (let i = 0; i < s.zeds.length; i++) {
         const z = s.zeds[i]; if (!z) continue;

@@ -39,26 +39,33 @@ function settleCorpse(z) { try { z.root.updateMatrixWorld(true); const ys = []; 
   ys.sort((a, b) => a - b); const minY = ys.length ? ys[Math.floor(ys.length * .015)] : 1e9; // 4th percentile: ignore a stray toe / finger
   if (minY < 1e8) { z.root.position.y = Math.max(-.05, Math.min(.35, z.root.position.y + (.02 - minY))); z.root.updateMatrixWorld(true); } } catch (e) { /* ignore */ } }
 const nd0 = z => { const g = window.__mpTown; return g && g.me ? Math.hypot(z.root.position.x - g.me.x, z.root.position.z - g.me.z) : 0; };
-export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer, onNoise, models, bodies = [], fogFar = 105, target = 14, seed = 7, deadVisible = 120, onEvent }) {
+export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer, onNoise, models, bodies = [], fogFar = 105, target = 14, seed = 7, deadVisible = 120, onEvent, deferSeed = false }) {
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
   const lib = models.lib, col = W.col, nav = W.nav, rnd = mulberry(seed * 7919 + 1), graph = roadGraph();
   const keep = collectGeomKeep(lib && lib.gltf && lib.gltf.scene); collectGeomKeep(lib && lib.rigs, keep); const DEAD_KEEP = 20;
   const zs = []; const pools = []; const S = { alive: 0, dead: 0, spawned: 0, killed: 0, rendered: 0 }; const out = { zombies: zs, stats: () => S, target };
-  let t = 0, navT = 0, spawnT = 2, zseed = 1, deadT = 0; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tmpV = new THREE.Vector3();
+  let t = 0, navT = 0, spawnT = 2, zseed = 1, deadT = 0, authority = true, nextSid = 1; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tmpV = new THREE.Vector3();
+  const ANIM_N = { Walk_Loop: 0, Jog_Fwd_Loop: 1, Idle_Loop: 2, Death01: 3, Hit_Chest: 4, Hit_Head: 5, Punch_Jab: 6 };
+  const ANIM_S = ['Walk_Loop', 'Jog_Fwd_Loop', 'Idle_Loop', 'Death01', 'Hit_Chest', 'Hit_Head', 'Punch_Jab'];
+  const KIND_N = { walker: 0, runner: 1, tank: 2, spitter: 3 };
+  const KIND_S = ['walker', 'runner', 'tank', 'spitter'];
   const R = (a, b) => a + rnd() * (b - a);
   const poolMesh = (x, z, s) => { if (!blood) { const mt = new THREE.MeshBasicMaterial({ map: bloodTex(3), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); blood = { g: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt }; }
     let m; if (pools.length >= BLOOD_MAX) { m = pools.shift(); } else { m = new THREE.Mesh(blood.g, blood.mt); m.renderOrder = 2; scene.add(m); } m.position.set(x, .045, z); m.rotation.y = R(0, 6.28); m.scale.setScalar(s); pools.push(m); return m; };
 
   function make(x, z, o = {}) {
-    const look = Object.assign(randomLook((zseed++ * 7919 + (seed * 104729)) | 0, true), { grime: 1, blood: R(.5, 1) }); if (o.rig !== undefined) look.rig = o.rig; /* same override as story spawnZ */
+    const lseed = o.lseed != null ? (o.lseed | 0) : ((zseed++ * 7919 + (seed * 104729)) | 0);
+    const look = Object.assign(randomLook(lseed, true), { grime: 1, blood: R(.5, 1) }); if (o.rig !== undefined) look.rig = o.rig; /* same override as story spawnZ */
     const kind = o.kind || (o.runner === true ? 'runner' : o.runner === false ? 'walker' : mixTownKind(rnd()));
     applyKindLook(look, kind);
     const ks = kindStats(kind, o, 0, look);
     const c = new Char(lib, look, ks.scale); c.root.position.set(x, 0, z); c.root.rotation.y = R(0, 6.28); scene.add(c.root);
     const runner = !!ks.runner;
     c.zvo = zVoiceAssign(look, { kind });
-    Object.assign(c, { z: true, kind: ks.kind, hp: Math.round(ks.hp * nightMul), maxHp: Math.round(ks.maxHp * nightMul), runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed * (1 + (nightMul - 1) * .4), st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * nightMul) });
+    let sid = o.sid | 0; if (!sid) sid = nextSid++; if (sid >= nextSid) nextSid = sid + 1;
+    Object.assign(c, { z: true, sid, lseed, kind: ks.kind, hp: Math.round(ks.hp * nightMul), maxHp: Math.round(ks.maxHp * nightMul), runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed * (1 + (nightMul - 1) * .4), st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * nightMul) });
+    if (o.hp != null) { c.hp = o.hp; c.hp0 = o.hp; }
     dressKind(c, kind);
     c.play(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: runner ? 1.2 : (c.tank ? .48 : .62) }); const a = c.act(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') || c.act('Walk_Loop'); if (a) a.time = R(0, a.getClip().duration);
     try { c.mixer.update(0); zBones(c); } catch (e) { /* first pose */ }
@@ -78,7 +85,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
   out.ringSpawn = ringSpawn; out._relocate = relocate;
   function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= BOUNDS.x - 7 || Math.abs(n.z) >= BOUNDS.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
-  seedScatter();
+  if (!deferSeed) seedScatter();
 
   // -------- damage / death --------
   function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++;
@@ -86,11 +93,17 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     else { z.play('Death01', { once: true, force: true, speed: o.car ? 1.6 : 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * (o.car ? 7 : 2.2), 0, dir.z * (o.car ? 7 : 2.2)); }
     z.pool = poolMesh(z.root.position.x, z.root.position.z, .5); z.poolGrow = 1; onEvent && onEvent('kill', z); }
   function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
-  out.hurt = (z, dmg, dir, o) => hurt(z, dmg, dir, o);
+  function reportHit(z, dmg, dir, o) {
+    if (!z) return false;
+    if (authority) return hurt(z, dmg, dir, o);
+    if (z.sid && out.onClientHit) out.onClientHit({ i: z.sid, d: dmg, x: (dir && dir.x) || 0, z: (dir && dir.z) || 0, h: !!(o && o.head), f: !!(o && o.fly), c: !!(o && o.car) });
+    return false;
+  }
+  out.hurt = (z, dmg, dir, o) => reportHit(z, dmg, dir, o);
   out.alive = () => zs.filter(z => !z.dead);
-  out.killNear = (x, z, r, dmg, dir0) => { let n = 0; for (const q of zs) { if (q.dead) continue; const p = q.root.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const l = d || 1; hurt(q, dmg, dir0 || { x: dx / l, z: dz / l }); n++; } } return n; };
+  out.killNear = (x, z, r, dmg, dir0) => { let n = 0; for (const q of zs) { if (q.dead) continue; const p = q.root.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const l = d || 1; reportHit(q, dmg, dir0 || { x: dx / l, z: dz / l }); n++; } } return n; };
   // hitscan: nearest living zombie within .45 m of the ray (origin ox,oz heading dx,dz unit) inside `range`; returns {t,dead} or null
-  out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = hurt(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
+  out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = reportHit(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
   out.lastHit = null;
   out.runOver = (car) => {
     out.lastHit = null; if (!car) return 0; const sp = Math.abs(car.v); if (sp < 1.25) return 0;
@@ -105,13 +118,13 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         let ux = sx * .82 + (dx / len) * .18, uz = sz * .82 + (dz / len) * .18; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
         const k = sp < 4 ? 'bump' : sp < 9 ? 'mid' : 'hard';
         if (k === 'hard') kind = 'hard'; else if (k === 'mid' && kind === 'bump') kind = 'mid';
-        if (k === 'bump') { q.vel.set(ux * (2.2 + sp * .35), 0, uz * (2.2 + sp * .35)); q.hurtT = .18; }
+        if (k === 'bump') { if (authority) { q.vel.set(ux * (2.2 + sp * .35), 0, uz * (2.2 + sp * .35)); q.hurtT = .18; } else reportHit(q, Math.max(4, sp * 2), { x: ux, z: uz }, { car: true }); }
         else {
           const dmg = k === 'hard' ? sp * 16 : (sp - 2) * 10;
           const fly = k === 'hard' || (k === 'mid' && sp >= 7 && !q.tank);
           const push = k === 'hard' ? 8 + sp * .45 : 4 + sp * .35;
           if (fly) { q.air = true; q.vy = (k === 'hard' ? 3.6 : 2.2) + Math.min(5, (sp - 7) * .45); q.spinX = (Math.random() - .5) * (k === 'hard' ? 10 : 6); q.spinZ = (Math.random() - .5) * (k === 'hard' ? 10 : 6); }
-          const dead = hurt(q, dmg, { x: ux, z: uz }, { car: true, fly }); q.vel.set(ux * push, 0, uz * push); if (dead) killed++;
+          const dead = reportHit(q, dmg, { x: ux, z: uz }, { car: true, fly }); if (authority) q.vel.set(ux * push, 0, uz * push); if (dead) killed++;
         }
         car.hp = Math.max(0, car.hp - (k === 'hard' ? 2.2 : k === 'mid' ? 1 : .25)); n++; break;
       }
@@ -121,7 +134,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   };
   out.spawnAt = (x, z, o) => make(x, z, o);
   out.near = (x, z, r) => { for (const q of zs) { if (q.dead) continue; const p = q.root.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; } return false; };
-  out.list = () => zs.map(q => ({ x: q.root.position.x, z: q.root.position.z, dead: q.dead }));
+  out.list = () => zs.filter(q => q.sid).map(q => ({ id: q.sid, x: q.root.position.x, z: q.root.position.z, ry: q.root.rotation.y, hp: q.hp, dead: !!q.dead, kind: q.kind, anim: q.curName || '' }));
   // noise (door breaking, swings, smashed windows): wanderers within `r` walk over to look
   out.noise = (x, z, r) => { for (const q of zs) { if (q.dead || q.st === 'chase') continue; const p = q.root.position, d = Math.hypot(p.x - x, p.z - z); if (d < r) { q.st = 'look'; q.look = [x, z]; q.lookT = 8; } } onNoise && onNoise(x, z, r); };
   // persistent corpses from the map (k:'h' human victim, k:'z' dead zombie)
@@ -129,9 +142,134 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const look = Object.assign(randomLook(5000 + bi * 131, !hum), hum ? { grime: .35, blood: .75, zed: false } : { grime: 1, blood: 1 }); if (hum) { if (!look.rig || !/^gen[mf]$/.test(look.rig) || !lib.rigs[look.rig]) look.rig = lib.rigs.genm ? 'genm' : null; look.zed = false; } const c = new Char(lib, look, 1); c.root.position.set(b.x, 0, b.z); c.root.rotation.y = b.ry || 0; scene.add(c.root);
     c.z = !hum; c.victim = hum; c.dead = true; c.deadT = 99; c._keepBody = true; c.play('Death01', { once: true, force: true }); c.mixer.update(5); c.vel = new THREE.Vector3(); c.pool = poolMesh(b.x, b.z, hum ? 1.1 : .8); zs.push(c); }
 
+  // -------- host-authoritative sync (AQG-56) --------
+  function dropZ(z) {
+    if (!z || z._keepBody || z.victim) return;
+    try { if (z.pool && z.pool.parent) z.pool.parent.remove(z.pool); } catch (e) { /* pool */ }
+    try { disposeChar(z, scene, keep); } catch (e) { /* ignore */ }
+    const ix = zs.indexOf(z); if (ix >= 0) zs.splice(ix, 1);
+  }
+  function animOf(z) {
+    const n = z.curName || (z.dead ? 'Death01' : z.st === 'chase' ? (z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') : 'Walk_Loop');
+    return ANIM_N[n] != null ? ANIM_N[n] : 0;
+  }
+  function snapshot() {
+    const rows = [];
+    for (const z of zs) {
+      if (!z.sid || !z.root || z._keepBody || z.victim) continue;
+      if (z.dead && z.deadT > 1.35) continue;
+      const p = z.root.position;
+      rows.push([z.sid, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(z.root.rotation.y * 100), animOf(z), Math.max(0, Math.round(z.hp)), (z.dead ? 1 : 0) | (z.air ? 2 : 0) | (z.st === 'chase' ? 4 : 0), KIND_N[z.kind] || 0, z.lseed | 0, z.bid || 0, z.packI == null ? -1 : z.packI]);
+    }
+    if (rows.length > 36) {
+      const ps = (getPlayers && getPlayers()) || [];
+      rows.sort((a, b) => {
+        const da = ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - a[1] / 10, p.z - a[2] / 10)), 1e9);
+        const db = ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - b[1] / 10, p.z - b[2] / 10)), 1e9);
+        return da - db;
+      });
+      rows.length = 36;
+    }
+    return rows;
+  }
+  function applySnap(rows) {
+    if (!Array.isArray(rows)) return;
+    const now = performance.now();
+    const seen = new Set();
+    for (const r of rows) {
+      if (!r || r[0] == null) continue;
+      const sid = r[0] | 0, x = r[1] / 10, z = r[2] / 10, ry = r[3] / 100, anim = r[4] | 0, hp = r[5] | 0, flags = r[6] | 0, kind = KIND_S[r[7] | 0] || 'walker', lseed = r[8] | 0, bid = r[9] || 0, packI = r[10];
+      const dead = !!(flags & 1);
+      seen.add(sid);
+      let q = zs.find(w => w.sid === sid);
+      if (!q) {
+        q = make(x, z, { sid, kind, lseed, hp, chase: !!(flags & 4), home: false });
+        if (!q) continue;
+        q.root.position.set(x, 0, z); q.root.rotation.y = ry;
+        if (bid) { q.bid = bid; if (packI != null && packI >= 0) q.packI = packI; }
+        q.st = (flags & 4) ? 'chase' : 'wander';
+        if (dead) { q.hp = 0; kill(q, null, { fade: true }); }
+      }
+      q._from = { x: q.root.position.x, z: q.root.position.z, ry: q.root.rotation.y, t: now };
+      q._to = { x, z, ry, t: now };
+      if (bid) { q.bid = bid; if (packI != null && packI >= 0) q.packI = packI; }
+      q.hp = hp;
+      if (dead && !q.dead) kill(q, { x: Math.sin(ry), z: Math.cos(ry) });
+      else if (!dead && q.dead) { q.dead = false; q.deadT = 0; q._deadHeld = false; }
+      if (!dead) {
+        const name = ANIM_S[anim] || 'Walk_Loop';
+        if (name !== 'Death01' && q.curName !== name && !q.hurtT) {
+          try { q.play(name, { fade: .15, speed: name === 'Jog_Fwd_Loop' ? 1.2 : .62 }); } catch (e) { /* anim */ }
+        }
+        q.st = (flags & 4) ? 'chase' : (q.st === 'chase' ? 'wander' : q.st);
+      }
+    }
+    for (const z of zs.slice()) {
+      if (!z.sid || z._keepBody || z.victim) continue;
+      if (seen.has(z.sid)) { z._missAt = 0; continue; }
+      if (!z._missAt) z._missAt = now;
+      if (now - z._missAt > 500) dropZ(z);
+    }
+  }
+  function updateClient(dt) {
+    const P = (getPlayers && getPlayers()) || [];
+    const p0 = P[0] || { x: 0, z: 0 };
+    const now = performance.now();
+    let alive = 0, dead = 0;
+    for (const z of zs) {
+      if (!z.root) continue;
+      if (z._keepBody || z.victim) { if (z.mixer) try { /* settled map bodies */ } catch (e) {} continue; }
+      const pp = z.root.position;
+      if (z._from && z._to) {
+        const span = 140; // one snapshot interval, phone-safe
+        const u = Math.max(0, Math.min(1, (now - z._to.t) / span));
+        pp.x = z._from.x + (z._to.x - z._from.x) * u;
+        pp.z = z._from.z + (z._to.z - z._from.z) * u;
+        z.root.rotation.y += angDiff(z.root.rotation.y, z._from.ry + angDiff(z._from.ry, z._to.ry) * u) * Math.min(1, dt * 14);
+      }
+      const nd = P.length ? Math.min(...P.map(p => Math.hypot(p.x - pp.x, p.z - pp.z))) : 0;
+      z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5);
+      if (z.dead) {
+        dead++; z.deadT = (z.deadT || 0) + dt;
+        if (z.mixer && z.root.visible) try { z.mixer.update(dt); } catch (e) { /* mix */ }
+        if (z.deadT > 1.4) dropZ(z);
+      } else {
+        alive++;
+        if (z.mixer && z.root.visible) try { z.mixer.update(dt); zBones(z); } catch (e) { /* mix */ }
+      }
+    }
+    S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;
+  }
+  function setAuthority(v) {
+    v = !!v; if (authority === v) return authority;
+    authority = v;
+    if (v) {
+      for (const z of zs) {
+        if (!z.sid || z.dead || z._keepBody || z.victim) continue;
+        z._from = z._to = null; z.node = -1; pickNode(z);
+      }
+      if (!zs.some(z => z.sid && !z.dead && !z._keepBody && !z.victim)) seedScatter();
+    }
+    return authority;
+  }
+  out.authority = true;
+  Object.defineProperty(out, 'authority', { get: () => authority, enumerable: true });
+  out.setAuthority = setAuthority;
+  out.seedWorld = () => { if (authority && !zs.some(z => z.sid && !z.dead && !z._keepBody && !z.victim)) seedScatter(); };
+  out.snapshot = snapshot;
+  out.applySnap = applySnap;
+  out.bySid = (sid) => zs.find(z => z.sid === (sid | 0));
+  out.byBid = (bid) => zs.filter(z => z.bid === bid && !z._gone);
+  out.dropZ = dropZ;
+  out.onClientHit = null;
+  out.syncOn = false;
+  out.hurtSid = (sid, dmg, dir, o) => { const z = zs.find(q => q.sid === (sid | 0)); if (!z) return false; return hurt(z, dmg, dir, o); };
+
   // -------- per-frame AI --------
   function update(dt) {
-    dt = Math.min(dt, .1); t += dt; const P = getPlayers(); if (!P.length) return; const p0 = P[0];
+    dt = Math.min(dt, .1); t += dt;
+    if (!authority) { updateClient(dt); return; }
+    const P = getPlayers(); if (!P.length) return; const p0 = P[0];
     if ((navT -= dt) <= 0) { navT = .5; nav && nav.field(p0.x, p0.z); }
     const aud = (typeof window !== 'undefined' && window.__atq && window.__atq.audio) || null;
     tickKindFx(scene, dt, { x: p0.x, y: 0, z: p0.z }, (n, from) => { onHitPlayer && onHitPlayer(n, { x: from.x, z: from.z, id: 'me' }); }, aud, !!p0.drv);
@@ -219,11 +357,15 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       ds.sort((a, b) => (a._keepBody || a.victim ? -1 : 0) - (b._keepBody || b.victim ? -1 : 0) || a._d - b._d);
       const kept = ds.filter(z => z._keepBody || z.victim);
       const drop = ds.filter(z => !(z._keepBody || z.victim));
-      if (drop.length > DEAD_KEEP) {
-        for (const z of drop.slice(DEAD_KEEP)) { try { disposeChar(z, scene, keep); } catch (e) { /* ignore */ } const ix = zs.indexOf(z); if (ix >= 0) zs.splice(ix, 1); }
-        drop.length = DEAD_KEEP;
+      const syncing = !!(typeof out.syncOn === 'function' ? out.syncOn() : out.syncOn);
+      if (syncing) {
+        for (const z of drop.slice()) { if ((z.deadT || 0) > 1.35) dropZ(z); }
       }
-      const show = kept.concat(drop);
+      const dropNow = zs.filter(z => z.dead && !(z._keepBody || z.victim));
+      if (dropNow.length > DEAD_KEEP) {
+        for (const z of dropNow.slice(DEAD_KEEP)) dropZ(z);
+      }
+      const show = kept.concat(zs.filter(z => z.dead && !(z._keepBody || z.victim)));
       show.forEach((z, k) => { if (!z.root) return; z.root.visible = k < deadVisible; if (z.pool) z.pool.visible = k < deadVisible; });
       S.rendered = Math.min(show.length, deadVisible); S.dead = (zs.filter(z => z.dead).length); }
   }
@@ -235,7 +377,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const part = head ? 'head' : r < .3 ? 'chest' : r < .45 ? 'belly' : r < .7 ? (Math.random() < .5 ? 'uarm' : 'farm') + side : r < .85 ? 'thigh' + side : r < .95 ? 'shin' + side : 'neck'; addWound(z, { kind: 'bullet', part, nx: lx * .9, nz: lz * .9 || .1, size: .045 * R(.9, 1.2), run: R(.12, .3) }); }
   out.wound = wound;
   // co-op missions: spawn a zombie at a spot (already chasing) and change how many roam the town
-  out.spawnAt = (x, z, o = {}) => { if (col.hit(x, z, .4) && !o.home) return null; const c = make(x, z, o); c.node = -1; pickNode(c); if (o.home) c.home = o.home; if (o.bid) c.bid = o.bid; if (o.packI != null) c.packI = o.packI; if (o.chase !== false) { c.st = 'chase'; c.lose = 0; } else { c.st = 'wander'; c.lose = 0; } c.mission = o.mission || null; return c; };
+  out.spawnAt = (x, z, o = {}) => { if (!authority && !(o && o.force)) return null; if (col.hit(x, z, .4) && !o.home) return null; const c = make(x, z, o); c.node = -1; pickNode(c); if (o.home) c.home = o.home; if (o.bid) c.bid = o.bid; if (o.packI != null) c.packI = o.packI; if (o.chase !== false) { c.st = 'chase'; c.lose = 0; } else { c.st = 'wander'; c.lose = 0; } c.mission = o.mission || null; return c; };
   out.setNight = k => { nightMul = k; };
   out.setTarget = n => { target = n; out.target = n; };
   out.update = update; return out;
