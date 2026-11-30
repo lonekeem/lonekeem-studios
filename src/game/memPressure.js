@@ -1,54 +1,77 @@
-// Mid-session memory guard: if the heap or GPU object counts climb toward a crash,
-// drop quality (pixel ratio, shadows) and cap zombies before iOS/Android kills the tab.
-import { resolveQuality, pixelRatioFor, stepDown, readSettings, persistQual, deviceCaps } from './quality.js';
+// Mid-session and mid-load memory guard. Keeps Survival (and story) under the
+// phone's kill limit without changing the player's chosen graphics tier.
+// Hidden cuts only: unload far chapter maps, trim rain/motes, a small pixel-ratio
+// nudge. iOS Safari has no performance.memory — use renderer.info and frame time.
+import { resolveQuality, pixelRatioFor } from './quality.js';
 
-let installed = false, last = 0, dropped = 0;
+let installed = false, last = 0, dropped = 0, hooksRef = null, slowFrames = 0;
 
-function heapRatio() {
+function heapInfo() {
   const m = (typeof performance !== 'undefined' && performance.memory) || null;
-  if (!m || !m.jsHeapSizeLimit || !m.usedJSHeapSize) return 0;
-  return m.usedJSHeapSize / m.jsHeapSizeLimit;
+  if (!m || !m.usedJSHeapSize) return { used: 0, limit: 0, ratio: 0 };
+  const used = m.usedJSHeapSize || 0;
+  const limit = m.jsHeapSizeLimit || 0;
+  return { used, limit, ratio: limit ? used / limit : 0 };
+}
+
+function snap(hooks) {
+  const h = heapInfo();
+  const info = hooks && hooks.renderer && hooks.renderer();
+  const mem = info && info.info && info.info.memory;
+  const geo = (mem && mem.geometries) || 0;
+  const tex = (mem && mem.textures) || 0;
+  const prog = (info && info.info && info.info.programs && info.info.programs.length) || 0;
+  const frameMs = hooks && hooks.frameMs ? (hooks.frameMs() || 0) : 0;
+  return { r: h.ratio, used: h.used, limit: h.limit, geo, tex, prog, frameMs };
+}
+
+function heapPressure(s) {
+  if (!s.used) return false;
+  if (s.used >= 600 * 1048576) return true;
+  if (s.limit >= 700 * 1048576 && s.r >= 0.82) return true;
+  return false;
+}
+
+function shouldCut(s) {
+  if (s.geo >= 2200) return 'geo';
+  if (s.tex >= 520) return 'tex';
+  if (s.prog >= 200) return 'prog';
+  if (heapPressure(s)) return 'heap';
+  if (s.frameMs >= 90) { slowFrames++; if (slowFrames >= 3) return 'frame'; }
+  else slowFrames = Math.max(0, slowFrames - 1);
+  return null;
+}
+
+export function memPressureTick(force = false) {
+  if (!hooksRef) return false;
+  const n = Date.now();
+  if (!force && n - last < 1200) return false;
+  last = n;
+  try {
+    const s = snap(hooksRef);
+    const why = shouldCut(s);
+    if (!why) return false;
+    if (why === 'frame') {
+      let age = 0;
+      try { age = hooksRef.runningFor ? (hooksRef.runningFor() || 0) : 0; } catch (e) { /* ignore */ }
+      if (age < 20000) return false;
+    }
+    try { if (hooksRef.dropFar) hooksRef.dropFar(); } catch (e) { /* ignore */ }
+    if (dropped < 3) {
+      dropped++;
+      try { if (hooksRef.dropQuality) hooksRef.dropQuality(dropped); } catch (e) { /* ignore */ }
+    }
+    try { console.warn('[mem] cut', why, 'geo=' + s.geo, 'tex=' + s.tex, 'frame=' + Math.round(s.frameMs), 'n=' + dropped); } catch (e) { /* ignore */ }
+    return true;
+  } catch (e) { return false; }
 }
 
 export function installMemPressure(hooks) {
+  hooksRef = hooks || hooksRef;
   if (installed) return;
   installed = true;
-  const tick = () => {
-    const n = Date.now();
-    if (n - last < 4000) return;
-    last = n;
-    try {
-      const r = heapRatio();
-      const info = hooks && hooks.renderer && hooks.renderer();
-      const mem = info && info.info && info.info.memory;
-      const geo = mem && mem.geometries || 0;
-      const highHeap = r >= 0.82;
-      const highGeo = geo >= 2800;
-      if (!highHeap && !highGeo) return;
-      if (dropped >= 2) return;
-      dropped++;
-      console.warn('[mem] pressure heap=' + r.toFixed(2) + ' geo=' + geo + ' drop=' + dropped);
-      if (hooks && hooks.dropQuality) hooks.dropQuality(dropped);
-      try {
-        const S = readSettings();
-        const cur = (S && S.qual) || 'auto';
-        if (cur !== 'low') {
-          const next = stepDown(cur, deviceCaps());
-          persistQual(next);
-          if (hooks && hooks.setQual) hooks.setQual(next);
-        }
-      } catch (e) { /* ignore */ }
-    } catch (e) { /* ignore */ }
-  };
-  const ev = () => tick();
-  document.addEventListener('visibilitychange', ev);
-  setInterval(tick, 5000);
-  try {
-    if (typeof PerformanceObserver === 'function' && PerformanceObserver.supportedEntryTypes && PerformanceObserver.supportedEntryTypes.includes('memory')) {
-      const o = new PerformanceObserver(() => tick());
-      o.observe({ type: 'memory', buffered: true });
-    }
-  } catch (e) { /* ignore */ }
+  document.addEventListener('visibilitychange', () => memPressureTick(true));
+  setInterval(() => memPressureTick(false), 2000);
 }
 
 export function applyPressureToRenderer(renderer, Q) {

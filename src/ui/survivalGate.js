@@ -32,3 +32,14 @@ export function markSurvivalPlayed(LS) { writeLS(LS, SURV_PLAYED, '1'); }
 
 export function loadSurvChar(LS) { return readLS(LS, SURV_CHAR) || 'keem'; }
 export function saveSurvChar(id, LS) { writeLS(LS, SURV_CHAR, id || 'keem'); }
+
+const SURV_CK = 'atq3.survCk';
+export function readSurvCk(LS) {
+  try {
+    const o = JSON.parse(readLS(LS, SURV_CK) || 'null');
+    if (o && typeof o === 'object' && (o.wave | 0) >= 1) return o;
+  } catch (e) { /* ignore */ }
+  return null;
+}
+export function writeSurvCk(ck, LS) { try { writeLS(LS, SURV_CK, JSON.stringify(ck)); } catch (e) { /* ignore */ } }
+export function clearSurvCk(LS) { try { (LS || localStorage).removeItem(SURV_CK); } catch (e) { /* ignore */ } }

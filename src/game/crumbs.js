@@ -16,7 +16,10 @@ export function crumbFromGame(game, reason) {
   const g = game;
   const snap = memSnap(g && g.renderer);
   const Z = (g && g.zombies) || [];
-  const ver = (typeof window !== 'undefined' && (window.ATQ_VER || window.__ATQ_VER)) || '';
+  let ver = (typeof window !== 'undefined' && (window.ATQ_VER || window.__ATQ_VER)) || '';
+  if (!ver && typeof document !== 'undefined') {
+    try { const f = document.getElementById('foot'); const m = f && (f.textContent || '').match(/v(\d+\.\d+\.\d+)/); if (m) ver = m[1]; } catch (e) { /* ignore */ }
+  }
   return {
     ver: String(ver || '').slice(0, 24),
     reason: String(reason || 'play').slice(0, 24),

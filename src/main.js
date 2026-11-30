@@ -1,8 +1,8 @@
 import { initLayout } from './game/layout.js';
-import { showLoading, hideLoading, setProgress, yieldPaint } from './ui/loading.js';
+import { showLoading, hideLoading, setProgress, setProgressRange, yieldPaint } from './ui/loading.js';
 import { AudioSys } from './audio.js';
 import { initMenu, trackGame, renderSurvivalBtn } from './ui/menu.js';
-import { survivalOpen, markSurvivalPlayed, saveSurvChar } from './ui/survivalGate.js';
+import { survivalOpen, markSurvivalPlayed, saveSurvChar, clearSurvCk, readSurvCk, loadSurvChar } from './ui/survivalGate.js';
 import { initTutorial, offerTutorial, onGameReady as onTutReady } from './ui/tutorial.js';
 import { installHardwareBack } from './ui/hwBack.js';
 import { installPadNav } from './ui/padnav.js';
@@ -78,7 +78,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
   if (!quiet && !studioOn && (!$('#loading') || $('#loading').classList.contains('hidden'))) showLoading({ message: 'LOADING', title: 'Riverside' });
   gamePromise = (async () => { const { Game } = await import('./game/game.js'); const g = new Game({ settings: S, audio, LS, save }); { const NM = { keem: 'Keem', marcus: 'Dad', nia: 'Nia', npcf: 'Neighbor', npcm: 'Neighbor', walt: 'Mr. Walt', ruth: 'Ruth', gus: 'Big Gus' }; let bk = document.getElementById('bark'); if (!bk) { bk = document.createElement('div'); bk.id = 'bark'; bk.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);max-width:80vw;padding:4px 10px;border-radius:8px;background:rgba(0,0,0,.55);color:#eee;font:14px Georgia,serif;pointer-events:none;opacity:0;transition:opacity .25s;z-index:30;text-align:center'; document.body.appendChild(bk); } let bt; audio.onBark = (who, t) => { if (!t || S.playSubs === false || (g.dlgCur)) return; bk.textContent = (NM[who] || who) + ': ' + t.replace(/\{([^|}]*)\|([^}]*)\}/g, (m, a, b) => S.lang === 'off' ? b : a); bk.style.opacity = 1; clearTimeout(bt); bt = setTimeout(() => bk.style.opacity = 0, 2600); }; }
     await g.load(p => setProgress(p));
-    g.onDeath = () => { if (g.run && !g.survival) { g.run.deaths = (g.run.deaths || 0) + 1; saveRun(LS, g.run); } state = 'dead'; $('#deadMsg').textContent = g.survival ? 'Survived to wave ' + (g.stepData.wave || 0) + ' · Best: wave ' + (LS.getItem('atq3.survBest') || 0) : ['They got you.', 'Keem didn\'t make it.', 'Torn apart in Riverside.', 'Should\'ve rolled.'][(Math.random() * 4) | 0]; showScreen('#dead'); };
+    g.onDeath = () => { if (g.survival) { try { g.clearSurvCk && g.clearSurvCk(); clearSurvCk(LS); } catch (e) { /* ignore */ } } if (g.run && !g.survival) { g.run.deaths = (g.run.deaths || 0) + 1; saveRun(LS, g.run); } state = 'dead'; $('#deadMsg').textContent = g.survival ? 'Survived to wave ' + (g.stepData.wave || 0) + ' · Best: wave ' + (LS.getItem('atq3.survBest') || 0) : ['They got you.', 'Keem didn\'t make it.', 'Torn apart in Riverside.', 'Should\'ve rolled.'][(Math.random() * 4) | 0]; showScreen('#dead'); };
     g.onPause = () => { if (state === 'play') pause(); else if (state === 'paused') resume(); };
     g.onComplete = (ch = 1) => { const C = CHAPTERS, last = ch >= LAST_CH, nx = Math.min(LAST_CH, ch + 1); // chapter table comes from src/game/chapters (no hard-coded last chapter)
       const run = g.run && g.run.ch === ch ? g.run : null, rs = recordStars(save, ch, run); g.run = null; saveRun(LS, null);
@@ -283,11 +283,16 @@ async function play(step, o = {}) {
   if (wantOpen) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {});
   goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
+  const firstLoad = !game && !gamePromise;
   showChLoad(); await yieldPaint();
+  if (firstLoad) setProgressRange(0, 0.58);
   let g;
   try { g = await ensureGame(); } catch (e) { hideLoading(); toTitle(); return; }
   g.save = save; g.settings = S; g.replay = o.replay || null; g.run = null; audio.init();
-  showChLoad(); await yieldPaint();
+  setProgressRange(firstLoad ? 0.58 : 0, 1);
+  if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves', reset: false });
+  else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside', reset: false }); }
+  await yieldPaint();
   $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
   let prologueDone = Promise.resolve();
   if (wantOpen) {
@@ -300,7 +305,7 @@ async function play(step, o = {}) {
       new Promise(r => setTimeout(() => { if (g.onPrologueEnd) { g.onPrologueEnd = null; g.holdSave = false; try { g.loadStep(0); } catch (e) {} r(); } }, 90000)),
     ]);
   }
-  try { await g.start(step, { overlay: true, survPick: o.survPick }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
+  try { await g.start(step, { overlay: true, survPick: o.survPick, survResume: !!o.survResume }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
   // v1.9.134: hide the loading card as soon as the cutscene starts, otherwise #loading (z 35)
   // sits under #cine (z 40) and the opening would play over the loading art once the black fade lifts.
   if (wantOpen) {
@@ -558,7 +563,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.139 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.140 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -573,7 +578,7 @@ $('#btnChapters').onclick = () => { renderChapters(); showScreen('#chapters'); }
 const startCh = async (c) => { const acc = await ensureAccount({ must: !hasStoryProgress(loadSave(LS)) }); if (!acc.ok) return; save = loadSave(LS) || defaultSave(); const pc = progCh(save); if (c < pc) { save.rp = { ch: c, step: CHS[c] }; writeSave(LS, save); play(c === 1 ? 0 : CHS[c], { replay: { ch: c } }); return; } if (c > 1) save.ch = c; writeSave(LS, save); play(c === 1 ? 0 : CHS[c]); };
 for (let c = 1; c <= LAST_CH; c++) $('#btnCh' + c).onclick = () => startCh(c);
 $('#btnEndSel').onclick = () => { toTitle(); renderChapters(); showScreen('#chapters'); };
-async function startSurvival(pick) {
+async function startSurvival(pick, opts = {}) {
   const acct = await ensureAccount({ must: !hasStoryProgress(loadSave(LS)) }); if (!acct.ok) return;
   save = loadSave(LS) || defaultSave();
   const acc = survivalOpen(save, LS);
@@ -587,10 +592,16 @@ async function startSurvival(pick) {
     saveSurvChar(chars.getActiveId && chars.getActiveId() || slots[0].id, LS);
   } else saveSurvChar('keem', LS);
   writeSave(LS, save);
-  play(SURVIVAL_STEP, { survPick: kind });
+  if (!opts.resume) try { clearSurvCk(LS); } catch (e) { /* ignore */ }
+  play(SURVIVAL_STEP, { survPick: kind, survResume: !!opts.resume });
 }
 $('#btnSurvival').onclick = () => { /* picker in initMenu */ };
 const bindSurv = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+bindSurv('#btnSurvResume', () => {
+  const ck = readSurvCk(LS);
+  if (!ck || ck.wave < 1) return;
+  startSurvival(loadSurvChar(LS) === 'keem' || !loadSurvChar(LS) ? 'keem' : 'mp', { resume: true });
+});
 bindSurv('#btnSurvKeem', () => startSurvival('keem'));
 bindSurv('#btnSurvMp', () => startSurvival('mp'));
 bindSurv('#btnSurvCustom', () => openCustom('#title'));

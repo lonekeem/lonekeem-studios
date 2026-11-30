@@ -69,13 +69,11 @@ export function budgetQuality(Q, caps) {
   const out = Object.assign({}, Q);
   const bud = pixelBudget(c);
   const css = Math.max(1, c.cssW * c.cssH);
-  // v1.9.137: phone DPR is capped per tier (High/Ultra <= 1.5) and applied to the
-  // actual `_pr`, not only to prCap. The old cap on prCap was ignored by pixelRatioFor.
-  // iOS High/Ultra quietly uses Medium-level resolution and shadow maps (Safari
-  // kills the tab around 1–1.5 GB including GPU). The setting still says High.
-  const iosHigh = !!(c.ios && (out.name === 'high' || out.name === 'ultra'));
-  const PHONE_PR = { low: 1, med: 1.25, high: iosHigh ? 1.25 : 1.5, ultra: iosHigh ? 1.25 : 1.5 };
-  const PHONE_SM = { low: 512, med: 512, high: iosHigh ? 512 : 1024, ultra: iosHigh ? 512 : 1024 };
+  // v1.9.140: High/Ultra on any phone quietly uses Medium-level resolution and
+  // shadow maps. iOS and the Android APK were both dying at Survival load on High.
+  // The setting still says High.
+  const PHONE_PR = { low: 1, med: 1.25, high: 1.25, ultra: 1.25 };
+  const PHONE_SM = { low: 512, med: 512, high: 512, ultra: 512 };
   let cap = c.phone ? Math.min(out.prCap || 3, bud.prCap, PHONE_PR[out.name] || 1.25) : (out.prCap || 3);
   if (c.phone && c.mem != null && c.mem <= 2) cap = Math.min(cap, 1);
   let pr = rawPixelRatio(out, c.dpr, cap);
@@ -90,7 +88,7 @@ export function budgetQuality(Q, caps) {
   if (!c.phone) return out;
   // Phones / tablets / APK / WebView: no desktop post/MSAA/AO, keep shadow maps small.
   // Higher settings must stay inside a WebView memory budget so they do not kick the player out.
-  const tight = c.ios || (c.mem != null && c.mem <= 3);
+  const tight = true; // every phone uses the tighter tree/grass/zombie caps
   out.samples = 0;
   out.aa = false;
   out.post = false;

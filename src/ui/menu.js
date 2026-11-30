@@ -1,6 +1,6 @@
 // Title menu: Continue, Multiplayer (front and center), Story, Survival, Settings,
 // plus a real-score leaderboard panel. Every original button keeps its id.
-import { survivalOpen, loadSurvChar } from './survivalGate.js';
+import { survivalOpen, loadSurvChar, readSurvCk } from './survivalGate.js';
 import { onlineAllowed } from './gate.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const LSget = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, LSset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
@@ -19,8 +19,20 @@ export function renderSurvivalBtn() {
   btn.classList.toggle('locked', !acc.ok);
   if (sub) {
     if (!acc.ok) sub.textContent = 'Finish Chapter 5 to unlock';
-    else sub.textContent = best ? 'Endless waves · your best: wave ' + best : 'Endless waves · pick a character';
+    else {
+      const ck = readSurvCk(localStorage);
+      if (ck && ck.wave >= 1) sub.textContent = 'Resume from wave ' + ck.wave + (best ? ' · best: wave ' + best : '');
+      else sub.textContent = best ? 'Endless waves · your best: wave ' + best : 'Endless waves · pick a character';
+    }
   }
+  try {
+    const rb = document.getElementById('btnSurvResume');
+    const ck = acc.ok ? readSurvCk(localStorage) : null;
+    if (rb) {
+      rb.hidden = !(ck && ck.wave >= 1);
+      if (ck && ck.wave >= 1) rb.textContent = 'Resume Survival from wave ' + ck.wave;
+    }
+  } catch (e) { /* ignore */ }
   let lock = btn.querySelector('.lockI');
   if (!acc.ok) { if (!lock) { lock = document.createElement('span'); lock.className = 'lockI'; lock.textContent = '🔒'; btn.insertBefore(lock, btn.firstChild); } }
   else if (lock) lock.remove();
@@ -106,10 +118,12 @@ export function initMenu() {
 // Survival stats for the worldwide leaderboard: kills, headshots and wave of each run (counted here, no game.js changes).
 export function trackGame(g, isSurvivalStep) {
   if (!g || g.__lbTracked) return; g.__lbTracked = true; let run = null; g.__lbRun = () => run; // (debug/test hook)
-  const finish = why => { if (!run || run.sent) return; const r = { kills: Math.max(0, (g.save.kills || 0) - run.k0), hs: run.hs, wave: (g.stepData && g.stepData.wave) || 0, secs: (performance.now() - run.t0) / 1000 }; run.sent = true;
+  g.noteSurvClear = (w) => { if (run && !run.sent) run.cleared = Math.max(run.cleared || 0, w | 0); };
+  const finish = why => { if (!run || run.sent) return; const r = { kills: Math.max(0, (g.save.kills || 0) - run.k0), hs: run.hs, wave: run.cleared | 0, secs: (performance.now() - run.t0) / 1000 }; run.sent = true;
+    // Only waves actually cleared this session count. Resuming at wave N does not post wave N.
     if (r.kills <= 0 && r.wave <= 0) return;
     world().then(m => m.submitRun(r)).then(d => { LSset('atq.lbLast', JSON.stringify({ at: Date.now(), ...r, rank: d && d.rank })); }).catch(e => { console.warn('[leaderboard] submit failed (' + why + '):', e.message); LSset('atq.lbPending', JSON.stringify(r)); }); };
-  const ls = g.loadStep.bind(g); g.loadStep = function (i, ...a) { if (run) finish('restart'); run = null; const out = ls(i, ...a); if (isSurvivalStep(i)) run = { k0: g.save.kills || 0, hs: 0, t0: performance.now(), sent: false }; return out; };
+  const ls = g.loadStep.bind(g); g.loadStep = function (i, ...a) { if (run) finish('restart'); run = null; const out = ls(i, ...a); if (isSurvivalStep(i)) run = { k0: g.save.kills || 0, hs: 0, t0: performance.now(), sent: false, cleared: 0 }; return out; };
   const kz = g.killZ.bind(g); g.killZ = function (z, dir, o = {}) { if (run && !run.sent && z && !z.dead && (o || {}).head && (!(o || {}).ai || z.playerHit)) run.hs++; return kz(z, dir, o); };
   const od = g.onDeath; g.onDeath = function (...a) { if (g.survival) finish('death'); return od && od.apply(this, a); };
   $('#btnQuit').addEventListener('click', () => { if (g.survival) finish('quit'); }, true);

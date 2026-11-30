@@ -35,7 +35,7 @@ import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, leve
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
 import { writeCrumb, installCrumbHooks } from './crumbs.js';
-import { installMemPressure } from './memPressure.js';
+import { installMemPressure, memPressureTick } from './memPressure.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
@@ -47,8 +47,17 @@ export function langLine(raw, mode) { const re = /\{([^|}]*)\|([^}]*)\}/g; const
     const len = voice.length || 1; bleeps.forEach(b => { b[0] /= len; b[1] /= len; }); } return { sub, voice, bleeps }; }
 export function playerLook() { return DEFAULT_LOOK; } // v1.9.28: story Keem always keeps his canon look (customization now dresses the multiplayer character)
 
-async function compileScene(r, scene, cam) {
+async function compileScene(r, scene, cam, light = false) {
   try {
+    // Phones: a few real start-view frames compile only what's on screen, with yields
+    // between them. compileAsync on the whole town was a 20s+ GPU spike that killed WebView.
+    if (light) {
+      for (let i = 0; i < 3; i++) {
+        try { r.render(scene, cam); } catch (e) { /* ignore */ }
+        await yieldOnce();
+      }
+      return;
+    }
     if (r && r.compileAsync) await r.compileAsync(scene, cam);
     else { await yieldOnce(); if (r && r.compile) r.compile(scene, cam); }
   } catch (e) { /* compile can fail on a mid-dispose frame */ }
@@ -82,15 +91,25 @@ export class Game {
     installContextRecovery(canvas, this._glHooks());
     installMemPressure({
       renderer: () => this.renderer,
+      frameMs: () => (this._frameMs || 0),
       dropQuality: (n) => {
+        // Hidden cuts only — do not rename or persist the chosen High/Medium tier.
         try {
-          if (this.renderer) this.renderer.setPixelRatio(Math.min(this.pr || 1, n >= 2 ? 1 : 1.25));
-          if (n >= 1 && this.renderer) { this.renderer.shadowMap.enabled = false; if (this.moon) this.moon.castShadow = false; }
+          if (this.renderer && n >= 2) {
+            const cap = Math.min(this.basePR || this.pr || 1.25, 1.15);
+            this.renderer.setPixelRatio(cap);
+            this.pr = cap;
+          }
+          if (this.Q) {
+            this.Q.rain = Math.min(this.Q.rain || 0, n >= 2 ? 900 : 1400);
+            if (this.Q.motes) this.Q.motes = Math.min(this.Q.motes, n >= 2 ? 80 : 120);
+          }
         } catch (e) { /* ignore */ }
       },
-      setQual: (name) => {
-        try { if (this.settings) this.settings.qual = name; this.applyQuality && this.applyQuality(); } catch (e) { /* ignore */ }
+      dropFar: () => {
+        try { this.unloadIdleZones && this.unloadIdleZones(this.survival ? 2 : chOf(this.step)); } catch (e) { /* ignore */ }
       },
+      runningFor: () => (this._runT0 ? (performance.now() - this._runT0) : 0),
     });
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this.pr);
     r.setSize(innerWidth, innerHeight, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
@@ -129,7 +148,7 @@ export class Game {
     }
     setLoad(0.55); await yieldPaint();
     resetBudget();
-    this.world = await buildWorld(scene, Q, tl, base, CM, yieldPaint); if (Q._ios) { try { scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } } if (this.world.env && !/[?&]sky=0/.test(location.search)) { scene.background = null; scene.fog.color.copy(this.world.env.fogColor); } // v2.1 procedural sky dome + matching fog
+    this.world = await buildWorld(scene, Q, tl, base, CM, yieldPaint); if (Q._ios || Q._phone) { try { scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } } if (this.world.env && !/[?&]sky=0/.test(location.search)) { scene.background = null; scene.fog.color.copy(this.world.env.fogColor); } // v2.1 procedural sky dome + matching fog
     setLoad(0.72); await yieldPaint();
     this.lib = new CharLib(gltf); this.lib.rigs = await loadRigs(base, RIG_CORE, yieldPaint);
     setLoad(0.84); await yieldPaint();
@@ -157,7 +176,9 @@ export class Game {
     this.fpsAcc = 0; this.fpsN = 0; this.fpsT = 0; armBootClear();
     // Upload textures now; full shader / character warmup runs under the chapter loading overlay (not behind the title menu)
     setLoad(0.92); await yieldPaint();
-    initAllTextures(r, scene);
+    // Phones: skip a full-scene GPU upload here. Uploading every town texture at once
+    // was a Survival-load spike; the first start-view frames init what is on screen.
+    if (!(Q._ios || Q._phone)) initAllTextures(r, scene);
     setLoad(1);
     try { if (this.audio) { this.audio._sfxHold = false; this.audio._pumpSfx && this.audio._pumpSfx(); } } catch (e) { /* ignore */ }
   }
@@ -213,6 +234,22 @@ export class Game {
     try { if (r) { r.renderLists.dispose(); r.setPixelRatio(1); r.setSize(1, 1, false); r.forceContextLoss(); this._glDead = true; } } catch (e) { /* ignore */ }
     this._parkFreed = seen.size; return seen.size; }
   // v1.9.133: drop the parked story world from the JS heap while town runs. Next Story play reloads it.
+  // v1.9.140: drop chapter maps that are not the active one (3–11 were ~5,900 geos sitting hidden in Survival).
+  unloadIdleZones(keepCh) {
+    const zs = this.world && this.world.zones;
+    if (!zs) return;
+    const keep = +keepCh;
+    for (const k of Object.keys(zs)) {
+      if (k.startsWith('_')) continue;
+      if (+k === keep) continue;
+      const zg = zs[k];
+      if (!zg || !zg.isObject3D) continue;
+      try { if (zg.userData && zg.userData.unloadExtras) zg.userData.unloadExtras(); } catch (e) { /* ignore */ }
+      try { this.scene.remove(zg); } catch (e) { /* ignore */ }
+      try { this.disposeTree(zg, true); } catch (e) { /* ignore */ }
+      delete zs[k];
+    }
+  }
   evictForTown() {
     try { this.running = false; } catch (e) { /* ignore */ }
     try { this.park(); } catch (e) { /* ignore */ }
@@ -314,7 +351,7 @@ export class Game {
     } catch (e) { console.warn('[surv] character look', e); }
   }
   isDriving() { return !!(this.truck && this.truck.driving); }
-  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) { this.save.step = step; this.save.played = true; this._restoreCk = !!(this.save.ck && this.save.ck.step === step); if (!this._restoreCk) this.save.ck = null; try { writeSave(this.LS, this.save); } catch (e) {} } this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && !this._survWorn) { try { const chars = await import('../mp/chars.js'); if (this.survPick === 'mp') { const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } else if (this.survPick === 'keem') { const L = chars.getPlayLook(chars.KEEM_ID); if (L && L.keemCustom) await this.wearSurvivor(L); } } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; this._survResume = !!(surv && opts && opts.survResume); if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) { this.save.step = step; this.save.played = true; this._restoreCk = !!(this.save.ck && this.save.ck.step === step); if (!this._restoreCk) this.save.ck = null; try { writeSave(this.LS, this.save); } catch (e) {} } this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && !this._survWorn) { try { const chars = await import('../mp/chars.js'); if (this.survPick === 'mp') { const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } else if (this.survPick === 'keem') { const L = chars.getPlayLook(chars.KEEM_ID); if (L && L.keemCustom) await this.wearSurvivor(L); } } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); this._runT0 = this._runT0 || performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
   async restoreEnv() {
     if (!this.renderer || !this.scene) return;
     try {
@@ -342,37 +379,107 @@ export class Game {
   // v1.9.1 leak fix: actors removed on retry/step change free their GPU geometry/materials/textures (world + pooled fx are kept)
   keepSet() { const K = this._keep = new WeakSet(); const add = (m) => { if (!m) return; K.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) K.add(v); } const u = m.userData && m.userData.u; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture) K.add(v); } };
     this.scene.traverse(o => { if (o.geometry) K.add(o.geometry); (Array.isArray(o.material) ? o.material : [o.material]).forEach(add); }); this.lib.gltf.scene.traverse(o => { if (o.geometry) K.add(o.geometry); }); }
-  disposeTree(root, force = false) { if (!root) return; const K = this._keep; root.traverse(o => { if (o.geometry && o.geometry.dispose && (force || !K || !K.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } } const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      ms.forEach(m => { if (!m || m.userData && m.userData.shared || (!force && K && K.has(m))) return; const dropTex = (v) => { if (v && v.isTexture && !(v.userData && v.userData.shared) && (force || !K || !K.has(v))) { try { v.dispose(); } catch (e) { /* ignore */ } } }; for (const k in m) dropTex(m[k]); const u = m.userData && m.userData.u; if (u) for (const k in u) dropTex(u[k] && u[k].value); try { m.dispose(); } catch (e) { /* ignore */ } }); }); }
+  disposeTree(root, force = false) { if (!root) return; const K = this._keep; const skel = new Set();
+    root.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton && !skel.has(o.skeleton)) {
+        skel.add(o.skeleton);
+        try { o.skeleton.dispose(); } catch (e) { /* ignore */ }
+      }
+      if (o.geometry && o.geometry.dispose && !(o.geometry.userData && o.geometry.userData.shared) && (force || !K || !K.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      ms.forEach(m => { if (!m || m.userData && m.userData.shared || (!force && K && K.has(m))) return; const dropTex = (v) => { if (v && v.isTexture && !(v.userData && v.userData.shared) && (force || !K || !K.has(v))) { try { v.dispose(); } catch (e) { /* ignore */ } } }; for (const k in m) dropTex(m[k]); const u = m.userData && m.userData.u; if (u) for (const k in u) dropTex(u[k] && u[k].value); try { m.dispose(); } catch (e) { /* ignore */ } });
+    }); }
+  // Re-parent loot / mission pickups off a corpse so dispose does not take them with it.
+  detachCarry(z) {
+    const root = z && z.root; if (!root) return;
+    const rehome = (obj) => {
+      if (!obj || !obj.parent) return;
+      try { obj.updateWorldMatrix(true, false); } catch (e) { /* ignore */ }
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      try { obj.matrixWorld.decompose(p, q, s); } catch (e) { return; }
+      try { this.scene.add(obj); obj.position.copy(p); obj.quaternion.copy(q); obj.scale.copy(s); } catch (e) { /* ignore */ }
+    };
+    const under = (obj) => { let o = obj; while (o) { if (o === root) return true; o = o.parent; } return false; };
+    try { if (this.pickups) for (const p of this.pickups) if (p && p.mesh && under(p.mesh)) rehome(p.mesh); } catch (e) { /* ignore */ }
+  }
   retireZ(z) {
     if (!z || z._retired) return;
-    z._retired = true; z.dead = true;
+    z._retired = true; z.dead = true; z._sink = 0;
+    try { this.detachCarry(z); } catch (e) { /* ignore */ }
     try { if (z.mixer) { z.mixer.stopAllAction(); if (z.model) z.mixer.uncacheRoot(z.model); } } catch (e) { /* ignore */ }
     try { if (z.root && z.root.parent) this.scene.remove(z.root); } catch (e) { /* ignore */ }
     try { this.disposeTree(z.root); } catch (e) { /* ignore */ }
   }
-  trimCorpses() {
+  // Stay on the ground ~20s, then sink + fade ~2.5s, then fully dispose. Phone cap of 8 starts the
+  // fade on the oldest body instead of popping it. Same hold/fade in every mode.
+  beginSink(z) {
+    if (!z || z._sink || z._retired || !z.root) return;
+    z._sink = 1; z._sinkT = 0; z._sinkY0 = z.root.position.y;
+    try { this.detachCarry(z); } catch (e) { /* ignore */ }
+    const clones = new Map();
+    z.root.traverse((o) => {
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      if (!ms.length) return;
+      const out = ms.map((m) => {
+        if (!m) return m;
+        let mm = m;
+        if (m.userData && m.userData.shared) {
+          if (!clones.has(m)) {
+            const c = m.clone();
+            c.userData = Object.assign({}, m.userData, { shared: 0, _sinkClone: 1 });
+            clones.set(m, c);
+          }
+          mm = clones.get(m);
+        }
+        mm.transparent = true;
+        if (mm.opacity == null || mm.opacity > 1) mm.opacity = 1;
+        return mm;
+      });
+      o.material = out.length === 1 ? out[0] : out;
+    });
+  }
+  stepSink(z, dt) {
+    if (!z || !z._sink || z._retired || !z.root) return false;
+    z._sinkT = (z._sinkT || 0) + dt;
+    const t = Math.min(1, z._sinkT / 2.5);
+    const k = t * t * (3 - 2 * t);
+    z.root.position.y = (z._sinkY0 || 0) - k * 1.2;
+    const op = 1 - k;
+    z.root.traverse((o) => {
+      const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+      for (const m of ms) {
+        if (!m || (m.userData && m.userData.shared)) continue;
+        m.transparent = true;
+        m.opacity = op;
+      }
+    });
+    return t >= 1;
+  }
+  trimCorpses(dt = 0) {
     const Z = this.zombies; if (!Z || !Z.length) return;
     const phone = !!(this.Q && (this.Q._phone || this.Q._ios)) || (typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ''));
     const maxDead = phone ? 8 : 16;
-    const maxAge = phone ? 8 : 30;
+    const HOLD = 20;
     const dead = [];
-    for (let i = 0; i < Z.length; i++) if (Z[i] && Z[i].dead) dead.push(i);
+    for (let i = 0; i < Z.length; i++) if (Z[i] && Z[i].dead && !Z[i]._retired) dead.push(Z[i]);
     if (!dead.length) return;
-    const drop = new Set();
-    for (const i of dead) if ((Z[i].deadT || 0) > maxAge) drop.add(i);
-    const keep = dead.filter(i => !drop.has(i)).sort((a, b) => (Z[b].deadT || 0) - (Z[a].deadT || 0));
-    for (let k = maxDead; k < keep.length; k++) drop.add(keep[k]);
-    if (!drop.size) return;
-    for (const i of drop) this.retireZ(Z[i]);
-    this.zombies = Z.filter((z, i) => !drop.has(i) && !z._retired);
+    for (const z of dead) if (!z._sink && (z.deadT || 0) >= HOLD) this.beginSink(z);
+    // Cap is a backstop: a 9th body on phones fades the oldest, it does not pop away.
+    const onGround = dead.filter((z) => !z._retired);
+    if (onGround.length > maxDead) {
+      const oldest = onGround.filter((z) => !z._sink).sort((a, b) => (b.deadT || 0) - (a.deadT || 0));
+      let extra = onGround.length - maxDead;
+      for (const z of oldest) { if (extra <= 0) break; this.beginSink(z); extra--; }
+    }
+    if (dt > 0) for (const z of dead) if (z._sink && this.stepSink(z, dt)) this.retireZ(z);
+    this.zombies = Z.filter((z) => z && !z._retired);
   }
   async readyRigs({ wait = true, ms = 20000 } = {}) {
     if (this._rigsRestDone || !this._rigsRest) return;
     if (!wait) return;
     try { await Promise.race([this._rigsRest, new Promise(r => setTimeout(r, ms))]); } catch (e) { /* later-chapter rigs fall back to the mannequin if a file fails */ }
   }
-  async prewarm(keys, onP) { // create lazily-built fx / weapon / rig up front: a light or first zombie added mid-fight recompiles shaders
+  async prewarm(keys, onP, opts = {}) { // create lazily-built fx / weapon / rig up front: a light or first zombie added mid-fight recompiles shaders
     if (!this._boomL) { this._boomL = new THREE.PointLight('#ff9040', 0, 60, 2); this.scene.add(this._boomL); this._ballGeo = new THREE.SphereGeometry(1, 12, 8); }
     while (this.booms.length < 4) { const b = { ball: new THREE.Mesh(this._ballGeo, new THREE.MeshBasicMaterial({ color: '#ffb050', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })) }; b.ball.visible = false; this.scene.add(b.ball); this.booms.push(b); }
     if (!this.flames) { this.flameAt(V3(0, -50, 0), 1); this.flames.forEach(f => { f.life = 0; f.s.visible = false; }); }
@@ -381,17 +488,20 @@ export class Game {
     if (this.player && this.player.mat) { const LG = this._limbG || (this._limbG = [new THREE.CapsuleGeometry(.05, .35, 3, 6), new THREE.CapsuleGeometry(.07, .45, 3, 6)]); const lm = new THREE.Mesh(LG[0], this.player.mat); lm.visible = false; this.scene.add(lm); } // severed limbs = body shader without skinning
     if (!this.faceL) { this.faceL = new THREE.PointLight('#ffe6cc', 0, 4.5, 1.6); this.faceL.castShadow = false; this.scene.add(this.faceL); }
     this.rFx();
+    const light = !!(opts && opts.light);
     const extras = [];
-    const wg = new THREE.Group(); wg.name = 'warmWeapons'; wg.position.set(0, -80, 0);
-    WEAPON_ORDER.forEach(id => { const src = this.weaponMeshes && this.weaponMeshes[id]; if (!src) return; const m = src.clone(true); m.visible = true; wg.add(m); });
-    this.scene.add(wg); extras.push(wg);
+    if (!light) {
+      const wg = new THREE.Group(); wg.name = 'warmWeapons'; wg.position.set(0, -80, 0);
+      WEAPON_ORDER.forEach(id => { const src = this.weaponMeshes && this.weaponMeshes[id]; if (!src) return; const m = src.clone(true); m.visible = true; wg.add(m); });
+      this.scene.add(wg); extras.push(wg);
+    }
     const rigs = (this.lib && this.lib.rigs) || {};
-    const want = (keys && keys.length) ? keys : RIG_CORE;
+    const want = (keys && keys.length) ? keys : (light ? ['zombie2', 'zombie_male'] : RIG_CORE);
     const list = want.filter(k => rigs[k]);
     list.forEach(k => { if (rigs[k]) initAllTextures(this.renderer, rigs[k]); });
     const dummies = [];
     resetBudget();
-    const n = list.length + 2; let i = 0;
+    const n = Math.max(1, list.length + (light ? 0 : 2)); let i = 0;
     const mk = async (look) => {
       try {
         const c = new Char(this.lib, look, 1);
@@ -400,23 +510,25 @@ export class Game {
         dummies.push(c);
       } catch (e) { /* a missing clip/rig should not abort warmup */ }
       i++; if (onP) try { onP(0.74 + 0.20 * (i / n)); } catch (e) { /* ignore */ }
+      try { memPressureTick(true); } catch (e) { /* ignore */ }
       await yieldPaint(); // one character per frame so processHands cannot freeze the loader
     };
-    await mk(Object.assign({}, randomLook((ZSEED++) | 0, true), { rig: null }));
+    if (!light) await mk(Object.assign({}, randomLook((ZSEED++) | 0, true), { rig: null }));
     for (const rig of list) await mk(Object.assign({}, randomLook((ZSEED++) | 0, true), { rig }));
-    if (rigs.raider && list.includes('raider')) await mk(raiderLook((ZSEED++) | 0));
+    if (!light && rigs.raider && list.includes('raider')) await mk(raiderLook((ZSEED++) | 0));
     // Compile the current (already visible) chapter only. Forcing every zone visible compiled 24 chapters on first launch and sat the bar at 90–100% for a long time.
     const R = this.renderer, L = this.mLight, li = L ? L.intensity : 0;
     if (L) L.intensity = 6; if (this.muzzle) this.muzzle.visible = true; if (this.tracer) this.tracer.visible = true; if (this.faceL) this.faceL.intensity = 0.7;
-    initAllTextures(R, this.scene);
+    if (!light) initAllTextures(R, this.scene);
     await yieldPaint();
-    try { await compileScene(R, this.scene, this.camera); } catch (e) { }
+    try { await compileScene(R, this.scene, this.camera, light); } catch (e) { }
     if (L) L.intensity = li; if (this.muzzle) this.muzzle.visible = false; if (this.tracer) this.tracer.visible = false; if (this.faceL) this.faceL.intensity = 0;
     await yieldPaint();
-    extras.forEach(o => this.scene.remove(o));
+    extras.forEach(o => { try { this.scene.remove(o); this.disposeTree(o, true); } catch (e) { /* ignore */ } });
     dummies.forEach(c => {
-      this.scene.remove(c.root);
-      try { c.mixer.stopAllAction(); c.mixer.uncacheRoot(c.model); } catch (e) { /* ignore */ }
+      try { this.scene.remove(c.root); } catch (e) { /* ignore */ }
+      try { if (c.mixer) { c.mixer.stopAllAction(); if (c.model) c.mixer.uncacheRoot(c.model); } } catch (e) { /* ignore */ }
+      try { this.disposeTree(c.root); } catch (e) { /* ignore */ }
     });
   }
   clearActors() { buddyReset(this); townReset(this); this.zombies.forEach(z => { this.scene.remove(z.root); z.mixer.stopAllAction(); z.mixer.uncacheRoot(z.model); this.disposeTree(z.root); }); this.zombies = []; for (const k in this.npcs) { const n = this.npcs[k]; this.scene.remove(n.root); n.mixer.stopAllAction(); n.mixer.uncacheRoot(n.model); this.disposeTree(n.root); } this.npcs = {};
@@ -442,10 +554,12 @@ export class Game {
     this.pack.visible = this.save.items.includes('backpack') || !!this.player.wantsPack; this.equip(this.save.cur || 'fists', true); try { this.refreshShopVisuals(); } catch (e) {}
     if (!(await yn(0.2))) return;
     this.survival = !!st.survival; const ch = chOf(i);
-    // Chapter 1 starts on core rigs. Later chapters and Survival wait (with a cap) for the background set.
-    if (this.survival || ch > 1) await this.readyRigs({ wait: true, ms: 20000 });
+    // Chapter 1 and Survival start on core rigs. Waiting for the rest of the
+    // character set (and compiling it) spiked memory at Survival load on phones.
+    if (!this.survival && ch > 1 && !(this.Q && this.Q._phone)) await this.readyRigs({ wait: true, ms: 20000 });
     if (this.stepTok !== tok) return;
     try { if (this.world && this.world.ensureZone) this.world.ensureZone(ch); } catch (e) { /* ignore */ }
+    try { this.unloadIdleZones(ch); } catch (e) { /* ignore */ }
     const zs = this.world.zones || {}; for (const k in zs) if (zs[k] && zs[k].isObject3D) zs[k].visible = +k === ch; if (ch > (this.save.ch || 1) && !st.survival) this.save.ch = ch;
     if (!st.survival) LOOT.forEach(l => { const lc = chOf(l.minStep || 0); if (!this.save.loot.includes(l.id) && (l.minStep || 0) <= i + 1 && (lc === ch || (ch <= 2 && lc <= 2))) this.addPickup(l); });
     this.world.frontDoor.rotation.y = i >= 3 ? -1.6 : 0; this.setDoor(i >= 3);
@@ -458,8 +572,13 @@ export class Game {
     if (!(await yn(0.72))) return;
     try { if (this.audio) this.audio._sfxHold = true; } catch (e) { /* ignore */ }
     initAllTextures(this.renderer, this.scene);
-    if (!this._warm) { this._warm = 1; await this.prewarm(RIG_CORE, (p) => setP(p)); }
-    else if ((this.survival || ch > 1) && !this._warmRest) { this._warmRest = 1; await this.prewarm(RIG_REST, (p) => setP(p)); }
+    if (!this._warm) {
+      this._warm = 1;
+      const phone = !!(this.Q && this.Q._phone);
+      const keys = (this.survival || phone) ? ['zombie2', 'zombie_male'] : RIG_CORE;
+      await this.prewarm(keys, (p) => setP(p), { light: !!(this.survival || phone) });
+    }
+    else if (!this.survival && ch > 1 && !(this.Q && this.Q._phone) && !this._warmRest) { this._warmRest = 1; await this.prewarm(RIG_REST, (p) => setP(p)); }
     else await yieldPaint();
     try { if (this.audio) { this.audio._sfxHold = false; this.audio._pumpSfx && this.audio._pumpSfx(); } } catch (e) { /* ignore */ }
     if (this.stepTok !== tok) return;
@@ -540,6 +659,31 @@ export class Game {
   addCash(n) { n = Math.round(n * (perk(this.save, 4) ? 1.3 : 1)); this.save.cash += n; this.floatText('+$' + n, '#9be37a'); }
 
   // ---------- pickups ----------
+  // v1.9.140: Survival mid-run checkpoint so a phone kill can resume the current wave.
+  saveSurvCk() {
+    if (!this.survival) return;
+    const D = this.stepData || {}, s = this.save || {};
+    const ck = { v: 1, wave: D.wave | 0, cash: s.cash | 0, kills: s.kills | 0, cur: s.cur || 'fists', owned: Array.isArray(s.owned) ? s.owned.slice() : ['fists'], ammo: Object.assign({}, s.ammo || {}), mags: Object.assign({}, s.mags || {}), items: Array.isArray(s.items) ? s.items.slice() : [], grenades: s.grenades | 0, meds: s.meds | 0, t: Date.now() };
+    if (ck.wave < 1) return;
+    try { this.LS.setItem('atq3.survCk', JSON.stringify(ck)); } catch (e) { /* ignore */ }
+    try { import('../mp/cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  applySurvCk(ck) {
+    if (!ck || !this.save) return;
+    const s = this.save;
+    if (ck.cash != null) s.cash = ck.cash | 0;
+    if (ck.kills != null) s.kills = ck.kills | 0;
+    if (ck.cur) s.cur = ck.cur;
+    if (Array.isArray(ck.owned) && ck.owned.length) s.owned = ck.owned.slice();
+    if (ck.ammo && typeof ck.ammo === 'object') s.ammo = Object.assign({}, ck.ammo);
+    if (ck.mags && typeof ck.mags === 'object') s.mags = Object.assign({}, ck.mags);
+    if (Array.isArray(ck.items)) s.items = ck.items.slice();
+    if (ck.grenades != null) s.grenades = ck.grenades | 0;
+    if (ck.meds != null) s.meds = ck.meds | 0;
+    try { this.equip(s.cur || 'fists', true); } catch (e) { /* ignore */ }
+    try { writeSave(this.LS, s); } catch (e) { /* ignore */ }
+  }
+  clearSurvCk() { try { this.LS.removeItem('atq3.survCk'); } catch (e) { /* ignore */ } }
   addPickup(l) { const g = new THREE.Group(); let m;
     const glow = new THREE.MeshBasicMaterial({ color: l.kind === 'page' ? '#e8e0a0' : l.kind === 'hp' ? '#ff5050' : l.drop ? '#ffd040' : '#7fd49a', transparent: true, opacity: .35, depthWrite: false });
     if (l.mk) m = l.mk();
@@ -562,8 +706,8 @@ export class Game {
   dropLoot(z) { const r = Math.random(); if (r > .26) return; const n = this.pickups.filter(p => p.l.drop); if (n.length >= 8) this.killPickup(n[0]); const q = z.root.position; const pos = [q.x + rnd(-.4, .4), .3, q.z + rnd(-.4, .4)];
     if (r < .16) { const w = WEAPONS[this.save.cur]; const a = w.type === 'gun' && w.ammo ? w.ammo : 'light'; this.addPickup({ kind: 'ammo', item: a, n: a === 'shell' ? 6 : a === 'rifle' ? 20 : 12, pos, drop: 20 }); }
     else this.addPickup({ kind: 'hp', n: 25, pos, drop: 20 }); }
-  killPickup(p) { this.scene.remove(p.mesh); const i = this.pickups.indexOf(p); if (i >= 0) this.pickups.splice(i, 1); }
-  takePickup(p) { const l = p.l, s = this.save; this.scene.remove(p.mesh); this.pickups.splice(this.pickups.indexOf(p), 1); if (l.id && !l.story) s.loot.push(l.id); this.audio.pickup();
+  killPickup(p) { try { if (p && p.mesh) { this.scene.remove(p.mesh); this.disposeTree(p.mesh); } } catch (e) { /* ignore */ } const i = this.pickups.indexOf(p); if (i >= 0) this.pickups.splice(i, 1); }
+  takePickup(p) { const l = p.l, s = this.save; try { this.scene.remove(p.mesh); this.disposeTree(p.mesh); } catch (e) { /* ignore */ } this.pickups.splice(this.pickups.indexOf(p), 1); if (l.id && !l.story) s.loot.push(l.id); this.audio.pickup();
     if (l.kind === 'cash') this.addCash(l.n); else if (l.kind === 'ammo') { const an = Math.max(1, Math.round(l.n * diffOf(this).ammo)); s.ammo[l.item] = (s.ammo[l.item] || 0) + an; this.floatText(`+${an} ${l.item} ammo`, '#d8e8a0'); if (l.drop) this.toast(`+${an} ${l.item} ammo`, 1); }
     else if (l.kind === 'hp') { this.hp = Math.min(this.maxHp, this.hp + l.n); this.toast(`+${l.n} health`, 1); } else if (l.kind === 'med') { s.meds++; this.floatText('+1 Med kit', '#fff'); } else if (l.kind === 'grenade') { s.grenades += l.n || 1; this.floatText('+Pipe grenade', '#fff'); }
     else if (l.kind === 'page') { s.pages.push(l.id); this.toast(`Comic page found (${s.pages.length}/${TOTAL_PAGES}): "${l.text}"`, 3); this.addXP(25); }
@@ -901,10 +1045,13 @@ export class Game {
 
   // ---------- frame ----------
   memSnap() { return memSnap(this.renderer); }
-  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this._crumbHooks) { this._crumbHooks = 1; try { installCrumbHooks(() => this); } catch (e) { /* ignore */ } } if (now - (this._crumbT || 0) > 5000) { this._crumbT = now; try { writeCrumb(this, 'play'); } catch (e) { /* ignore */ } } try { this.trimCorpses(); } catch (e) { /* ignore */ } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } let rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this._crumbHooks) { this._crumbHooks = 1; try { installCrumbHooks(() => this); } catch (e) { /* ignore */ } } if (now - (this._crumbT || 0) > 5000) { this._crumbT = now; try { writeCrumb(this, 'play'); } catch (e) { /* ignore */ } } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } const rawDt = (now - this.last) / 1000; this._frameMs = rawDt * 1000; let rdt = Math.min(0.05, rawDt); this.last = now; try { if (!this.paused) memPressureTick(false); } catch (e) { /* ignore */ }
     this.fpsAcc += rdt; this.fpsN++; if (this.fpsAcc > 3) { const fps = this.fpsN / this.fpsAcc; this.fps = fps; this.fpsAcc = 0; this.fpsN = 0;
       const busy = (this.mT > 0) || (this.state && this.state.shotT > 0) || (this.input && this.input.atk);
-      if (!busy && fps < 24 && this.pr > 0.55) { const n = Math.max(0.55, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
+      // High / Medium keep a sharp floor so a slow stretch does not make them look like Low.
+      const qn = (this.Q && this.Q.name) || 'med';
+      const prFloor = (qn === 'low') ? 0.55 : Math.max(1, (this.basePR || 1) * 0.85);
+      if (!busy && fps < 24 && this.pr > prFloor + 0.02) { const n = Math.max(prFloor, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
       // Suggest (never force) a lower quality preset if FPS stays very low. Soft render-scale above is not a preset change.
       if (!busy && fps < 20) { this._lowFpsN = (this._lowFpsN || 0) + 1; if (this._lowFpsN >= 3 && !this._qualHinted && this.Q && this.Q.name !== 'low') { this._qualHinted = true; this.toast && this.toast('Frame rate is low. You can lower Graphics quality in Settings.', 4); } } else if (fps >= 28) this._lowFpsN = 0; }
     this.input.poll(rdt);
@@ -994,7 +1141,7 @@ export class Game {
     for (const z of Z) if (z.burn > 0 && !z.dead) { z.burn -= dt; if (Math.random() < dt * 10) { const p = z.root.position.clone(); p.y = rnd(.4, 1.6) * z.scale; this.flameAt(p, 1); } if ((z.burnTick = (z.burnTick || 0) - dt) <= 0) { z.burnTick = .3; this.damageZ(z, z.boss ? 6 : 14, V3(0, 0, 1), { flame: true }); } if (z.mat.userData.u.uShirt && !z.boss) z.mat.userData.u.uShirt.value.lerp(new THREE.Color('#151010'), dt); }
     this.rFxTick(dt); for (let i = 0; i < Z.length; i++) { const z = Z[i]; const zp = z.root.position;
       if (z.dead) { z.deadT += dt; if (z.deadT < 2.5) { for (let j = 0; j < Z.length; j++) { const o = Z[j]; if (o === z || !o.dead) continue; const op = o.root.position, ex = zp.x - op.x, ez = zp.z - op.z, e2 = ex * ex + ez * ez; if (e2 < .64) { const e = Math.sqrt(e2) || .01, push = (.8 - e) * Math.min(1, dt * 4); this.moveCollide(zp, (e2 > 1e-4 ? ex / e : Math.cos(z.id)) * push, (e2 > 1e-4 ? ez / e : Math.sin(z.id)) * push, .3); } } }
-        if (z.vel.lengthSq() > .01) { const y0 = zp.y; this.moveCollide(zp, z.vel.x * dt, z.vel.z * dt, .3); zp.y = y0 + z.vel.y * dt; z.vel.y -= 14 * dt; if (zp.y < 0) { zp.y = 0; z.vel.y = 0; } z.vel.x *= .9; z.vel.z *= .9; }
+        if (z._sink) { z.vel.set(0, 0, 0); } else if (z.vel.lengthSq() > .01) { const y0 = zp.y; this.moveCollide(zp, z.vel.x * dt, z.vel.z * dt, .3); zp.y = y0 + z.vel.y * dt; z.vel.y -= 14 * dt; if (zp.y < 0) { zp.y = 0; z.vel.y = 0; } z.vel.x *= .9; z.vel.z *= .9; }
         if (!z._deadHeld) {
           z.mixer.update(dt);
           const a = z.cur; const dur = a && a.getClip ? a.getClip().duration : 2;
@@ -1002,7 +1149,7 @@ export class Game {
           if (done && z.holdDead) z.holdDead();
         } else if (z.restoreDeadPose) z.restoreDeadPose();
         this.zBones(z);
-        if (z._deadHeld && !z._seated) { z._seated = 1; try { this.seatOnGround(z); } catch (e) { /* ignore */ } }
+        if (z._deadHeld && !z._seated && !z._sink) { z._seated = 1; try { this.seatOnGround(z); } catch (e) { /* ignore */ } }
         continue; }
       const toP = V3(pp.x - zp.x, 0, pp.z - zp.z); let d = toP.length();
       if (z.st === 'feast') { z.mixer.update(dt); if (Math.random() < dt * 8 && this.settings.gore) { const b = P.root.position.clone(); b.y = .3; this.blood(b, V3(rnd(-1, 1), .5, rnd(-1, 1)), 4, 2); } continue; }
@@ -1032,7 +1179,8 @@ export class Game {
         this.moveCollide(zp, sx, sz, .3); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(toP.x, toP.z), Math.min(1, dt * 6)); z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : .62 }); }
       if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving()) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } }
       if (Math.random() < dt * .08) this.audio.at(zp).groan(.06, z);
-      z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); } }
+      z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); }
+    try { this.trimCorpses(dt); } catch (e) { /* ignore */ } }
   // v1.4 feeding: kneel (Fixing_Kneeling) + procedural head-dip / tear / shake, bite-synced spurts, growing pool, look-up toward Keem
   feedPose(z, dt, d, toP) { const v = z.eat, gore = this.settings.gore, B = (n) => z.bone(n); const near = !this.cut && d < 14;
     if (!z._feedKneel) { if (!this.freezeClip(z, 'Fixing_Kneeling', 2.5)) this.freezeClip(z, 'Idle_Loop', 0); this.snapshotPose(z); z._feedKneel = 1; }

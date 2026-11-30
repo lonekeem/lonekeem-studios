@@ -383,14 +383,22 @@ export const STORY = [
   // v1.9.0 Survival mode — endless waves on Haverford Main Street (Ch2 map). Not part of story progress.
   { id: 'survival', ch: 2, survival: true, cp: [0, -236, 0], obj: 'Survival — get ready', hint: 'Endless waves. Pause → Armory to spend cash between waves.', mood: 'tense', beat: 2, rain: true,
     enter(g) { const D = g.stepData; g.ch2Reset(g, 10); D.wave = 0; D.gap = 5; D.left = 0; D.sp = 0; D.hordeAll = true; D.best = +(g.LS.getItem('atq3.survBest') || 0);
-      const nia = g.npc('nia', 'nia', -1.4, -238, 0, 'Idle_Loop', .62); follow(g, nia, [-1.2, -1]); D.nia = nia; g.wpTarget = null; g.toast('SURVIVAL — Best: wave ' + D.best, 2.5); },
+      const nia = g.npc('nia', 'nia', -1.4, -238, 0, 'Idle_Loop', .62); follow(g, nia, [-1.2, -1]); D.nia = nia; g.wpTarget = null;
+      let resumeAt = 0;
+      try {
+        if (g._survResume) {
+          const ck = JSON.parse(g.LS.getItem('atq3.survCk') || 'null');
+          if (ck && ck.wave >= 1) { try { g.applySurvCk(ck); } catch (e) {} resumeAt = ck.wave | 0; D.wave = Math.max(0, resumeAt - 1); D.clear = true; D.gap = 1.6; }
+        }
+      } catch (e) { /* ignore */ }
+      g.toast(resumeAt ? ('Resuming Survival — wave ' + resumeAt) : ('SURVIVAL — Best: wave ' + D.best), 2.5); },
     update(g, dt) { const D = g.stepData; const al = g.alive().length; const PTS = [[-6, -212], [6, -214], [-20, -222], [18, -220], [0, -200], [-14, -250], [14, -252]];
       if (D.left > 0) { D.sp -= dt; const zCap = (g.Q && g.Q.maxZ) || 14; if (D.sp <= 0 && al < zCap) { D.sp = 1.6; const n = Math.min(D.left, 4, zCap - al); D.left -= n; for (let i = 0; i < n; i++) { const p = PTS[(Math.random() * PTS.length) | 0];
           if (D.wave >= 5 && Math.random() < .12) g.spawnZ(p[0] + rnd(-3, 3), p[1] + rnd(-3, 3), { raider: true, hp: 90 + D.wave * 6, aggro: 99, gun: Math.random() < .5 ? 'smg' : 'rifle' });
           else { const zz = g.spawnZ(p[0] + rnd(-3, 3), p[1] + rnd(-3, 3), { aggro: 99, kind: mixSurvivalKind(D.wave), wave: D.wave }); if (zz && g.dnNight) { zz.maxHp = Math.round((zz.maxHp || zz.hp) * 1.25); zz.hp = Math.round(zz.hp * 1.25); } } } } } // v1.9.52: tougher at night
       if (D.wave > 0 && D.left <= 0 && al === 0 && !D.clear) { D.clear = true; D.gap = 8; const bonus = 20 + D.wave * 15; g.addCash(bonus); g.floatText('Wave ' + D.wave + ' cleared · +$' + bonus, '#9f9');
-        if (D.wave > D.best) { D.best = D.wave; g.LS.setItem('atq3.survBest', String(D.wave)); g.toast('New best: wave ' + D.wave + '!', 2); } g.checkpoint(); }
-      if (D.left <= 0 && al === 0 && (D.wave === 0 || D.clear)) { D.gap -= dt; if (D.gap <= 0) { D.wave++; D.clear = false; D.left = Math.round((5 + D.wave * 3) * (g.dnNight ? 1.3 : 1)); if (g.dnNight) g.toast('Night wave: more of them, and tougher.', 2.4); D.sp = 0; g.zombies = g.zombies.filter(z => { if (z.dead) { try { g.retireZ ? g.retireZ(z) : g.scene.remove(z.root); } catch (e) { try { g.scene.remove(z.root); } catch (x) {} } return false; } return true; }); g.audio.roar && g.audio.roar(); } }
+        if (D.wave > D.best) { D.best = D.wave; g.LS.setItem('atq3.survBest', String(D.wave)); g.toast('New best: wave ' + D.wave + '!', 2); } try { if (g.noteSurvClear) g.noteSurvClear(D.wave); } catch (e) {} g.checkpoint(); }
+      if (D.left <= 0 && al === 0 && (D.wave === 0 || D.clear)) { D.gap -= dt; if (D.gap <= 0) { D.wave++; D.clear = false; D.left = Math.round((5 + D.wave * 3) * (g.dnNight ? 1.3 : 1)); if (g.dnNight) g.toast('Night wave: more of them, and tougher.', 2.4); D.sp = 0; try { g.saveSurvCk && g.saveSurvCk(); } catch (e) {} g.audio.roar && g.audio.roar(); } }
       const txt = 'Survival · Wave ' + D.wave + ' · ' + (D.wave && !D.clear ? (al + D.left) + ' left' : 'next wave in ' + Math.ceil(Math.max(0, D.gap)) + 's') + ' · Best ' + D.best; if (txt !== D.lt) { D.lt = txt; g.objective(txt, 'Pause → Armory to buy guns, ammo & upgrades with your cash.'); } } },
 ];
 

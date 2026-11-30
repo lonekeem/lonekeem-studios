@@ -251,18 +251,57 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   await y();
   // ===== CHAPTERS 3–6 · zones south of Haverford (each zone is a Group shown only during its chapter) =====
   const zones = {}; const _add = scene.add.bind(scene);
-  const zone = (ch, fn) => { const zg = new THREE.Group(); scene.add = (...o) => { zg.add(...o); return scene; }; try { fn(); } finally { scene.add = _add; } zg.visible = false; _add(zg); zones[ch] = zg; };
-  const gL = new THREE.Mesh(new THREE.PlaneGeometry(420, 480), groundMat); gL.rotation.x = -Math.PI / 2; gL.position.set(0, -0.006, -540); gL.receiveShadow = true; scene.add(gL);
-  box(-300, -48, -900, -299); box(48, 300, -900, -299); box(-300, 300, -1000, -770);
+  const earlyZone = {};
+  const zoneTree = (x, z, h = 9) => {
+    const g = new THREE.Group();
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.16, .24, h * .72, 6), swMat);
+    t.position.y = h * .36; t.castShadow = false; t.receiveShadow = false; g.add(t);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(h * .3, h * .58, 7), new THREE.MeshStandardMaterial({ color: '#3d5a2a', roughness: .95 }));
+    c.position.y = h * .78; c.castShadow = false; g.add(c);
+    g.position.set(x, 0, z); scene.add(g);
+  };
+  const zone = (ch, fn) => {
+    const zg = new THREE.Group();
+    const c0 = colliders.length, w0 = walls.length, l0 = lights.length, u0 = updaters.length, s0 = signList.length;
+    scene.add = (...o) => { zg.add(...o); return scene; };
+    try { fn(); } finally { scene.add = _add; }
+    const extras = { colliders: colliders.slice(c0), walls: walls.slice(w0), lights: lights.slice(l0), updaters: updaters.slice(u0), signs: signList.slice(s0) };
+    zg.userData.ch = ch;
+    zg.userData.unloadExtras = () => {
+      const drop = (arr, items) => { if (!arr || !items || !items.length) return; const s = new Set(items); for (let i = arr.length - 1; i >= 0; i--) if (s.has(arr[i])) arr.splice(i, 1); };
+      drop(colliders, extras.colliders); drop(walls, extras.walls); drop(lights, extras.lights); drop(updaters, extras.updaters); drop(signList, extras.signs);
+    };
+    zg.visible = false; _add(zg); zones[ch] = zg;
+  };
   const Z_jer = new THREE.MeshStandardMaterial({ color: '#8c8a82', roughness: .9 });
   const Z_barrier = (z) => { box(-300, 300, z - .4, z + .4); const m = new THREE.Mesh(new THREE.BoxGeometry(96, 1.1, .7), Z_jer); m.position.set(0, .55, z); scene.add(m); };
-  [-416, -526, -636].forEach(Z_barrier);
+  const farFns = [];
+  let farBuilt = 0, southCap = null;
+  const ensureFarWorld = () => {
+    if (farBuilt) return;
+    farBuilt = 1;
+    try { if (southCap && southCap.unload) southCap.unload(); } catch (e) { /* ignore */ }
+    southCap = null;
+    for (const fn of farFns) { try { fn(); } catch (e) { /* ignore */ } }
+  };
+  // Survival / Chapter 1 do not need the south corridor. A short cap keeps players in town.
+  { const c0 = colliders.length;
+    box(-48, 48, -304, -299);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(96, 1.1, .7), Z_jer); m.position.set(0, .55, -301); scene.add(m);
+    const added = colliders.slice(c0);
+    southCap = { unload() { m.parent && m.parent.remove(m); try { m.geometry.dispose(); } catch (e) {} const s = new Set(added); for (let i = colliders.length - 1; i >= 0; i--) if (s.has(colliders[i])) colliders.splice(i, 1); } };
+  }
+  farFns.push(() => {
+    const gL = new THREE.Mesh(new THREE.PlaneGeometry(420, 480), groundMat); gL.rotation.x = -Math.PI / 2; gL.position.set(0, -0.006, -540); gL.receiveShadow = true; scene.add(gL);
+    box(-300, -48, -900, -299); box(48, 300, -900, -299); box(-300, 300, -1000, -770);
+    [-416, -526, -636].forEach(Z_barrier);
+  });
   const Z_rustM = new THREE.MeshStandardMaterial({ color: '#6a4a3a', roughness: .9, metalness: .3 }), Z_white = new THREE.MeshStandardMaterial({ color: '#d8d4c8', roughness: .7 }), Z_red = new THREE.MeshStandardMaterial({ color: '#8a1a14', roughness: .7 });
   const Z_lamp = (x, z, c = '#ffc98a', on = true) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, 6, 6), swMat); p.position.set(x, 3, z); scene.add(p); const h = new THREE.Mesh(new THREE.BoxGeometry(.6, .15, .3), new THREE.MeshStandardMaterial({ color: '#222', emissive: c, emissiveIntensity: on ? 3 : 0 })); h.position.set(x, 6, z); scene.add(h); };
   const Z_pl = (x, y, z, c, i, r) => { if (Q.lamps <= 3 && i < 12) return; const L = new THREE.PointLight(c, i, r, 2); L.position.set(x, y, z); scene.add(L); lights.push(L); return L; };
   { const pm = new THREE.MeshStandardMaterial({ color: '#333', roughness: .7 }); wallBox(.15, 2.4, .15, pm, -9.5, 1.2, -97); sign(["GUS'S BARBERSHOP", 'FADES · LINEUPS · NO REFUNDS'], -9.5, 2.9, -96.9, 0, 3, .8, '#7a1a1a'); } // the barbershop Keem names
   // CH3 — Route 1, Big Moose Truck Stop + Pine Tree Motel (z -305..-415)
-  zone(3, () => {
+  earlyZone[3] = () => {
     road(0, -360, 12, 110); road(-22, -350, 30, 26);
     sign(['ROUTE 1 SOUTH', 'PORTLAND 58'], 7.5, 2.6, -312, 0, 3, 1, '#1d4a2a');
     wallBox(16, 4, 10, plankMat('#b8a070'), -26, 2, -334); sign(['BIG MOOSE TRUCK STOP', 'DIESEL · DINER · JERKY'], -26, 4.8, -328.9, 0, 6, 1.6, '#6a2a10');
@@ -275,9 +314,9 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     sign(['PINE TREE MOTEL', 'VACANCY · CABLE TV'], 26.8, 3.4, -386, -Math.PI / 2, 4, 1.2, '#1a3a5a');
     fire(-10, 0, -356, 1); fire(12, 0, -402, .8);
     [-7, 7].forEach(x => [-320, -350, -380, -405].forEach(z => Z_lamp(x, z)));
-  });
+  };
   // CH4 — Maine Turnpike toll plaza, Tollmen raider camp (z -420..-525)
-  zone(4, () => {
+  earlyZone[4] = () => {
     road(0, -470, 40, 100);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(44, .6, 8), new THREE.MeshStandardMaterial({ color: '#2a4a6a', roughness: .6 })); roof.position.set(0, 5.4, -470); scene.add(roof);
     sign(['MAINE TURNPIKE · TOLL', 'NOW UNDER NEW MANAGEMENT · PAY OR DIE'], 0, 4.4, -465.9, 0, 9, 1.4, '#3a1010');
@@ -289,9 +328,9 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     wallBox(6, 2.6, .1, cage, 0, 1.3, -515); wallBox(.1, 2.6, 4, cage, -3, 1.3, -513); wallBox(.1, 2.6, 4, cage, 3, 1.3, -513);
     sign(['TOLLMEN', 'EVERYBODY PAYS'], 0, 3, -519.5, 0, 4, 1, '#101010');
     fire(-14, 0, -484, 1.1); fire(14, 0, -486, 1.1); fire(0, 0, -508, .9); Z_pl(0, 5, -470, '#ffe0b0', 12, 30);
-  });
+  };
   // CH5 — Maine Mall, South Portland (z -530..-635)
-  zone(5, () => {
+  earlyZone[5] = () => {
     road(0, -575, 70, 70);
     wallBox(70, 9, 18, new THREE.MeshStandardMaterial({ color: '#b8b0a0', roughness: .8 }), 0, 4.5, -622);
     sign(['THE MAINE MALL'], 0, 7.4, -612.9, 0, 12, 2, '#1a2a4a');
@@ -303,11 +342,11 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     const door = new THREE.Mesh(new THREE.BoxGeometry(8, 3.4, .2), new THREE.MeshStandardMaterial({ color: '#203040', metalness: .6, roughness: .2, emissive: '#102030' })); door.position.set(0, 1.7, -612.8); scene.add(door);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) if ((r + c) % 3) car(-28 + c * 11, -548 - r * 14, (r % 2) * Math.PI + .1, ['#4a5a7a', '#7a2a2a', '#d8d8d0', '#2a2a2a', '#5a6a3a'][(r * 6 + c) % 5], { wreck: (r + c) % 4 === 0, dirt: 1 });
     [-24, 0, 24].forEach(x => [-555, -590].forEach(z => Z_lamp(x, z, '#e8f0ff', (x + z) % 2 === 0)));
-    extraTrees2.push([-12, -607, 9]);
+    zoneTree(-12, -607, 9);
     fire(-20, 0, -570, 1); fire(18, 0, -600, .9); Z_pl(0, 6, -595, '#ffd0a0', 12, 34);
-  });
+  };
   // CH6 — Fort Williams Park + Portland Head Light, Cape Elizabeth (z -640..-770)
-  zone(6, () => {
+  earlyZone[6] = () => {
     road(0, -680, 10, 70); road(0, -720, 60, 20);
     const Z_sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 140), new THREE.MeshStandardMaterial({ color: '#0e1a22', roughness: .05, metalness: .4 })); Z_sea.rotation.x = -Math.PI / 2; Z_sea.position.set(0, -.4, -820); scene.add(Z_sea);
     const Z_rock = new THREE.MeshStandardMaterial({ color: '#4a4844', roughness: 1 });
@@ -323,14 +362,14 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     zones._ship = new THREE.PointLight('#ff4040', 0, 80, 1); zones._ship.position.set(-30, 3, -840); scene.add(zones._ship);
     fire(-24, 0, -690, 1); fire(20, 0, -712, .9);
     { const rb = new THREE.Group(), rh = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 8), Z_red); rh.position.y = .5; const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 2.4), Z_white); cab.position.set(0, 1.9, -1); rb.add(rh, cab); rb.position.set(-30, 0, -838); rb.rotation.y = .4; scene.add(rb); updaters.push((dt, t) => { rb.position.y = Math.sin(t * .8) * .15; }); } // the Captain's red boat
-  });
+  };
   // ===== v1.7 CHAPTERS 7–9 · far south strip (x -48..48, z -1000..-1700), reached by checkpoint =====
-  box(-300, -48, -1800, -1000); box(48, 300, -1800, -1000); box(-300, 300, -1900, -1700); [-1256, -1456].forEach(Z_barrier);
+  farFns.push(() => { box(-300, -48, -1800, -1000); box(48, 300, -1800, -1000); box(-300, 300, -1900, -1700); [-1256, -1456].forEach(Z_barrier); });
   const gS7 = new THREE.Mesh(new THREE.PlaneGeometry(300, 720), groundMat); gS7.rotation.x = -Math.PI / 2; gS7.position.set(0, -0.006, -1350); gS7.receiveShadow = true; scene.add(gS7);
   const Z_wood = plankMat('#6a5238'), Z_sea2 = new THREE.MeshStandardMaterial({ color: '#0e1a22', roughness: .05, metalness: .4 });
   // CH7 — Route 77 coastal drive to Cape Marina (z -1005..-1255)
   await y();
-  zone(7, () => {
+  earlyZone[7] = () => {
     road(0, -1130, 16, 250); box(-48, -20, -1240, -1005); box(20, 48, -1240, -1005);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(28, 240), Z_sea2); sea.rotation.x = -Math.PI / 2; sea.position.set(-34, -.3, -1125); scene.add(sea);
     [[-6, -1060, .4], [7, -1090, 2.5], [-8, -1130, 1.2], [6, -1170, .2], [-5, -1200, 2.8]].forEach(([x, z, r], i) => car(x, z, r, ['#4a4a4a', '#6a2a1a', '#2a3a5a', '#5a5a3a', '#3a3a3a'][i], { burnt: i % 2 }));
@@ -338,9 +377,9 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     sign(['ROUTE 77', 'CAPE MARINA 3 MI'], 9.5, 2.4, -1030, Math.PI, 3.4, 1, '#1d4a2a');
     wallBox(18, 3.2, 8, Z_wood, -10, 1.6, -1246); sign(['CAPE MARINA', 'BAIT · ICE · BEER'], -10, 3.6, -1241.9, Math.PI, 4, 1, '#1a3a5a');
     fire(8, 0, -1150, .9); fire(-4, 0, -1225, .8); Z_pl(0, 5, -1235, '#ffb070', 8, 30);
-  });
+  };
   // CH8 — Casco Bay ferry terminal + car deck (z -1260..-1455)
-  zone(8, () => {
+  earlyZone[8] = () => {
     road(0, -1300, 30, 80); const deck = new THREE.Mesh(new THREE.PlaneGeometry(26, 110), Z_wood); deck.rotation.x = -Math.PI / 2; deck.position.set(0, .03, -1395); scene.add(deck);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), Z_sea2); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -.35, -1395); scene.add(sea);
     box(-48, -13, -1452, -1340); box(13, 48, -1452, -1340); wallBox(.2, 1.2, 110, Z_white, -13, .6, -1395, false); wallBox(.2, 1.2, 110, Z_white, 13, .6, -1395, false);
@@ -348,9 +387,9 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     sign(['CASCO BAY LINES', 'PEAKS ISLAND FERRY'], 0, 3.4, -1336, Math.PI, 4, 1, '#1a3a5a');
     [[-6, -1300, 1.6], [7, -1312, .3], [-5, -1380, 0], [5, -1400, 0], [-5, -1420, 0]].forEach(([x, z, r], i) => car(x, z, r, ['#4a4a4a', '#6a2a1a', '#2a3a5a', '#5a5a3a', '#3a3a3a'][i]));
     fire(-9, 0, -1290, .9); Z_pl(0, 5, -1400, '#a0c0ff', 7, 30); Z_lamp(-12, -1350); Z_lamp(12, -1350);
-  });
+  };
   // CH9 — Peaks Island: the Captain's compound (z -1460..-1700)
-  zone(9, () => {
+  earlyZone[9] = () => {
     road(0, -1580, 12, 220); const fenceM = new THREE.MeshStandardMaterial({ color: '#555b60', metalness: .6, roughness: .5, transparent: true, opacity: .7 });
     wallBox(30, 3, .15, fenceM, -21, 1.5, -1540); wallBox(30, 3, .15, fenceM, 21, 1.5, -1540);
     wallBox(12, 4, 10, Z_white, -22, 2, -1580); wallBox(12, 4, 10, Z_white, 22, 2, -1600); sign(['NAVAL RESERVE · AUTHORIZED ONLY'], 0, 3, -1538, Math.PI, 4, .7, '#3a1010');
@@ -359,7 +398,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     sign(['BATTERY STEELE', 'SPECIMEN STORAGE'], 0, 3.4, -1659.6, Math.PI, 4, .9, '#2a2a2a');
     for (let i = 0; i < 6; i++) { wallBox(3, 2.6, .1, fenceM, -15 + i * 6, 1.3, -1684, false); }
     fire(-8, 0, -1500, 1); fire(10, 0, -1620, .9); Z_pl(0, 4, -1675, '#80ff90', 8, 26); Z_lamp(-7, -1560, '#ff4040'); Z_lamp(7, -1620, '#ff4040');
-  });
+  };
   await y();
   // building footprints (solid floorplans, not just thin wall colliders) so canopies cannot poke into interiors
   const footprints = [{ x0: KH.x0, x1: KH.x1, z0: KH.z0, z1: KH.z1 }, ...houseList.map(h => ({ x0: h.cx - h.w / 2, x1: h.cx + h.w / 2, z0: h.cz - h.d / 2, z1: h.cz + h.d / 2 }))];
@@ -396,11 +435,11 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   await y();
   let _spots10 = [];
   // ===== v1.8 CHAPTERS 10–11 · Boston strip (x -48..48, z -1990..-2700), reached by checkpoint =====
-  box(-300, -48, -2720, -1990); box(48, 300, -2720, -1990); box(-300, 300, -2800, -2700); box(-300, 300, -1990, -1960); Z_barrier(-2320);
+  farFns.push(() => { box(-300, -48, -2720, -1990); box(48, 300, -2720, -1990); box(-300, 300, -2800, -2700); box(-300, 300, -1990, -1960); Z_barrier(-2320); });
   const gS10 = new THREE.Mesh(new THREE.PlaneGeometry(300, 740), groundMat); gS10.rotation.x = -Math.PI / 2; gS10.position.set(0, -0.006, -2345); gS10.receiveShadow = true; scene.add(gS10);
   const Z_conc = new THREE.MeshStandardMaterial({ color: '#7d7b76', roughness: .95 }), Z_swan = new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: .6 }), Z_beak = new THREE.MeshStandardMaterial({ color: '#e08a20', roughness: .6 });
   // CH10 — Long Wharf, Quarantine Row searchlights, Public Garden swan boats
-  zone(10, () => {
+  earlyZone[10] = () => {
     road(0, -2150, 14, 300); const wharf = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), Z_wood); wharf.rotation.x = -Math.PI / 2; wharf.position.set(0, .03, -2002); scene.add(wharf);
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 320), Z_sea2); sea.rotation.x = -Math.PI / 2; sea.position.set(-40, -.3, -2150); scene.add(sea); box(-48, -26, -2320, -1990);
     sign(['LONG WHARF', 'BOSTON HARBOR'], 6, 2.6, -2016, Math.PI, 3.4, .9, '#1a2a4a'); sign(['BOSTON QUARANTINE ZONE', 'CHECKPOINT 3 · INFECTED WILL BE FIRED UPON'], 0, 3.2, -2030, Math.PI, 5, 1, '#5a1010');
@@ -418,14 +457,13 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
       const bk = new THREE.Mesh(new THREE.ConeGeometry(.1, .4, 6), Z_beak); bk.rotation.x = -Math.PI / 2; bk.position.set(0, 2.38, -2.3); g.add(bk); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); };
     swan(-5, -2212, 0); const br = new THREE.Mesh(new THREE.BoxGeometry(6, .3, 40), Z_wood); br.position.set(0, .12, -2232); scene.add(br); swan(-8, -2226, .6); swan(9, -2240, -.4); sign(['SWAN BOATS', 'SINCE 1877'], -6, 2.2, -2204, Math.PI, 2.6, .8, '#1a4a2a');
     const duckM = new THREE.MeshStandardMaterial({ color: '#7a5a2a', metalness: .7, roughness: .4 }); for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(.28 - i * .02, 8, 6), duckM); d.position.set(12 + i * .7, .25, -2195 - i * .4); d.scale.set(1, .8, 1.4); scene.add(d); }
-    sign(['MAKE WAY FOR DUCKLINGS'], 13.5, 1, -2192, Math.PI, 2.4, .5, '#3a2a1a'); [[-14, -2180], [16, -2264], [-15, -2275], [14, -2170]].forEach(([x, z]) => extraTrees2.push([x, z, 9]));
+    sign(['MAKE WAY FOR DUCKLINGS'], 13.5, 1, -2192, Math.PI, 2.4, .5, '#3a2a1a'); [[-14, -2180], [16, -2264], [-15, -2275], [14, -2170]].forEach(([x, z]) => zoneTree(x, z, 9));
     // Faire tent where the knight came from
     const tent = new THREE.Mesh(new THREE.ConeGeometry(4, 4, 8), new THREE.MeshStandardMaterial({ color: '#7a1a2a', roughness: .9 })); tent.position.set(-12, 2, -2296); scene.add(tent); sign(['RENAISSANCE FAIRE', 'HUZZAH'], -12, 1.2, -2291.6, Math.PI, 2.4, .7, '#4a3a10');
     fire(10, 0, -2120, .9); Z_pl(0, 5, -2200, '#9fb8ff', 12, 40); for (let z = -2140; z > -2310; z -= 34) Z_lamp(-7, z, '#ffd9a0');
-    _spots10 = spots; });
-  zones[10].userData.spots = _spots10;
+    _spots10 = spots; if (zones[10]) zones[10].userData.spots = _spots10; };
   // CH11 — harbor tunnel, Cambridge St, Mass General helipad
-  zone(11, () => {
+  earlyZone[11] = () => {
     road(0, -2500, 12, 340); const tw = new THREE.MeshStandardMaterial({ color: '#b8b2a0', roughness: .8 }); wallBox(.6, 6, 110, tw, -7, 3, -2390); wallBox(.6, 6, 110, tw, 7, 3, -2390);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(14.4, .5, 110), Z_conc); roof.position.set(0, 6.2, -2390); scene.add(roof); sign(['TED WILLIAMS TUNNEL', 'LOGAN · I-90'], 0, 5.2, -2336, Math.PI, 4, .8, '#1a4a2a');
     for (let z = -2345; z > -2440; z -= 12) { const l = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, .3), new THREE.MeshStandardMaterial({ color: '#222', emissive: '#ffa040', emissiveIntensity: z % 24 ? 3 : .2 })); l.position.set(0, 5.9, z); scene.add(l); }
@@ -440,16 +478,18 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     const hM = new THREE.MeshStandardMaterial({ color: '#e8e4d8', emissive: '#e8e4d8', emissiveIntensity: .3 }); [[-1.6, 0], [1.6, 0]].forEach(([x]) => { const b = new THREE.Mesh(new THREE.PlaneGeometry(.6, 5), hM); b.rotation.x = -Math.PI / 2; b.position.set(x, .05, -2666); scene.add(b); });
     const hb = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .6), hM); hb.rotation.x = -Math.PI / 2; hb.position.set(0, .05, -2666); scene.add(hb);
     wallBox(6, 1, 3, new THREE.MeshStandardMaterial({ color: '#c8c8c0' }), 12, .5, -2600); sign(['AMBULANCE ONLY'], 12, 1.4, -2598.4, Math.PI, 2, .4, '#a01010');
-    Z_pl(0, 8, -2664, '#ff4040', 14, 30); fire(-8, 0, -2560, .8); });
+    Z_pl(0, 8, -2664, '#ff4040', 14, 30); fire(-8, 0, -2560, .8); };
   let ensureZone = () => null;
   // ===== v2.0 CHAPTERS 12+ · registered from src/game/chapters/chNN.js (each owns a 300 m band; zones show only during their chapter) =====
   // bands: ch12 z -2900..-3200 · ch13 -3300..-3600 · ch14 -3700..-4000 · ch15 -4100..-4400 · ch16 -4500..-4800 · ch17 -4900..-5300 · ch18 -5400..-5700 · ch19 -5800..-6100 · ch20 -6200..-6600
   // v1.9.76: chapters 21-24 · ch21 -6700..-7000 · ch22 -7100..-7400 · ch23 -7500..-7800 · ch24 -7900..-8200 (end wall moved from -6900 to -8400)
-  box(-300, -48, -8400, -2790); box(48, 300, -8400, -2790); box(-300, 300, -8460, -8400);
-  { const gN = new THREE.Mesh(new THREE.PlaneGeometry(300, 5670), groundMat); gN.rotation.x = -Math.PI / 2; gN.position.set(0, -0.006, -5625); gN.receiveShadow = true; scene.add(gN);
-    const kitCtx = { THREE, scene, Q, box, wallBox, sign, road, Z_pl, Z_lamp, fire, car, plankMat, swMat, groundMat, signTex, lights, walls, updaters, colliders };
+  farFns.push(() => {
+    box(-300, -48, -8400, -2790); box(48, 300, -8400, -2790); box(-300, 300, -8460, -8400);
+    const gN = new THREE.Mesh(new THREE.PlaneGeometry(300, 5670), groundMat); gN.rotation.x = -Math.PI / 2; gN.position.set(0, -0.006, -5625); gN.receiveShadow = true; scene.add(gN);
+  });
+  { const kitCtx = { THREE, scene, Q, box, wallBox, sign, road, Z_pl, Z_lamp, fire, car, plankMat, swMat, groundMat, signTex, lights, walls, updaters, colliders };
     // Chapters 12+ are built the first time they are needed, so boot / Chapter 1 does not compile the hospital set.
-    ensureZone = (ch) => {
+    const lateEnsure = (ch) => {
       const n = +ch;
       if (zones[n]) return zones[n];
       const fn = ZONE_BUILDERS[n] || ZONE_BUILDERS[String(n)];
@@ -457,6 +497,17 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
       zone(n, () => fn(kitCtx));
       try { mountSigns(signList, scene); } catch (e) { /* ignore */ }
       return zones[n];
+    };
+    ensureZone = (ch) => {
+      const n = +ch;
+      if (n >= 3) try { ensureFarWorld(); } catch (e) { /* ignore */ }
+      if (zones[n]) return zones[n];
+      if (earlyZone[n]) {
+        zone(n, earlyZone[n]);
+        try { mountSigns(signList, scene); } catch (e) { /* ignore */ }
+        return zones[n];
+      }
+      return lateEnsure(ch);
     }; }
   await y();
   mountSigns(signList, scene);

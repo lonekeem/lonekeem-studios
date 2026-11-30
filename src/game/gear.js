@@ -82,6 +82,6 @@ export function buildPickup(kind, drop) {
   }
   return null;
 }
-function crossTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#b01818'; g.fillRect(24, 6, 16, 52); g.fillRect(6, 24, 52, 16); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(60,10,10,${Math.random() * .5})`; g.fillRect(Math.random() * 64, Math.random() * 64, 3, 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+let _crossTex = null; function crossTex() { if (_crossTex) return _crossTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#b01818'; g.fillRect(24, 6, 16, 52); g.fillRect(6, 24, 52, 16); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(60,10,10,${Math.random() * .5})`; g.fillRect(Math.random() * 64, Math.random() * 64, 3, 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData = t.userData || {}; t.userData.shared = 1; return (_crossTex = t); }
 
 if (typeof window !== 'undefined') window.__atqBuildWeapon = buildWeapon;

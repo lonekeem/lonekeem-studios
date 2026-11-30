@@ -50,6 +50,9 @@ ok('pixel7 Ultra shadow <= 1024', pU.shadowMap <= 1024, pU.shadowMap);
 ok('pixel7 Ultra samples 0 (no MSAA on phones)', pU.samples === 0, pU.samples);
 ok('pixel7 Ultra aniso <= 4', pU.aniso <= 4, pU.aniso);
 ok('pixel7 Ultra vegetation capped', pU.trees <= 400 && pU.grass <= 8000, { trees: pU.trees, grass: pU.grass });
+const pH = budgetQuality(PRESETS.high, deviceCaps(pixel7));
+ok('pixel7 High uses Medium-level memory (pr <= 1.25, shadow 512)', pH._pr <= 1.25 && pH.shadowMap <= 512 && pH.maxZ <= 10 && !pH.post, { pr: pH._pr, sm: pH.shadowMap, maxZ: pH.maxZ });
+ok('pixel7 High still labeled high', pH.name === 'high', pH.name);
 
 const wU = budgetQuality(PRESETS.ultra, deviceCaps(weakAnd));
 ok('2GB Android pr cap tight', wU._pr <= 1.5 && wU._budgetPx <= 1.6e6 + 1, { pr: wU._pr, px: wU._budgetPx, sm: wU.shadowMap, s: wU.samples });

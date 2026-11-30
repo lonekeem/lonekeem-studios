@@ -1,6 +1,6 @@
 import tipsData from '../data/tips-and-quotes.json';
 
-let rot = 0, hangT = 0, lastP = 0, retryBound = false;
+let rot = 0, hangT = 0, lastP = 0, retryBound = false, rangeFrom = 0, rangeTo = 1;
 
 function hideStuck() {
   const s = document.getElementById('loadStuck');
@@ -45,8 +45,13 @@ function rotateTip(root) {
   if (span) span.textContent = pick(tipsData.tips);
 }
 
+export function setProgressRange(from, to) {
+  rangeFrom = Math.max(0, Math.min(1, +from || 0));
+  rangeTo = Math.max(rangeFrom, Math.min(1, +to || 1));
+}
+
 /** Show the full-screen loading overlay. ch/title for story chapters; message+title for other modes. */
-export function showLoading({ ch, title, message } = {}) {
+export function showLoading({ ch, title, message, reset = true } = {}) {
   const el = document.getElementById('loading'); if (!el) return;
   el.classList.remove('hidden');
   const kick = $('.lkick', el), name = $('.lname', el), quote = $('.lquote', el), lt = $('.lt', el);
@@ -63,8 +68,7 @@ export function showLoading({ ch, title, message } = {}) {
     const q = pick(tipsData.quotes);
     quote.textContent = '“' + q + '”';
   }
-  lastP = 0;
-  setProgress(0);
+  if (reset) { lastP = 0; setProgress(0); }
   hideStuck();
   bindRetry();
   armHangWatch();
@@ -76,7 +80,7 @@ export function showLoading({ ch, title, message } = {}) {
 
 export function setProgress(p) {
   const i = document.querySelector('#loading .lb i');
-  const n = Math.max(0, Math.min(1, +p || 0));
+  const n = rangeFrom + (rangeTo - rangeFrom) * Math.max(0, Math.min(1, +p || 0));
   if (i) i.style.width = Math.round(n * 100) + '%';
   if (n > lastP + 0.02) { lastP = n; hideStuck(); armHangWatch(); }
 }
@@ -87,6 +91,7 @@ export function hideLoading() {
   clearInterval(rot); rot = 0;
   clearTimeout(hangT); hangT = 0;
   lastP = 0;
+  rangeFrom = 0; rangeTo = 1;
   hideStuck();
 }
 

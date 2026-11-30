@@ -440,7 +440,9 @@ export function disposeChar(c, scene, keep) {
   const root = c.root; if (!root) return;
   try { if (scene && root.parent) scene.remove(root); } catch (e) { /* ignore */ }
   try {
+    const skel = new Set();
     root.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton && !skel.has(o.skeleton)) { skel.add(o.skeleton); try { o.skeleton.dispose(); } catch (e) { /* ignore */ } }
       if (o.geometry && o.geometry.dispose && !(keep && keep.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
       for (const m of ms) {
