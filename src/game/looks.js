@@ -176,11 +176,19 @@ export function zSkin(hex, look) { const c = new THREE.Color(hex); const tint = 
 // ---------- geometry helpers ----------
 const M4 = THREE.Matrix4, V = THREE.Vector3, Q = THREE.Quaternion, E = THREE.Euler;
 const mat = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new M4().compose(new V(x, y, z), new Q().setFromEuler(new E(rx, ry, rz)), new V(sx, sy, sz));
-class Parts { constructor() { this.by = {}; this.gloss = {}; }
-  add(bone, geo, color, m, shiny) { let g = geo.index ? geo.toNonIndexed() : geo.clone(); if (m) g.applyMatrix4(m); g.deleteAttribute('uv'); const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
+class Parts { constructor(lo) { this.by = {}; this.gloss = {}; this.lo = !!lo; }
+  add(bone, geo, color, m, shiny) { if (this.lo) geo = loGeo(geo, m); let g = geo.index ? geo.toNonIndexed() : geo.clone(); if (m) g.applyMatrix4(m); g.deleteAttribute('uv'); const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); const bag = shiny ? this.gloss : this.by; (bag[bone] = bag[bone] || []).push(g); } }
 const ICO1 = new THREE.IcosahedronGeometry(1, 1); // v1.9.72: curls are 1.6-2.8 cm beads; detail 1 (80 tris) instead of 2 (320) cuts afro/hightop heads from ~220k to ~60k verts each (iPhone memory)
 const SPH = new THREE.SphereGeometry(1, 28, 20), SPHL = new THREE.SphereGeometry(1, 24, 16), ICO = new THREE.IcosahedronGeometry(1, 2), BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 16), TOR = new THREE.TorusGeometry(1, .3, 10, 24);
+// v1.9.172 perf (phones): zombie heads were ~32k triangles EACH (every nostril, lid and pupil a 1080-tri sphere, afro curls 80 tris x 240), drawn for every
+// zombie on screen, which made hordes the single biggest GPU cost at night. Zombie (L.zed) and map-corpse (L.lo) parts now pick a sphere size that matches the feature size;
+// the cranium/jaw keep the full sphere and curls use a smooth 20-tri bead. Survivors / story faces are unchanged (dialogue close-ups).
+const SPH_M = new THREE.SphereGeometry(1, 18, 12), SPH_S = new THREE.SphereGeometry(1, 12, 8);
+const ICO0 = (() => { const g = new THREE.IcosahedronGeometry(1, 0); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } return g; })();
+const _ls = new V();
+function loGeo(geo, m) { if (geo !== SPH && geo !== SPHL && geo !== ICO1 && geo !== ICO) return geo; if (geo === ICO1) return ICO0; const k = m ? (m.decompose(new V(), new Q(), _ls), Math.max(_ls.x, _ls.y, _ls.z)) : 1;
+  return k < .03 ? SPH_S : k < .06 ? SPH_M : geo; }
 const cap = (theta) => new THREE.SphereGeometry(1, 22, 12, 0, Math.PI * 2, 0, theta);
 const ring = (t0, t1) => new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, t0, t1 - t0);
 export const MAT = { std: null, gloss: null, eye: null };
@@ -303,10 +311,10 @@ export function buildAcc(P, L, o) { const acc = (o.acc || []).slice(); if (L.pac
   }
 }
 // attach merged parts to bones of a Char (bind-space -> bone space)
-export function dressChar(c, L) { const P = new Parts(); const o = OUTFIT[L.outfit] || OUTFITS[0]; const useV2 = !L.zed && /^(keem|nia|dad)$/.test(L.rig); buildHead(P, L, { skipFace: useV2 }); buildAcc(P, L, o);
+export function dressChar(c, L) { const lo = !!(L.zed || L.lo); const P = new Parts(lo); const o = OUTFIT[L.outfit] || OUTFITS[0]; const useV2 = !L.zed && /^(keem|nia|dad)$/.test(L.rig); buildHead(P, L, { skipFace: useV2 }); buildAcc(P, L, o);
   let sm; c.model.traverse(x => { if (x.isSkinnedMesh) sm = x; }); const sk = sm.skeleton; c.parts = [];
   const attachBag = (bag, mat) => { for (const bn in bag) { const nb = (n) => n.replace(/[.]/g, ''); const i = sk.bones.findIndex(b => nb(b.name) === nb(bn)); if (i < 0) continue; const geo = mergeGeometries(bag[bn]); geo.applyMatrix4(new M4().multiplyMatrices(sk.boneInverses[i], sm.bindMatrix)); geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; sk.bones[i].add(m); c.parts.push(m); } };
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = lo; if (lo) geo.boundingSphere.radius *= 1.3; /* v1.9.172: zombies off screen no longer draw their heads */ sk.bones[i].add(m); c.parts.push(m); } };
   attachBag(P.by, partsMat(o.gloss && 'gloss' || 'std')); attachBag(P.gloss, partsMat('eye'));
   if (useV2) attachStoryV2Head(c, L, sk, sm);
   if (o.acc && o.acc.includes('pack') || L.pack) c.wantsPack = true;

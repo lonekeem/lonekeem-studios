@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CAR_KINDS, CAR_LEN } from './carKit.js';
+import { CAR_KINDS, CAR_LEN, mergeWheelParts } from './carKit.js';
 import { flushWheelsToFenders } from './wheelFit.js';
 
 export const KENNEY_FILE = {
@@ -246,7 +246,7 @@ export function makeSpokeWheel(r, w, Qd, M) {
     }
   }
   g.userData.proc = 1;
-  return g;
+  return mergeWheelParts(g);
 }
 
 function replaceWheels(root, Qd, M) {

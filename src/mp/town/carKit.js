@@ -620,6 +620,19 @@ function addExtras(buckets, S, segs) {
   }
 }
 
+// v1.9.172 perf: a procedural wheel was ~20 meshes (tire, rings, lip, cap, 5-6 spokes per side) = ~80 draw calls per car on screen.
+// Merge the wheel's child meshes by material (the 'tire' sidewall stays its own mesh: carLook gives it the tread texture by name).
+export function mergeWheelParts(g) {
+  const by = new Map(), drop = [];
+  g.updateMatrix(); for (const o of g.children) { if (!o.isMesh || o.name === 'tire' || o.children.length) continue; o.updateMatrix(); let e = by.get(o.material); if (!e) by.set(o.material, e = { list: [], cast: false, rim: false }); e.list.push(o); }
+  for (const [mtl, e] of by) { if (e.list.length < 2) continue;
+    const geos = e.list.map(o => { let q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; });
+    let merged; try { merged = mergeGeometries(geos, false); } catch (err) { merged = null; } if (!merged) continue;
+    const m = new THREE.Mesh(merged, mtl); m.castShadow = e.list.some(o => o.castShadow); m.receiveShadow = e.list.some(o => o.receiveShadow); m.name = e.list.some(o => o.name === 'rim') ? 'rim' : '';
+    for (const o of e.list) drop.push(o); g.add(m); }
+  for (const o of drop) g.remove(o);
+  return g;
+}
 function makeWheel(S, Qd, M) {
   const r = S.tireR, w = S.tireW;
   const segs = Qd >= 2 ? 20 : Qd >= 1 ? 16 : 12;
@@ -660,7 +673,7 @@ function makeWheel(S, Qd, M) {
     }
   }
   g.userData.proc = 1;
-  return g;
+  return mergeWheelParts(g);
 }
 
 function addMesh(root, geo, mat, name, shadow) {
