@@ -102,7 +102,7 @@ async function snapAt(page, tag, name, s) {
     if (s.dist != null) T.setCam(s.yaw, s.pitch || 0.06, s.dist);
     if (s.drive) {
       const c = (s.carId && T.cars().find(k => k.id === s.carId)) || T.cars()[0];
-      if (c) { c.x = s.x; c.z = s.z; c.ry = s.yaw; c.engine = true; c.fuel = Math.max(c.fuel, 0.6); c.sync(); try { T.enter(c); } catch (e) {} T.setDriveFp(false); }
+      if (c) { c.x = s.x; c.z = s.z; c.ry = s.yaw; c.engine = true; c.fuel = Math.max(c.fuel, 0.6); c.sync(); try { T.enter(c); } catch (e) {} T.setDriveFp(false); if (s.speed) { c.v = s.speed; if (c._T) c._T.v = s.speed; T.setDrive({ gas: 1 }); } else T.setDrive({ gas: 0 }); }
     }
     if (s.day != null) T.setDay(s.day);
     if (s.wp) T.setWaypoint(s.wp);
