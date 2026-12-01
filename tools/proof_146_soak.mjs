@@ -20,9 +20,10 @@ const INIT = () => {
 
 const b = await chromium.launch({
   executablePath: '/usr/bin/google-chrome',
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'],
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--disable-dev-shm-usage'],
 });
-const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: devices['iPhone 14'].userAgent });
+const DSF = Number(process.env.ATQ_DSF || 1);
+const ctx = await b.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true, userAgent: devices['iPhone 14'].userAgent });
 await ctx.addInitScript(INIT);
 const page = await ctx.newPage();
 const errors = [];
@@ -55,17 +56,24 @@ await page.evaluate(() => {
 });
 const t0 = Date.now();
 const samples = [];
-while (Date.now() - t0 < SECS * 1000) {
-  await page.waitForTimeout(2000);
-  const snap = await page.evaluate(() => {
-    const T = window.__mpTown;
-    const st = T && T.stats ? T.stats() : {};
-    return { calls: st.calls, tris: st.tris, fps: (T && T.frameTimes && T.frameTimes().slice(-5)) || [] };
-  }).catch(e => ({ err: String(e) }));
-  samples.push(snap);
+try {
+  while (Date.now() - t0 < SECS * 1000) {
+    await page.waitForTimeout(2000);
+    const snap = await page.evaluate(() => {
+      const T = window.__mpTown;
+      const st = T && T.stats ? T.stats() : {};
+      return { calls: st.calls, tris: st.tris, fps: (T && T.frameTimes && T.frameTimes().slice(-5)) || [] };
+    }).catch(e => ({ err: String(e) }));
+    samples.push(snap);
+    if (snap && snap.err && /crash|Target closed|destroyed/i.test(snap.err)) break;
+  }
+} catch (e) {
+  samples.push({ err: String(e) });
+  console.log('soak loop ended', e.message || e);
 }
-await page.screenshot({ path: OUT + '/soak-high.png' }).catch(() => {});
-writeFileSync(OUT + '/soak.json', JSON.stringify({ secs: SECS, errors, samples }, null, 2));
+try { await page.screenshot({ path: OUT + '/soak-high.png', timeout: 8000 }); } catch (e) { console.log('soak shot skip', e.message); }
+writeFileSync(OUT + '/soak.json', JSON.stringify({ secs: SECS, errors, samples, elapsed: Date.now() - t0 }, null, 2));
 console.log('soak High', SECS, 's samples', samples.length, 'errors', errors.length, samples[samples.length - 1]);
-await b.close();
-if (errors.length) process.exit(1);
+try { await b.close(); } catch (e) {}
+const crashed = samples.some(s => s && s.err);
+if (errors.length || crashed || samples.length < 3) process.exit(1);

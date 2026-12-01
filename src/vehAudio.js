@@ -180,32 +180,35 @@ export function installVehAudio(P) {
     if (!slot._loggedOn) { slot._loggedOn = 1; this._vehLog(kind, 'idle', { id, rpm, throttle: thr }); }
   };
 
-  P.vehStart = function (kind, pos, o = {}) {
+  P._vehOneShot = function (kind, clip, pos, o = {}) {
     kind = vehKind(kind);
-    this.vehWarm(kind);
-    const n = this._vehBuf(kind, 'start');
-    this._vehLog(kind, 'start', { pos: !!pos });
-    if (!n) return null;
-    return this.play(n, { vol: o.vol ?? .85, jit: .02, pos: pos || null, flat: !pos, maxD: o.maxD || MAXD, rate: 1 });
+    const vol = o.vol ?? .85, jit = o.jit ?? .02, maxD = o.maxD || MAXD;
+    const go = () => {
+      const n = this._vehBuf(kind, clip);
+      this._vehLog(kind, clip, { pos: !!pos, buf: n || null });
+      if (!n) return null;
+      return this.play(n, { vol, jit, pos: pos || null, flat: !pos, maxD, rate: 1 });
+    };
+    if (this.bufs[this.vehName(kind, clip)]) return go();
+    return this.vehWarm(kind).then(go);
+  };
+
+  P.vehStart = function (kind, pos, o = {}) {
+    return this._vehOneShot(kind, 'start', pos, Object.assign({ vol: .85, maxD: MAXD }, o));
   };
 
   P.vehHorn = function (kind, pos, o = {}) {
-    kind = vehKind(kind);
-    this.vehWarm(kind);
-    const n = this._vehBuf(kind, 'horn') || 'car_horn';
-    this._vehLog(kind, 'horn', { pos: !!pos });
-    const played = n && this.play(n, { vol: o.vol ?? .85, jit: .02, pos: pos || null, flat: !pos, maxD: o.maxD || 50, rate: 1 });
+    const played = this._vehOneShot(kind, 'horn', pos, Object.assign({ vol: .85, maxD: 50 }, o));
+    if (played && typeof played.then === 'function') {
+      return played.then(src => { if (!src) this.horn(pos); return src; });
+    }
     if (!played) this.horn(pos);
     return played;
   };
 
   P.vehDoor = function (kind, which, pos, o = {}) {
-    kind = vehKind(kind);
-    this.vehWarm(kind);
     const clip = which === 'close' ? 'door_close' : 'door_open';
-    const n = this._vehBuf(kind, clip) || 'door_open';
-    this._vehLog(kind, clip, { pos: !!pos });
-    return this.play(n, { vol: o.vol ?? .8, jit: .03, pos: pos || null, flat: !pos, maxD: o.maxD || 30, rate: 1 });
+    return this._vehOneShot(kind, clip, pos, Object.assign({ vol: .8, jit: .03, maxD: 30 }, o));
   };
 
   P.vehStopAll = function () {

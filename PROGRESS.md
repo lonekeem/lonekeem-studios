@@ -1,3 +1,13 @@
+# v1.9.151 — Per-class car and truck sounds (versionCode 179)
+
+Every car and truck now has its own engine, horn, door, and brake sounds in story mode and in multiplayer. Different vehicle classes sound different. Clips were made with ElevenLabs sound effects (v2 looping idle and drive, v3 one-shots) for Lone Keem Studios; crash banks are the existing `car_hit_soft` / `car_hit_mid` / `car_hit_hard` and `car_glass`. Files are mono 22050 Hz 32 kbps MP3, about 793 KB for 96 clips, and are lazy-loaded per class so phones stay memory-safe. Other players' cars mix in 3D (equal-power panner, inverse distance, max distance ~70 m, up to 4 remote engine slots plus the local car). Start, horn, and door one-shots wait for the class pack so the first enter is not a generic fallback.
+
+Vehicle classes and their packs (`public/sfx/veh/{kind}/`): sedan, suv, suv-luxury, hatchback-sports, van, truck (pickup aliases to truck), police, taxi, ambulance, boxtruck, semi, military. Each class has idle and drive loops (pitch and volume follow speed and throttle), start-up, a class-specific horn, door open, door close, brake squeal, and skid. Horn is KeyK plus a HORN button on `#drive` (not `#touch`); KeyN stays the multiplayer armory.
+
+`#btnLobby` and "Play as Keem" are unchanged. Locked `#touch` layout is unchanged.
+
+`npm run test:ctl` layout assertions passed (ALL OK, 0 page errors, 0 404s) after rebasing onto v1.9.149. Official dsf 2 boots crashed once on this box from memory pressure; the passing re-run used dsf 1, which does not change CSS-pixel lock positions. Playwright proofs on iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471 logged which `veh/{kind}/{clip}` played for all 12 classes on each viewport (title-screen preview); `#btnLobby` and "Play as Keem" were present. A local-only town drive on the iPhone viewport (never the real lobby) logged sedan `door_open`, `start`, `door_close`, `horn`, `idle`, and `drive`. A short High-quality soak could not be completed on this shared box (15.6 GB limit; other workers' Playwright sessions). Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
 # v1.9.150 — Compact pause menu that fits the screen and sits above the HUD (versionCode 178)
 
 Keem's iPhone landscape screenshot (~1024×471) showed the Quiet Falls pause menu as a tall single column of large buttons. Resume was cut off at the top, the Online · Players banner drew on top of the upper buttons, and the weapon slot chips covered Exit to menu so it could not be tapped. HUD buttons and the minimap stayed visible around the panel.
@@ -5,7 +15,6 @@ Keem's iPhone landscape screenshot (~1024×471) showed the Quiet Falls pause men
 Story and MP pause now use a compact panel that always fits: on short landscape screens the mid buttons sit in a two-column grid, Resume and Exit stay full width, and the panel can scroll if needed. While pause is open, a `body.atq-pause` class gives the menu the topmost z-index above the banner, weapon slots, minimap, Say wheel, touch controls, and the Rotate button, and those HUD elements are hidden with pointer-events disabled so nothing can be tapped through. The locked `#touch` layout positions are unchanged. `#btnLobby` and "Play as Keem" were not edited.
 
 `npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs on iPhone landscape 852×393, iPhone 1024×471, Pixel 7 915×412, and iPad landscape 1194×834, story and MP (admin with Staff tools and "Just keem · admin"): every menu button was fully on screen and was the topmost element at its center (`elementFromPoint`). Proofs: `/workspace/atq-pausefit-proof/pause/`. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
-
 # v1.9.149 — Smooth cartoon shop bags with visible shoulder straps (versionCode 177)
 
 The v1.9.147 bags read as flat stacked boxes on close-up Keem back proofs: the tactical pack was black blocks on a black jacket, maroon was a dark slab, and hiking was boxy blue panels.
@@ -15,7 +24,6 @@ All four styles (Backpack, Duffel, Tactical, Hiking) are rebuilt as shared smoot
 `#btnLobby`, "Play as Keem", the locked `#touch` layout, and the minimap size were not edited. `npm run test:ctl` must pass before this ships.
 
 Close-up back, side, and 3/4 proofs for Keem (backpack olive/maroon/black, duffel tan/olive, tactical black/olive, hiking navy/forest) and for guy, girl, guyHeavy, and girlCurve in several colors: `/workspace/atq-bags144/proofs/148/`. Inspected up close in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
-
 # v1.9.148 — Wheels sit flush in the arches on every car and truck (versionCode 176)
 
 Keem's iPhone shot showed the green pickup's wheels tucked far inside the body, under big tan fender flares. Same issue on every Kenney car and truck in story and multiplayer (carKit is only the fallback).
@@ -25,7 +33,6 @@ New `src/mp/town/wheelFit.js` (`flushWheelsToFenders`) measures the fender/body 
 `seatLocal`, car-hit radii, `#btnLobby`, "Play as Keem", and the locked `#touch` layout were not edited. In-game, `updateTruck` still spins all four named wheels. `npm run test:ctl` layout assertions passed (a later screenshot in that harness timed out once on SwiftShader; not a layout fail).
 
 Studio before/after proofs of every vehicle (side, front 3/4, rear 3/4, wheel close-up) are in `/workspace/atq-wheels-proof/before` and `.../after`, with key copies in `docs/wheel-proof/`. After-fit inset is 0.012 m on every wheel. In-game story truck (step 4) on iPhone landscape 852×393, Pixel 7 915×412, and 1024×471: `docs/wheel-proof/ingame/`. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
-
 # v1.9.147 — Shop bag upgrades, compact Say wheel, and dialogue clear of the HUD (versionCode 175)
 
 Bag upgrades are in the multiplayer Shop Gear tab, paid for with shared cash and saved to the cloud save (`bags`, `bagTier`, `bagStyle`, `bagColor`). Anyone can buy them, including Play as Keem. Wearing a bag is a separate back accessory — it does not change the character's body, face, or outfit. Tiers: Daypack $400 / 40 kg, Hiking pack $950 / 64 kg, Tactical pack $1900 / 100 kg, Hauler duffel $3500 / 160 kg, Endless pack $8000 / unlimited (HUD shows ∞). Styles: Backpack, Duffel, Tactical, Hiking. Colors: Olive, Black, Tan, Navy, Rust, Forest, Gray, Maroon. Original cartoon models, no logos. Per-character attach offsets fit Play as Keem (story mesh), the guy base, and the girl base. The worn bag is merged into the look as `acc.bag` and sent on `net.hello()` so other players can see it.
