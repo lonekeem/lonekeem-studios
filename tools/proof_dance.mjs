@@ -10,6 +10,10 @@ const OUT = process.env.OUT || '/workspace/atq-fn-dances/proofs/dance';
 const QUAL = process.env.ATQ_QUAL || 'low';
 const ONLY = process.env.PROOF_VIEW || '';
 const DSF = Math.max(1, +(process.env.ATQ_DSF || 1));
+const PAGE_FROM = Math.max(0, +(process.env.ATQ_PAGE_FROM || 0));
+const PAGE_TO = process.env.ATQ_PAGE_TO === undefined || process.env.ATQ_PAGE_TO === '' ? Infinity : +process.env.ATQ_PAGE_TO;
+const SKIP_PAGES = process.env.ATQ_SKIP_PAGES === '1';
+
 const VIEWS = [
   { name: 'iphone', width: 852, height: 393, dsf: DSF, ua: devices['iPhone 14'].userAgent },
   { name: 'pixel7', width: 915, height: 412, dsf: DSF, ua: devices['Pixel 7'].userAgent },
@@ -261,12 +265,13 @@ for (const view of VIEWS) {
     // Wheel pages: all Dances and Emotes pages
     await p.evaluate(() => { if (window.__dance) window.__dance.open(); });
     await p.waitForTimeout(200);
-    const nPages = await p.evaluate(() => (window.__dance && window.__dance.pages && window.__dance.pages().length) || 5);
+    const nPages = SKIP_PAGES ? 0 : await p.evaluate(() => (window.__dance && window.__dance.pages && window.__dance.pages().length) || 5);
     for (let i = 0; i < nPages; i++) {
       if (i > 0) {
         await p.evaluate(() => { if (window.__dance) window.__dance.flip(1); });
         await p.waitForTimeout(80);
       }
+      if (i < PAGE_FROM || i > PAGE_TO) continue;
       const meas = await p.evaluate(measureFn, HUD_SELS);
       const shot = `${OUT}/${view.name}-wheel-${i}.png`;
       await p.screenshot({ path: shot });
