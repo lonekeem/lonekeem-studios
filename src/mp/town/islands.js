@@ -494,7 +494,7 @@ function cinderWorks(group, col, first) {
 }
 
 export function addIslands(W, ctx) {
-  const { groups, addRoad, firstOf, seed, scatterTrees, addCabin, asphalt } = ctx;
+  const { groups, addRoad, firstOf, seed, scatterTrees, addCabin, asphalt, mountainRidge } = ctx;
   const col = W.col;
   const grass = new THREE.MeshStandardMaterial({ color: '#5b7d47', roughness: 1 });
   grass.userData.shared = true;
@@ -539,6 +539,16 @@ export function addIslands(W, ctx) {
   ];
   if (!W._islandHillsRec) { W._islandHillsRec = 1; for (const p of hills) addHill(W, p); }
 
+  // v1.9.163 (AQG-83): the island hills were only height data (roads / cars climbed them) and never got a mesh, so the hill roads
+  // floated in the sky ("seeing through the mountain"). Build the real hill meshes with the zone, like the mainland ridges.
+  function hillsFor(id, g, first) {
+    const zn = ISLAND_ZONES.find(z => z.id === id); if (!zn || !g || typeof mountainRidge !== 'function') return;
+    const spine = hills.filter(p => p.x >= zn.x0 && p.x <= zn.x1 && p.z >= zn.z0 && p.z <= zn.z1);
+    if (!spine.length) return;
+    mountainRidge(g, col, spine, '#4a5c44', seed(id + '-hills'));
+    if (first) for (const p of spine) if (p.h / p.r > 0.55) col.add(p.x - p.r * 0.22, p.x + p.r * 0.22, p.z - p.r * 0.22, p.z + p.r * 0.22, 'peak', true);
+  }
+
   function placeGas(id, g, first) {
     for (const st of stationsForZone(id)) addOutpostGas(g, col, W, st, first);
   }
@@ -569,6 +579,7 @@ export function addIslands(W, ctx) {
     const land = ISLAND_LANDS.find(l => l.id === 'heron');
     landPlane(g, land, grass);
     paintRoadsFor('heron', g);
+    hillsFor('heron', g, first);
     placeGas('heron', g, first);
     buildBridge(g, col, BRIDGES[0], first, asphalt);
     const rr = seed('heron');
@@ -599,6 +610,7 @@ export function addIslands(W, ctx) {
     const land = ISLAND_LANDS.find(l => l.id === 'otter');
     landPlane(g, land, grass);
     paintRoadsFor('otter', g);
+    hillsFor('otter', g, first);
     placeGas('otter', g, first);
     buildBridge(g, col, BRIDGES[1], first, asphalt);
     const rr = seed('otter');
@@ -627,6 +639,7 @@ export function addIslands(W, ctx) {
     const land = ISLAND_LANDS.find(l => l.id === 'gull');
     landPlane(g, land, grass);
     paintRoadsFor('gull', g);
+    hillsFor('gull', g, first);
     placeGas('gull', g, first);
     buildBridge(g, col, BRIDGES[2], first, asphalt);
     const rr = seed('gull');
@@ -655,6 +668,7 @@ export function addIslands(W, ctx) {
     const land = ISLAND_LANDS.find(l => l.id === 'cinder');
     landPlane(g, land, grass);
     paintRoadsFor('cinder', g);
+    hillsFor('cinder', g, first);
     placeGas('cinder', g, first);
     buildBridge(g, col, BRIDGES[3], first, asphalt);
     const rr = seed('cinder');

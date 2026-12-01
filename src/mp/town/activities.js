@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { device } from '../../ui/controls.js';
 import { el } from './ui.js';
+import { fmtDist, miles } from '../../game/units.js';
 
 const DAY = () => new Date().toISOString().slice(0, 10); // UTC date: everyone gets the same three challenges
 const hsh = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -18,7 +19,7 @@ const P = { field: [-136, -104, 'Falls Field'], yard: [136, -100, 'the Freight Y
 const DAILY = [
   { k: 'kill', n: [18, 30], pay: [160, 260], t: n => `Put down ${n} zombies` },
   { k: 'nightKill', n: [8, 14], pay: [200, 300], t: n => `Kill ${n} zombies at night` },
-  { k: 'drive', n: [1500, 3000], pay: [140, 240], t: n => `Drive ${(n / 1000).toFixed(1)} km` },
+  { k: 'drive', n: [1500, 3000], pay: [140, 240], t: n => `Drive ${miles(n)} mi` },
   { k: 'loot', n: [6, 10], pay: [120, 200], t: n => `Search ${n} cars, crates or cabinets` },
   { k: 'jobs', n: [2, 3], pay: [220, 320], t: n => `Finish ${n} town jobs` },
   { k: 'visit', n: [3, 4], pay: [120, 180], t: n => `Visit ${n} landmarks` },
@@ -70,7 +71,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
   function arrowUpdate() { let t = st.job && st.job.target; if (!t && !st.job && st.track && jobPos[st.track]) t = jobPos[st.track]; const d = t ? Math.hypot(t.x - me.x, t.z - me.z) : 0;
     if (!t || d < 5 || me.dead > 0) { arrow.visible = false; arrowTxt.style.display = 'none'; return; }
     const y = me.drv ? 2.5 : .5, bob = Math.sin(performance.now() / 260) * .06, ux = (t.x - me.x) / d, uz = (t.z - me.z) / d, lead = me.drv ? 0 : 1.7; /* on foot: a chevron on the ground just ahead of you (the close camera hides anything above your head) */ arrow.visible = true; arrow.position.set(me.x + ux * lead, y + bob, me.z + uz * lead); arrow.rotation.set(0, Math.atan2(t.x - me.x, t.z - me.z) + Math.PI, 0); arrow.scale.setScalar(me.drv ? .75 : .45);
-    if (cam) { _av.set(arrow.position.x, y + .45, arrow.position.z).project(cam); if (_av.z < 1) { arrowTxt.style.display = ''; arrowTxt.style.left = ((_av.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; arrowTxt.style.top = ((1 - _av.y) / 2 * innerHeight).toFixed(0) + 'px'; arrowTxt.textContent = (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'); } else arrowTxt.style.display = 'none'; } }
+    if (cam) { _av.set(arrow.position.x, y + .45, arrow.position.z).project(cam); if (_av.z < 1) { arrowTxt.style.display = ''; arrowTxt.style.left = ((_av.x + 1) / 2 * innerWidth).toFixed(0) + 'px'; arrowTxt.style.top = ((1 - _av.y) / 2 * innerHeight).toFixed(0) + 'px'; arrowTxt.textContent = fmtDist(d); } else arrowTxt.style.display = 'none'; } }
   // ---------- state ----------
   const st = { job: null, track: null, done: LS.get('atq.town.jobs', {}), daily: null, safe: LS.get('atq.town.safe', null), traps: LS.get('atq.town.traps', { spike: 1, snare: 1 }), visited: {}, horde: { night: false, boss: null, bossDone: false, waveT: 0, lastP: null } };
   const loadDaily = () => { const d = LS.get('atq.town.daily', null); const day = DAY(); if (d && d.day === day) return d; const r = (() => { let s = hsh(day); return () => { s = Math.imul(s ^ (s >>> 15), 2246822507) >>> 0; s ^= s >>> 13; return (s >>> 0) / 4294967296; }; })();
@@ -89,12 +90,12 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
   ['touchstart', 'pointerdown', 'mousedown'].forEach(t => panel.addEventListener(t, e => e.stopPropagation(), { passive: true }));
   function refreshPanel() { if (!panelOn) return; body.innerHTML = ''; const now = Date.now() / 1000;
     body.append(el('h4', {}, 'DAILY CHALLENGES · new ones every day'));
-    for (const c of st.daily.list) { const r = el('div', { cls: 'aprow' }); const g = el('div', { cls: 'apg' }, el('div', {}, (c.paid ? '✅ ' : '') + dailyText(c)), el('div', { cls: 'apsub' }, c.k === 'drive' ? `${(c.got / 1000).toFixed(2)} / ${(c.n / 1000).toFixed(1)} km` : `${c.got} / ${c.n}`)); const bar = el('div', { cls: 'apbar' }, el('i', {})); bar.firstChild.style.width = Math.round(100 * c.got / c.n) + '%'; g.append(bar); r.append(g, el('span', { cls: 'appay' }, '$' + c.pay)); body.append(r); }
+    for (const c of st.daily.list) { const r = el('div', { cls: 'aprow' }); const g = el('div', { cls: 'apg' }, el('div', {}, (c.paid ? '✅ ' : '') + dailyText(c)), el('div', { cls: 'apsub' }, c.k === 'drive' ? `${miles(c.got, 2)} / ${miles(c.n)} mi` : `${c.got} / ${c.n}`)); const bar = el('div', { cls: 'apbar' }, el('i', {})); bar.firstChild.style.width = Math.round(100 * c.got / c.n) + '%'; g.append(bar); r.append(g, el('span', { cls: 'appay' }, '$' + c.pay)); body.append(r); }
     body.append(el('div', { cls: 'apsub' }, st.daily.bonus ? 'Bonus $250 collected for finishing all three.' : 'Finish all three for a $250 bonus.'));
     body.append(el('h4', {}, 'TOWN JOBS · follow the orange beams'));
     if (st.job) { const j = st.job.def; const r = el('div', { cls: 'aprow' }, el('div', { cls: 'apg' }, el('div', {}, '▶ ' + j.name), el('div', { cls: 'apsub' }, st.job.status || j.desc)), el('button', { cls: 'apghost', on: { click: () => { endJob(false, 'Job dropped'); refreshPanel(); } } }, 'Drop')); body.append(r); }
     const list = JOBS.map(j => ({ j, d: Math.hypot(jobPos[j.id].x - me.x, jobPos[j.id].z - me.z), wait: Math.max(0, (st.done[j.id] || 0) + REPEAT_S - now) })).sort((a, b) => a.d - b.d);
-    for (const { j, d, wait } of list) { if (st.job && st.job.def === j) continue; const r = el('div', { cls: 'aprow' }); r.append(el('div', { cls: 'apg' }, el('div', {}, j.name + (wait ? ' · back in ' + mmss(wait) : '')), el('div', { cls: 'apsub' }, `${j.desc} · ${Math.round(d)} m · at ${jobPos[j.id].name}`)), el('span', { cls: 'appay' }, '$' + j.pay));
+    for (const { j, d, wait } of list) { if (st.job && st.job.def === j) continue; const r = el('div', { cls: 'aprow' }); r.append(el('div', { cls: 'apg' }, el('div', {}, j.name + (wait ? ' · back in ' + mmss(wait) : '')), el('div', { cls: 'apsub' }, `${j.desc} · ${fmtDist(d)} · at ${jobPos[j.id].name}`)), el('span', { cls: 'appay' }, '$' + j.pay));
       const tb = el('button', { cls: st.track === j.id ? '' : 'apghost', on: { click: () => { st.track = st.track === j.id ? null : j.id; refreshPanel(); } } }, st.track === j.id ? 'Tracking' : 'Track'); r.append(tb); body.append(r); }
     body.append(el('h4', {}, 'SAFE HOUSE & TRAPS'));
     const sb = st.safe && W.buildings.find(b => (b.cfg && b.cfg.id) === st.safe);

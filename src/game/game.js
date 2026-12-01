@@ -39,6 +39,7 @@ import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRende
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
 import { writeCrumb, installCrumbHooks } from './crumbs.js';
 import { installMemPressure, memPressureTick } from './memPressure.js';
+import { fmtDist } from './units.js';
 export { PRESETS, autoQuality, resolveQuality, pixelRatioFor } from './quality.js';
 
 const $ = (s) => document.querySelector(s);
@@ -1404,7 +1405,7 @@ export class Game {
     if (this.boss) { $('#boss').classList.remove('hidden'); $('#bossb i').style.width = Math.max(0, this.boss.hp / (this.boss.maxHp || 1) * 100) + '%'; }
     // waypoint
     const wpE = $('#wp'); const tgt = this.wpTarget; if (tgt && !this.cut) { const v = V3(tgt[0], tgt[1] || 1.2, tgt[2]); const dist = v.distanceTo(this.player.root.position); const p = v.clone().project(this.camera); let x = (p.x * .5 + .5) * innerWidth, y = (-p.y * .5 + .5) * innerHeight; const behind = p.z > 1;
-      if (behind) { x = innerWidth - x; y = innerHeight - 40; } [x, y] = clampHudMarker(x, y, 32, 28, 10); wpE.style.display = ''; wpE.style.left = x + 'px'; wpE.style.top = y + 'px'; wpE.querySelector('.d').textContent = Math.round(dist) + ' m';
+      if (behind) { x = innerWidth - x; y = innerHeight - 40; } [x, y] = clampHudMarker(x, y, 32, 28, 10); wpE.style.display = ''; wpE.style.left = x + 'px'; wpE.style.top = y + 'px'; wpE.querySelector('.d').textContent = fmtDist(dist);
       wpE.querySelector('.arr').textContent = behind ? '▼' : (dist < 3 ? '◆' : '▲'); } else wpE.style.display = 'none';
     this.mini(); }
   mini() { const c = $('#mini'), g = c.getContext('2d'), W = c.width, S = 1.4; const P = this.player.root.position; g.clearRect(0, 0, W, W); g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 1, 0, 7); g.clip(); g.fillStyle = 'rgba(10,20,14,.7)'; g.fillRect(0, 0, W, W);

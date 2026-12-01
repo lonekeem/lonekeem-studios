@@ -26,9 +26,9 @@ body.mptown #mini, body:has(#mpt) #mini{left:auto!important;right:max(156px,calc
 @media (max-height:420px) and (max-width:900px){body.mptown #mini, body:has(#mpt) #mini{width:72px!important;height:72px!important;right:max(148px,calc(env(safe-area-inset-right) + 148px))}}
 `;
 export const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) { if (a === 'cls') e.className = p[a]; else if (a === 'on') for (const ev in p.on) e.addEventListener(ev, p.on[ev]); else e.setAttribute(a, p[a]); } e.append(...k.filter(x => x != null && x !== false)); return e; };
-export function drawGauge(cv, frac, kmh, low, t) { const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); const cx = W / 2, cy = H - 14, r = H * .78;
+export function drawGauge(cv, frac, mphV, low, t) { const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); const cx = W / 2, cy = H - 14, r = H * .78;
   g.fillStyle = '#0009'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, W, H, 12) : g.rect(0, 0, W, H); g.fill(); g.lineWidth = 7; g.lineCap = 'round';
   g.strokeStyle = '#ffffff22'; g.beginPath(); g.arc(cx, cy, r * .72, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.strokeStyle = low ? '#e0443a' : '#8bd36b'; g.beginPath(); g.arc(cx, cy, r * .72, Math.PI * 1.1, Math.PI * (1.1 + .8 * Math.max(.005, frac))); g.stroke();
   const a = Math.PI * (1.1 + .8 * frac); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * r * .66, cy + Math.sin(a) * r * .66); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
-  g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillStyle = '#fffc'; g.fillText('E', cx - r * .72 - 1, cy + 11); g.fillText('F', cx + r * .72 + 1, cy + 11); g.font = 'bold 15px system-ui'; g.fillText(Math.round(kmh) + ' km/h', cx, 20);
+  g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillStyle = '#fffc'; g.fillText('E', cx - r * .72 - 1, cy + 11); g.fillText('F', cx + r * .72 + 1, cy + 11); g.font = 'bold 15px system-ui'; g.fillText(Math.round(mphV) + ' mph', cx, 20);
   if (low && Math.floor(t * 3) % 2) { g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(W - 14, 14, 6, 0, 7); g.fill(); g.font = 'bold 9px system-ui'; g.fillText('FUEL', W - 28, 30); } }

@@ -83,8 +83,10 @@ function paintGeo(g, color) {
 
 function roadPlane(x0, x1, z0, z1, y, mat, W) {
   const sx = x1 - x0, sz = z1 - z0;
-  const segX = Math.max(1, Math.min(32, Math.ceil(sx / 10)));
-  const segZ = Math.max(1, Math.min(32, Math.ceil(sz / 10)));
+  // v1.9.163: a road that crosses a hill gets a vertex every ~4 m so it hugs the slope instead of cutting chords through it.
+  const onHill = !!(W && W.hills && W.hills.some(h => { const qx = Math.max(x0, Math.min(h.x, x1)), qz = Math.max(z0, Math.min(h.z, z1)); return Math.hypot(h.x - qx, h.z - qz) < h.r; }));
+  const segX = Math.max(1, Math.min(onHill ? 240 : 32, Math.ceil(sx / (onHill ? 4 : 10))));
+  const segZ = Math.max(1, Math.min(onHill ? 240 : 32, Math.ceil(sz / (onHill ? 4 : 10))));
   const g = new THREE.PlaneGeometry(sx, sz, segX, segZ);
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx / 8, uv.getY(i) * sz / 8);
@@ -223,8 +225,31 @@ function hash2(x, z) {
 }
 
 // Jagged rocky peak: a tapered cone with a strongly irregular radius so the silhouette is a ridge, not a smooth green cone.
+// v1.9.163 (AQG-83): hills that a road crosses get a finer cone and are carved down to the road surface, so a road never
+// vanishes into a mountain or floats over a lower face (roads follow heightAt; the cone's lobes and facets did not).
+let HILL_W = null;
+function roadCrossesHill(p) {
+  if (!HILL_W) return false;
+  const R = p.r * 1.25;
+  for (let dx = -R; dx <= R; dx += 3) for (let dz = -R; dz <= R; dz += 3) {
+    if (dx * dx + dz * dz > R * R) continue;
+    if (onAnyRoad(HILL_W, p.x + dx, p.z + dz, 1)) return true;
+  }
+  return false;
+}
+function carveHillForRoads(g, p) {
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + p.x, z = pos.getZ(i) + p.z;
+    if (!onAnyRoad(HILL_W, x, z, 2.5)) continue;
+    const yw = pos.getY(i) + p.h / 2;
+    const yr = heightAt(HILL_W, x, z) - 0.1;
+    pos.setY(i, yr - p.h / 2); // conform both ways: the road sits exactly on the hill
+  }
+}
 function hillGeo(p) {
-  const g = new THREE.ConeGeometry(p.r, p.h, 16, 6, false);
+  const fine = roadCrossesHill(p);
+  const g = new THREE.ConeGeometry(p.r, p.h, fine ? 40 : 16, fine ? 16 : 6, false);
   const pos = g.attributes.position;
   const col = new Float32Array(pos.count * 3);
   const dirt = new THREE.Color(p.dirt || '#5a5340');
@@ -240,17 +265,19 @@ function hillGeo(p) {
     const n2 = hash2(x0 * 0.21 + p.x, z0 * 0.21 + p.z);
     const n3 = hash2(ang * 8.1 + t * 5, p.x + p.z);
     // Star-like lobes plus mid-slope ledges so faces don't read as a smooth cone.
-    const lobe = p.smooth ? 1 : (0.62 + 0.55 * Math.abs(Math.sin(ang * 2.5 + p.x * 0.05)) + (n - 0.5) * 0.35);
-    const flare = p.smooth ? (1 + (n2 - 0.5) * 0.04) : (lobe * (1 - t * 0.12) + n2 * 0.12);
+    const lobe = (p.smooth || fine) ? 1 : (0.62 + 0.55 * Math.abs(Math.sin(ang * 2.5 + p.x * 0.05)) + (n - 0.5) * 0.35);
+    const flare = (p.smooth || fine) ? (1 + (n2 - 0.5) * 0.04) : (lobe * (1 - t * 0.12) + n2 * 0.12);
     let x = x0 * flare, z = z0 * flare;
-    let y = y0 - (n3 > 0.7 && t > 0.25 && t < 0.8 ? p.h * 0.1 * (n3 - 0.7) : 0);
-    if (t < 0.1) { x *= 1.12; z *= 1.12; }
+    let y = y0 - (!fine && n3 > 0.7 && t > 0.25 && t < 0.8 ? p.h * 0.1 * (n3 - 0.7) : 0);
+    if (t < 0.1 && !fine) { x *= 1.12; z *= 1.12; }
+    if (fine) { const d = Math.hypot(x, z); y = p.h * Math.pow(Math.max(0, 1 - d / (p.r * 0.98)), 1.08) - p.h / 2; } // same profile as heightAt
     pos.setXYZ(i, x, y, z);
     const k = t < 0.08 ? moss.clone().lerp(dirt, n) : t < 0.55 ? rock.clone().lerp(dirt, n * 0.35) : rock.clone().lerp(pale, (t - 0.55) * 0.9 + n * 0.15);
     tmp.copy(k);
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (fine) carveHillForRoads(g, p);
   g.computeVertexNormals();
   g.translate(p.x, p.h / 2, p.z);
   return g;
@@ -317,6 +344,7 @@ function makeBackdrop(root) {
 }
 
 export function addWilds(W) {
+  HILL_W = W;
   const { root, col } = W;
   W.zones = (W.zones || []).concat(WILDS_ZONES);
   const prevNo = W.noTree || (() => false);
@@ -399,7 +427,7 @@ export function addWilds(W) {
       pier.position.set(riverX + px, -0.05, 24); g.add(pier);
     }
     poleSign(g, 248, 30.5, Math.PI / 2, ['CEDAR RIVER', 'Bridge ahead'], '#1a3a48');
-    poleSign(g, 312, 17.5, -Math.PI / 2, ['QUIET FALLS', '2 km'], '#1d3b26');
+    poleSign(g, 312, 17.5, -Math.PI / 2, ['QUIET FALLS', '1 mi'], '#1d3b26');
     if (first) (W.wildMarks || (W.wildMarks = [])).push({ kind: 'bridge', x: 280, z: 24 }, { kind: 'river', x: 280, z: 24 });
   }
 
@@ -423,10 +451,10 @@ export function addWilds(W) {
       { x: -62, z: 348, r: 18, h: 22, i: 2 }, { x: 64, z: 344, r: 17, h: 20, i: 3 },
       { x: -28, z: 360, r: 16, h: 24, i: 4 }, { x: 30, z: 358, r: 15, h: 22, i: 5 },
     ]) push(q.x, q.z, q.r, q.h, q.i);
+    if (first) for (const p of spine) addHill(W, p);
     mountainRidge(g, col, spine, '#4a5c44', rr);
     if (first) {
       for (const p of spine) {
-        addHill(W, p);
         if (p.h / (p.r || 1) > 0.55 || p.h > 16) col.add(p.x - p.r * 0.28, p.x + p.r * 0.28, p.z - p.r * 0.28, p.z + p.r * 0.28, 'peak', true);
       }
     }
