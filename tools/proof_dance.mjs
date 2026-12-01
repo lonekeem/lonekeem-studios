@@ -187,32 +187,27 @@ function measureFn(hudSels) {
   };
 }
 
-function seekEmote(ph) {
-  const toast = document.getElementById('toast');
-  if (toast) { toast.classList.remove('on'); toast.style.display = 'none'; toast.textContent = ''; }
-  const T = window.__mpTown;
-  const P = T && T.me && T.me.av && T.me.av.motion;
-  if (P && P.cur && P.cur.getClip) {
-    const d = P.cur.getClip().duration || 1;
-    P.cur.paused = true;
-    P.cur.time = d * ph;
-    try { P.mixer.update(0); } catch (e) {}
-  }
-  try {
-    const me = T.me;
-    // 3/4 front so raised arms, kicks and hops read clearly from the follow cam.
-    if (me) T.setCam && T.setCam((me.ry || 0) + Math.PI - 0.7, 0.22, 3.2);
-  } catch (e) {}
-}
-
 async function poseMid(p, phase = 0.35) {
-  await p.evaluate(seekEmote, phase);
+  await p.evaluate((ph) => {
+    const toast = document.getElementById('toast');
+    if (toast) { toast.classList.remove('on'); toast.style.display = 'none'; toast.textContent = ''; }
+    const T = window.__mpTown;
+    const P = T && T.me && T.me.av && T.me.av.motion;
+    if (P && P.cur && P.cur.getClip) {
+      const d = P.cur.getClip().duration || 1;
+      P.cur.paused = false;
+      P.cur.time = d * ph;
+      try { P.mixer.update(0); } catch (e) {}
+    }
+    try {
+      const me = T.me;
+      if (me) T.setCam && T.setCam((me.ry || 0) - 0.9, 0.26, 3.15);
+    } catch (e) {}
+  }, phase);
   await p.evaluate(() => new Promise(r => {
-    let k = 0; const f = () => { if (++k >= 3) r(); else requestAnimationFrame(f); };
-    requestAnimationFrame(f); setTimeout(r, 80);
+    let k = 0; const f = () => { if (++k >= 8) r(); else requestAnimationFrame(f); };
+    requestAnimationFrame(f); setTimeout(r, 400);
   }));
-  // Re-seek after the settle so the mixer hasn't drifted to the loop seam.
-  await p.evaluate(seekEmote, phase);
 }
 
 const report = { views: {}, errors: [] };
