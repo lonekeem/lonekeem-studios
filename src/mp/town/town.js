@@ -75,10 +75,16 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const SET = (() => { let q = {}; try { q = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {}; } catch (e) { /* ignore */ } return Object.assign({ ctl: 'twin', sens: 1, hand: 'right', stick: 'float', invertY: false, padSens: 1, padDead: .15, hudv2: false, assist: 0, autoFire: false }, q); })();
   // reuse the story game's own Input when the story game is loaded (one set of listeners on the shared buttons); else a standalone Input on a tiny shim
   try { if (window.__atq && window.__atq.evictStoryGame) window.__atq.evictStoryGame(); } catch (e) { /* evict story */ }
+  try {
+    const d = document.getElementById('dlg');
+    if (d) d.classList.remove('on');
+    const G0 = window.__atq && window.__atq.game;
+    if (G0) { G0.dlgQ = []; G0.dlgCur = null; if (G0.audio && G0.audio.stopVoice) G0.audio.stopVoice(); }
+  } catch (e) { /* leftover story subtitle */ }
   const G = window.__atq && window.__atq.game; const useG = !!(G && G.input); try { if (G && G.park && !G.running) G.park(); } catch (e) { console.warn('park story', e); } // v1.9.104: free the idle story game's GPU memory while the town runs (iPhone page restarts)
   if (useG && !G.state) G.state = { crouch: false };
   const shim = useG ? G : (window.__mpShim || (window.__mpShim = mpShim(SET))); if (!useG) shim.settings = SET; const oldPause = shim.onPause;
-  const stage = $q('#stage'), hudEl = $q('#hud'), touchEl = $q('#touch'), driveEl = $q('#drive'), glEl = $q('#gl'); const hideIds = ['#pages', '#combo', '#boss', '#wp', '#skipObj']; const saved = [];
+  const stage = $q('#stage'), hudEl = $q('#hud'), touchEl = $q('#touch'), driveEl = $q('#drive'), glEl = $q('#gl'); const hideIds = ['#pages', '#combo', '#boss', '#wp', '#skipObj', '#dlg']; const saved = [];
   const objEl = $q('#obj'), objHTML = objEl ? objEl.innerHTML : null; /* v1.9.72: the town writes its own banner into #obj; put the story's #objt/#objh back on exit */
   for (const q of hideIds) { const e = $q(q); if (e) { saved.push([e, e.style.display]); e.style.display = 'none'; } } glEl && (glEl.style.display = 'none');
   document.body.classList.add('mptown'); stage.classList.remove('hidden'); hudEl.classList.remove('hidden'); touchEl.classList.toggle('hidden', !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window)); driveEl && driveEl.classList.add('hidden');
@@ -153,7 +159,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'); const gr = g2.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(.6, 'rgba(0,0,0,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64); const bt = new THREE.CanvasTexture(cv); const bm = new THREE.MeshBasicMaterial({ map: bt, transparent: true, depthWrite: false, fog: false }); bm.polygonOffset = true; bm.polygonOffsetFactor = -2;
     for (const c of cars) { c.g.traverse(m => { if (m.isMesh) m.castShadow = false; }); const bl = new THREE.Mesh(new THREE.PlaneGeometry(c.L * .92 + .6, 2.5).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), bm); bl.position.y = .07; bl.renderOrder = 1; bl.name = 'blob'; c.g.add(bl); } }
   const carBy = id => cars.find(c => c.id === id);
-  const S = { roll: 0, atk: 0, atkHit: 0, vy: 0, y: 0, crouch: false, aim: false, shotT: 0, stun: 0, combo: 0, spd: 0 }; const me = { av: null, y: 0, x: SPAWN.x, z: SPAWN.z, ry: SPAWN.ry, sp: 0, drv: null, hp: 100, swing: 0, dead: 0, hitCd: 0, prot: 0 }; const remotes = new Map();
+  const S = { roll: 0, atk: 0, atkHit: 0, vy: 0, y: 0, crouch: false, aim: false, shotT: 0, stun: 0, combo: 0, spd: 0 }; const startX = Number.isFinite(opts.x) ? opts.x : SPAWN.x, startZ = Number.isFinite(opts.z) ? opts.z : SPAWN.z; const me = { av: null, y: 0, x: startX, z: startZ, ry: SPAWN.ry, sp: 0, drv: null, hp: 100, swing: 0, dead: 0, hitCd: 0, prot: 0 }; const remotes = new Map();
   const mkAvatar = async lk => { const L = withShopBag(lk || {}); const bare = !L.exclusive && !L.skin && !L.v; const storyDefault = L.exclusive === 'skin.keem_story' && !isKeemCustomLook(L); /* v1.9.54: a look with no dress data shows Keem instead of an undressed base body. Customized Lone Keem uses the modular Avatar. */ let av = null; if (storyDefault || bare) { try { av = await makeKeemChar(bare ? null : L); } catch (e) { console.warn('keem', e); } } if (!av) { const base = L.base || 'mp_m1'; const tpl = await loadBase(base); av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); } if (L.exclusive === 'skin.keem_story') av.isKeem = true; } try { const { applyBackBag } = await import('../bagWear.js'); await applyBackBag(av, L); } catch (e) { console.warn('shop bag', e); } return av; };
   me.av = await mkAvatar(look); scene.add(me.av.root); try { attachClanBadge(me.av, clan, THREE); } catch (e) { console.warn('clan badge', e); } let myTag = nameTag(net.me.name, clan, net.me.role); scene.add(myTag);
   // ---- bodies (persistent corpses, drawn by the zombies module if present) ----

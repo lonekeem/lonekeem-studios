@@ -33,7 +33,7 @@ body.still .layer{animation:none!important}
 #card{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.55);animation:fadein 1.2s}
 #card .c1{font:600 clamp(20px,4vw,44px) Georgia;letter-spacing:.35em;color:var(--g)}#card .c2{margin-top:14px;font-style:italic;font-size:clamp(16px,2.4vw,26px)}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
-#subs{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(4vh,50vh - 28.125vw) + 3vh);z-index:4;display:flex;gap:14px;align-items:center;max-width:min(900px,92vw);opacity:0;transition:opacity .4s;text-shadow:0 2px 6px #000}
+#subs{position:absolute;left:50%;transform:translateX(-50%);bottom:max(calc(max(4vh,50vh - 28.125vw) + 3vh),calc(env(safe-area-inset-bottom) + 92px));z-index:4;display:flex;gap:14px;align-items:center;max-width:min(900px,92vw);opacity:0;transition:opacity .4s;text-shadow:0 2px 6px #000}
 #subs.on{opacity:1}
 #portrait{width:64px;height:64px;border-radius:50%;background-size:cover;background-position:center 25%;border:2px solid var(--g);flex:none}
 #portrait:empty:not([style]){display:none}
@@ -119,7 +119,7 @@ h1{font-size:clamp(40px,8vw,92px);margin:.15em 0;letter-spacing:.12em;text-shado
 .chap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #1d3a28;font:15px system-ui}
 .chap.locked{opacity:.4}
 .invi{border-left:3px solid var(--g);padding:6px 12px;font:14px system-ui}.invi b{color:var(--g)}
-@media (max-aspect-ratio:4/3){#subs{bottom:16vh}#choices{bottom:14vh}}
+@media (max-aspect-ratio:4/3){#subs{bottom:max(16vh,calc(env(safe-area-inset-bottom) + 92px))}#choices{bottom:14vh}}
 
 body.snap .layer{transition:none!important}
 
@@ -132,7 +132,7 @@ body.snap .layer{transition:none!important}
 #tut .tk{margin-top:14px;color:var(--g);font-weight:700}
 
 .ch{opacity:0;transition:opacity .35s ease}.ch.in{opacity:1}
-#subs.narr{bottom:calc(max(4vh,50vh - 28.125vw) + 5vh);background:linear-gradient(transparent,rgba(0,0,0,.55) 30%,rgba(0,0,0,.55) 70%,transparent);padding:10px 40px;border-radius:0}
+#subs.narr{bottom:max(calc(max(4vh,50vh - 28.125vw) + 5vh),calc(env(safe-area-inset-bottom) + 92px));background:linear-gradient(transparent,rgba(0,0,0,.55) 30%,rgba(0,0,0,.55) 70%,transparent);padding:10px 40px;border-radius:0}
 #subs.narr #line{color:#f3ead8;font-size:clamp(20px,2.7vw,30px)}
 
 /* ===== v1.3 3D game HUD ===== */
@@ -172,7 +172,8 @@ body.snap .layer{transition:none!important}
 #touch{position:absolute;inset:0;z-index:5;pointer-events:none}
 #stickZone{position:absolute;left:0;bottom:0;width:42%;height:62%;pointer-events:auto}
 #stickKnob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(220,235,225,.55)}
-#dlg{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;max-width:min(720px,70vw);opacity:0;transition:opacity .3s;pointer-events:auto}
+/* Sit the play subtitle above the weapon chips on short landscape phones (v1.9.155). */
+#dlg{position:absolute;left:50%;bottom:max(18%,calc(env(safe-area-inset-bottom) + 92px));transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;max-width:min(720px,70vw);opacity:0;transition:opacity .3s;pointer-events:auto}
 #dlg:not(.on){pointer-events:none}/* v1.9.11: the hidden dialogue box was an invisible ~700px dead zone for camera drags */
 #dlg.on{opacity:1}#dlg #line{font-size:clamp(15px,2vw,22px)}
 #portrait{width:52px;height:52px}
@@ -276,12 +277,12 @@ html.atq-css-land #stage, html.atq-css-land #cine, html.atq-css-land #gl {
 }
 /* Letterbox and panels use the rotated (landscape) size, not portrait vw/vh. */
 html.atq-css-land .bar { height: calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125); min-height: calc(var(--atq-lh) * 0.04); }
-html.atq-css-land #subs { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.03); max-width: min(900px, 92%); }
+html.atq-css-land #subs { bottom: max(calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.03), calc(env(safe-area-inset-bottom) + 92px)); max-width: min(900px, 92%); }
 html.atq-css-land #choices { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.03); width: min(620px, 92%); }
 html.atq-css-land #obj { top: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + 12px); }
 html.atq-css-land #hudr { top: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + 8px); }
 html.atq-css-land #cont { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + 10px); }
-html.atq-css-land #subs.narr { bottom: calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.05); }
+html.atq-css-land #subs.narr { bottom: max(calc(max(calc(var(--atq-lh) * 0.04), calc(var(--atq-lh) * 0.5 - var(--atq-lw) * 0.28125)) + var(--atq-lh) * 0.05), calc(env(safe-area-inset-bottom) + 92px)); }
 html.atq-css-land .panel { max-width: min(520px, 92%); max-height: 90%; }
 html.atq-css-land .panel.wide { max-width: min(860px, 94%); }
 html.atq-css-land #title { padding-top: calc(var(--atq-lh) * 0.08); }
@@ -387,6 +388,8 @@ body.hudv2.driving #touch #tUse{left:50%;top:80%}
 #layEdit .hint{position:absolute;left:50%;top:62px;transform:translateX(-50%);opacity:.75;text-align:center;pointer-events:none}
 
 body.hudv2 #dlg:not(.on){pointer-events:none}body.hudv2 #dlg{z-index:4}
+/* Story #dlg must not cover the town HUD; missions use #coopUI / #mpDlg. */
+body.mptown #dlg{display:none!important}
 #stickBase{width:120px;height:120px;border-radius:50%;border:2px solid rgba(220,235,225,.5);background:rgba(10,20,14,.25)}
 #layEdit .rb{display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;border:2px solid rgba(220,235,225,.55);border-radius:50%;color:#e8f5ec}
 #layEdit .ledbar{width:max-content;max-width:96vw}#layEdit .ledbar b{min-width:92px}

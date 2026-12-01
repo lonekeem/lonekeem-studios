@@ -12,6 +12,7 @@ import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
 import { SPAWN, BOUNDS } from '../town/map.js';
 import { resolveQuality } from '../../game/quality.js';
+import { clampHudMarker } from '../../game/layout.js';
 
 const CSS = `#coopUI{position:absolute;inset:0;pointer-events:none;z-index:7;font-family:system-ui,sans-serif;color:#fff}
 #coopUI .cpin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;font:600 12px system-ui;text-shadow:0 1px 3px #000;transition:opacity .2s}
@@ -287,9 +288,10 @@ export async function startCoop(T, missionId) {
     // hold button
     const ha = holdAction(); holdB.classList.toggle('on', !!ha);
     if (ha) { if (L.holdKey !== ha.key) { L.holdKey = ha.key; L.hold = 0; } holdB.querySelector('span').textContent = ha.label; const held = holdState.on || keyX; L.hold = held ? L.hold + dt : Math.max(0, L.hold - dt * 2); holdB.querySelector('b').style.width = Math.min(100, L.hold / ha.dur * 100) + '%'; if (L.hold >= ha.dur) { L.hold = 0; holdState.on = false; ha.done(); } } else { L.hold = 0; L.holdKey = ''; }
-    // screen pin (distance + edge arrow)
-    if (tg) { const v = tv.set(tg[0], 1.6, tg[1]).project(cam); const d = Math.hypot(tg[0] - me.x, tg[1] - me.z); const R = ui.getBoundingClientRect(); let x = (v.x * .5 + .5) * R.width, y = (-v.y * .5 + .5) * R.height; const behind = v.z > 1; const off = behind || x < 30 || x > R.width - 30 || y < 60 || y > R.height - 30;
-      let ang = 0; if (off) { let dx = v.x, dy = -v.y; if (behind) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const ex = R.width / 2 - 46, ey = R.height / 2 - 56; const k = Math.min(ex / Math.max(1e-3, Math.abs(dx)), ey / Math.max(1e-3, Math.abs(dy))); x = R.width / 2 + dx * k; y = R.height / 2 + dy * k + 10; ang = Math.atan2(dy, dx) * 180 / Math.PI + 90; } else y -= 18;
+    // screen pin (distance + edge arrow). Keep it off the weapon chips and any subtitle.
+    if (tg) { const v = tv.set(tg[0], 1.6, tg[1]).project(cam); const d = Math.hypot(tg[0] - me.x, tg[1] - me.z); const R = ui.getBoundingClientRect(); let x = (v.x * .5 + .5) * R.width, y = (-v.y * .5 + .5) * R.height; const behind = v.z > 1; const botPad = 96; const off = behind || x < 30 || x > R.width - 30 || y < 60 || y > R.height - botPad;
+      let ang = 0; if (off) { let dx = v.x, dy = -v.y; if (behind) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const ex = R.width / 2 - 46, ey = R.height / 2 - Math.max(56, botPad / 2 + 8); const k = Math.min(ex / Math.max(1e-3, Math.abs(dx)), ey / Math.max(1e-3, Math.abs(dy))); x = R.width / 2 + dx * k; y = R.height / 2 + dy * k + 10; ang = Math.atan2(dy, dx) * 180 / Math.PI + 90; } else y -= 18;
+      let vx = R.left + x, vy = R.top + y; [vx, vy] = clampHudMarker(vx, vy, 70, 28, 10); x = vx - R.left; y = vy - R.top;
       pin.style.display = d < 2.5 ? 'none' : 'flex'; pin.style.left = x + 'px'; pin.style.top = y + 'px'; pin.querySelector('i').style.transform = off ? `rotate(${ang}deg)` : 'rotate(180deg)'; pin.querySelector('span').textContent = `${tg[2]} · ${Math.round(d)} m`; } else pin.style.display = 'none';
     // brief / results cards
     if (S.ph === 'brief') { const n = ps.length; const steps = M.story ? `<ol><li>Go to ${esc(M.dest || 'the marked place')}</li><li>Talk to ${esc(svName)} — your choices change the ending</li><li>Fight, search, or walk away together</li></ol>` : `<ol>${M.stages.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>`; const html = `<div class="ck">${M.story ? 'STORY MISSION' : 'CO-OP MISSION'} · ${n} PLAYER${n > 1 ? 'S' : ''}</div><h3>${M.icon} ${esc(M.name)}</h3><p>${esc(M.brief)}</p>${steps}<div class="cpl">Reward $${M.reward} each · +$${NO_DOWN_BONUS} if nobody goes down · Starting in ${Math.max(1, Math.ceil(S.bt))}…</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="start">Start now</button>' : ''}<button data-a="leave">Leave</button></div>`;

@@ -258,24 +258,238 @@ function buildBridge(group, col, b, first, mat) {
   }
 }
 
-function lighthouse(group, col, x, z, first, W) {
+// Horizontal red / white bands for a cartoon lighthouse shaft. Shared so zone rebuilds reuse the texture.
+let _lhStripe;
+function lighthouseStripeTex() {
+  if (_lhStripe) return _lhStripe;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  const bands = 7, h = c.height / bands;
+  for (let i = 0; i < bands; i++) {
+    g.fillStyle = i % 2 ? '#c43b2e' : '#f3efe6';
+    g.fillRect(0, Math.floor(i * h), c.width, Math.ceil(h) + 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  _lhStripe = t;
+  return t;
+}
+
+// Smooth cartoon lighthouse: tapered striped shaft, door, lantern room with glass + lamp, railing gallery.
+// face is a yaw (door sits on the +z side of the unrotated tower).
+function lighthouse(group, col, x, z, first, W, look = {}) {
   const y = heightAt(W, x, z);
-  box(group, 3.2, 11, 3.2, x, y + 5.5, z, '#c4c0b4');
-  box(group, 4.0, 0.35, 4.0, x, y + 11.1, z, '#3a3a36');
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe9a8' }));
-  lamp.position.set(x, y + 12.0, z); group.add(lamp);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 4), std('#4a3a28'));
-  cap.position.set(x, y + 13.2, z); cap.rotation.y = Math.PI / 4; group.add(cap);
-  if (first) col.add(x - 1.7, x + 1.7, z - 1.7, z + 1.7, 'lighthouse', true);
+  const h = look.h || 11.4;
+  const r0 = look.r0 || 1.85;
+  const r1 = look.r1 || 1.12;
+  const face = look.face || 0;
+  const tag = look.tag || 'lighthouse';
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = face; group.add(g);
+  const white = std(look.white || '#efe8dc');
+  const red = std(look.red || '#c43b2e');
+  const dark = std('#3a2a22');
+  const metal = std('#c5cdd2', { metalness: .35, roughness: .4 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#9ad6ea', roughness: .18, metalness: .15, transparent: true, opacity: .42, side: THREE.DoubleSide });
+  // plinth
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.4, r0 + 0.52, 0.42, 14), white);
+  plinth.position.y = 0.21; g.add(plinth);
+  // tapered striped shaft
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 16), new THREE.MeshStandardMaterial({ map: lighthouseStripeTex(), roughness: .86, metalness: 0 }));
+  shaft.position.y = 0.42 + h / 2; g.add(shaft);
+  // door + frame on the +z face
+  const doorZ = r0 - 0.08;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.72, 0.1), dark);
+  frame.position.set(0, 0.95, doorZ); g.add(frame);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.48, 0.08), std('#5a3a28'));
+  door.position.set(0, 0.88, doorZ + 0.05); g.add(door);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), metal);
+  knob.position.set(0.2, 0.85, doorZ + 0.1); g.add(knob);
+  // gallery deck
+  const deckY = 0.42 + h;
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.62, r1 + 0.62, 0.12, 16), white);
+  deck.position.y = deckY; g.add(deck);
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.66, r1 + 0.58, 0.08, 16), red);
+  lip.position.y = deckY + 0.08; g.add(lip);
+  // railing: posts + hoop
+  const railR = r1 + 0.55;
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(railR, 0.045, 6, 18), metal);
+  hoop.rotation.x = Math.PI / 2; hoop.position.y = deckY + 0.72; g.add(hoop);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 5), metal);
+    post.position.set(Math.cos(a) * railR, deckY + 0.4, Math.sin(a) * railR);
+    g.add(post);
+  }
+  // lantern room
+  const lanH = 1.35, lanY = deckY + 0.12 + lanH / 2, lanR = r1 * 0.72;
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(lanR, lanR, lanH, 12, 1, true), glass);
+  lantern.position.y = lanY; g.add(lantern);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, lanH, 0.06), white);
+    bar.position.set(Math.cos(a) * lanR, lanY, Math.sin(a) * lanR);
+    g.add(bar);
+  }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe6a0' }));
+  lamp.position.y = lanY; g.add(lamp);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(lanR + 0.18, 0.85, 12), red);
+  cap.position.y = deckY + 0.12 + lanH + 0.42; g.add(cap);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), std('#f4e08a', { metalness: .45, roughness: .35 }));
+  ball.position.y = deckY + 0.12 + lanH + 0.9; g.add(ball);
+  if (first) col.add(x - r0, x + r0, z - r0, z + r0, tag, true);
 }
 
 function beaconTower(group, col, x, z, first, W) {
-  const y = heightAt(W, x, z);
-  box(group, 2.4, 9, 2.4, x, y + 4.5, z, '#6a6558');
-  box(group, 3.2, 0.3, 3.2, x, y + 9.1, z, '#3a3a32');
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd19a' }));
-  lamp.position.set(x, y + 9.8, z); group.add(lamp);
-  if (first) col.add(x - 1.3, x + 1.3, z - 1.3, z + 1.3, 'beacon', true);
+  lighthouse(group, col, x, z, first, W, { h: 10.6, r0: 1.7, r1: 1.05, tag: 'beacon', face: Math.atan2(68 - x, 1066 - z) });
+}
+
+function marketStall(group, col, x, z, ry, cloth, wood, first) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
+  const postM = std(wood || '#6a4a30');
+  const clothM = std(cloth);
+  const dark = std('#4a3424');
+  // counter / table
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.7), postM);
+  top.position.set(0, 0.92, 0.15); g.add(top);
+  for (const [lx, lz] of [[-1.45, -0.55], [1.45, -0.55], [-1.45, 0.8], [1.45, 0.8]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.92, 6), dark);
+    leg.position.set(lx, 0.46, lz); g.add(leg);
+  }
+  // four awning posts and a slightly peaked cloth roof
+  for (const [lx, lz] of [[-1.55, -0.7], [1.55, -0.7], [-1.55, 0.85], [1.55, 0.85]]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 2.35, 6), postM);
+    p.position.set(lx, 1.17, lz); g.add(p);
+  }
+  const awn = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.08, 2.1), clothM);
+  awn.position.set(0, 2.42, 0.05); awn.rotation.x = -0.18; g.add(awn);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.06, 0.16), std('#efe8dc'));
+  ridge.position.set(0, 2.52, -0.15); g.add(ridge);
+  // goods: baskets / crates (no logos)
+  const crate = (lx, lz, sy, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.55, sy, 0.45), std(c)); m.position.set(lx, 0.92 + sy / 2 + 0.07, lz); g.add(m); };
+  crate(-0.9, 0.15, 0.38, '#c4a060');
+  crate(-0.25, 0.2, 0.28, '#8a5a32');
+  crate(0.85, 0.1, 0.34, '#d8c07a');
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.16, 8), std('#e8d8b0'));
+  bowl.position.set(0.25, 1.12, 0.05); g.add(bowl);
+  if (first) col.add(x - 1.8, x + 1.8, z - 1.1, z + 1.1, 'stall', true);
+}
+
+function saltMarket(group, col, first) {
+  marketStall(group, col, 1170, 12, 0, '#c45a48', '#6a4a30', first);
+  marketStall(group, col, 1188, 12, 0, '#3a7a6a', '#6a4a30', first);
+  marketStall(group, col, 1178, -10, Math.PI, '#d8a04a', '#5a3a24', first);
+  // a couple of loose crates and a barrel so the square isn't empty
+  box(group, 0.7, 0.55, 0.7, 1179, 0.28, 6, '#8a6a40');
+  box(group, 0.55, 0.4, 0.55, 1181.1, 0.2, 6.4, '#7a5a32');
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.7, 10), std('#6a4a28'));
+  barrel.position.set(1176.4, 0.35, 7.2); group.add(barrel);
+}
+
+function fishCampDress(group, col, first) {
+  // smokehouse
+  const sh = new THREE.Group(); sh.position.set(-1172, 0, 82); group.add(sh);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 2.1, 10), std('#6a4a32'));
+  body.position.y = 1.05; sh.add(body);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.7, 10), std('#4a3020'));
+  roof.position.y = 2.4; sh.add(roof);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.1, 6), std('#4a4a48', { metalness: .3, roughness: .5 }));
+  pipe.position.set(0.2, 2.95, 0); sh.add(pipe);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.1, 6), std('#3a3a38'));
+  cap.position.set(0.2, 3.5, 0); sh.add(cap);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.15, 0.08), std('#3a2a1c'));
+  door.position.set(0, 0.7, 0.9); sh.add(door);
+  // drying racks
+  const rack = (x, z, ry) => {
+    const r = new THREE.Group(); r.position.set(x, 0, z); r.rotation.y = ry; group.add(r);
+    for (const lx of [-0.9, 0.9]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 5), std('#5a3a24'));
+      p.position.set(lx, 0.8, 0); r.add(p);
+    }
+    for (const y of [0.7, 1.15, 1.5]) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.0, 5), std('#4a3420'));
+      bar.rotation.z = Math.PI / 2; bar.position.set(0, y, 0); r.add(bar);
+    }
+  };
+  rack(-1176, 74, 0.3);
+  rack(-1168, 86, -0.4);
+  // small skiff on stands (original, no logos)
+  const boat = new THREE.Group(); boat.position.set(-1174, 0.15, 70); boat.rotation.y = 1.1; group.add(boat);
+  const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 2.4, 4, 8), std('#6a7a82'));
+  hull.rotation.z = Math.PI / 2; hull.position.y = 0.42; boat.add(hull);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.7), std('#8a6a40'));
+  seat.position.y = 0.62; boat.add(seat);
+  for (const lx of [-0.9, 0.9]) {
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.4, 0.7), std('#5a4630'));
+    stand.position.set(lx, 0.2, 0); boat.add(stand);
+  }
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.65, 10), std('#6a4a28'));
+  barrel.position.set(-1166, 0.32, 78); group.add(barrel);
+  if (first) col.add(-1173.1, -1170.9, 80.9, 83.1, 'smokehouse', true);
+}
+
+function cinderWorks(group, col, first) {
+  const x = 80, z = -1080;
+  const brick = std('#8a4e3a');
+  const dark = std('#3a2e28');
+  const roofM = std('#4a4a48');
+  const glass = std('#9ec4d4', { roughness: .25, metalness: .12 });
+  const metal = std('#7a8084', { metalness: .3, roughness: .5 });
+  // main hall
+  const hall = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 8), brick);
+  hall.position.set(x, 2.2, z); group.add(hall);
+  // slightly peaked roof
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.22, 8.5), roofM);
+  roof.position.set(x, 4.5, z); group.add(roof);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.16, 0.35), dark);
+  ridge.position.set(x, 4.85, z); group.add(ridge);
+  // two sloped roof halves so it reads as a peaked shed, not a cube
+  for (const s of [-1, 1]) {
+    const sl = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.16, 4.4), roofM);
+    sl.position.set(x, 4.7, z + s * 2.05); sl.rotation.x = s * 0.22; group.add(sl);
+  }
+  // bay door on the south (-z) face, toward the road
+  const bay = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 0.12), dark);
+  bay.position.set(x, 1.5, z - 4.02); group.add(bay);
+  const bayBar = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.12, 0.14), metal);
+  bayBar.position.set(x, 2.95, z - 4.08); group.add(bayBar);
+  // side door
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.1), dark);
+  door.position.set(x - 5.02, 1.0, z - 1.2); group.add(door);
+  // window row
+  for (const [lx, ly, lz] of [[-3.2, 2.7, -4.02], [-1.1, 2.7, -4.02], [1.1, 2.7, -4.02], [3.2, 2.7, -4.02], [-3.2, 2.7, 4.02], [3.2, 2.7, 4.02]]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 0.08), glass);
+    w.position.set(x + lx, ly, z + lz); group.add(w);
+  }
+  // office bump
+  const office = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.6, 2.4), std('#7a4632'));
+  office.position.set(x - 6.4, 1.3, z + 1.4); group.add(office);
+  const orf = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 2.6), roofM);
+  orf.position.set(x - 6.4, 2.7, z + 1.4); group.add(orf);
+  const ow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.9), glass);
+  ow.position.set(x - 8.12, 1.5, z + 1.4); group.add(ow);
+  // loading dock
+  const dock = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 2.2), std('#6a5a48'));
+  dock.position.set(x, 0.35, z - 5.3); group.add(dock);
+  // rounded stacks with a lip and cap
+  const stack = (sx, sz, h) => {
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, h, 12), std('#9a9a94'));
+    cyl.position.set(sx, h / 2, sz); group.add(cyl);
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.62, 0.18, 12), std('#6a6a66'));
+    lip.position.set(sx, h + 0.05, sz); group.add(lip);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.1, 12), std('#c43b2e'));
+    band.position.set(sx, h * 0.7, sz); group.add(band);
+  };
+  stack(88, -1072, 9.2);
+  stack(72, -1072, 8.2);
+  if (first) {
+    col.add(75, 85, -1084, -1076, 'works', true);
+    col.add(x - 8.2, x - 4.6, z + 0.1, z + 2.7, 'office', true);
+    col.add(87.2, 88.8, -1072.8, -1071.2, 'stack', true);
+    col.add(71.2, 72.8, -1072.8, -1071.2, 'stack', true);
+  }
 }
 
 export function addIslands(W, ctx) {
@@ -364,17 +578,12 @@ export function addIslands(W, ctx) {
     box(g, 2.2, 1.1, 5.5, 1016, 0.4, -6, '#5a4630');
     poleSign(g, 1024, 30.5, Math.PI / 2, ['HERON DOCK', 'Keep the lane clear'], '#1d3b26');
     // salt market stalls
-    box(g, 4.5, 2.4, 3.2, 1170, 1.2, 12, '#c4b89a');
-    box(g, 4.5, 2.4, 3.2, 1188, 1.2, 12, '#b8a078');
-    box(g, 3.6, 2.2, 3.0, 1178, 1.1, -10, '#8a6a48');
+    saltMarket(g, col, first);
     poleSign(g, 1180, 32, 0, ['SALT MARKET', 'Heron Isle'], '#3a2a18');
-    lighthouse(g, col, 1280, 180, first, W);
+    lighthouse(g, col, 1280, 180, first, W, { face: Math.atan2(1268 - 1280, 168 - 180) });
     poleSign(g, 1268, 168, Math.PI, ['HERON LIGHT', 'Watch the shoals'], '#1a3a48', heightAt(W, 1268, 168));
     if (first) {
       col.add(1003, 1021, 4, 12, 'dock', true);
-      col.add(1167.7, 1172.3, 10.4, 13.6, 'stall', true);
-      col.add(1185.7, 1190.3, 10.4, 13.6, 'stall', true);
-      col.add(1176.2, 1179.8, -11.5, -8.5, 'stall', true);
       (W.wildMarks || (W.wildMarks = [])).push(
         { kind: 'bridge', x: 900, z: 24, label: 'Heron Bridge' },
         { kind: 'dock', x: 1020, z: 24, label: 'Heron Dock' },
@@ -409,7 +618,8 @@ export function addIslands(W, ctx) {
       addCabin(g, col, -1164, 70, 0.4, 7, 6.5, '#8a6a48', null, null, false);
     }
     poleSign(g, -1170, 88, 0, ['FISH CAMP', 'Otter Cay'], '#3a2a1c');
-    treesOn(g, land, rr, first, (x, z) => Math.hypot(x + 1180, z - 80) < 24 || Math.hypot(x + 1000, z - 24) < 22 || Math.hypot(x + 1100, z - 40) < 22);
+    fishCampDress(g, col, first);
+    treesOn(g, land, rr, first, (x, z) => Math.hypot(x + 1180, z - 80) < 36 || Math.hypot(x + 1000, z - 24) < 22 || Math.hypot(x + 1100, z - 40) < 22);
   }
 
   function buildGull(g, first) {
@@ -451,18 +661,13 @@ export function addIslands(W, ctx) {
     box(g, 8, 0.2, 16, -10, 0.12, -952, '#6a6e72');
     box(g, 14, 0.16, 4, 12, 0.1, -968, '#7a7e82');
     // works
-    box(g, 10, 5.5, 8, 80, 2.75, -1080, '#6a6248');
-    box(g, 1.6, 9, 1.6, 88, 4.5, -1072, '#8a8a80');
-    box(g, 1.6, 8, 1.6, 72, 4.0, -1072, '#8a8a80');
+    cinderWorks(g, col, first);
     poleSign(g, 92, -1068, 0, ['CINDER WORKS', 'Keep clear'], '#3a3a32');
     // marina
     box(g, 12, 0.2, 6, -160, 0.12, -1112, '#6a6e72');
     box(g, 2.4, 1.0, 8, -172, 0.35, -1104, '#7a7e82');
     if (first) {
       addCabin(g, col, -148, -1090, 0.2, 7.5, 6.5, '#5a4630', null, W, true);
-      col.add(75, 85, -1084, -1076, 'works', true);
-      col.add(87.2, 88.8, -1072.8, -1071.2, 'stack', true);
-      col.add(71.2, 72.8, -1072.8, -1071.2, 'stack', true);
       col.add(-166, -154, -1115, -1109, 'dock', true);
       (W.wildMarks || (W.wildMarks = [])).push(
         { kind: 'bridge', x: 0, z: -850, label: 'Cinder Bridge' },

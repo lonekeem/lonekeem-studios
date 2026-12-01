@@ -57,7 +57,7 @@ export function initLayout(S, saveS, closeTo) {
 
 // Keep off-screen objective markers off visible touch buttons and HUD, still on that screen side (v1.9.92).
 // #stickZone is a large invisible hit pad, not a drawn control — only #stickBase is avoided.
-const MARKER_HUD = '#touch .rb, #stickBase, #mini, #pfp, #obj, #hudr, #hpTxt, #ammoTxt, #wbar.on, #budCue, #boss, #prompt, #skipObj, #rld';
+const MARKER_HUD = '#touch .rb, #stickBase, #mini, #pfp, #obj, #hudr, #hpTxt, #ammoTxt, #wbar.on, #budCue, #boss, #prompt, #skipObj, #rld, #dlg.on, #subs.on';
 export function clampHudMarker(x, y, hw = 32, hh = 28, pad = 10) {
   const W = innerWidth, H = innerHeight;
   const minX = hw + pad, maxX = Math.max(minX, W - hw - pad);
