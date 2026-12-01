@@ -58,7 +58,7 @@ export function buildRoadGraph(roads) {
     const A = L[i], B = L[j];
     if (A.ew !== B.ew) {
       const H = A.ew ? A : B, V = A.ew ? B : A, hi = A.ew ? i : j, vi = A.ew ? j : i;
-      const tolH = V.hw + 4, tolV = H.hw + 4;
+      const tolH = V.hw + 4, tolV = H.hw + 40; // a road that dead-ends within ~40 m of a cross road joins it (GPS connector)
       if (V.c < H.a - tolH || V.c > H.b + tolH || H.c < V.a - tolV || H.c > V.b + tolV) continue;
       const th = clamp(V.c, H.a, H.b), tv = clamp(H.c, V.a, V.b);
       pts[hi].push(th); pts[vi].push(tv);
@@ -82,6 +82,19 @@ export function buildRoadGraph(roads) {
     for (const t of ts) { const [x, z] = xy(l, t); const n = node(x, z); if (prev >= 0) link(prev, n); prev = n; }
   }
   for (const [[ax, az], [bx, bz]] of extra) link(node(ax, az), node(bx, bz));
+  // short spurs that only come near another road (cabin pads, dirt spurs): join them to the closest node of the rest
+  for (let pass = 0; pass < 4; pass++) {
+    const comp = new Int32Array(nodes.length).fill(-1); let cc = 0;
+    for (let i = 0; i < nodes.length; i++) { if (comp[i] >= 0) continue; const st = [i]; comp[i] = cc; while (st.length) { const u = st.pop(); for (const [v] of nodes[u].e) if (comp[v] < 0) { comp[v] = cc; st.push(v); } } cc++; }
+    if (cc < 2) break;
+    let joined = false;
+    for (let c = 0; c < cc; c++) {
+      let best = null, bd = 45;
+      for (let i = 0; i < nodes.length; i++) { if (comp[i] !== c) continue; for (let j = 0; j < nodes.length; j++) { if (comp[j] === c) continue; const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].z - nodes[j].z); if (d < bd) { bd = d; best = [i, j]; } } }
+      if (best) { link(best[0], best[1]); joined = true; }
+    }
+    if (!joined) break;
+  }
   return { nodes, edges };
 }
 

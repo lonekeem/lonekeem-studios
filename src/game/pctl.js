@@ -60,10 +60,14 @@ export function stepVehicle(T, I, D, dt, hooks) {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(x => x) : null; if (gp) { const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0; if (rt > .05) gas = rt; if (lt > .05) brk = lt; if (Math.abs(gp.axes[0]) > .15) st = gp.axes[0]; }
   gas = clamp(gas, 0, 1); brk = clamp(brk, 0, 1); T.st = T.st || 0; T.st += (st - T.st) * Math.min(1, dt * (st ? 5 : 8));
   if (hooks.noGas) gas = 0;
-  if (gas) T.v += gas * 9 * dt * (T.v < 0 ? 2 : 1); if (brk) T.v -= brk * (T.v > 0.2 ? 18 : 6) * dt; if (!gas && !brk) T.v *= (1 - dt * .7); if (Math.abs(T.v) < .05 && !gas && !brk) T.v = 0;
-  T.v = clamp(T.v, -6, 17); const sp = Math.abs(T.v); T.head -= T.st * dt * 1.9 * Math.min(1, sp / 3) / (1 + sp / 12) * Math.sign(T.v || 1);
-  const fx = Math.sin(T.head) * T.v * dt, fz = Math.cos(T.head) * T.v * dt;
-  const hit = hooks.move(fx, fz); if (hit) { if (hooks.onHit) hooks.onHit(sp); T.v *= -0.15; }
+  // hooks.tune (v1.9.163 AQG-83): per-vehicle numbers, used by the sports cars (faster, still controllable). Defaults = every other car.
+  const tu = hooks.tune || null, ACC = tu ? tu.acc : 9, VMAX = tu ? tu.max : 17, BRK = tu ? tu.brake : 18, DIV = tu ? tu.div : 12, TURN = tu ? tu.turn : 1.9;
+  if (gas) T.v += gas * ACC * dt * (T.v < 0 ? 2 : 1) * (tu && T.v > VMAX * .7 ? .6 : 1); if (brk) T.v -= brk * (T.v > 0.2 ? BRK : 6) * dt; if (!gas && !brk) T.v *= (1 - dt * .7); if (Math.abs(T.v) < .05 && !gas && !brk) T.v = 0;
+  T.v = clamp(T.v, -6, VMAX); const sp = Math.abs(T.v); T.head -= T.st * dt * TURN * Math.min(1, sp / 3) / (1 + sp / DIV) * Math.sign(T.v || 1);
+  // fast cars move in small steps so they cannot jump through a wall in one frame
+  const nStep = tu ? Math.min(4, Math.max(1, Math.ceil(sp * dt / .6))) : 1; let hit = false;
+  for (let k = 0; k < nStep && !hit; k++) { const fx = Math.sin(T.head) * T.v * dt / nStep, fz = Math.cos(T.head) * T.v * dt / nStep; hit = hooks.move(fx, fz); }
+  if (hit) { if (hooks.onHit) hooks.onHit(sp); T.v *= -0.15; }
   T.spin = (T.spin || 0) + T.v * dt / .38;
   return { gas, brk, sp, hit };
 }

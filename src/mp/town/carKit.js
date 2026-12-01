@@ -749,4 +749,4 @@ export function buildCarModels(Q = { name: 'med' }) {
   return M;
 }
 
-export { detailOf };
+export { detailOf, mats as carMats, makeWheel as carWheel };

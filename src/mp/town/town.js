@@ -39,6 +39,7 @@ import { attachQuickChat, qcVoiceOf, setQcVoice } from './quickchat.js';
 import { attachDanceWheel } from './dancewheel.js';
 import { voicesFor, bodyGender, keemLocked, voiceOf, KEEM_VOICE } from '../voices.js';
 import { attachWorldMap } from './worldmap.js';
+import { allRoads } from './roads.js';
 import { AudioSys } from '../../audio.js';
 import { weaponMesh } from '../../game/chars.js';
 import { mountHeld } from '../../game/hands.js';
@@ -198,6 +199,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       return out;
     },
     getCam: () => cam,
+    getScene: () => scene,
     toast,
   });
 
@@ -581,28 +583,42 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // ---- main loop ----
   let wasDrv = false; let running = true, last = performance.now(), t = 0, sendAcc = 0; const sp = { v: 0 }; let stAcc = 0, navAcc = 0, minAcc = 0, camIn = 0; const camPos = new THREE.Vector3(); let camInit = false; const restLook = new THREE.Vector3(); let restLookOn = false;
   const miniEl = $q('#mini'); const MSZ = miniEl.width, mini = miniEl.getContext('2d'); const MS = MSZ / 150; // minimap (the story's #mini canvas): 150 m window around the player
-  function drawMini() { const g = mini, driving = !!(me.drv || me.ride); g.clearRect(0, 0, MSZ, MSZ); g.save(); g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#5b7d47'; g.fillRect(0, 0, MSZ, MSZ);
-    const heading = driving ? ((me.drv || (me.ride && me.ride.car) || {}).ry || me.ry) : me.ry;
-    const windowM = driving ? 95 : 140;
-    const ahead = driving ? windowM * 0.28 : 0;
-    const px = me.x + Math.sin(heading) * ahead, pz = me.z + Math.cos(heading) * ahead;
+  // v1.9.163 (AQG-83): the minimap draws ONLY real roads (roads.js; the old one ran every town street 1.4 km out to the sea),
+  // your arrow sits exactly on your character / car (it used to stay in the middle while the map looked ahead of the car),
+  // it turns smoothly heading-up like a car GPS, and it redraws ~30 times a second instead of 8.
+  const MINI = { h: null, ahead: 0, roads: null, key: -1 };
+  const lerpAng = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
+  function drawMini(dt = .033) { const g = mini, car = me.drv || (me.ride && me.ride.car) || null, driving = !!car; g.clearRect(0, 0, MSZ, MSZ); g.save(); g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#5b7d47'; g.fillRect(0, 0, MSZ, MSZ);
+    const heading = car ? car.ry : me.ry;
+    MINI.h = MINI.h == null ? heading : lerpAng(MINI.h, heading, Math.min(1, dt * (driving ? 7 : 12)));
+    const spd = car ? Math.abs(car.v || 0) : 0;
+    const wantAhead = driving ? Math.min(30, 8 + spd * 1.1) : 0; MINI.ahead += (wantAhead - MINI.ahead) * Math.min(1, dt * 3);
+    const windowM = driving ? 110 : 140;
+    const px = me.x + Math.sin(MINI.h) * MINI.ahead, pz = me.z + Math.cos(MINI.h) * MINI.ahead;
     const MS2 = MSZ / windowM;
-    g.translate(MSZ / 2, MSZ / 2); g.rotate(heading + Math.PI);
-    const X = x => (x - px) * MS2, Z2 = z => (z - pz) * MS2, R = CFG.ROAD_HALF, SWK = 2.2, big = BOUNDS.x + 40;
+    g.translate(MSZ / 2, MSZ / 2); g.rotate(MINI.h + Math.PI);
+    const X = x => (x - px) * MS2, Z2 = z => (z - pz) * MS2, SWK = 2.2;
     const skipZ = { ridge:1, river:1, cabins:1, southwoods:1, ne:1, nw:1, se:1, sw:1, eext:1, wext:1, next:1, sext:1, heron:1, otter:1, gull:1, cinder:1 };
     if (W.zones) { for (const zn of W.zones) { if (skipZ[zn.id]) continue; g.fillStyle = zn.fill || '#6fa85a'; g.fillRect(X(zn.x0), Z2(zn.z0), (zn.x1 - zn.x0) * MS2, (zn.z1 - zn.z0) * MS2); } }
     if (W.waters) { g.fillStyle = '#3a7a90'; for (const w of W.waters) g.fillRect(X(w.x0), Z2(w.z0), Math.max(1, (w.x1 - w.x0) * MS2), Math.max(1, (w.z1 - w.z0) * MS2)); }
-    { const rx = X(280 - 16), rz = Z2(-300), rw = 32 * MS2, rh = 600 * MS2; g.fillStyle = '#3a7a90'; g.fillRect(rx, rz, rw, rh); g.fillStyle = '#5b7d47'; g.fillRect(X(280 - 16), Z2(12), 32 * MS2, 24 * MS2); }
-    g.fillStyle = '#c4bfb0'; for (const z of CFG.ZR) g.fillRect(X(-big), Z2(z - R - SWK), big * 2 * MS2, (2 * R + 2 * SWK) * MS2); for (const x of CFG.XR) g.fillRect(X(x - R - SWK), Z2(-big), (2 * R + 2 * SWK) * MS2, big * 2 * MS2);
-    g.fillStyle = '#3c4045'; for (const z of CFG.ZR) g.fillRect(X(-big), Z2(z - R), big * 2 * MS2, 2 * R * MS2); for (const x of CFG.XR) g.fillRect(X(x - R), Z2(-big), 2 * R * MS2, big * 2 * MS2);
-    if (W.wildRoads) { for (const rd of W.wildRoads) { g.fillStyle = rd.dirt ? '#6a5a42' : '#3c4045'; g.fillRect(X(rd.x0), Z2(rd.z0), Math.max(1.2, (rd.x1 - rd.x0) * MS2), Math.max(1.2, (rd.z1 - rd.z0) * MS2)); } }
-    g.strokeStyle = '#d8c15a'; g.lineWidth = 1; g.setLineDash([5, 5]); for (const z of CFG.ZR) { g.beginPath(); g.moveTo(X(-big), Z2(z)); g.lineTo(X(big), Z2(z)); g.stroke(); } for (const x of CFG.XR) { g.beginPath(); g.moveTo(X(x), Z2(-big)); g.lineTo(X(x), Z2(big)); g.stroke(); } g.setLineDash([]);
+    { g.fillStyle = '#3a7a90'; g.fillRect(X(280 - 16), Z2(-300), 32 * MS2, 312 * MS2); g.fillRect(X(280 - 16), Z2(36), 32 * MS2, 264 * MS2); }
+    if (W.hills) { g.fillStyle = '#4a5c44'; for (const h of W.hills) { const hx = X(h.x), hz = Z2(h.z); if (Math.abs(hx) > MSZ + h.r * MS2 || Math.abs(hz) > MSZ + h.r * MS2) continue; g.beginPath(); g.arc(hx, hz, h.r * .8 * MS2, 0, 7); g.fill(); } }
+    { const n = W.wildRoads ? W.wildRoads.length : 0; if (!MINI.roads || MINI.key !== n) { MINI.roads = allRoads(W); MINI.key = n; } }
+    const near = (r) => !(r.x1 < px - windowM || r.x0 > px + windowM || r.z1 < pz - windowM || r.z0 > pz + windowM);
+    g.fillStyle = '#c4bfb0'; for (const r of MINI.roads) { if (!r.town || !near(r)) continue; g.fillRect(X(r.x0 - SWK), Z2(r.z0 - SWK), (r.x1 - r.x0 + 2 * SWK) * MS2, (r.z1 - r.z0 + 2 * SWK) * MS2); }
+    for (const r of MINI.roads) { if (!near(r)) continue; g.fillStyle = r.bridge ? '#8a8e92' : r.dirt ? '#6a5a42' : '#3c4045'; g.fillRect(X(r.x0), Z2(r.z0), Math.max(1.2, (r.x1 - r.x0) * MS2), Math.max(1.2, (r.z1 - r.z0) * MS2)); }
+    g.strokeStyle = '#d8c15a'; g.lineWidth = 1; g.setLineDash([5, 5]);
+    for (const r of MINI.roads) { if (r.dirt || r.bridge || !near(r)) continue; const ew = (r.x1 - r.x0) >= (r.z1 - r.z0); g.beginPath(); if (ew) { const z = (r.z0 + r.z1) / 2; g.moveTo(X(r.x0), Z2(z)); g.lineTo(X(r.x1), Z2(z)); } else { const x = (r.x0 + r.x1) / 2; g.moveTo(X(x), Z2(r.z0)); g.lineTo(X(x), Z2(r.z1)); } g.stroke(); }
+    g.setLineDash([]);
     g.fillStyle = '#9a6e50'; g.strokeStyle = '#3a2a20'; g.lineWidth = 1; for (const l of W.lots) { if (l.enterable) continue; g.fillRect(X(l.cx - l.w / 2), Z2(l.cz - l.d / 2), l.w * MS2, l.d * MS2); g.strokeRect(X(l.cx - l.w / 2), Z2(l.cz - l.d / 2), l.w * MS2, l.d * MS2); }
     if (W.wildMarks) { for (const m of W.wildMarks) { const mx = X(m.x), mz = Z2(m.z); if (m.kind === 'cabin') { g.fillStyle = '#8a6a48'; g.fillRect(mx - 4, mz - 3, 8, 6); g.strokeStyle = '#3a2a20'; g.strokeRect(mx - 4, mz - 3, 8, 6); } else if (m.kind === 'bridge') { g.fillStyle = '#8a8e92'; g.fillRect(mx - 8, mz - 3, 16, 6); } else if (m.kind === 'gas') { g.fillStyle = '#1f6f45'; g.beginPath(); g.arc(mx, mz, 4.5, 0, 7); g.fill(); g.strokeStyle = '#fff6d6'; g.lineWidth = 1; g.stroke(); } else if (m.kind === 'dock' || m.kind === 'market' || m.kind === 'light') { g.fillStyle = m.kind === 'light' ? '#ffe9a8' : '#8a8e92'; g.fillRect(mx - 5, mz - 3, 10, 6); } else if (m.kind === 'farm') { g.fillStyle = '#8a3a2a'; g.fillRect(mx - 5, mz - 4, 10, 8); } else if (m.kind === 'quarry') { g.fillStyle = '#6a6558'; g.beginPath(); g.arc(mx, mz, 5, 0, 7); g.fill(); } else if (m.kind === 'trailhead' || m.kind === 'lookout' || m.kind === 'gate' || m.kind === 'camp') { g.fillStyle = '#c4a45a'; g.beginPath(); g.arc(mx, mz, 4, 0, 7); g.fill(); } } }
     for (const b of W.buildings) { g.fillStyle = b.kind === 'store' || b.kind === 'kiosk' ? '#d98a5a' : b.kind === 'shed' ? '#8a8a7a' : '#d2b894'; const bw = (b.rect.x1 - b.rect.x0) * MS2, bh = (b.rect.z1 - b.rect.z0) * MS2; g.fillRect(X(b.rect.x0), Z2(b.rect.z0), bw, bh); g.strokeRect(X(b.rect.x0), Z2(b.rect.z0), bw, bh); }
     g.fillStyle = '#e8c04a'; for (const c of cars) g.fillRect(X(c.x) - 2.5, Z2(c.z) - 2.5, 5, 5); if (Z) { g.fillStyle = '#e0443a'; for (const z of Z.zombies) { if (z.dead) continue; const p = z.root.position; g.fillRect(X(p.x) - 1.5, Z2(p.z) - 1.5, 3, 3); } } g.fillStyle = '#6ac7ff'; for (const r of remotes.values()) g.fillRect(X(r.x) - 3, Z2(r.z) - 3, 6, 6); if (MAP) try { MAP.drawMiniOverlay(g, X, Z2); } catch (e) { /* map */ } if (H.mini) try { H.mini(g, X, Z2, MS2); } catch (e) { /* ignore */ } if (ACT) try { ACT.mini(g, X, Z2, MS2); } catch (e) { /* ignore */ } if (INF) try { INF.drawMini(g, X, Z2, MS2); } catch (e) { /* ignore */ }
-    g.restore(); g.save(); g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.clip();
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.translate(MSZ / 2, MSZ / 2); g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(-5, 5); g.closePath(); g.fill(); g.stroke(); g.restore(); g.strokeStyle = '#fff6'; g.lineWidth = 2; g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.stroke(); } try { drawMini(); } catch (e) { /* mini */ } try { if (MAP) MAP.tick(); } catch (e) { /* map */ }
+    // you: exactly where your character / car is (rotated with the map so it always points where you face)
+    { const mx = X(me.x), mz = Z2(me.z); g.translate(mx, mz); g.rotate(-(MINI.h + Math.PI)); g.rotate(-(heading - MINI.h));
+      g.fillStyle = 'rgba(59,130,246,.25)'; g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill();
+      g.fillStyle = '#2563eb'; g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath(); g.fill(); g.stroke(); }
+    g.restore(); g.strokeStyle = '#fff6'; g.lineWidth = 2; g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.stroke(); } try { drawMini(); } catch (e) { /* mini */ }
   const insideB = (x, z) => { for (const b of W.buildings) { const r = b.rect; if (x > r.x0 - .1 && x < r.x1 + .1 && z > r.z0 - .1 && z < r.z1 + .1) return b; } return null; };
   const _tagB = new THREE.Box3();
   const computeTagY = (av) => {
@@ -863,7 +879,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     // HUD
     { try { syncWeaponBar(); } catch (e) { /* ignore */ } const hb = $q('#hpb i'); if (hb) hb.style.width = me.hp + '%'; { const ar = ARMOR[(window.__atq && window.__atq.save || {}).armor]; $q('#hpTxt').textContent = `Health : ${Math.ceil(me.hp)}  ·  $${bag.count('cash')}  ·  ${bag.weight.toFixed(0)}/${bagCapText(bag.cap)}kg` + (ar ? `  ·  ${ar.name}` : ''); } $q('#ammoTxt').textContent = c ? `${c.kind || 'Car'}  ·  ${Math.round(c.fuel)} L` : (curGun() ? `${WEAPONS[curGun()].name}  ·  Ammo : ${GS.mag[curGun()] || 0} / ${ammoCount(curGun())}${GS.rl > 0 ? '  (reloading)' : ''}` : (n => n.charAt(0).toUpperCase() + n.slice(1))(bag.best().name)); { const gc = bag.count('grenade'); const g1 = $q('#grenN'), g2 = $q('#grenN2'); if (g1) g1.textContent = gc; if (g2) g2.textContent = gc; } { const ta = $q('#tAtk'); if (ta) ta.textContent = curGun() ? 'FIRE' : 'HIT'; } const ob = $q('#obj'); ob.innerHTML = H.obj ? H.obj() : `<b>QUIET FALLS</b><span>${online ? 'Online' : (net.peers.size > 0 ? 'Local' : 'Solo')} · Players ${net.peers.size + 1}</span>`;
       document.body.classList.toggle('atq-rest', !!me.rest); document.body.classList.toggle('driving', !!c); root.classList.toggle('fpdrive', !!(driveFp && c)); driveEl && driveEl.classList.toggle('hidden', !c); gaugeC.style.display = c ? 'block' : 'none'; if (c) drawGauge(gaugeC, c.fuelFrac, Math.abs(c.v) * 2.23694, c.fuelFrac < .15, t); const tu = $q('#tUse'); if (tu && !SET.hudv2) tu.textContent = '✋'; }
-    minAcc += dt; if (minAcc > .12) { minAcc = 0; drawMini(); }
+    minAcc += dt; if (minAcc >= 1 / 30) { try { drawMini(minAcc); } catch (e) { /* mini */ } minAcc = 0; }
+    try { if (MAP) MAP.tick(dt); } catch (e) { /* map */ }
     if (GR.shake > 0) { cam.position.x += (Math.random() - .5) * .35 * GR.shake; cam.position.y += (Math.random() - .5) * .25 * GR.shake; }
     { const gw = curGun() && WEAPONS[curGun()]; const aimOn = !!(S.aim && gw && ((fp && !veh) || (rideCar && driveFp))); const tf = Math.max(CAM.minFov, Math.min(CAM.maxFov, (driveFp && c) ? CAM.cockpitFov : (driveFp && rideCar ? CAM.fpFov : (fp && !veh ? (aimOn ? Math.max(CAM.minFov, CAM.fpFov - 14) : CAM.fpFov) : (veh ? CAM.fov : (aimOn ? CAM.aimFov / (gw.zoom || CAM.defaultZoom) : CAM.fov)))))); if (Math.abs(cam.fov - tf) > .05) { cam.fov += (tf - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix(); } }
     { const xh = document.getElementById('xhair'); if (xh) { const gun = !!curGun(); const hide = !(gun || fp || (rideCar && gun)) || !!c || me.dead > 0; xh.classList.toggle('hidden', hide); xh.style.display = hide ? 'none' : ''; } }

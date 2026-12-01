@@ -8,6 +8,9 @@ import { CAR_SPAWNS, BOUNDS } from './map.js';
 import { heightAt, slopeBlocked } from './ring3.js';
 import { dressCar, preloadCarTex } from './carLook.js';
 import { buildCarModels, CAR_LEN } from './carKit.js';
+import { buildSportsCar, SPORT_LEN } from './sportsCar.js';
+// v1.9.163 (AQG-83): sports cars are the fastest cars in the game: ~62 mph top speed (others 38), quicker 0-60, strong brakes, still steady at speed
+export const SPORT_TUNE = { acc: 15, max: 27.5, brake: 26, div: 17, turn: 2.05 };
 import { resolveQuality } from '../../game/quality.js';
 
 const DEBRIS = ['debris-tire', 'debris-door', 'debris-bumper'];
@@ -22,16 +25,17 @@ export async function loadCarModels() {
     try { console.warn('kenneyCars', e); } catch (err) { /* ignore */ }
     try { Object.assign(M, buildCarModels(resolveQuality().Q)); } catch (err) { try { console.warn('carKit', err); } catch (x) { /* ignore */ } }
   }
+  try { const { resolveQuality } = await import('../../game/quality.js'); M.sports = buildSportsCar(resolveQuality().Q); } catch (e) { try { console.warn('sportsCar', e); } catch (err) { /* ignore */ } }
   await Promise.all(DEBRIS.map(k => new GLTFLoader().loadAsync(BASE + 'models/cars/' + k + '.glb').then(g => { M[k] = g.scene; }).catch(e => console.warn('car model', k, e))));
   return M;
 }
-const LEN = Object.assign({ truck: 5.2, van: 5, 'hatchback-sports': 4, sedan: 4.5, suv: 4.6, 'suv-luxury': 4.7, police: 4.6, taxi: 4.5, ambulance: 5.6 }, CAR_LEN);
+const LEN = Object.assign({ truck: 5.2, van: 5, 'hatchback-sports': 4, sedan: 4.5, suv: 4.6, 'suv-luxury': 4.7, police: 4.6, taxi: 4.5, ambulance: 5.6, sports: SPORT_LEN }, CAR_LEN);
 const _klMat = { m: null }; const klMat = () => _klMat.m || (_klMat.m = new THREE.MeshBasicMaterial({ map: klTex(), transparent: false }));
 const mcache = {}; const tmpB = new THREE.Box3(); const lenOf = {};
 export const CAP = 55; // litres
 // v1.9.62 car lights (shared, built once)
 export const NIGHT = { k: 0 }; export function setCarNight(k) { NIGHT.k = k; const m = _L.beam; if (m) m.uniforms.uK.value = k; if (_L.pool) _L.pool.opacity = .55 * k; }
-const LIGHT_Y = { sedan: .36, suv: .4, 'suv-luxury': .4, truck: .38, van: .32, 'hatchback-sports': .38, police: .36, taxi: .36, ambulance: .3, boxtruck: .42, semi: .48, military: .4 };
+const LIGHT_Y = { sedan: .36, suv: .4, 'suv-luxury': .4, truck: .38, van: .32, 'hatchback-sports': .38, police: .36, taxi: .36, ambulance: .3, boxtruck: .42, semi: .48, military: .4, sports: .5 };
 const _L = {}; const glowTex = (r, g, b) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(.35, `rgba(${r},${g},${b},.45)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
 const SIREN_G = () => _L.siren || (_L.siren = new THREE.BoxGeometry(.34, .14, .26));
 const GLOW_G = () => _L.glow || (_L.glow = new THREE.PlaneGeometry(.7, .45));
@@ -128,7 +132,7 @@ export class Car {
   update(dt, ctl, col, others) { // ctl: {gas -1..1, steer -1..1, brake bool}
     const dr = this.driver === 'me'; if (dr) { const on = this.engine && this.fuel > 0; // v2: the SAME arcade vehicle model as story mode (pctl.stepVehicle): steering right turns right, BRAKE (REV) reverses from a stop, same speeds
       const T = this._T || (this._T = { v: 0, head: this.ry, st: 0 }); T.v = this.v; T.head = this.ry; let crashSp = 0;
-      const R = stepVehicle(T, ctl.I, ctl.D, dt, { noGas: !on, move: (fx, fz) => { this.ry = T.head; const ox = this.x, oz = this.z; this.x += fx; this.z += fz;
+      const R = stepVehicle(T, ctl.I, ctl.D, dt, { noGas: !on, tune: this.kind === 'sports' ? SPORT_TUNE : null, move: (fx, fz) => { this.ry = T.head; const ox = this.x, oz = this.z; this.x += fx; this.z += fz;
         if (this.W && slopeBlocked(this.W, ox, oz, this.x, this.z)) { this.x = ox; this.z = oz; if (Math.abs(T.v) > .2) T.v *= .35; return true; }
         // collisions: circles vs rect colliders and other cars — fully separate, and only report a new impact (cooldown per pair) so a stuck overlap cannot retrigger crash sounds/toasts every frame
         const r = this._separate(col, others); if (!r.hit) { this._inHit = null; return false; }
