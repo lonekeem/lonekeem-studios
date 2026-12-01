@@ -125,6 +125,36 @@ await p.evaluate(() => { if (window.__profUI && window.__profUI.rot) window.__pr
 console.log(tag, 'recolored', await bagState());
 const p2 = await shot('02_gear_maroon', 2500);
 
+const clickBagLook = async (color, accent, matName) => {
+  await p.evaluate(({ color, accent, matName }) => {
+    const sw = [...document.querySelectorAll('#prof .sws')];
+    const clickSw = (row, title) => {
+      const btn = [...(sw[row] ? sw[row].querySelectorAll('.sw') : [])].find(b => (b.title || '') === title);
+      if (btn) btn.click();
+    };
+    clickSw(0, color);
+    if (accent) clickSw(1, accent);
+    if (matName) {
+      const card = [...document.querySelectorAll('#prof .card')].find(c => (c.textContent || '').includes(matName));
+      if (card) card.click();
+    }
+    if (window.__profUI && window.__profUI.rot) window.__profUI.rot(Math.PI);
+  }, { color, accent, matName });
+  await p.waitForTimeout(900);
+  await p.evaluate(() => { if (window.__profUI && window.__profUI.rot) window.__profUI.rot(Math.PI); });
+};
+
+// Navy (canvas) and rust/orange (nylon) so those hues are proofed in Customize too
+await clickBagLook('Navy', 'Tan', 'Canvas');
+console.log(tag, 'navy', await bagState());
+const pNavy = await shot('05_gear_navy', 2000);
+await clickBagLook('Rust', 'Tan', 'Nylon');
+console.log(tag, 'rust/orange', await bagState());
+const pRust = await shot('06_gear_rust_orange', 2000);
+// back to maroon leather for the persist proof
+await clickBagLook('Maroon', 'Tan', 'Leather');
+await p.waitForTimeout(600);
+
 // Save, then reload and reopen
 const saved = await p.evaluate(() => {
   const btn = [...document.querySelectorAll('#prof .foot button')].find(b => /^Save$/.test(b.textContent.trim()));
@@ -177,7 +207,7 @@ if (tag === 'iphone') {
 }
 
 const cleanErrs = errs.filter(e => !/supabase|realtime|websocket|Failed to load resource|AbortError/i.test(e));
-console.log(tag, 'shots', p1, p2, p3, p4);
+console.log(tag, 'shots', p1, p2, p3, p4, pNavy, pRust);
 console.log(tag, 'errors', cleanErrs.slice(0, 8));
 console.log(tag, 'persistOk', afterReload.lsColor === 'maroon' && afterReload.lsAccent === 'tan' && afterReload.hasMesh === true);
 await b.close();

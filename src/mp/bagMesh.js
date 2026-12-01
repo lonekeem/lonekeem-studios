@@ -100,21 +100,52 @@ function liftHex(hex, minL, sat) {
   return c;
 }
 
-export function liftBagColor(hex) { return '#' + liftHex(hex, 0.145).getHexString(); }
-export function liftBagTrim(hex) { return '#' + liftHex(hex, 0.28, 0.55).getHexString(); }
+export function liftBagColor(hex) { return '#' + new THREE.Color(hex || '#2e3a2a').getHexString(); }
+export function liftBagTrim(hex) { return '#' + new THREE.Color(hex || '#3a4632').getHexString(); }
 export function bagPiping(hex) { return '#' + liftHex(hex, 0.52, 0.35).getHexString(); }
 
+/** Keep hue on chromatic colours so a swatch still reads after ACES lighting. Near-black stays dark. */
+function chromaEmissive(col) {
+  const hsl = { h: 0, s: 0, l: 0 };
+  col.getHSL(hsl);
+  if (hsl.s < 0.18 || hsl.l < 0.06 || hsl.l > 0.88) return { em: new THREE.Color(0x000000), emI: 0 };
+  return { em: col.clone(), emI: 0.14 };
+}
+
 export function bagMaterials(c, c2, mat) {
-  const bodyC = liftHex(c, 0.145);
-  const trimC = liftHex(c2 || c, 0.28);
-  const pipeC = liftHex(c2 || c, 0.55, 0.3);
+  // Exact swatch colours — no lift/desaturate, no fabric map. Metalness stays tiny so
+  // ACES + empty envMap cannot grey a maroon/navy/orange bag into mud.
   const p = (mat && mat.r != null) ? mat : bagMatOf({ bagMat: mat });
-  // A little warmth in the emissive so black/maroon still read on a dark jacket.
-  const em = bodyC.clone().multiplyScalar(0.07);
-  const body = new THREE.MeshStandardMaterial({ color: bodyC, roughness: p.r, metalness: p.mt, emissive: em, emissiveIntensity: 0.35 });
-  const trim = new THREE.MeshStandardMaterial({ color: trimC, roughness: p.trimR, metalness: p.trimMt, emissive: pipeC, emissiveIntensity: 0.12 });
+  const bodyC = new THREE.Color(c || '#2e3a2a');
+  const trimC = new THREE.Color(c2 || c || '#3a4632');
+  const be = chromaEmissive(bodyC);
+  const te = chromaEmissive(trimC);
+  const mt = Math.min(0.04, p.mt == null ? 0 : p.mt);
+  const trimMt = Math.min(0.05, p.trimMt == null ? 0 : p.trimMt);
+  const body = new THREE.MeshStandardMaterial({ color: bodyC, roughness: p.r, metalness: mt, emissive: be.em, emissiveIntensity: be.emI, toneMapped: false });
+  const trim = new THREE.MeshStandardMaterial({ color: trimC, roughness: p.trimR, metalness: trimMt, emissive: te.em, emissiveIntensity: te.emI, toneMapped: false });
   const metal = new THREE.MeshStandardMaterial({ color: '#d0cbb8', roughness: 0.32, metalness: 0.72 });
   return { body, trim, metal, a: body, b: trim, m: metal };
+}
+
+/** accMaterial / mount() specs used by wearBag and dress(), matching bagMaterials. */
+export function bagMountSpec(bag) {
+  const c = (bag && bag.c) || '#2e3a2a';
+  const c2 = (bag && bag.c2) || c;
+  const mats = bagMaterials(c, c2, bagMatOf({ bagMat: bag && bag.mat }));
+  const spec = (mesh, hex) => ({
+    c: hex.startsWith('#') ? hex : ('#' + hex),
+    r: mesh.roughness,
+    mt: mesh.metalness,
+    em: '#' + mesh.emissive.getHexString(),
+    emI: mesh.emissiveIntensity,
+    toneMapped: false,
+  });
+  return {
+    a: spec(mats.body, c),
+    b: spec(mats.trim, c2),
+    m: { c: '#d0cbb8', mt: 0.65, r: 0.32, toneMapped: false },
+  };
 }
 
 function handle(R = 0.045, r = 0.009, x = 0, y = 0.175, z = -0.06) {

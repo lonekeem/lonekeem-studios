@@ -1,6 +1,7 @@
 // Pure tests for bag style/colour/accent/material + match-outfit + cloud merge of owned bags.
 import { BAG_STYLES, BAG_COLORS, BAG_MATS, shopBagAcc, setBagStyle, setBagColor, setBagAccent, setBagMat, bagColorsResolved, matchBagToOutfit, buyBagTier, hasShopBag } from '../src/game/bags.js';
 import { mergeSave } from '../src/mp/savemerge.js';
+import { liftBagColor, liftBagTrim, bagMountSpec } from '../src/mp/bagMesh.js';
 
 const assert = (c, m) => { if (!c) throw new Error(m); };
 const save = () => ({ cash: 10000, bags: [], items: [] });
@@ -51,4 +52,14 @@ assert(m.bagStyle === 'duffel' && m.bagColor === 'maroon', 'newer current style/
 assert(m.cash === 50, 'newer cash kept when higher');
 
 assert(BAG_STYLES.length === 4 && BAG_COLORS.length === 8 && BAG_MATS.length === 4, 'catalog sizes');
+
+// Swatch colours must be used as-is on the bag (no lift/desaturate).
+for (const c of BAG_COLORS) {
+  assert(liftBagColor(c.c).toLowerCase() === c.c.toLowerCase(), 'liftBagColor keeps ' + c.id);
+  assert(liftBagTrim(c.c2).toLowerCase() === c.c2.toLowerCase(), 'liftBagTrim keeps ' + c.id + ' accent');
+}
+const ms = bagMountSpec({ c: '#7a1f1f', c2: '#c8a27a', mat: 'leather' });
+assert(ms.a.c.toLowerCase() === '#7a1f1f' && ms.a.toneMapped === false && ms.a.mt <= 0.05, 'maroon leather body stays maroon, unmapped, low metal');
+assert(ms.b.c.toLowerCase() === '#c8a27a' && ms.b.toneMapped === false, 'tan trim exact');
+
 console.log('test_bags_customize: ALL OK');
