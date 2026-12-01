@@ -970,3 +970,9 @@ body.atq-pause #mpt .prompt,body.atq-pause #mpt .mini{
   visibility:hidden!important;pointer-events:none!important
 }
 body.atq-pause .screen:not(.hidden){z-index:90}
+
+/* v1.9.163 (AQG-87): iPhone fill — game, HUD, controls and menus use the measured visible screen so no black strip sits under them. */
+html.atq-ios-fill, html.atq-ios-fill body { height: var(--atq-fh, 100%); }
+html.atq-ios-fill #stage, html.atq-ios-fill #fade, html.atq-ios-fill .screen, html.atq-ios-fill #loading, html.atq-ios-fill #cine, html.atq-ios-fill #photo, html.atq-ios-fill #studio {
+  bottom: auto; right: auto; width: var(--atq-fw, 100%); height: var(--atq-fh, 100%); min-height: 0;
+}

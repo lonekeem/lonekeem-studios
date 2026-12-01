@@ -196,6 +196,58 @@ function installAndroidLandscape() {
   const onGesture = () => { goLandscape(); setTimeout(apply, 80); };
   ['pointerdown', 'touchend', 'click'].forEach(ev => addEventListener(ev, onGesture, { capture: true, passive: true }));
 }
+// v1.9.163 (AQG-87): iPhone Safari / home-screen app sometimes leaves a black strip under the game
+// (iOS 26+ fixed-container gap, and the home-screen viewport staying short after the chat keyboard closes).
+// Size the game root to the real visible screen in px instead of trusting a short layout viewport.
+let _iosFill = null;
+function iosStandalone() { try { return !!(navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches); } catch (e) { return false; } }
+function iosFillBox() {
+  const n = nativeInner(), vv = window.visualViewport, de = document.documentElement;
+  let w = Math.max(n.w, de ? de.clientWidth : 0), h = Math.max(n.h, de ? de.clientHeight : 0);
+  if (vv && vv.height) { w = Math.max(w, Math.round(vv.width)); h = Math.max(h, Math.round(vv.height + (vv.offsetTop || 0))); }
+  const kb = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if (iosStandalone() && !kb) {
+    // Home-screen app is drawn edge to edge (viewport-fit=cover + black-translucent), so the screen is the view.
+    const a = Math.max(screen.width || 0, screen.height || 0), b = Math.min(screen.width || 0, screen.height || 0);
+    const land = w > h;
+    if (a && b) { const sw = land ? a : b, sh = land ? b : a; if (Math.abs(sw - w) <= 2) h = Math.max(h, sh); }
+  }
+  return { w, h };
+}
+function applyIosFill() {
+  const root = document.documentElement; const B = iosFillBox(); _iosFill = B;
+  root.classList.add('atq-ios-fill');
+  root.style.setProperty('--atq-fw', B.w + 'px'); root.style.setProperty('--atq-fh', B.h + 'px');
+  return B;
+}
+function installIosFill() {
+  if (!isIOS()) return;
+  const iw = Object.getOwnPropertyDescriptor(window, 'innerWidth') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerWidth');
+  const ih = Object.getOwnPropertyDescriptor(window, 'innerHeight') || Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight');
+  if (iw && iw.get && ih && ih.get && !_iwGet) {
+    _iwGet = iw.get; _ihGet = ih.get;
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, enumerable: true, get() { return _iosFill ? _iosFill.w : _iwGet.call(this); } });
+      Object.defineProperty(window, 'innerHeight', { configurable: true, enumerable: true, get() { return _iosFill ? _iosFill.h : _ihGet.call(this); } });
+    } catch (e) { /* frozen getter: CSS vars still fill */ }
+  }
+  let applying = false, last = '';
+  const apply = () => {
+    if (applying) return; applying = true;
+    try { const B = applyIosFill(); const k = B.w + 'x' + B.h; if (k !== last) { last = k; try { dispatchEvent(new Event('resize')); } catch (e) {} } }
+    finally { applying = false; }
+  };
+  apply();
+  [150, 600, 1500].forEach(ms => setTimeout(apply, ms));
+  addEventListener('resize', apply);
+  addEventListener('orientationchange', () => { [60, 300, 800].forEach(ms => setTimeout(apply, ms)); });
+  try { screen.orientation && screen.orientation.addEventListener('change', () => setTimeout(apply, 60)); } catch (e) {}
+  try { const vv = window.visualViewport; if (vv) { vv.addEventListener('resize', apply); vv.addEventListener('scroll', apply); } } catch (e) {}
+  // After the chat keyboard closes, nudge iOS back to the top so the view isn't left scrolled/short.
+  addEventListener('focusout', () => { setTimeout(() => { try { if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) window.scrollTo(0, 0); } catch (e) {} apply(); }, 120); [500, 1200].forEach(ms => setTimeout(apply, ms)); }, true);
+  addEventListener('pageshow', apply); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(apply, 100); });
+  window.__atqIosFill = () => ({ ...iosFillBox(), native: nativeInner(), standalone: iosStandalone() });
+}
 function isStandalonePwa() {
   try { if (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches)) return true; } catch (e) {}
   try { if (navigator.standalone) return true; } catch (e) {}
@@ -719,7 +771,7 @@ $('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: fa
 $$('.back2').forEach(b => b.onclick = () => { $('#sSens').value = S.sens; showScreen('#settings'); });
 
 // boot
-document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; installAndroidLandscape(); if (isNativeApp() || isAndroid()) goLandscape(); installPwaPrompt(); installRotateButton(); fadeIn(); // v1.9.111: visualViewport CSS-land + PWA install + rotate button; iOS unchanged
+document.body.dataset.dev = 'ontouchstart' in window ? 'touch' : 'kbd'; installAndroidLandscape(); installIosFill(); if (isNativeApp() || isAndroid()) goLandscape(); installPwaPrompt(); installRotateButton(); fadeIn(); // v1.9.111: visualViewport CSS-land + PWA install + rotate button; iOS unchanged
 const qs = new URLSearchParams(location.search);
 if (qs.has('prologue')) { $('#warning').classList.add('hidden'); save = defaultSave(); play(0, { prologue: true }); }
 else if (qs.has('step')) { $('#warning').classList.add('hidden'); save = defaultSave(); if (qs.has('god')) Object.assign(save, { owned: ['fists', 'bat', 'pistol', 'rifle', 'shotgun'], items: ['backpack'], ammo: { light: 99, shell: 30, rifle: 200 }, grenades: 3, cash: 2000, cur: 'rifle' }); play(+qs.get('step')); }
