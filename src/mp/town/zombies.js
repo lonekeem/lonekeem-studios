@@ -275,7 +275,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.deadT > 1.4) dropZ(z);
       } else {
         alive++;
-        if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5) { z.cur.time = 2.5; z.cur.timeScale = 0; } z.mixer.update(dt); zBones(z); if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
+        if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } z.mixer.update(dt); zBones(z); if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
       }
     }
     S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;

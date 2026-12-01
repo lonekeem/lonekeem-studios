@@ -275,10 +275,10 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
         const c = zed.eat; if (!c || c.gone || c.fading || Math.hypot(c.x - pp.x, c.z - pp.z) > 2.6 * c.sp.sc) { prey.release(zed); return null; }
         zed.feedT -= dt;
         const want = Math.atan2(c.x - pp.x, c.z - pp.z); zed.root.rotation.y += angDiff(zed.root.rotation.y, want) * Math.min(1, dt * 4);
-        const a = zed.cur; if (zed.curName === 'Fixing_Kneeling' && a) { if (a.time >= 2.5) { a.time = 2.5; a.timeScale = 0; } }
+        const a = zed.cur; if (zed.curName === 'Fixing_Kneeling' && a) { if (a.time >= 2.5 && !a.paused) { a.time = 2.5; a.clampWhenFinished = true; a.paused = true; } }
         else { // something (a finished one-shot restoring idle) took the clip: go straight back to the held kneel, no stand-up
           zed._kneelRe = (zed._kneelRe || 0) + 1; zed._kneelWhy = zed.curName; zed.oneShot = null;
-          try { zed.play('Fixing_Kneeling', { force: true, fade: .12, speed: 1.4 }); const b = zed.cur; if (b && zed.curName === 'Fixing_Kneeling') { b.time = 2.5; b.timeScale = 0; } } catch (e) { /* clip */ } }
+          try { zed.play('Fixing_Kneeling', { force: true, fade: .12, speed: 1.4 }); const b = zed.cur; if (b && zed.curName === 'Fixing_Kneeling') { b.time = 2.5; b.clampWhenFinished = true; b.paused = true; } } catch (e) { /* clip */ } }
         if (zed.feedT <= 0) { zed.preyCool = t + 40; prey.release(zed); return null; }
         return { feed: true };
       }
@@ -303,7 +303,7 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
     release(zed) {
       if (zed.eat) { zed.eat.feeders = Math.max(0, zed.eat.feeders - 1); zed.eat = null; }
       zed.prey = null; zed.feedT = 0;
-      if (zed.curName === 'Fixing_Kneeling') { const a = zed.cur; if (a) a.timeScale = 1; zed.curName = ''; try { zed.play('Walk_Loop', { force: true, fade: .3, speed: .6 }); } catch (e) { /* clip */ } }
+      if (zed.curName === 'Fixing_Kneeling') { const a = zed.cur; if (a) { a.paused = false; a.timeScale = 1; } zed.curName = ''; try { zed.play('Walk_Loop', { force: true, fade: .3, speed: .6 }); } catch (e) { /* clip */ } }
     },
     // procedural chew on top of the frozen kneel: head dips and tugs, small bob
     feedPose(zed) {
