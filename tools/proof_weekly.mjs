@@ -7,8 +7,8 @@ const URL = process.env.ATQ_URL || 'http://127.0.0.1:4585/?noprologue=1';
 const OUT = process.env.OUT || '/workspace/atq-aqg85-proof';
 const ONLY = process.env.PROOF_VIEW || '';
 const VIEWS = [
-  { name: 'iphone', width: 852, height: 393, dsf: 2, ua: devices['iPhone 14'].userAgent },
-  { name: 'pixel7', width: 915, height: 412, dsf: 2, ua: devices['Pixel 7'].userAgent },
+  { name: 'iphone', width: 852, height: 393, dsf: +(process.env.DSF || 2), ua: devices['iPhone 14'].userAgent },
+  { name: 'pixel7', width: 915, height: 412, dsf: +(process.env.DSF || 2), ua: devices['Pixel 7'].userAgent },
   { name: 'wide471', width: 1024, height: 471, dsf: 1, ua: devices['Pixel 7'].userAgent },
 ].filter(v => !ONLY || v.name === ONLY);
 fs.mkdirSync(OUT, { recursive: true });
