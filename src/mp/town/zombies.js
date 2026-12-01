@@ -64,7 +64,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const runner = !!ks.runner;
     c.zvo = zVoiceAssign(look, { kind });
     let sid = o.sid | 0; if (!sid) sid = nextSid++; if (sid >= nextSid) nextSid = sid + 1;
-    Object.assign(c, { z: true, sid, lseed, kind: ks.kind, hp: Math.round(ks.hp * nightMul), maxHp: Math.round(ks.maxHp * nightMul), runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed * (1 + (nightMul - 1) * .4), st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * nightMul) });
+    Object.assign(c, { z: true, sid, lseed, kind: ks.kind, hp: Math.round(ks.hp * nightMul), maxHp: Math.round(ks.maxHp * nightMul), runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed, st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * nightMul) });
     if (o.hp != null) { c.hp = o.hp; c.hp0 = o.hp; }
     dressKind(c, kind);
     c.play(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: runner ? 1.2 : (c.tank ? .48 : .62) }); const a = c.act(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') || c.act('Walk_Loop'); if (a) a.time = R(0, a.getClip().duration);
@@ -80,11 +80,11 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   function seedScatter() { let n = 0, tries = 0; while (n < target && tries++ < 200) { const e = graph[Math.floor(rnd() * graph.length)]; const f = rnd(); const nb = graph[e.n[Math.floor(rnd() * e.n.length)]]; const x = e.x + (nb.x - e.x) * f + R(-2, 2), z = e.z + (nb.z - e.z) * f + R(-2, 2); if (Math.abs(x) > 100 || Math.abs(z) > 70 || !farFromPlayers(x, z, 30) || col.hit(x, z, .4)) continue; const c = make(x, z); c.node = -1; pickNode(c); n++; } }
   // v1.9.64 big map: spawn on road nodes 62-120 m from a player (out of sight), not only at the far map edge; far wanderers get moved back in
   const minPD = (x, z) => { let m = 1e9; for (const p of getPlayers()) m = Math.min(m, Math.hypot(p.x - x, p.z - z)); return m; };
-  function ringNode() { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > 62 && d < 120) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; return [x, z]; } return null; }
+  function ringNode() { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > 62 && d < 120) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; if (out.safeNear && rnd() < .8 && out.safeNear(x, z)) { S.safeSkip = (S.safeSkip || 0) + 1; continue; } /* AQG-89: fewer spawns around a player at a lit campfire or in their safehouse */ return [x, z]; } return null; }
   function ringSpawn() { const p = ringNode(); if (!p) return edgeSpawn(); const c = make(p[0], p[1]); c.node = -1; pickNode(c); return c; }
   let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
   out.ringSpawn = ringSpawn; out._relocate = relocate;
-  function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
+  function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; if (out.safeNear && rnd() < .8 && out.safeNear(x, z)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
   if (!deferSeed) seedScatter();
 
   // -------- damage / death --------
@@ -342,7 +342,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (z.st === 'look') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
       if (z.st === 'wander') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
       else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : 2.2)) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
-      let dx, dz, sp = z.speed, move = true;
+      let dx, dz, sp = z.speed * (z.boss ? 1 : 1 + (nightMul - 1) * .45), move = true; /* AQG-89: night speed applies live (also to zombies that spawned by day) */
       if (z.st === 'chase' && (z.tank || z.spitter)) {
         const toP = new THREE.Vector3(near.x - pp.x, 0, near.z - pp.z);
         const handled = tickSpecialZed(z, dt, { d: nd, toP, zp: pp, pp: { x: near.x, y: 0, z: near.z }, driving: !!near.drv, scene, audio: aud,

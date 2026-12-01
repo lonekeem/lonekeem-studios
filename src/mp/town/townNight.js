@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { dnState, dnClockPhase, makeSkyDome, applySky, dnWatcher, CYCLE } from '../../game/daynight.js';
 import { resolveQuality } from '../../game/quality.js';
+export const TOWN_CYCLE = 22 * 60; // AQG-89: one town day = 22 real minutes (about 15 of day, 7 of dusk + night)
+/** 0 = midnight, .25 = 6 AM, .5 = noon. Returns e.g. '9:40 PM'. */
+export function clockText(p) { const m = Math.floor((((p % 1) + 1) % 1) * 1440); let h = Math.floor(m / 60) % 24; const mm = m % 60; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(Math.floor(mm / 10) * 10).padStart(2, '0') + ' ' + ap; }
 
 export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fogFar = 105, getMe }) {
   const S = {}; const sky = makeSkyDome(300); scene.add(sky); sky.onBeforeRender = () => sky.position.copy(cam.position);
@@ -45,9 +48,17 @@ export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fog
   const fwd = new THREE.Vector3(); let acc = 1;
   // v1.9.72: every visit starts in the morning (just after sunrise), then the normal 12-minute day/night runs on from there.
   // Each player keeps their own clock (jobs, horde nights and the boss are per player too), so the sky is no longer wall-clock synced between players.
-  const START_P = .3, t0 = Date.now(); const phase = () => (START_P + (Date.now() - t0) / 1000 / CYCLE) % 1;
+  const START_P = .3;
+  // AQG-89: a full town day is now 22 real minutes (TOWN_CYCLE). In a lobby the zombie host's clock is the clock: the host sends its phase
+  // with every zombie snapshot and everyone else eases onto it (no jumps unless they are more than an hour of game time apart).
+  // Sleeping in your safehouse bed skips to morning (solo / host only; the host's skip reaches the whole lobby the same way).
+  let clockP = START_P, follow = null;
+  const phase = () => clockP;
+  const tickClock = (dt) => { clockP = (clockP + dt / TOWN_CYCLE) % 1; if (follow != null) { let d = follow - clockP; d -= Math.round(d); if (Math.abs(d) > 1 / 24) clockP = (follow + 1) % 1; else clockP = (clockP + d * Math.min(1, dt * 1.5) + 1) % 1; follow = (follow + dt / TOWN_CYCLE) % 1; } };
   const moon = new THREE.Color('#9fb4d6'), moonG = new THREE.Color('#3a4636'), nFog = new THREE.Color('#34465a'), nHor = new THREE.Color('#3c5068'), nZen = new THREE.Color('#1a2840');
+  let wallT = performance.now();
   const update = (dt) => {
+    { const now = performance.now(); const rdt = Math.min(2, Math.max(0, (now - wallT) / 1000)); wallT = now; tickClock(rdt); } /* real seconds (a slow phone frame rate must not slow the sun down) */
     const p = typeof window !== 'undefined' && window.__dnP != null ? window.__dnP : phase(); dnState(p, S); if (S.nightK > 0) { const k = S.nightK; S.fog.lerp(nFog, .55 * k); S.hor.lerp(nHor, .5 * k); S.zen.lerp(nZen, .35 * k); } /* v1.9.72: moonlit blue night instead of near-black */
     applySky(sky.userData.U, S);
     sun.color.copy(S.sun); sun.intensity = S.sunI + .9 * S.nightK; sun.position.copy(sun.target.position).addScaledVector(S.sunDir, 80);
@@ -62,7 +73,13 @@ export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fog
       fl.target.position.copy(fl.position).addScaledVector(fwd, 10); }
     if ((acc += dt) > .5) { acc = 0; const me = getMe && getMe(); if (me && lamps.length && S.lampK > .01) { const near = lamps.map(l => [l, (l[0] - me.x) ** 2 + (l[1] - me.z) ** 2]).sort((a, b) => a[1] - b[1]); pl.forEach((L, i) => { const l = near[i] && near[i][0]; if (l) L.position.set(l[0], 5.6, l[1] - (l[2] || 0) * 1.2); }); } }
     pl.forEach(L => { L.intensity = 12 * S.lampK; /* v1.9.66 brighter lamp pools */ });
-    if (Z && Z.setNight) Z.setNight(1 + .35 * S.nightK); warn(S);
+    if (Z && Z.setNight) Z.setNight(1 + .5 * S.nightK); warn(S); /* AQG-89: up to 1.5x as many zombies at night, and faster (zombies.js) */
   };
-  update(0); return { update, state: S, sky };
+  update(0);
+  return { update, state: S, sky,
+    phase: () => (typeof window !== 'undefined' && window.__dnP != null ? window.__dnP : clockP),
+    follow: (p) => { if (typeof p === 'number' && isFinite(p)) follow = ((p % 1) + 1) % 1; },
+    unfollow: () => { follow = null; },
+    setPhase: (p) => { clockP = ((p % 1) + 1) % 1; follow = null; },
+    following: () => follow != null };
 }

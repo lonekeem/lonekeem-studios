@@ -19,7 +19,7 @@ export function electHost(net, maxAge = 4000) {
   return m;
 }
 
-export function attachZedSync({ net, Z, onPunch }) {
+export function attachZedSync({ net, Z, onPunch, dn }) {
   if (!Z || !net) return { tick() {}, refresh() {}, hostId: null, bw: () => 0 };
   let hostId = net.id, acc = 0, seq = 0, bytes = 0, bw = 0, bwT = 0, chkT = 0, lastRows = null;
   let lastZedFrom = null, lastZedAt = 0, startedAt = performance.now();
@@ -42,6 +42,7 @@ export function attachZedSync({ net, Z, onPunch }) {
     else h = electHost(net);
     const mine = h === net.id;
     if (Z.authority !== mine) Z.setAuthority(mine);
+    if (mine && dn && dn.unfollow) { try { dn.unfollow(); } catch (e) { /* clock */ } } // the host keeps its own (already synced) clock running
     if (mine) {
       const have = Z.list && Z.list().some(z => !z.dead);
       // If peers exist, wait briefly for their snapshot before seeding our own town.
@@ -57,6 +58,7 @@ export function attachZedSync({ net, Z, onPunch }) {
     const rows = Z.snapshot();
     const msg = { n: ++seq, z: rows };
     if (Z.wildSnap) { try { const d = Z.wildSnap(); if (d && d.length) msg.d = d; else msg.d = []; } catch (e) { /* wildlife */ } } // AQG-84 deer / moose rows
+    if (dn && dn.phase) { try { msg.dn = Math.round(dn.phase() * 1e5) / 1e5; } catch (e) { /* clock */ } } // AQG-89 host-authoritative time of day
     lastRows = rows;
     let n = 24 + rows.length * 18;
     try { n = JSON.stringify(msg).length + 16; } catch (e) { /* approx */ }
@@ -82,6 +84,7 @@ export function attachZedSync({ net, Z, onPunch }) {
     if (payload.n != null) onZed._n = payload.n;
     lastRows = payload.z;
     try { Z.applySnap(payload.z || []); } catch (e) { console.warn('[zed] apply', e); }
+    if (dn && dn.follow && typeof payload.dn === 'number') { try { dn.follow(payload.dn); } catch (e) { /* clock */ } }
     if (payload.d && Z.wildApply) { try { Z.wildApply(payload.d); } catch (e) { console.warn('[zed] wildlife', e); } }
   }
 

@@ -1,5 +1,7 @@
 // Town HUD: CSS + DOM builder, minimap, fuel gauge, loot / bag / shop panels. 844x390 landscape first.
-export const CSS = `#mpt{position:fixed;inset:0;z-index:61;background:#aab5b8;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff;overflow:hidden}#mpt canvas.main{width:100%;height:100%;display:block}
+export const CSS = `
+#obj .dnclk{font-style:normal;white-space:nowrap}#obj .dnclk.n{color:#b6ccff}#obj .dnclk.w{color:#ffbf66;font-weight:600}
+#mpt{position:fixed;inset:0;z-index:61;background:#aab5b8;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff;overflow:hidden}#mpt canvas.main{width:100%;height:100%;display:block}
 #mpt button{font:inherit;color:#fff;background:#1c2029d9;border:1px solid #ffffff44;border-radius:10px;padding:6px 10px;font-size:12px;touch-action:manipulation}
 #mpt .top{position:absolute;left:6px;right:6px;top:6px;display:flex;gap:6px;align-items:center;pointer-events:none}#mpt .top>*{pointer-events:auto}#mpt .info{flex:1;text-align:center;text-shadow:0 1px 3px #000;font-size:12px;pointer-events:none}
 #mpt .bars{position:absolute;left:6px;top:42px;width:96px;pointer-events:none}#mpt .bar{height:9px;border-radius:5px;background:#0008;border:1px solid #fff4;overflow:hidden;margin-bottom:4px}#mpt .bar i{display:block;height:100%;background:#d23b34;width:100%}
