@@ -4,6 +4,7 @@
 //      (so a faded-out or missing track cannot leave leftover rotation that accumulates)
 //   2) applyHeadLook() then adds a clamped, shortest-path-smoothed yaw / pitch
 import * as THREE from 'three';
+import { applyHoldPose } from './holdPose.js';
 
 export const YAW_LIM = 70 * Math.PI / 180;   // ~±70°
 export const PITCH_LIM = 35 * Math.PI / 180; // ~±35°
@@ -48,6 +49,7 @@ export function bindHeadLook(ch) {
     try { if (ch.ensureBodyPose) ch.ensureBodyPose(); } catch (e) { /* ignore */ }
     const out = orig(dt);
     try { if (ch.fixBindArms) ch.fixBindArms(); } catch (e) { /* ignore */ }
+    try { applyHoldPose(ch); } catch (e) { /* ignore */ }
     return out;
   };
   return ch;

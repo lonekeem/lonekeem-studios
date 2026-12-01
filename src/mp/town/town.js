@@ -38,6 +38,7 @@ import { attachWorldMap } from './worldmap.js';
 import { AudioSys } from '../../audio.js';
 import { weaponMesh } from '../../game/chars.js';
 import { mountHeld } from '../../game/hands.js';
+import { holdIdleClip } from '../../game/holdPose.js';
 import { WEAPONS, writeSave, ARMOR, armorAbsorb } from '../../game/data.js';
 import { onAppLeave, onAppReturn } from '../../bgPause.js';
 import { townDayNight } from './townNight.js';
@@ -227,7 +228,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const respawn = () => { const sp = spawnPoint(); me.dead = 0; me.hp = 100; me.prot = PROT_T; me.x = sp.x; me.z = sp.z; me.y = 0; me.ry = SPAWN.ry; me.sp = 0; me.hitCd = 0; me.swing = 0; me.drv = null; me.ride = null; try { unseatAvatar(me.av && me.av.root); } catch (e) { /* seat */ }
     Object.assign(S, { roll: 0, atk: 0, atkHit: 0, vy: 0, y: 0, crouch: false, aim: false, shotT: 0, stun: 0, combo: 0, spd: 0 }); shim.state.crouch = false; GS.cd = 0; GS.rl = 0; GS.rlId = null; wantHit = wantUse = wantAlt = hitHeld = false; hold.act = null; hold.t = 0;
     dead.style.display = 'none'; vig.style.opacity = 0; const av = me.av; if (!av.root.parent) scene.add(av.root); av.root.visible = true; av.root.position.set(me.x, 0, me.z); av.root.rotation.y = me.ry; camYaw = me.ry; camInit = false; followSt.d = null;
-    { const P = av.motion; if (P) { resetPose(P); P.play(curGun() ? 'Pistol_Idle_Loop' : 'Idle_Loop', { force: true, fade: 0 }); } } GS.shown = null; try { equipVisual(); } catch (e) { /* ignore */ } toast('Back on your feet', 1.6); };
+    { const P = av.motion; if (P) { resetPose(P); const idle = holdIdleClip(heldId() || curGun()); P.play((idle && P.act(idle)) ? idle : 'Idle_Loop', { force: true, fade: 0 }); } } GS.shown = null; try { equipVisual(); } catch (e) { /* ignore */ } toast('Back on your feet', 1.6); };
   // ---- doors ----
   const doorBy = id => W.doors.find(d => d.id === id);
   const setDoor = (D, action, fromNet) => { if (!D) return; if (action !== 'install') { try { aud.at({ x: D.x, y: 1, z: D.z }).door(); } catch (e) { /* ignore */ } } if (action === 'install') { D.installed = true; D.pivot.visible = true; D.state = 'closed'; D.locked = false; col.set(D.col, true); D.target = 0; D.open = 0; }
@@ -437,7 +438,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const offReturn = onAppReturn(() => { if (!townOn) return; openPause(); });
   const collideMe = (p, dx, dz, r) => { let [px, pz] = col.push(p.x + dx, p.z + dz, r); for (const k of cars) for (const [cx, cz] of k.circles()) { const ddx = px - cx, ddz = pz - cz, d = Math.hypot(ddx, ddz); if (d < k.rad + r && d > 1e-4) { px = cx + ddx / d * (k.rad + r); pz = cz + ddz / d * (k.rad + r); } } if (slopeBlocked(W, p.x, p.z, px, pz)) return; p.x = clamp(px, -BOUNDS.x + 3, BOUNDS.x - 3); p.z = clamp(pz, -BOUNDS.z + 3, BOUNDS.z - 3); };
   const stubP = { root: { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } }, oneShot: null, play() {}, locomote() { return true; } };
-  const CTX = () => ({ P: me.av.motion || (stubP.root = me.av.root, stubP), s: S, I: inp, set: shim.settings || SET, yaw: camYaw + Math.PI, fp, gun: !!curGun(), aimTwist: true, runMul: 1, audio: aud, onMeleeHit: meleeLand, collide: collideMe });
+  const CTX = () => ({ P: me.av.motion || (stubP.root = me.av.root, stubP), s: S, I: inp, set: shim.settings || SET, yaw: camYaw + Math.PI, fp, gun: !!curGun(), holdId: heldId(), aimTwist: true, runMul: 1, audio: aud, onMeleeHit: meleeLand, collide: collideMe });
   // footsteps: two per locomotion cycle, surface by location (road / grass / indoors), positional
   const surfAt = (x, z) => { if (insideB(x, z)) return 'wood'; if (Math.abs(Math.abs(x) - 24) < 6.2 || Math.abs(Math.abs(z) - 24) < 6.2) return 'asphalt'; return 'grass'; };
   const stepSnd = (P, x, z, vol, who) => { if (!P || !aud.ctx) return; let ph; if (P.locoOn) ph = P.locoPh; else if (P.cur && /Walk|Jog|Sprint|Crouch_Fwd/.test(P.curName)) ph = (P.cur.time / P.cur.getClip().duration) % 1; else { P._ph = -1; return; }

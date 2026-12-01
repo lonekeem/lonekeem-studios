@@ -4,6 +4,7 @@ import { canvasTex } from './util.js';
 import { buildWeapon } from './gear.js';
 import { attachRig, EXTRA } from './avatar.js';
 import { bindHeadLook } from './headLook.js';
+import { holdIdleClip } from './holdPose.js';
 
 // A clip "drives the arms" only if it actually has upper-arm quaternion tracks.
 // Three.js blends any missing track toward the bind T-pose when total weight < 1, or when the
@@ -309,7 +310,11 @@ export class Char {
     if (this.locoOn) return; // locomote already owns the mixer
     const moving = (this._aspd || 0) > 0.3;
     let name = moving ? 'Walk_Loop' : 'Idle_Loop';
-    if (!moving && this.curName && /Pistol_(Idle_Loop|Aim_Neutral)/.test(this.curName) && this.act(this.curName)) name = this.curName;
+    if (!moving) {
+      const holdIdle = holdIdleClip(this._holdId);
+      if (this.curName && /Pistol_(Idle_Loop|Aim_Neutral)|Sword_Idle/.test(this.curName) && this.act(this.curName)) name = this.curName;
+      else if (holdIdle && this.act(holdIdle)) name = holdIdle;
+    }
     if (!this.act(name)) name = this.act('Idle_Loop') ? 'Idle_Loop' : (this.act('Walk_Loop') ? 'Walk_Loop' : null);
     if (name) this.play(name, { fade: 0, force: true });
   }
@@ -327,7 +332,11 @@ export class Char {
     if (best && armW >= 0.05 && sum < 0.99) { best.stopFading && best.stopFading(); best.paused = false; best.setEffectiveWeight(best.getEffectiveWeight() + (0.99 - sum)); return; }
     const moving = !!(this.locoOn || (this._aspd || 0) > 0.3);
     let name = moving ? 'Walk_Loop' : 'Idle_Loop';
-    if (!moving && this.curName && /Pistol_(Idle_Loop|Aim_Neutral)/.test(this.curName) && this.act(this.curName) && clipHasArmTracks(this.lib.clips[this.curName])) name = this.curName;
+    if (!moving) {
+      const holdIdle = holdIdleClip(this._holdId);
+      if (this.curName && /Pistol_(Idle_Loop|Aim_Neutral)|Sword_Idle/.test(this.curName) && this.act(this.curName) && clipHasArmTracks(this.lib.clips[this.curName])) name = this.curName;
+      else if (holdIdle && this.act(holdIdle) && clipHasArmTracks(this.lib.clips[holdIdle])) name = holdIdle;
+    }
     if (!this.act(name)) name = this.act('Idle_Loop') ? 'Idle_Loop' : (this.act('Walk_Loop') ? 'Walk_Loop' : null);
     if (!name) return;
     const a = this.act(name); if (!a) return;

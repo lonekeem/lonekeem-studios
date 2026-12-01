@@ -2,6 +2,7 @@
 // so walking, sprinting, crouching, jumping, rolling, melee wind-up, driving and the camera behave identically in both.
 import * as THREE from 'three';
 import { clamp, lerp, rnd, angLerp, V3 } from './util.js';
+import { holdIdleClip } from './holdPose.js';
 
 // ---- on-foot movement + locomotion animation (extracted verbatim from Game.updatePlayer, v2.x) ----
 // C: { P: Char, s: state, I: Input, set: settings, yaw: camera yaw, fp: first person, gun: holding a gun, runMul, audio, onMeleeHit(), collide(p, dx, dz, r) }
@@ -39,7 +40,7 @@ export function stepMove(C, dt) {
       else if (moving) { const asp = Math.max(inst, mag > .08 ? .3 : 0); // pushing into a wall still steps (slowly) instead of freezing mid-stride
         if (s.crouch) P.play('Crouch_Fwd_Loop', { speed: clamp(asp / (P.natSpeed ? P.natSpeed('Crouch_Fwd_Loop') : .7), .4, 2.4) });
         else { const fy = P.root.rotation.y, bk = faceAim && inst > .3 && (Math.sin(fy) * MV.x + Math.cos(fy) * MV.z) < -.5 * Math.hypot(MV.x, MV.z); if (!P.locomote(asp, bk ? -1 : 1, dt, 6.4, Math.max(s.aspd, asp * .5))) P.play(run ? 'Sprint_Loop' : 'Jog_Fwd_Loop'); } }
-      else if (s.crouch) P.play('Crouch_Idle_Loop'); else if (gun) P.play(s.aim ? 'Pistol_Aim_Neutral' : 'Pistol_Idle_Loop'); else P.play('Idle_Loop'); }
+      else if (s.crouch) P.play('Crouch_Idle_Loop'); else if (s.aim && gun && P.act('Pistol_Aim_Neutral')) P.play('Pistol_Aim_Neutral'); else { const holdIdle = holdIdleClip(C.holdId || (gun ? 'pistol' : null)); if (holdIdle && P.act(holdIdle)) P.play(holdIdle); else P.play('Idle_Loop'); } }
   return { mag, run, spd, faceAim };
 }
 export function startRoll(C) { const { P, s, I } = C; s.roll = 0.62; C.audio && C.audio.rollS && C.audio.rollS(); P.play('Roll', { once: true, force: true, speed: 1.35, cb: () => { P.curName = ''; } });

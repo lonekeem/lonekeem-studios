@@ -1,3 +1,15 @@
+# v1.9.146 — Third-person weapon holds: hands grip the weapon, no T-pose arms (versionCode 174)
+
+Keem's iPhone screenshots showed the chainsaw floating beside his hip with no grip, and his arms stuck stiffly out to the sides (nearly a T-pose) when holding stuff — the chainsaw and other weapons. That was in multiplayer, third person, on the Keem character.
+
+Root cause: melee and tools were not treated as a "gun," so idle used Idle_Loop and the arms hung at the sides while the weapon sat at the hip. Walk and run never overlaid a hold, so arm-swing (or a mixer bind T-pose when a clip was missing arm tracks or faded below full weight) took over. updateAimPose only runs when a gun mesh has a muzzle, so melee skipped it. Remotes used Pistol_Idle for everything except a bat or pan. And Sword_Idle, after the mannequin→avatar retarget, parks the right hand behind the torso, so a long melee weapon sat on the back if that clip was used raw.
+
+The fix attaches every held item to the hand bone with a per-weapon grip offset and rotation (chainsaw is two-handed, with the support hand on the front handle). After each mixer update, a hold pose is applied on every playable and MP character (story, local town, remotes): guns blend the upper body onto Pistol_Idle_Loop (the existing aim overlay still runs); melee, tools, and grenades IK the hands to a point in front of the body so the weapon is carried, not slung on the back or left hanging at the hip. Those arm poses blend with idle, walk, run, and are skipped during attack, roll, jump, reload, and similar one-shots so swings stay intact. Cartoon hands wrap the grip. Story characters keep the v1.9.70 base look; only the holding pose changed.
+
+v1.9.143 already moved the multiplayer `#mini` map so it sits right of chat and left of JUMP and the yellow ✋ hand. After rebasing onto v1.9.145, that placement still overlaps neither chat nor any button, so this release does not move it. The locked `#touch` layout is unchanged. `npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s).
+
+Playwright proofs (iPhone 14 landscape 852×393, plus Pixel 7 915×412 and 1024×471 for the minimap and MP HUD) show Keem, Nia, and Dad holding a chainsaw, bat, machete, pistol, rifle, shotgun, and grenade while idle, walking, and attacking, with up-close torso crops, a before/after of Keem's chainsaw idle, and MP town shots of Keem with a chainsaw. 0 T-pose flags, 0 page errors. `#mini` overlap checks against chat and every visible button passed on all three viewports (`hits: []`). Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-grips-proof/v144/`.
+
 # v1.9.145 — Bigger map with islands, bridges, full tap-to-open map, and more gas (versionCode 173)
 
 Keem asked for an even bigger multiplayer map, islands you can drive to over bridges, a full map you can tap to open and set a waypoint on, other players visible on that map, and more gas stations spaced out so no area is far from fuel.

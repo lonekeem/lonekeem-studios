@@ -220,7 +220,7 @@ export const HOLDS = {
   tomahawk: { ...MELEE, along: 0.08 },
   katana: { ...BLADE, along: 0.06 },
   longsword: { ...BLADE, hands: 2, along: 0.08, left: [0, 0, 0.35] },
-  chainsaw: { ...MELEE, hands: 2, along: 0.08, left: [0, 0.04, 0.22] },
+  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.02], boneRot: [0.15, 0, 0.1], left: [0, 0.06, 0.20] },
   hammer: { ...MELEE, along: 0.08 },
   plank: { ...ITEM, along: 0.12 },
   pistol: { ...PISTOL },
@@ -297,7 +297,9 @@ export function mountHeld(ch, group, id, side = 'Right') {
       const hb = (side === 'Right' ? (ch.hands && ch.hands.Right) : (ch.hands && ch.hands.Left));
       if (hb && hb.getWorldPosition) hb.getWorldPosition(bp);
       // only snap when the palm dummy really sits in the hand (not a scaled-space miss)
-      const close = !hb || gp.distanceTo(bp) < 0.22;
+      // Palm dummy is parented to the cartoon hand; allow a generous reach so a
+      // cm-scaled avatar hand still snaps (the old 0.22 m cutoff often missed).
+      const close = !hb || gp.distanceTo(bp) < 0.65;
       if (close) {
         const par = group.parent; par.updateWorldMatrix(true, false);
         group.position.add(par.worldToLocal(gp.clone()).sub(par.worldToLocal(ip.clone())));
