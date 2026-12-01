@@ -1040,7 +1040,7 @@ export class Game {
     (this.stepData.uses || []).forEach(u => { if (u.done) return; const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < (u.r || 1.7) && d < bd + .5) { bd = d; best = { fn: (g) => { if (!u.repeat) u.done = true; u.fn(g); }, label: u.label }; } });
     if (!this.isDriving() && this.stepData.canDrive && Math.hypot(this.truck.g.position.x - P.x, this.truck.g.position.z - P.z) < 3.4) best = { fn: (g) => g.enterTruck(), label: 'Drive the truck' };
     return best; }
-  enterTruck() { this.truck.driving = true; this.truck.ch = null; document.body.classList.add('driving'); $('#drive')?.classList.remove('hidden'); this.player.root.visible = false; this.updateTruckCol(); this.audio.engine(true, 0); this.stepData.onDrive && this.stepData.onDrive(this); }
+  enterTruck() { this.truck.driving = true; this.truck.ch = null; this.cam.driveFp = false; document.body.classList.add('driving'); $('#drive')?.classList.remove('hidden'); this.player.root.visible = false; this.updateTruckCol(); this.audio.engine(true, 0); this.stepData.onDrive && this.stepData.onDrive(this); }
   exitTruck() { const T = this.truck; T.driving = false; try { setCockpitOn(T.g, false, (T.g.userData && T.g.userData.kind) || 'truck', T.g.userData && T.g.userData.tint); } catch (e) { /* cockpit */ } document.body.classList.remove('driving'); $('#drive')?.classList.add('hidden'); this.drv = {}; this.audio.engine(false); this.audio.tires && this.audio.tires(false); const p = T.g.position; this.player.root.position.set(p.x + Math.cos(T.head) * 2, 0, p.z - Math.sin(T.head) * 2); this.player.root.visible = true; this.updateTruckCol(); }
 
   // ---------- frame ----------
@@ -1096,7 +1096,7 @@ export class Game {
   updatePlayer(dt, rdt = dt) { const P = this.player, s = this.state, I = this.input, w = WEAPONS[this.save.cur], gun = w.type === 'gun';
     if (this.audio && this.audio.flame) this.audio.flame(!!(w && w.flame && !this.cut && !this.dying && !(this.truck && this.truck.driving) && (this.save.mags[this.save.cur] || 0) > 0 && (s.fireCd > 0 || I.atk)));
     if (I.pressed('swap')) this.swap(1); if (I.pressed('reload')) this.reload(); if (I.pressed('gren')) this.grenade(); if (I.pressed('heal')) this.heal(); if (I.pressed('jump')) this.jump(); if (I.pressed('roll')) this.roll(); if (I.pressed('use')) this.use();
-    if (I.pressed('crouch')) s.crouch = !s.crouch; if (I.pressed('view')) { this.cam.fp = !this.cam.fp; this.settings.fp = this.cam.fp; }
+    if (I.pressed('crouch')) s.crouch = !s.crouch; if (I.pressed('view')) { if (this.truck && this.truck.driving) { this.cam.driveFp = !this.cam.driveFp; } else { this.cam.fp = !this.cam.fp; this.settings.fp = this.cam.fp; } }
     s.aim = I.aim && gun; { const tap = I.pressed('atk'); if (tap || (I.atk && (!gun || w.auto)) || (gun && I.atk && tap)) this.attack(); }
     const mvr = stepMove({ P, s, I, set: this.settings, yaw: this.cam.yaw, fp: this.cam.fp, gun, aimTwist: true, slow: this.slowMul, runMul: perk(this.save, 7) ? 1.15 : 1, audio: this.audio, onMeleeHit: () => this.meleeHit(), collide: (p, dx, dz, r) => this.moveCollide(p, dx, dz, r) }, dt);
     this.releaseMelee(rdt);
@@ -1276,13 +1276,13 @@ export class Game {
     else if (this.cut && this.cut.cam) { if (this.cut.fov && Math.abs(cam.fov - this.cut.fov) > .05) { cam.fov += (this.cut.fov - cam.fov) * Math.min(1, rdt * 3); cam.updateProjectionMatrix(); } /* v1.9.80: lerped cutscene shots may narrow the lens */ cam.position.lerp(this.cut.cam, Math.min(1, rdt * 3)); const lk = this.cut.look; this._lk = this._lk ? this._lk.lerp(lk, Math.min(1, rdt * 3)) : lk.clone(); cam.lookAt(this._lk); }
     else if (this.dying) { const p = P.root.position; const want = V3(p.x + Math.sin(this.t * .3) * 2.4, 1.1, p.z + Math.cos(this.t * .3) * 2.4); cam.position.lerp(want, rdt * 2); cam.lookAt(p.x, .4, p.z); }
     else if (T && T.driving) { const p = T.g.position; T.ch = T.ch == null ? T.head : angLerp(T.ch, T.head, Math.min(1, rdt * 3)); const kind = (T.g.userData && T.g.userData.kind) || 'truck'; const tint = (T.g.userData && T.g.userData.tint) || '#7a2218';
-      if (C.fp && !this.photo) {
+      if (C.driveFp && !this.photo) {
         const ck = setCockpitOn(T.g, true, kind, tint); updateCockpit(ck, { steer: -(T.st || 0) * .5, speed: T.v || 0, fuel: .7 });
         const eye = cockpitEyeWorld(ck, V3()); if (eye) cam.position.copy(eye);
         cam.rotation.order = 'YXZ'; cam.rotation.set(C.pitch * .65, T.head + Math.PI, 0); C.yaw = T.head + Math.PI;
       } else {
         try { setCockpitOn(T.g, false, kind, tint); } catch (e) { /* cockpit */ }
-        const dd = 7.5 + Math.abs(T.v) * .12; const desired = V3(p.x - Math.sin(T.ch) * dd, 3.3, p.z - Math.cos(T.ch) * dd); cam.position.lerp(desired, Math.min(1, rdt * 4)); cam.lookAt(p.x + Math.sin(T.ch) * 4, 1.2, p.z + Math.cos(T.ch) * 4); C.yaw = T.ch + Math.PI;
+        const dd = 8.4 + Math.abs(T.v) * .12; const desired = V3(p.x - Math.sin(T.ch) * dd, 3.6, p.z - Math.cos(T.ch) * dd); cam.position.lerp(desired, Math.min(1, rdt * 4)); cam.lookAt(p.x + Math.sin(T.ch) * 6.2, 1.05, p.z + Math.cos(T.ch) * 6.2); C.yaw = T.ch + Math.PI;
       } }
     else if (C.fp) { cam.position.copy(P.root.position).setY(P.root.position.y + (this.state.crouch ? 1.04 : 1.52)); const f = V3(-Math.sin(C.yaw), 0, -Math.cos(C.yaw)); cam.position.addScaledVector(f, .14); // eye height, a touch forward of the (hidden) head
       cam.rotation.set(0, 0, 0, 'YXZ'); cam.rotation.order = 'YXZ'; cam.rotation.y = C.yaw; cam.rotation.x = C.pitch; }
@@ -1290,7 +1290,7 @@ export class Game {
       const st = this._camFollow || (this._camFollow = {});
       stepFollowCam({ cam, yaw: C.yaw, pitch: C.pitch, px: P.root.position.x, py: P.root.position.y, pz: P.root.position.z, aim, crouch: !!(this.state && this.state.crouch), dt: rdt, zoom: ws.zoom, state: st, hitDist }); }
     // first person (v1.9.17): hide the player's whole body (mannequin, avatar skin, head/hair/hat/face parts, held weapon) and use a tight near plane so nothing of Keem is ever in the view
-    const fpOn = !!(C.fp && !this.photo && !this.cut && !this.dying && !(T && T.driving)); const cockpitOn = !!(C.fp && T && T.driving && !this.photo && !this.cut && !this.dying); this.setFPBody(fpOn); if (!fpOn) this.pushCamOutOfChars();
+    const fpOn = !!(C.fp && !this.photo && !this.cut && !this.dying && !(T && T.driving)); const cockpitOn = !!(C.driveFp && T && T.driving && !this.photo && !this.cut && !this.dying); this.setFPBody(fpOn); if (!fpOn) this.pushCamOutOfChars();
     const wantNear = cockpitOn ? .08 : (fpOn ? .06 : .12); if (cam.near !== wantNear) { cam.near = wantNear; cam.updateProjectionMatrix(); }
     { const fovT = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp(CAM.aimFov / (ws.zoom || CAM.defaultZoom), CAM.minFov, CAM.maxFov) : CAM.fpFov) : (this.cut || (T && T.driving) ? (cam.fov || CAM.fov) : cam.fov);
       if (!(this.cut) && (fpOn || cockpitOn || (T && T.driving))) { const tgt = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp((CAM.fpFov - 12) / (ws.zoom || 1), CAM.minFov, CAM.maxFov) : CAM.fpFov) : CAM.fov; if (Math.abs(cam.fov - tgt) > .05) { cam.fov += (tgt - cam.fov) * Math.min(1, rdt * 12); cam.updateProjectionMatrix(); } } }

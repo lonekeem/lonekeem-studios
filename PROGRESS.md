@@ -1,3 +1,15 @@
+# v1.9.142 — See the road while driving (versionCode 170)
+
+Keem asked to "make so you can see where you're driving." In the v1.9.141 first-person car view, a solid black dashboard and hood covered about the bottom half of the phone screen, so the road ahead was hidden.
+
+Driving now defaults to a third-person chase camera (behind the car, about 3.55 m up, looking 6.2 m down the road). The existing 👁 `#btnView` button (and the keyboard View bind) toggles a first-person "Behind the wheel" view while you are in a car; it still toggles on-foot first person when you are walking. On-foot `fp` and driving `driveFp` are separate, so getting in a car always starts in chase cam. The locked `#touch` layout was not changed; `npm run test:ctl` passed (0 page errors, 0 404s, `#btnView` still at classic top-right).
+
+The optional cockpit is slim: a lower, shorter textured dash (leather grain, stitch, MPH/FUEL faces, radio, vents on a canvas map — not a flat black slab), a smaller wheel, a lower hood, and a raised seat camera (eye y ≈ 1.24 m, slight upward look). Headlight-lens backs are hidden in the cockpit so they no longer sit as a bright white rectangle above the hood. The road stays clearly visible in the top ~70–75% of the screen in first person.
+
+Playwright proofs (iPhone 14 landscape 852×393, Pixel 7 915×412, 1024×471) of a sedan on the mid country road: default chase and optional cockpit, 0 page errors, 0 404s. High-tier soaks that drove start → mid-north → Ash Farm → east loop → River Gas → back stayed on High, geometries/textures nearly flat (iPhone High 943→982 geos, 123→125 textures, heap 566→443 MB; Pixel 7 High 976→986 / 126→127, 665→500 MB), chase cam (`driveFp` false) the whole way, 0 page errors. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
+The cockpit hood still uses the car spec tint (r3b is green-gray) while some Kenney sedan bodies read orange; that pre-existing paint mismatch is unchanged. Proofs: `/workspace/atq-142-proof/`.
+
 # v1.9.141 — Bigger multiplayer map, looping roads, climbable hills, driving minimap (versionCode 169)
 
 Keem asked for a much bigger multiplayer map, longer roads that lead somewhere and loop back, dirt roads in the woods, mountains you can climb but not walk through, a minimap that no longer covers the chat button, and a map you can actually use while driving.

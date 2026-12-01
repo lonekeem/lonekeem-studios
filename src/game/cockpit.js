@@ -18,16 +18,69 @@ export function isCabover(kind) {
   return CABOVER.has(kind);
 }
 
+function dashMap() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g1 = ctx.createLinearGradient(0, 0, 0, 256);
+  g1.addColorStop(0, '#3a342e'); g1.addColorStop(.45, '#2c2824'); g1.addColorStop(1, '#1c1a18');
+  ctx.fillStyle = g1; ctx.fillRect(0, 0, 1024, 256);
+  for (let i = 0; i < 9000; i++) {
+    const n = Math.random(), w = 1 + Math.random() * 2.4;
+    ctx.fillStyle = `rgba(${40 + n * 50},${34 + n * 40},${28 + n * 32},${0.08 + n * 0.18})`;
+    ctx.fillRect(Math.random() * 1024, Math.random() * 256, w, 1);
+  }
+  ctx.strokeStyle = '#8a7a62'; ctx.setLineDash([5, 6]); ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(16, 28); ctx.lineTo(1008, 28); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(16, 228); ctx.lineTo(1008, 228); ctx.stroke();
+  ctx.setLineDash([]);
+  const gauge = (x, y, r, label) => {
+    ctx.fillStyle = '#0a0d10'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    const ring = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+    ring.addColorStop(0, '#1a2430'); ring.addColorStop(1, '#0a0e12');
+    ctx.fillStyle = ring; ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#c4b8a0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#d8d2c4'; ctx.lineWidth = 2;
+    for (let i = 0; i < 11; i++) {
+      const a = Math.PI * 0.75 + i * (Math.PI * 1.5 / 10);
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72);
+      ctx.lineTo(x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#c8e0ec'; ctx.font = 'bold 18px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, x, y + r * 0.42);
+  };
+  gauge(300, 140, 68, 'MPH');
+  gauge(460, 148, 48, 'FUEL');
+  // radio / slot
+  ctx.fillStyle = '#141618'; ctx.fillRect(560, 110, 220, 64);
+  ctx.strokeStyle = '#6a6560'; ctx.lineWidth = 2; ctx.strokeRect(560, 110, 220, 64);
+  ctx.fillStyle = '#2a4a3a'; ctx.fillRect(572, 124, 120, 16);
+  ctx.fillStyle = '#3a3e44';
+  for (const x of [710, 738, 766]) { ctx.beginPath(); ctx.arc(x, 148, 9, 0, 7); ctx.fill(); }
+  // vent slats
+  for (const x of [80, 900]) {
+    ctx.fillStyle = '#1a1c1e'; ctx.fillRect(x, 100, 70, 56);
+    ctx.fillStyle = '#4a4e52';
+    for (let i = 0; i < 5; i++) ctx.fillRect(x + 6, 108 + i * 9, 58, 4);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   const cab = isCabover(kind);
   const g = new THREE.Group(); g.name = 'cockpit'; g.visible = false;
   const M = {
-    dash: std('#1c1e22', { roughness: .72 }),
+    dash: std('#2c2824', { roughness: .62, metalness: .08, map: dashMap() }),
     vinyl: std('#2a2420', { roughness: .85 }),
     plastic: std('#2a2c30', { roughness: .6, metalness: .08 }),
     chrome: std('#c8ccd0', { roughness: .28, metalness: .7 }),
     wheel: std('#2a2a2e', { roughness: .55, metalness: .08, emissive: '#151518', emissiveIntensity: .25 }),
-    glass: new THREE.MeshStandardMaterial({ color: '#9ec4d4', transparent: true, opacity: .08, roughness: .05, metalness: .1, depthWrite: false }),
+    glass: new THREE.MeshBasicMaterial({ color: '#9ec4d4', transparent: true, opacity: .05, depthWrite: false }),
     paint: paintMat(bodyColor),
     needle: new THREE.MeshBasicMaterial({ color: '#e8e0c8' }),
     glow: new THREE.MeshBasicMaterial({ color: '#8fd0ff' }),
@@ -37,7 +90,7 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   // Floor / tunnel
   const floor = new THREE.Mesh(new THREE.BoxGeometry(1.28, .04, cab ? 1.15 : 1.35), M.vinyl);
   floor.position.set(0, 0.22, cab ? 0.05 : 0.15); g.add(floor);
-  const tunnel = new THREE.Mesh(new THREE.BoxGeometry(.16, .1, cab ? .9 : 1.1), M.dash);
+  const tunnel = new THREE.Mesh(new THREE.BoxGeometry(.16, .1, cab ? .9 : 1.1), M.vinyl);
   tunnel.position.set(0, 0.3, cab ? 0.05 : 0.15); g.add(tunnel);
 
   // Seats stay behind the camera so their backs are not the main interior
@@ -51,41 +104,23 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   };
   seat(-0.36); seat(0.36);
 
-  // Dashboard sits just beyond the wheel so the cluster reads behind the rim
-  const dashH = cab ? 0.26 : 0.22;
-  const dashZ = cab ? 0.70 : 0.82;
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.26, dashH, .30), M.dash);
-  dash.position.set(0, 0.78, dashZ); dash.rotation.x = 0.22; g.add(dash);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .04, .14), M.dash);
-  brow.position.set(0, 0.88, dashZ - 0.04); g.add(brow);
+  // Slim, low dashboard so a level look keeps the road in the top two-thirds of the frame
+  const dashH = cab ? 0.16 : 0.14;
+  const dashZ = cab ? 0.78 : 0.92;
+  const dashY = cab ? 0.66 : 0.64;
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.26, dashH, .28), M.dash);
+  dash.position.set(0, dashY, dashZ); dash.rotation.x = 0.16; g.add(dash);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(1.22, .03, .12), M.vinyl);
+  brow.position.set(0, dashY + 0.08, dashZ - 0.04); g.add(brow);
 
-  const cluster = new THREE.Group(); cluster.position.set(-0.36, 0.82, dashZ - 0.10); g.add(cluster);
-  const bezel = new THREE.Mesh(new THREE.BoxGeometry(.40, .12, .04), M.plastic);
-  cluster.add(bezel);
-  const gauge = (x, glow) => {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(.05, 20), glow ? M.glow : M.needle);
-    disc.position.set(x, 0, 0.022); cluster.add(disc);
-    const n = new THREE.Mesh(new THREE.BoxGeometry(.006, .042, .004), M.red);
-    n.position.set(x, 0.008, 0.026); n.rotation.z = -0.6; cluster.add(n);
-    return n;
-  };
-  const speedN = gauge(-0.08, true);
-  const fuelN = gauge(0.08, false);
-  cluster.userData.speedN = speedN; cluster.userData.fuelN = fuelN;
-
-  for (const x of [-0.08, 0.14]) {
-    const v = new THREE.Mesh(new THREE.BoxGeometry(.1, .04, .03), M.plastic);
-    v.position.set(x, 0.80, dashZ - 0.14); g.add(v);
-  }
-  const radio = new THREE.Mesh(new THREE.BoxGeometry(.16, .04, .03), M.plastic);
-  radio.position.set(0.04, 0.70, dashZ - 0.14); g.add(radio);
+  const speedN = null, fuelN = null;
 
   // Steering column + wheel. Tilt is ~22° from vertical (top of the rim away
   // from the driver) so a level look sees a real wheel face, not a flat sliver.
   const col = new THREE.Group(); col.name = 'column';
   // Smaller, lower wheel so the road and vehicles ahead stay clear above the rim
-  col.position.set(-0.36, cab ? 0.74 : 0.72, cab ? dashZ - 0.28 : dashZ - 0.30);
-  col.rotation.x = -1.18; g.add(col);
+  col.position.set(-0.36, cab ? 0.62 : 0.60, cab ? dashZ - 0.32 : dashZ - 0.34);
+  col.rotation.x = -1.22; g.add(col);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.022, .028, .36, 8), M.plastic);
   shaft.position.set(0, -0.16, 0); col.add(shaft);
   const wheel = makeWheel(M); wheel.name = 'steerWheel';
@@ -95,7 +130,7 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
   // across the top of the frame and crossed the minimap and objective bar.
   const pillar = (x, lean) => {
     const p = new THREE.Mesh(new THREE.BoxGeometry(.026, 0.58, .026), M.paint);
-    p.position.set(x, 1.02, dashZ + (cab ? 0.16 : 0.24));
+    p.position.set(x, 1.10, dashZ + (cab ? 0.16 : 0.24));
     p.rotation.x = -0.20; p.rotation.z = lean; g.add(p);
   };
   // Local +X draws on the left of the screen (camera vs cockpit X is mirrored). 1.08 keeps the left post fully in frame; -1.78 brings the right post to the right edge.
@@ -108,28 +143,26 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 
   // Hood (or a short cab-over nose) so you still see "your" vehicle
   if (cab) {
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.2, .16, .35), M.paint);
-    nose.position.set(0, 0.72, dashZ + 0.42); g.add(nose);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.2, .14, .32), M.paint);
+    nose.position.set(0, 0.58, dashZ + 0.42); g.add(nose);
   } else {
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.22, .06, 1.15), M.paint);
-    hood.position.set(0, 0.72, dashZ + 0.85); hood.rotation.x = 0.04; g.add(hood);
-    // simple fender humps
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.22, .05, 1.15), M.paint);
+    hood.position.set(0, 0.54, dashZ + 0.92); hood.rotation.x = 0.06; g.add(hood);
     for (const x of [-0.5, 0.5]) {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(.28, .1, .7), M.paint);
-      f.position.set(x, 0.7, dashZ + 0.7); g.add(f);
+      const f = new THREE.Mesh(new THREE.BoxGeometry(.28, .08, .7), M.paint);
+      f.position.set(x, 0.54, dashZ + 0.78); g.add(f);
     }
   }
 
   // Optional faint windshield (very transparent, no depth write)
   const ws = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.7), M.glass);
-  ws.position.set(0, 1.12, dashZ + (cab ? 0.16 : 0.22));
+  ws.position.set(0, 1.18, dashZ + (cab ? 0.16 : 0.22));
   ws.rotation.x = -0.28; ws.renderOrder = 2; g.add(ws);
 
   // Camera eye (US left-hand seat)
   const eye = new THREE.Object3D(); eye.name = 'cockpit-eye';
-  // Above and behind the wheel so a level look keeps the rim in the lower third,
-  // with the road and any cars ahead clearly visible above it.
-  eye.position.set(-0.36, cab ? 1.12 : 1.08, cab ? -0.02 : 0.00);
+  // High enough that a level look clears the dash and hood; the rim stays in the lower quarter.
+  eye.position.set(-0.36, cab ? 1.28 : 1.24, cab ? -0.10 : -0.08);
   g.add(eye);
 
   g.userData.wheel = wheel;
@@ -144,7 +177,7 @@ export function makeCockpit(kind = 'sedan', bodyColor = '#7a2218') {
 function makeWheel(M) {
   const g = new THREE.Group();
   // ~63% of the v1.9.127 radius so the wheel no longer covers the road ahead
-  const R = 0.157, tube = 0.020;
+  const R = 0.138, tube = 0.018;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 10, 32), M.wheel);
   rim.rotation.x = Math.PI / 2; g.add(rim);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(.032, .032, .032, 14), M.chrome);
@@ -189,7 +222,9 @@ export function setCabinHidden(root, hidden) {
   const under = (o, name) => { let p = o; while (p) { if (p.name === name) return true; p = p.parent; } return false; };
   root.traverse((o) => {
     if (under(o, 'cockpit')) return;
-    if (o.userData && o.userData.lt) return;
+    // Hide head/tail lenses too: their bright emissive backs read as a floating
+    // white rectangle above the hood in first-person. Beam/tail *groups* have
+    // userData.lt, but their child meshes do not and were already hidden here.
     const n = o.name || '';
     if (/^wheel-/.test(n) || n === 'spare') return;
     if (o.name === 'interior' || under(o, 'interior')) { if (o.name === 'interior') o.visible = !hidden; return; }
