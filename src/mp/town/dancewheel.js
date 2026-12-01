@@ -316,4 +316,4 @@ export function attachDanceWheel(T, { net, me, aud, root }) {
   return api;
 }
 
-export { installEmoteClips, startEmote, stopEmote, itemById, playNameOf, emotePages, EMOTE_ITEMS };
+export { startEmote, stopEmote, itemById, emotePages, EMOTE_ITEMS };
