@@ -49,7 +49,7 @@ export function furnishKeemHouse(scene, updaters) {
   // ===== LIVING ROOM =====
   D.box(14.6, .045, 42.2, 2.4, .012, 1.7, '#5b3a34', 0, .1, 0); D.box(14.6, .05, 42.2, 2.1, .012, 1.4, '#6e4a3c', 0, .1, 0); // rug
   D.push(14.6, 0, 44.38, Math.PI); // couch facing -z (towards the room) -> front is +z after flip
-  D.box(0, .22, 0, 2.4, .4, .95, '#4a5560'); D.box(0, .72, .38, 2.4, .6, .22, '#445059'); D.box(-1.1, .52, 0, .22, .62, .95, '#4a5560'); D.box(1.1, .52, 0, .22, .62, .95, '#4a5560');
+  D.box(0, .22, 0, 2.4, .4, .95, '#4a5560'); D.box(0, .72, -.38, 2.4, .6, .22, '#445059'); D.box(-1.1, .52, 0, .22, .62, .95, '#4a5560'); D.box(1.1, .52, 0, .22, .62, .95, '#4a5560');
   [-.62, 0, .62].forEach((a, i) => D.box(a, .47, -.04, .62, .14, .7, i === 1 ? '#566470' : '#505c68', i === 2 ? .15 : 0, 0, 0)); D.box(-.3, .6, .1, .4, .2, .2, '#2a1814'); D.sph(.3, .56, -.1, .12, .06, .1, '#d8d0b8'); D.sph(.45, .54, -.2, .09, .05, .08, '#d8d0b8'); D.pop(); // couch, blood stain on cushion, torn stuffing
   D.box(13.55, .09, 43.1, .55, .13, .55, '#566470', .6, .5, .3); // cushion thrown on the floor
   D.box(14.6, .38, 42.3, 1.1, .04, .55, '#3a2c20'); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => D.box(14.6 + a * .5, .18, 42.3 + b * .22, .04, .36, .04, '#3a2c20')); D.box(14.45, .41, 42.3, .3, .015, .22, '#6a2a2a', 0, .3, 0); D.box(14.9, .43, 42.4, .06, .06, .16, '#111', 0, .5, 0); D.cyl(14.8, .5, 42.15, .03, .15, '#3a5a2a'); D.cyl(14.25, .08, 41.9, .03, .15, '#3a5a2a', 1.5707, .8); // coffee table, magazine, remote, bottles
@@ -98,4 +98,14 @@ export function furnishKeemHouse(scene, updaters) {
   // dust motes + flickering TV glow
   updaters.push((dt, t) => { tvM.emissiveIntensity = Math.random() < .08 ? .35 + Math.random() * .4 : tvM.emissiveIntensity * .9 + .005; shaftM.opacity = .08 + Math.sin(t * .7) * .02; });
   return root;
+}
+
+export function keemHouseRests() {
+  const tx = 18.35, tz = 37.75;
+  return [
+    { id: 'story:chair:dining-w', kind: 'chair', x: tx - .95, z: tz, ry: Math.PI / 2, slots: 1, back: -.16, sitY: 0, hipY: .50, reach: 1.35 },
+    { id: 'story:chair:dining-s', kind: 'chair', x: tx, z: tz + .85, ry: Math.PI, slots: 1, back: -.16, sitY: 0, hipY: .50, reach: 1.35 },
+    { id: 'story:couch', kind: 'couch', x: 14.6, z: 44.38, ry: Math.PI, slots: 3, slotGap: .62, back: -.12, sitY: 0, hipY: .52, reach: 1.6 },
+    { id: 'story:bed', kind: 'bed', x: 18.9, z: 42.6, ry: 0, sleepRy: 0, slots: 1, lieY: .62, sitY: 0, reach: 1.8 }
+  ];
 }

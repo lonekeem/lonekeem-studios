@@ -10,6 +10,7 @@ import { loadBase, Avatar } from '../avatar.js';
 import { dress } from '../dress.js';
 import { animate } from '../anim.js';
 import { poseChair } from '../chair.js';
+import { addSeat, byId, nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playSit, playSleep, playStand, restLabel, HEAL_PS } from './rest.js';
 import { stepMove, startRoll, startJump, stepFollowCam, CAM } from '../../game/pctl.js';
 import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from '../../game/viewmodel.js';
 import { setCockpitOn, updateCockpit, cockpitEyeWorld } from '../../game/cockpit.js';
@@ -220,7 +221,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const hurt = (dmg) => { if (me.dead > 0 || me.prot > 0 || S.roll > 0) return; const ab = armorAbsorb(window.__atq && window.__atq.save); if (ab && dmg > 0) dmg *= (1 - ab); me.hp = Math.max(0, me.hp - dmg); try { aud.hurt(); } catch (e) { /* ignore */ } vig.style.opacity = 1; setTimeout(() => vig.style.opacity = 0, 180); if (me.hp <= 0) die(); else if (dmg >= 8 && !me.drv) { S.stun = .25; const P = me.av && me.av.motion; if (P && P.play && !fp) P.play('Hit_Chest', { once: true, force: true, speed: 1.6, cb: () => { P.curName = ''; } }); } };
   // death -> countdown -> respawn. me.dead is the countdown in seconds (>0 only while dead; it is ALWAYS reset to exactly 0 on respawn: a negative leftover is truthy and used to block hurt/fire/use forever).
   const RESPAWN_T = 3.2, PROT_T = 2;
-  const die = () => { if (me.dead > 0) return; me.dead = RESPAWN_T; me.hp = 0; { const P = me.av.motion; if (P) P.play('Death01', { once: true, force: true, speed: 1.1, cb: () => { P.curName = ''; } }); } dead.style.display = 'flex'; if (panelKind) closePanel(); if (me.drv) exitCar(true); if (me.ride) exitRide(true); wantUse = wantAlt = wantHit = hitHeld = false; hold.act = null; hold.t = 0; GS.rl = 0; GS.rlId = null; GS.cd = 0; S.aim = false; S.atk = 0; S.roll = 0; const lost = H.noCashLoss ? 0 : Math.floor(bag.count('cash') / 2); if (lost) bag.remove('cash', lost); H.onDie && H.onDie(); };
+  const die = () => { if (me.dead > 0) return; me.dead = RESPAWN_T; me.hp = 0; { const P = me.av.motion; if (P) P.play('Death01', { once: true, force: true, speed: 1.1, cb: () => { P.curName = ''; } }); } dead.style.display = 'flex'; if (panelKind) closePanel(); if (me.drv) exitCar(true); if (me.ride) exitRide(true); if (me.rest) exitRest(true); wantUse = wantAlt = wantHit = hitHeld = false; hold.act = null; hold.t = 0; GS.rl = 0; GS.rlId = null; GS.cd = 0; S.aim = false; S.atk = 0; S.roll = 0; const lost = H.noCashLoss ? 0 : Math.floor(bag.count('cash') / 2); if (lost) bag.remove('cash', lost); H.onDie && H.onDie(); };
   const spawnPoint = () => { // the street spawn, or the nearby road spot that is farthest from any living zombie
     try { const sp = ACT && ACT.safeSpawn(); if (sp) return sp; } catch (e) { /* safe house */ }
     const cand = [[0, 0], [8, 0], [-8, 0], [16, 0], [-16, 0], [0, 2.5], [0, -2.5]]; let best = null, bd = -1;
@@ -245,6 +246,35 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const noise = (x, z, r) => { Z && Z.noise && Z.noise(x, z, r); }; // (zombies.js has no noise hook yet)
   // ---- cars ----
   const sitClip = (P) => { if (!P || !P.play) return; for (const n of ['Sitting_Idle_Loop', 'Sit_Idle_Loop', 'Idle_Loop']) { try { if (P.act && !P.act(n)) continue; P.play(n, { fade: .12, force: P.curName !== n }); return; } catch (e) { /* clip */ } } };
+  const enterRest = (hit) => {
+    if (me.dead > 0 || me.drv || me.ride || me.rest || !hit || !hit.seat) return false;
+    const seat = hit.seat; const slot = occupy(seat, hit.slot, net.id || 'me');
+    if (slot < 0) { toast('Already taken'); return false; }
+    me.rest = { seat, slot, kind: seat.kind }; S.spd = 0; me.sp = 0; S.roll = 0; S.y = 0; S.vy = 0; shim.state.crouch = false;
+    if (seat.kind === 'bed') fp = false;
+    const sw = slotWorld(seat, slot);
+    me.x = sw.x; me.z = sw.z; me.ry = seat.kind === 'bed' ? (seat.sleepRy != null ? seat.sleepRy : seat.ry) : sw.ry;
+    if (seat.kind === 'bed') applySleep(me.av.root, seat, slot, me.av.motion);
+    else applySit(me.av.root, seat, slot, me.av.motion);
+    me.y = me.av.root.position.y;
+    toast(seat.kind === 'bed' ? 'Sleeping' : 'Sitting');
+    try { net.evt({ t: 'rest', id: seat.id, slot, on: 1, kind: seat.kind }); } catch (e) { /* net */ }
+    return true;
+  };
+  const exitRest = (silent) => {
+    if (!me.rest) return;
+    const { seat, slot, kind } = me.rest;
+    release(seat, net.id || 'me', slot);
+    me.rest = null;
+    try { clearPose(me.av.root); } catch (e) { /* pose */ }
+    const p = besideSeat(seat, col, heightAt, W);
+    me.x = p.x; me.z = p.z; me.y = heightAt(W, p.x, p.z); me.ry = seat.ry || me.ry;
+    if (me.av && me.av.root) { me.av.root.position.set(me.x, me.y, me.z); me.av.root.rotation.order = 'YXZ'; me.av.root.rotation.set(0, me.ry, 0); }
+    try { playStand(me.av && me.av.motion); } catch (e) { /* clip */ }
+    if (!silent) toast('Standing up');
+    try { net.evt({ t: 'rest', id: seat.id, slot, on: 0, kind }); } catch (e) { /* net */ }
+  };
+
   const unseatAvatar = (root) => { if (!root) return; const wp = new THREE.Vector3(); root.getWorldPosition(wp); if (root.parent && root.parent !== scene) scene.attach(root); root.position.set(wp.x, heightAt(W, wp.x, wp.z), wp.z); root.rotation.x = 0; root.rotation.z = 0; };
   const seatAvatar = (root, car, seat) => {
     if (!root || !car || !car.g) return;
@@ -275,10 +305,10 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   };
   const carPos = car => car ? { x: car.x, y: 1, z: car.z } : null;
   const honkCar = car => { if (!car || !aud) return; try { if (aud.vehHorn) aud.vehHorn(car.kind, carPos(car)); else aud.horn && aud.horn(carPos(car)); } catch (e) { /* horn */ } try { net.evt({ t: 'horn', id: car.id, k: car.kind, x: car.x, z: car.z }); } catch (e2) { /* net */ } };
-  const enterCar = car => { if (me.dead > 0) return; if (car.driver && car.driver !== 'me') return enterPassenger(car); if (me.ride) exitRide(true); driveFp = false; lookPitch = fpPitch = 0.06; camInit = false; car.driver = 'me'; me.drv = car; car.net = null; try { aud.vehWarm && aud.vehWarm(car.kind); if (aud.vehDoor) aud.vehDoor(car.kind, 'open', carPos(car)); else aud.at({ x: car.x, y: 1, z: car.z }).door(); if (car.fuel > 0) { aud.vehStart && aud.vehStart(car.kind, carPos(car)); setTimeout(() => { if (me.drv === car) aud.vehDoor && aud.vehDoor(car.kind, 'close', carPos(car)); }, 360); } } catch (e) { /* ignore */ } if (car.fuel > 0) { car.engine = true; car.stalled = false; toast('Engine started'); } else toast('Out of fuel!', 2.4); car.lastSend = 0; try { net.car(car.netState()); } catch (e) { /* occupy */ } };
+  const enterCar = car => { if (me.dead > 0) return; if (me.rest) exitRest(true); if (car.driver && car.driver !== 'me') return enterPassenger(car); if (me.ride) exitRide(true); driveFp = false; lookPitch = fpPitch = 0.06; camInit = false; car.driver = 'me'; me.drv = car; car.net = null; try { aud.vehWarm && aud.vehWarm(car.kind); if (aud.vehDoor) aud.vehDoor(car.kind, 'open', carPos(car)); else aud.at({ x: car.x, y: 1, z: car.z }).door(); if (car.fuel > 0) { aud.vehStart && aud.vehStart(car.kind, carPos(car)); setTimeout(() => { if (me.drv === car) aud.vehDoor && aud.vehDoor(car.kind, 'close', carPos(car)); }, 360); } } catch (e) { /* ignore */ } if (car.fuel > 0) { car.engine = true; car.stalled = false; toast('Engine started'); } else toast('Out of fuel!', 2.4); car.lastSend = 0; try { net.car(car.netState()); } catch (e) { /* occupy */ } };
   const exitCar = (silent) => { const c = me.drv; if (!c) return; try { setCockpitOn(c.g, false, c.kind, c.spec && c.spec.tint); } catch (e) { /* cockpit */ } try { unseatAvatar(me.av && me.av.root); } catch (e) { /* seat */ } try { if (!silent) { if (aud.vehDoor) aud.vehDoor(c.kind, 'open', carPos(c)); setTimeout(() => aud.vehDoor && aud.vehDoor(c.kind, 'close', carPos(c)), 320); } aud.vehEngine && aud.vehEngine('local', { on: false }); aud.vehEngine && aud.vehEngine('car:' + c.id, { on: false }); } catch (e) { /* aud */ } c.driver = null; c.engine = false; me.drv = null; besideCar(c); net.car(Object.assign(c.netState(), { engine: 0, off: 1 })); };
   const enterPassenger = car => {
-    if (me.dead > 0 || me.drv) return false;
+    if (me.dead > 0 || me.drv) return false; if (me.rest) exitRest(true);
     if (!car || !car.driver || car.driver === 'me') return false;
     const seat = car.addPax ? car.addPax(net.id) : -1;
     if (seat < 0) { toast('Car is full'); return false; }
@@ -332,7 +362,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (online) { sendChatRpc(room, text, look.name || 'Survivor').then(row => { if (row && row.text) post(row.id, row.name, row.text, row.user_id); }).catch(e => toast(friendlyModError(e))); }
     else post(null, look.name || 'Survivor', text, net.me.uid || null);
   };
-  net.onEvt = (e, from) => { if (e.t === 'door') setDoor(doorBy(e.id), e.a, true); else if (e.t === 'loot') { const c = W.containers.find(k => k.id === e.id); if (c) setLooted(c, e.left, true); } else if (e.t === 'shot') { const ww = WEAPONS[e.g]; showTracer(e.x, e.z, e.ex, e.ez, e.y, ww && (ww.flame || ww.gl)); if (ww && ww.flame) flamePuff(e.x, e.z, Math.atan2(e.ex - e.x, e.ez - e.z), e.y); try { aud.at && aud.at({ x: e.x, y: 1, z: e.z }); aud.shot(e.g); } catch (e2) { /* ignore */ } } else if (e.t === 'boom') { boomFx(e.x, e.z); if (Z && Z.authority) boomZeds(e.x, e.z); const dm = Math.hypot(me.x - e.x, me.z - e.z); if (dm < 3.6) hurt(Math.round(45 * (1 - dm / 3.6))); } else if (e.t === 'smash') { const c = carBy(e.id); if (c) c.smash(); } else if (e.t === 'ride') { const c = carBy(e.id); if (c) { if (e.on) c.addPax && c.addPax(from || e.who, e.seat); else c.removePax && c.removePax(from || e.who); if (c.driver === 'me') net.car(c.netState()); } } else if (e.t === 'horn') { const c = e.id ? carBy(e.id) : null; try { if (aud.vehHorn) aud.vehHorn(e.k || (c && c.kind) || 'sedan', { x: e.x, y: 1, z: e.z }); else aud.horn && aud.horn({ x: e.x, y: 1, z: e.z }); } catch (err) { /* horn */ } } else if (e.t === 'zcar') { try { playStoryCarHit(e.k, { x: e.x, y: 1, z: e.z }, !!e.kill); } catch (err) { /* audio */ } if (Z && e.hits) { for (const h of e.hits) { const z = Z.bySid && Z.bySid(h.i); if (z) Z.applyCarBoom(z, { x: h.x, z: h.z }, { report: false }); } } } else if (e.t === 'chat') { if (e.id && chatLog.some(m => m.id === e.id)) return; pushChat(e.name, e.text, false, { id: e.id, uid: e.uid }); } else if (e.t === 'chatdel' && e.id) { const line = chatLog.find(m => m.id === e.id); if (line) { line.deleted = true; renderChat(); } } };
+  net.onEvt = (e, from) => { if (e.t === 'door') setDoor(doorBy(e.id), e.a, true); else if (e.t === 'loot') { const c = W.containers.find(k => k.id === e.id); if (c) setLooted(c, e.left, true); } else if (e.t === 'shot') { const ww = WEAPONS[e.g]; showTracer(e.x, e.z, e.ex, e.ez, e.y, ww && (ww.flame || ww.gl)); if (ww && ww.flame) flamePuff(e.x, e.z, Math.atan2(e.ex - e.x, e.ez - e.z), e.y); try { aud.at && aud.at({ x: e.x, y: 1, z: e.z }); aud.shot(e.g); } catch (e2) { /* ignore */ } } else if (e.t === 'boom') { boomFx(e.x, e.z); if (Z && Z.authority) boomZeds(e.x, e.z); const dm = Math.hypot(me.x - e.x, me.z - e.z); if (dm < 3.6) hurt(Math.round(45 * (1 - dm / 3.6))); } else if (e.t === 'smash') { const c = carBy(e.id); if (c) c.smash(); } else if (e.t === 'ride') { const c = carBy(e.id); if (c) { if (e.on) c.addPax && c.addPax(from || e.who, e.seat); else c.removePax && c.removePax(from || e.who); if (c.driver === 'me') net.car(c.netState()); } } else if (e.t === 'rest') { const seat = byId(W, e.id); if (seat) { if (e.on) occupy(seat, e.slot, from || e.who); else release(seat, from || e.who, e.slot); } } else if (e.t === 'horn') { const c = e.id ? carBy(e.id) : null; try { if (aud.vehHorn) aud.vehHorn(e.k || (c && c.kind) || 'sedan', { x: e.x, y: 1, z: e.z }); else aud.horn && aud.horn({ x: e.x, y: 1, z: e.z }); } catch (err) { /* horn */ } } else if (e.t === 'zcar') { try { playStoryCarHit(e.k, { x: e.x, y: 1, z: e.z }, !!e.kill); } catch (err) { /* audio */ } if (Z && e.hits) { for (const h of e.hits) { const z = Z.bySid && Z.bySid(h.i); if (z) Z.applyCarBoom(z, { x: h.x, z: h.z }, { report: false }); } } } else if (e.t === 'chat') { if (e.id && chatLog.some(m => m.id === e.id)) return; pushChat(e.name, e.text, false, { id: e.id, uid: e.uid }); } else if (e.t === 'chatdel' && e.id) { const line = chatLog.find(m => m.id === e.id); if (line) { line.deleted = true; renderChat(); } } };
   let lastCrashAt = 0; const CRASH_CD = 700; let crashN = 0;
   for (const c of cars) c.onCrash = (sp) => {
     if (c.driver !== 'me') return;
@@ -357,6 +387,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // ---- interactions ----
   const hold = { act: null, t: 0 }; let payDebt = 0; const nearestCar = r => { let b = null, bd = r; for (const c of cars) { const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < bd) { bd = d; b = c; } } return b; };
   function gather() { const L = []; const px = me.x, pz = me.z;
+    if (me.rest) { L.push({ label: 'Stand up', pri: 0, d: 0, run: () => exitRest() }); return L; }
     if (me.drv) { L.push({ label: 'Exit car', pri: 0, d: 0, run: () => exitCar() }); L.push(...gasActions(W, { me, bag, cars, toast, cap: CAP })); return L; }
     if (me.ride) { L.push({ label: 'Exit car', pri: 0, d: 0, run: () => exitRide() }); if (me.ride.car && !me.ride.car.driver) L.push({ label: 'Take the wheel', pri: 1, d: .1, run: () => takeWheel() }); return L; }
     for (const D of W.doors) { if (!D.installed) continue; const d = Math.hypot(D.x - px, D.z - pz); if (d > 1.9) continue; if (D.state === 'closed') L.push({ label: 'Open door', d, run: () => setDoor(D, 'open') }); else if (D.state === 'open') L.push({ label: 'Close door', d, run: () => { if (occupiedAt(D.x, D.z, .8)) toast('Something is in the way'); else setDoor(D, 'close'); } }); else if (D.state === 'locked') L.push({ label: bag.hasPry() ? 'Pry door open' : 'Kick door open', d, dur: bag.hasPry() ? 1.1 : 2.4, run: () => { setDoor(D, 'break'); noise(D.x, D.z, 30); toast('Door gives way'); } }); }
@@ -370,6 +401,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     L.push(...gasActions(W, { me, bag, cars, toast, cap: CAP }));
     { const pump = pumpNear(W, px, pz, 3.4); if (pump && bag.count('emptycan')) L.push({ label: 'Fill gas can (5 L)', d: 2.6, alt: 1, dur: 1.4, run: () => { toast(fillCan(pump, bag) ? 'Gas can filled' : 'Cannot fill'); } }); }
     try { if (ACT) L.push(...ACT.acts(px, pz)); } catch (e) { /* activities */ }
+    { const hit = nearestSeat(W, px, pz); if (hit) L.push({ label: restLabel(hit.seat), d: hit.d, run: () => enterRest(hit) }); }
     L.sort((a, b) => (a.d ?? 9) - (b.d ?? 9)); return L; }
   let acts = [];
   // ---- combat ----
@@ -583,7 +615,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     // story controls -> town actions
     inp.lastLook = Math.hypot(inp.look.x, inp.look.y); camYaw -= inp.look.x; lookPitch = clamp(lookPitch - inp.look.y, -1.2, 1.1); fpPitch = lookPitch; if (me.drv) camPitch = clamp(camPitch + inp.look.y * .5, .12, 1.0); inp.look.set(0, 0);
     if (inp.pressed('use')) wantUse = true; if (inp.pressed('reload') && !startReload()) wantAlt = true; if (inp.pressed('heal')) { const id = bag.count('medkit') ? 'medkit' : bag.count('bandage') ? 'bandage' : null; if (id) useItem(id); else toast('No bandages or first-aid kits'); } if (inp.pressed('swap')) swapWeapon(); if (inp.pressed('gren')) throwGren(); if (inp.pressed('view')) { if (me.drv) { driveFp = !driveFp; if (driveFp) lookPitch = fpPitch = 0.06; toast(driveFp ? "Behind the wheel" : 'Chase camera'); } else if (me.ride) { driveFp = !driveFp; toast(driveFp ? 'Window view' : 'Chase camera'); } else { fp = !fp; toast(fp ? 'First person' : 'Third person'); } }
-    if (inp.pressed('crouch')) { shim.state.crouch = !shim.state.crouch; } { const cb = $q("#tCrouch"), rb = $q("#tRun"); cb && cb.classList.toggle("on", shim.state.crouch); rb && rb.classList.toggle("on", !!inp.touchRun); } if (inp.pressed('atk') || (inp.atk && (!curGun() || WEAPONS[curGun()].auto))) wantHit = true; S.aim = !!(inp.aim && curGun()); equipVisual(); stepGun(dt); stepGren(dt); if (inp.pressed('jump') && !me.drv && !me.ride && S.y <= .01 && me.dead <= 0 && !busy) startJump(CTX()); if (inp.pressed('roll') && !me.drv && !me.ride && S.roll <= 0 && me.dead <= 0 && !busy) startRoll(CTX());
+    if (inp.pressed('crouch')) { shim.state.crouch = !shim.state.crouch; } { const cb = $q("#tCrouch"), rb = $q("#tRun"); cb && cb.classList.toggle("on", shim.state.crouch); rb && rb.classList.toggle("on", !!inp.touchRun); } if (inp.pressed('atk') || (inp.atk && (!curGun() || WEAPONS[curGun()].auto))) wantHit = true; S.aim = !!(inp.aim && curGun()); equipVisual(); stepGun(dt); stepGren(dt); if (inp.pressed('jump') && !me.drv && !me.ride && !me.rest && S.y <= .01 && me.dead <= 0 && !busy) startJump(CTX()); if (inp.pressed('roll') && !me.drv && !me.ride && !me.rest && S.roll <= 0 && me.dead <= 0 && !busy) startRoll(CTX());
     aimZoom = inp.aim; hitHeld = !!(inp.atk || inp.btn.atk); // while driving the FIRE button is the handbrake
     // interactions
     acts = me.dead > 0 ? [] : gather(); const prim = acts.find(a => !a.alt), alt = acts.find(a => a.alt);
@@ -592,12 +624,30 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (wantAlt) { wantAlt = false; if (alt && !busy) { if (alt.dur) { hold.act = alt; hold.t = 0; chan = true; } else alt.run(); } }
     if (hold.act) { hold.t += Math.min(rawDt, .6); if (hold.t >= hold.act.dur) { const a = hold.act; hold.act = null; hold.t = 0; chan = false; a.run(); } }
     { const showA = hold.act || prim || alt; const pe = $q('#prompt'); if (showA && !busy && !(me.dead > 0)) { const a = hold.act || prim; let txt = a ? useGlyph() + ' ' + a.label + (hold.act ? ' · ' + Math.round(Math.min(100, hold.t / hold.act.dur * 100)) + '%' : a.dur ? ' (hold ' + a.dur.toFixed(1) + 's)' : '') : ''; if (alt && !hold.act) txt += (txt ? '   ·   ' : '') + '⟳ ' + alt.label; pe.textContent = txt; } else pe.textContent = ''; }
-    if (wantHit) { wantHit = false; if (!me.drv && !busy) { if (curGun()) fireGun(); else swingHit(); } } me.hitCd = Math.max(0, me.hitCd - dt); me.swing = Math.max(0, me.swing - dt * 3);
+    if (wantHit) { wantHit = false; if (!me.drv && !busy && !(me.rest && me.rest.kind === 'bed')) { if (curGun()) fireGun(); else swingHit(); } } me.hitCd = Math.max(0, me.hitCd - dt); me.swing = Math.max(0, me.swing - dt * 3);
     // movement
     const c = me.drv; const rideCar = me.ride && me.ride.car; const veh = c || rideCar;
     if (c) { c.update(dt, { I: inp, D: drv }, col, cars); me.x = c.x; me.z = c.z; me.y = (c.y || 0); me.ry = c.ry; me.sp = Math.abs(c.v) / 6; if (Z && Z.runOver && Math.abs(c.v) > 1.2) { const n = Z.runOver(c); const H = Z.lastHit; if (n && H && H.kind !== 'bump') { playStoryCarHit(H.kind, { x: c.x, y: 1, z: c.z }, !!H.killed); if (H.hits && H.hits.length) net.evt({ t: 'zcar', x: c.x, z: c.z, k: H.kind, kill: H.killed, hits: H.hits }); } } sendAcc += dt; if (sendAcc > .09) { sendAcc = 0; net.car(c.netState()); }
       if (c.fuel <= 0 && c.engine === false && c.stalled) { c.stalled = false; toast('Out of fuel! Find gas.', 3); } }
     else if (rideCar) { const sw = rideCar.seatWorld ? rideCar.seatWorld(me.ride.seat) : { x: rideCar.x, y: (rideCar.y || 0) + .52, z: rideCar.z, ry: rideCar.ry }; me.x = sw.x; me.z = sw.z; me.y = sw.y; me.ry = sw.ry; me.sp = Math.abs(rideCar.v || 0) / 6; S.spd = 0; S.roll = 0; S.y = 0; S.vy = 0; }
+    else if (me.rest) {
+      if (il > .28) exitRest();
+      else {
+        const seat = me.rest.seat, slot = me.rest.slot; const sw = slotWorld(seat, slot);
+        me.x = sw.x; me.z = sw.z; me.sp = 0; S.spd = 0; S.roll = 0; S.y = 0; S.vy = 0; S.atk = 0;
+        if (seat.kind === 'bed') {
+          fp = false;
+          applySleep(me.av.root, seat, slot, me.av.motion);
+          me.y = me.av.root.position.y;
+          me.ry = seat.sleepRy != null ? seat.sleepRy : seat.ry;
+          if (me.hp < 100) me.hp = Math.min(100, me.hp + HEAL_PS * dt);
+        } else {
+          applySit(me.av.root, seat, slot, me.av.motion);
+          me.y = heightAt(W, me.x, me.z);
+          me.ry = sw.ry;
+        }
+      }
+    }
     else if (!busy && me.dead <= 0) { if (me.av.root.parent && me.av.root.parent !== scene) unseatAvatar(me.av.root); const root = me.av.root; const gy = heightAt(W, me.x, me.z); root.position.set(me.x, gy + (S.y || 0), me.z); root.rotation.y = me.ry; S.crouch = shim.state.crouch; const ox = me.x, oz = me.z; const R = stepMove(CTX(), dt); if (slopeBlocked(W, ox, oz, root.position.x, root.position.z)) { root.position.x = ox; root.position.z = oz; } me.x = root.position.x; me.z = root.position.z; me.y = heightAt(W, me.x, me.z) + (S.y || 0); root.position.y = me.y; me.ry = root.rotation.y; me.sp = Math.min(2, (S.spd || 0) / 3.1); }
     else { me.sp = 0; S.spd = 0; S.roll = 0; S.atk = 0; S.vy = 0; S.y = 0; me.y = 0; const P = me.av.motion; if (P && me.dead <= 0 && !P.oneShot) P.play('Idle_Loop'); }
     for (const k of cars) { if (k !== c) { if (k.net && performance.now() - (k.netAt || 0) > 1500) { k.net = null; if (k.driver && k.driver !== 'me') k.driver = null; k.engine = false; } k.update(dt, null, col, cars); } }
@@ -606,8 +656,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     else if (rideCar) { try { seatAvatar(me.av.root, rideCar, me.ride.seat); } catch (e) { /* seat */ } me.av.root.visible = !driveFp && (!(me.prot > 0) || Math.floor(performance.now() / 100) % 2 === 0); }
     else me.av.root.visible = !fp && (!(me.prot > 0) || Math.floor(performance.now() / 100) % 2 === 0);
     if (me.dead > 0 && !me.av.motion && !c && !rideCar) me.av.root.position.set(me.x, me.y, me.z);
-    { const P = me.av.motion; if (P) { if (c || rideCar) sitClip(P); P.mixer.update(dt); if (!c && !rideCar && me.dead <= 0) updateAimPose(AG, dt); } else animate(me.av, t, me.sp, (c || rideCar || (look && look.acc && look.acc.chair)) ? 'sit' : 'ground'); try { if (look && look.acc && look.acc.chair) poseChair(me.av, t); } catch (e) {} } placeShotFx(AG);
-    if (!c && !rideCar) stepSnd(me.av.motion, me.x, me.z, S.crouch ? .14 : S.spd > 4.4 ? .5 : .32, 'p');
+    { const P = me.av.motion; if (P) { if (c || rideCar) sitClip(P); P.mixer.update(dt); if (!c && !rideCar && !me.rest && me.dead <= 0) updateAimPose(AG, dt); } else animate(me.av, t, me.sp, (c || rideCar || (look && look.acc && look.acc.chair)) ? 'sit' : 'ground'); try { if (look && look.acc && look.acc.chair) poseChair(me.av, t); } catch (e) {} } placeShotFx(AG);
+    if (!c && !rideCar && !me.rest) stepSnd(me.av.motion, me.x, me.z, S.crouch ? .14 : S.spd > 4.4 ? .5 : .32, 'p');
     try {
       const heard = new Set();
       if (veh) {
@@ -665,13 +715,27 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         placeNameTag(r.tag, r.x, (r.y || 0) + 1.15, r.z, true);
       } else {
         if (r.av.root.parent && r.av.root.parent !== scene) unseatAvatar(r.av.root);
+        if (s.rest && s.rid) {
+          const seat = byId(W, s.rid);
+          if (seat) {
+            r.rest = s.rest; r.rid = s.rid; r.rslot = s.rslot || 0; r.sp = 0; r.spd = 0;
+            const sw = slotWorld(seat, r.rslot);
+            r.x = sw.x; r.z = sw.z; r.ry = s.ry != null ? s.ry : sw.ry;
+            if (s.rest === 'bed') applySleep(r.av.root, seat, r.rslot, r.av.motion);
+            else applySit(r.av.root, seat, r.rslot, r.av.motion);
+            r.y = r.av.root.position.y; r.av.root.visible = true;
+            if (r.av.motion) { try { r.av.motion.mixer && r.av.motion.mixer.update(dt); } catch (e) { /* mix */ } }
+            placeNameTag(r.tag, r.x, (r.y || 0) + (s.rest === 'bed' ? .55 : computeTagY(r.av)), r.z, true);
+            continue;
+          }
+        } else if (r.rest) { r.rest = 0; try { clearPose(r.av.root); } catch (e) { /* pose */ } }
         if (p.s && s.x != null) { r.x += (s.x - r.x) * Math.min(1, dt * 10); r.z += (s.z - r.z) * Math.min(1, dt * 10); r.ry += angDiff(r.ry, s.ry) * Math.min(1, dt * 10); r.sp += ((s.sp || 0) - r.sp) * Math.min(1, dt * 8); }
         r.av.root.visible = true; r.av.root.position.set(r.x, heightAt(W, r.x, r.z), r.z); r.av.root.rotation.y = r.ry;
         if (r.av.motion) { r.spd = (r.spd || 0) + ((s.spd ?? (s.sp || 0) * 3.1) - (r.spd || 0)) * Math.min(1, dt * 8); if ((s.g || 0) !== (r.g || 0) || (s.g && !r.gm)) { r.g = s.g || 0; r.gm = mountGun(r.av.motion, r.g, r.gm, r.av); } driveRemote(r.av.motion, dt, { spd: r.spd, f: s.f, g: s.g }); stepSnd(r.av.motion, r.x, r.z, .3, 'n'); } else { const rl = p.look || (r.av && r.av.look) || (s && s.look); animate(r.av, t + id.length, r.sp, rl && rl.acc && rl.acc.chair ? 'sit' : 'ground'); try { if (rl && rl.acc && rl.acc.chair) poseChair(r.av, t + id.length); } catch (e) {} }
         placeNameTag(r.tag, r.x, computeTagY(r.av) + (r.y || 0), r.z, true);
       }
     }
-    stAcc += dt; if (stAcc > .08) { stAcc = 0; net.state({ x: me.x, z: me.z, ry: me.ry, sp: me.sp, spd: +(S.spd || 0).toFixed(2), f: (S.crouch ? 1 : 0) | (S.roll > 0 ? 2 : 0) | (S.y > .05 ? 4 : 0) | (S.atk > 0 ? 8 : 0) | (S.atk > 0 && bag.best().name !== 'fists' ? 16 : 0) | (S.stun > 0 ? 32 : 0) | (me.dead > 0 ? 64 : 0), drv: c ? 1 : 0, ride: rideCar ? rideCar.id : (c ? c.id : 0), seat: c ? 0 : (me.ride ? me.ride.seat : 0), g: GS.shown || 0 }); }
+    stAcc += dt; if (stAcc > .08) { stAcc = 0; net.state({ x: me.x, z: me.z, ry: me.ry, sp: me.sp, spd: +(S.spd || 0).toFixed(2), f: (S.crouch ? 1 : 0) | (S.roll > 0 ? 2 : 0) | (S.y > .05 ? 4 : 0) | (S.atk > 0 ? 8 : 0) | (S.atk > 0 && bag.best().name !== 'fists' ? 16 : 0) | (S.stun > 0 ? 32 : 0) | (me.dead > 0 ? 64 : 0), drv: c ? 1 : 0, ride: rideCar ? rideCar.id : (c ? c.id : 0), seat: c ? 0 : (me.ride ? me.ride.seat : 0), g: GS.shown || 0, rest: me.rest ? (me.rest.kind === 'bed' ? 'bed' : 'sit') : 0, rid: me.rest ? me.rest.seat.id : 0, rslot: me.rest ? me.rest.slot : 0 }); }
     // zombies / nav
     navAcc += dt; if (navAcc > .45) { navAcc = 0; W.nav.field(me.x, me.z); } try { if (aud.ctx && aud.listen) aud.listen(cam, !!insideB(me.x, me.z)); } catch (e) { /* ignore */ } perfLOD(dt); DN.update(dt); try { if (ACT) { ACT.TUT.hide(!!panelKind || pausePanel.style.display === 'flex' || me.dead > 0 || document.body.classList.contains('cine') || document.body.classList.contains('coopcard')); ACT.update(dt); } } catch (e) { /* activities */ } try { WX.update(dt, !!insideB(me.x, me.z)); setCarNight(Math.max(DN.state.lampK || 0, WX.state.K.storm * .8, WX.state.K.fog * .6, WX.state.K.rain * .45)); { const dc = me.drv, on = dc && dc.engine && dc.hp > 0; const k = on ? Math.max(DN.state.lampK || 0, WX.state.K.storm * .8, WX.state.K.fog * .6) : 0; carSpot.intensity = 40 * k; if (on) { const s2 = Math.sin(dc.ry), c2 = Math.cos(dc.ry); carSpot.position.set(dc.x + s2 * (dc.L / 2), .9, dc.z + c2 * (dc.L / 2)); carSpot.target.position.set(dc.x + s2 * 16, 0, dc.z + c2 * 16); } } } catch (e) { /* weather */ } if (Z) { Z.update(dt, t); zombieLOD(); } try { if (ZED) ZED.tick(dt); } catch (e) { /* zed sync */ } updateLoot(W, dt);
     // roofs + camera + indoor lighting / wall fade
@@ -715,6 +779,24 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         if (!camInit) { camPos.copy(want); camInit = true; } if (arm.hit) camPos.copy(want); else camPos.lerp(want, Math.min(1, dt * 5));
         cam.position.copy(camPos); cam.lookAt(tgt);
       }
+    }
+    else if (me.rest && me.rest.seat && !fp) {
+      const seat = me.rest.seat;
+      const lookY = seat.kind === 'bed' ? (me.y + .15) : (me.y + .85);
+      const hy = lookY + (seat.kind === 'bed' ? .95 : .95);
+      const dist0 = seat.kind === 'bed' ? 2.35 : 2.4;
+      const fy = Math.sin(seat.ry || 0), fz = Math.cos(seat.ry || 0);
+      const rx = Math.cos(seat.ry || 0), rz = -Math.sin(seat.ry || 0);
+      const tries = [[rx, rz, dist0], [-rx, -rz, dist0], [fy, fz, dist0], [-fy, -fz, dist0 * 1.1]];
+      let ox = me.x + fy * dist0, oz = me.z + fz * dist0;
+      for (const [dx, dz, d] of tries) {
+        const x = me.x + dx * d, z = me.z + dz * d;
+        if (col.hit && col.hit(x, z, .2)) continue;
+        ox = x; oz = z; break;
+      }
+      const want = new THREE.Vector3(ox, hy, oz);
+      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 6));
+      cam.position.copy(camPos); cam.lookAt(me.x, lookY, me.z);
     }
     else { // shared over-the-shoulder arm (same distance / FOV / no rubber-band as story + Survival)
       const aimOn = !!(S.aim && curGun()); const syaw = camYaw + Math.PI;
@@ -765,7 +847,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     renderer.render(scene, cam);
   }
   net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = p.role || r.role || null; if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role); scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); if (hit && hit.role && hit.role !== r.role) { r.role = hit.role; if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role); scene.add(r.tag); } }).catch(() => {}); };
-  net.onLeave = p => { for (const car of cars) { if (car.driver === p.id) { car.driver = null; car.net = null; car.engine = false; } if (car.removePax) car.removePax(p.id); } const r = remotes.get(p.id); if (r) { try { unseatAvatar(r.av && r.av.root); } catch (e) { /* seat */ } r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && scene.remove(r.tag); remotes.delete(p.id); } };
+  net.onLeave = p => { for (const car of cars) { if (car.driver === p.id) { car.driver = null; car.net = null; car.engine = false; } if (car.removePax) car.removePax(p.id); } try { for (const s of (W.seats || [])) release(s, p.id); } catch (e) { /* rest */ } const r = remotes.get(p.id); if (r) { try { unseatAvatar(r.av && r.av.root); } catch (e) { /* seat */ } r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && scene.remove(r.tag); remotes.delete(p.id); } };
 
   const applyArmor = () => {
     try {
@@ -803,7 +885,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   INF = attachInfest({ W, net, me, bag, toast, scene, remotes, Z: () => Z });
   try { ZED = attachZedSync({ net, Z, onPunch: d => hurt(d) }); } catch (e) { console.warn('[zed] sync', e); }
   document.body.classList.add('mptown');
-  const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyShopBag, applyArmor, throwGren, gather, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, reopenPause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
+  const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyShopBag, applyArmor, throwGren, gather, enterRest, exitRest, seats: () => W.seats, getRest: () => me.rest, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, reopenPause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
     get ACT() { return ACT; }, WX, setWeather: (k, snap = true) => { if (k == null) { delete window.__wx; delete window.__wxSnap; } else { window.__wx = k; window.__wxSnap = snap; } }, setDay: (p) => { if (p == null) delete window.__dnP; else window.__dnP = p; try { DN.update(0); } catch (e) { /* dn */ } }, openMap: () => MAP && MAP.open(), closeMap: () => MAP && MAP.close(), isMapOpen: () => !!(MAP && MAP.isOpen()), setWaypoint: (p) => MAP && MAP.setWaypoint(p), getWaypoint: () => MAP && MAP.getWaypoint(), clearWaypoint: () => MAP && MAP.clearWaypoint(), places: () => (MAP && MAP.places()) || [], gasStations: () => (MAP && MAP.stations()) || (W.pumps || []), setPos: (x, z) => { me.x = x; me.z = z; const gy = heightAt(W, x, z) + (S.y || 0); me.y = gy; if (me.av && me.av.root) me.av.root.position.set(x, gy, z); cam.position.set(x, gy + (fp ? 1.58 : 1.5), z); camPos.copy(cam.position); camInit = false; followSt.d = null; }, key: (k, v) => { inp.keys[k] = v; }, camYaw: v => { camYaw = v; }, setCam: (yaw, pitch, dist) => { if (yaw != null) camYaw = yaw; if (pitch != null) { camPitch = pitch; lookPitch = fpPitch = pitch; } if (dist != null) { camDist = dist; followSt.d = dist; } }, setLook: (yaw, pitch) => { if (yaw != null) camYaw = yaw; if (pitch != null) lookPitch = fpPitch = pitch; }, use: () => { wantUse = true; }, useHold: (v) => { if (v) wantUse = true; }, alt: () => { wantAlt = true; }, hit: () => { wantHit = true; }, enter: car => enterCar(car), exitCar, enterPassenger, exitRide, takeWheel, setFp: (v) => { fp = !!v; }, getFp: () => fp, setDriveFp: (v) => { driveFp = !!v; if (driveFp) lookPitch = fpPitch = 0.06; }, getDriveFp: () => driveFp, getCamera: () => cam, peers: () => net.peers.size, peerNames: () => [look.name || 'Survivor', ...[...net.peers.values()].map(p => p.name)].filter(Boolean), sendChat, setDoor, openLoot, closePanel, togglePanel, take, lootOf, buyDoor, noise, brakes: v => { hitHeld = v; }, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, closedShown: W.closed.shown, closedHi: W.closed.shownHi }), zedSync: () => ZED, cars: () => cars, getShake: () => GR.shake || 0, getCrashN: () => crashN, frameTimes: () => FT.samples.slice(), memSnap: () => memSnap(renderer), setDrive: (o = {}) => { if (o.gas != null) drv.gas = o.gas ? 1 : 0; if (o.brake != null) drv.brake = o.brake ? 1 : 0; if (o.l != null) drv.l = o.l ? 1 : 0; if (o.r != null) drv.r = o.r ? 1 : 0; if (o.horn) honkCar(me.drv || (me.ride && me.ride.car) || (o.car) || null); }, honk: (car) => honkCar(car || me.drv || (me.ride && me.ride.car)), vehPreview: (kind) => aud.vehPreview && aud.vehPreview(kind), renderer };
 
 

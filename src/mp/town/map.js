@@ -131,7 +131,7 @@ class Closed { // all closed houses = 4 instanced variants; LOD swaps hi/lo body
 export function buildTown(scene, opts = {}) {
   const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, 3); const rnd = mulberry(4242);
   const root = new THREE.Group(); scene.add(root);
-  const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
+  const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], seats: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
   const R = ROAD_HALF, MX = TOWN.x + 30, MZ = TOWN.z + 30;
   // ground
   const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(440, 400); const ground = new THREE.Mesh(new THREE.PlaneGeometry(MAINLAND.x * 2 + 80, MAINLAND.z * 2 + 80), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;

@@ -8,6 +8,7 @@ import { mulberry, signTex } from './kit.js';
 import { RING3_ZONES, RING3_CARS, addRing3, heightAt, slopeBlocked, addHill } from './ring3.js';
 import { ISLAND_ZONES, ISLAND_CARS, addIslands, inSea } from './islands.js';
 import { GAS_STATIONS } from './gas.js';
+import { addSeat, byId } from './rest.js';
 
 // Must match map.js TOWN (original Quiet Falls extent). Do not import map.js — that would cycle.
 const TOWN = { x: 212, z: 176 };
@@ -171,6 +172,10 @@ function addCabin(group, col, x, z, ry, w, d, color, roof, W, placeCol = true) {
     const bd = { id: 'cabin-' + Math.round(x) + '-' + Math.round(z), kind: 'cabin', rect: { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, cfg: { cx: x, cz: z, w, d } };
     W.buildings.push(bd);
     (W.wildMarks || (W.wildMarks = [])).push({ kind: 'cabin', x, z, w, d });
+    const lx = w * 0.22, lz = -d * 0.18;
+    const bx = x + lx * c - lz * s, bz = z + lx * s + lz * c;
+    const sid = bd.id + ':bed';
+    if (!byId(W, sid)) addSeat(W, { id: sid, kind: 'bed', x: bx, z: bz, ry: face, sleepRy: Math.atan2(c, s), slots: 1, lieY: .50, reach: 1.7, b: bd.id });
   }
 }
 

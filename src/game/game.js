@@ -7,6 +7,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { townUpdate, townReset } from './townlife.js';
 import { buildWorld } from './world.js';
+import { keemHouseRests } from './interiors.js';
+import { nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playStand, restLabel, HEAL_PS } from '../mp/town/rest.js';
 import { CAST, randomLook, raiderLook, DEFAULT_LOOK, zVoiceAssign } from './looks.js';
 import { applyStoryShopLook, currentStoreOutfitId, attachArmorVisual } from './shopVisuals.js';
 import { resolveKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, kindMinimapColor, kindKillXP, knockFrom } from './zedKinds.js';
@@ -149,6 +151,7 @@ export class Game {
     setLoad(0.55); await yieldPaint();
     resetBudget();
     this.world = await buildWorld(scene, Q, tl, base, CM, yieldPaint); if (Q._ios || Q._phone) { try { scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } } if (this.world.env && !/[?&]sky=0/.test(location.search)) { scene.background = null; scene.fog.color.copy(this.world.env.fogColor); } // v2.1 procedural sky dome + matching fog
+    try { this.world.seats = keemHouseRests(); } catch (e) { this.world.seats = []; }
     setLoad(0.72); await yieldPaint();
     this.lib = new CharLib(gltf); this.lib.rigs = await loadRigs(base, RIG_CORE, yieldPaint);
     setLoad(0.84); await yieldPaint();
@@ -1032,15 +1035,52 @@ export class Game {
     m.position.copy(start); this.scene.add(m);
     const f = V3(); this.camera.getWorldDirection(f); this.grenadesLive.push({ m, v: f.multiplyScalar(13).add(V3(0, 4.5, 0)), t: 1.7 }); this.audio.swing(); }
   heal() { if (this.save.meds <= 0 || this.hp >= this.maxHp) return; this.save.meds--; this.hp = Math.min(this.maxHp, this.hp + 50); this.toast('+50 health'); this.audio.pickup(); }
+  enterRest(hit) {
+    if (!hit || !hit.seat || this.rest || this.isDriving() || this.cut || this.dying) return false;
+    const seat = hit.seat; const slot = occupy(seat, hit.slot, 'story');
+    if (slot < 0) return false;
+    this.rest = { seat, slot, kind: seat.kind };
+    this.state.spd = 0; this.state.crouch = false;
+    const sw = slotWorld(seat, slot);
+    if (seat.kind === 'bed') { this.cam.fp = false; applySleep(this.player.root, seat, slot, this.player); }
+    else applySit(this.player.root, seat, slot, this.player);
+    this.toast(seat.kind === 'bed' ? 'Sleeping' : 'Sitting');
+    return true;
+  }
+  exitRest() {
+    if (!this.rest) return;
+    const { seat, slot } = this.rest;
+    release(seat, 'story', slot);
+    this.rest = null;
+    try { clearPose(this.player.root); } catch (e) { /* pose */ }
+    const col = { hit: (x, z, r) => this.inCol(x, z, r) };
+    const p = besideSeat(seat, col, () => 0, null);
+    this.player.root.position.set(p.x, 0, p.z);
+    this.player.root.rotation.order = 'YXZ';
+    this.player.root.rotation.set(0, seat.ry || 0, 0);
+    try { playStand(this.player); } catch (e) { /* clip */ }
+    this.toast('Standing up');
+  }
+  holdRestPose(dt) {
+    const seat = this.rest && this.rest.seat, slot = this.rest && this.rest.slot;
+    if (!seat) return;
+    if (seat.kind === 'bed') {
+      this.cam.fp = false;
+      applySleep(this.player.root, seat, slot, this.player);
+      if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + HEAL_PS * dt);
+    } else applySit(this.player.root, seat, slot, this.player);
+  }
   use() { if (this.dlgCur && this.cut) { this.skipLine(); return; } const P = this.player.root.position;
     if (this.isDriving()) { return; }
     const near = this.nearUse(); if (near) { if (near.pickup) this.takePickup(near.pickup); else near.fn(this); return; }
     if (this.dlgCur) this.skipLine(); }
   nearUse() { const P = this.player.root.position; let best = null, bd = 1.7;
+    if (this.rest) return { fn: (g) => g.exitRest(), label: 'Stand up' };
     this.pickups.forEach(p => { const d = Math.hypot(p.mesh.position.x - P.x, p.mesh.position.z - P.z); if (d < bd) { bd = d; best = { pickup: p, label: p.l.label || p.l.kind }; } });
     { const vu = ventUse(this, P); if (vu && !best) best = vu; }
     (this.stepData.uses || []).forEach(u => { if (u.done) return; const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < (u.r || 1.7) && d < bd + .5) { bd = d; best = { fn: (g) => { if (!u.repeat) u.done = true; u.fn(g); }, label: u.label }; } });
     if (!this.isDriving() && this.stepData.canDrive && Math.hypot(this.truck.g.position.x - P.x, this.truck.g.position.z - P.z) < 3.4) best = { fn: (g) => g.enterTruck(), label: 'Drive the truck' };
+    { const hit = nearestSeat(this.world, P.x, P.z); if (hit && hit.d < bd + .15) best = { fn: (g) => g.enterRest(hit), label: restLabel(hit.seat) }; }
     return best; }
   _truckKind() { return (this.truck && this.truck.g && this.truck.g.userData && this.truck.g.userData.kind) || 'truck'; }
   _honkTruck() { if (!this.truck || !this.audio) return; const T = this.truck, p = T.g && T.g.position; const kind = this._truckKind(); if (this.audio.vehHorn) this.audio.vehHorn(kind, p ? { x: p.x, y: 1, z: p.z } : null, { local: true }); else this.audio.horn && this.audio.horn(); }
@@ -1080,14 +1120,14 @@ export class Game {
     if (s.fireCd > 0) s.fireCd -= dt; if (s.reload > 0) { s.reload -= dt; if (s.reload <= 0) this.finishReload(); }
     if (s.comboT > 0) { s.comboT -= dt; if (s.comboT <= 0) s.combo = 0; }
     if (this.hp < this.maxHp && this.t - (this.lastHurt || 0) > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 4);
-    if (T && T.driving) this.updateTruck(dt); else if (!this.cut) this.updatePlayer(dt, rdt);
+    if (T && T.driving) this.updateTruck(dt); else if (this.rest || !this.cut) this.updatePlayer(dt, rdt);
     else { if (P.locoOn) P.endLoco(); P.play(this.cut.anim || 'Idle_Loop', { speed: this.cut.animSpeed || 1 }); }
     // Headshot/finisher slow-mo scales world dt to 0.22x. If the player's melee LoopOnce is also
     // scaled that far, the swing (and oneShot lock) can last many seconds — legs freeze and he slides.
     // Keep a minimum real-time rate on the melee clip so follow-through ends and loco can resume.
     const meleeOs = P.oneShot && /^(Sword_Attack|Punch_Jab|Punch_Cross)$/.test(P.curName || '');
     const pDt = meleeOs ? Math.max(dt, rdt * 0.7) : dt;
-    P.mixer.update(pDt); if (!(T && T.driving)) updateAimPose(this, dt); placeShotFx(this); this.ensureHeldWeapon(); // v1.9.28: upper body + gun on the crosshair, flash on the barrel
+    P.mixer.update(pDt); if (!(T && T.driving) && !(this.rest || (P && P._seatLock))) updateAimPose(this, dt); placeShotFx(this); this.ensureHeldWeapon(); // v1.9.28: upper body + gun on the crosshair, flash on the barrel
     if (!this.isDriving()) this.stepTrack(this.player, this.player.root.position, 'p'); this.chatter(dt);
     tickPools(this, dt); tickGfx(this, dt); this.updateZ(dt); for (const k in this.npcs) { const n = this.npcs[k]; n.update && n.update(dt); n.mixer.update(dt); this.victimStruggle(n, dt); this.stepTrack(n, n.root.position, 'n'); if (n.bleed && Math.random() < dt * 3) { const p = n.root.position.clone(); p.y = .3; this.blood(p, V3(0, .6, 0), 3, 1.2); } } tickDialogueFace(this, dt);
     townUpdate(this, dt);
@@ -1099,10 +1139,14 @@ export class Game {
     this.world.env.pl = (this.truck && this.truck.driving) ? this.truck.g.position : this.player.root.position; this.world.update(dt, this.t, this.camera.position); }
   updatePlayer(dt, rdt = dt) { const P = this.player, s = this.state, I = this.input, w = WEAPONS[this.save.cur], gun = w.type === 'gun';
     if (this.audio && this.audio.flame) this.audio.flame(!!(w && w.flame && !this.cut && !this.dying && !(this.truck && this.truck.driving) && (this.save.mags[this.save.cur] || 0) > 0 && (s.fireCd > 0 || I.atk)));
-    if (I.pressed('swap')) this.swap(1); if (I.pressed('reload')) this.reload(); if (I.pressed('gren')) this.grenade(); if (I.pressed('heal')) this.heal(); if (I.pressed('jump')) this.jump(); if (I.pressed('roll')) this.roll(); if (I.pressed('use')) this.use();
-    if (I.pressed('crouch')) s.crouch = !s.crouch; if (I.pressed('view')) { if (this.truck && this.truck.driving) { this.cam.driveFp = !this.cam.driveFp; } else { this.cam.fp = !this.cam.fp; this.settings.fp = this.cam.fp; } }
-    s.aim = I.aim && gun; { const tap = I.pressed('atk'); if (tap || (I.atk && (!gun || w.auto)) || (gun && I.atk && tap)) this.attack(); }
-    const mvr = stepMove({ P, s, I, set: this.settings, yaw: this.cam.yaw, fp: this.cam.fp, gun, holdId: this.save && this.save.cur, aimTwist: true, slow: this.slowMul, runMul: perk(this.save, 7) ? 1.15 : 1, audio: this.audio, onMeleeHit: () => this.meleeHit(), collide: (p, dx, dz, r) => this.moveCollide(p, dx, dz, r) }, dt);
+    if (this.rest && (I.move.length() > .28 || I.pressed('jump') || I.pressed('roll'))) this.exitRest();
+    if (I.pressed('swap')) this.swap(1); if (I.pressed('reload')) this.reload(); if (I.pressed('gren')) this.grenade(); if (I.pressed('heal')) this.heal();
+    if (!this.rest) { if (I.pressed('jump')) this.jump(); if (I.pressed('roll')) this.roll(); }
+    if (I.pressed('use')) this.use();
+    if (I.pressed('crouch')) s.crouch = !s.crouch; if (I.pressed('view')) { if (this.truck && this.truck.driving) { this.cam.driveFp = !this.cam.driveFp; } else if (!(this.rest && this.rest.kind === 'bed')) { this.cam.fp = !this.cam.fp; this.settings.fp = this.cam.fp; } }
+    s.aim = I.aim && gun; { const tap = I.pressed('atk'); if (!(this.rest && this.rest.kind === 'bed') && (tap || (I.atk && (!gun || w.auto)) || (gun && I.atk && tap))) this.attack(); }
+    if (this.rest) { s.spd = 0; this.holdRestPose(dt); }
+    else { const mvr = stepMove({ P, s, I, set: this.settings, yaw: this.cam.yaw, fp: this.cam.fp, gun, holdId: this.save && this.save.cur, aimTwist: true, slow: this.slowMul, runMul: perk(this.save, 7) ? 1.15 : 1, audio: this.audio, onMeleeHit: () => this.meleeHit(), collide: (p, dx, dz, r) => this.moveCollide(p, dx, dz, r) }, dt); }
     this.releaseMelee(rdt);
     }
   // If a melee LoopOnce is still locking locomotion after the swing should have ended (missed

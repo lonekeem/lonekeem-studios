@@ -1,6 +1,7 @@
 // Enterable buildings (houses, store, gas kiosk, sheds): real hinged doors, furniture, lootable containers, roofs that can cut away, a ceiling so the sky never shows through, and warm hanging lamps.
 import * as THREE from 'three';
 import { boxGeo, mulberry } from './kit.js';
+import { addSeat } from './rest.js';
 
 export const H = 2.8, T = .22;
 export const FACE_ROT = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 };
@@ -16,7 +17,7 @@ export function gableGeo(len, span, rise, uvs = 3) { // prism: ridge along x, ce
 const FURN = { // [w, h, d, material, colour]
   fridge: [.8, 1.8, .75, 'metal', '#d7d9d2'], counter: [1.7, .9, .6, 'plank', '#8d7a5e'], wardrobe: [1.3, 2.0, .6, 'plank', '#7b6247'], nightstand: [.5, .55, .45, 'plank', '#6e5a43'], cabinet: [1.4, .95, .5, 'plank', '#85705a'],
   shelf: [1.8, 1.9, .45, 'metal', '#8c9298'], crate: [.9, .7, .9, 'plank', '#9b8460'], toolbox: [.75, .55, .42, 'rust', '#b0553a'], register: [1.8, 1.0, .7, 'plank', '#6c5a49'], pumpbox: [.9, .8, .6, 'metal', '#a8a8a0'],
-  bed: [1.6, .5, 2.0, 'fabric', '#8a7468'], couch: [2.0, .5, .9, 'fabric', '#6d5f55'], table: [1.3, .75, .85, 'plank', '#8b7458'], tv: [1.2, .55, .35, 'dark', '#2a2c30'], desk: [1.2, .75, .6, 'plank', '#7d6a50'],
+  bed: [1.6, .5, 2.0, 'fabric', '#8a7468'], couch: [2.0, .5, .9, 'fabric', '#6d5f55'], chair: [.42, .46, .42, 'plank', '#7a6550'], table: [1.3, .75, .85, 'plank', '#8b7458'], tv: [1.2, .55, .35, 'dark', '#2a2c30'], desk: [1.2, .75, .6, 'plank', '#7d6a50'],
 };
 const LABEL = { fridge: 'Fridge', counter: 'Kitchen cupboard', wardrobe: 'Wardrobe', nightstand: 'Nightstand', cabinet: 'Cabinet', shelf: 'Shelves', crate: 'Crate', toolbox: 'Toolbox', register: 'Counter' };
 
@@ -52,8 +53,14 @@ export function makeBuilding(W, cfg) {
     const frameT = (x0, x1, y0, y1) => box('trim', x0, x1, y0, y1, f - T / 2 - .02, f + T / 2 + .02, '#5a4a3a'); frameT(c - ww / 2 - .06, c - ww / 2, 0, 2.2); frameT(c + ww / 2, c + ww / 2 + .06, 0, 2.2); frameT(c - ww / 2 - .06, c + ww / 2 + .06, 2.15, 2.22);
     const r = wb(c - ww / 2, c + ww / 2, f - .08, f + .08); const cc = col.add(r[0], r[1], r[2], r[3], 'door:' + id, inst); const wp = toW(c, f); const D = { id, bid: cfg.id, name, pivot, swing, ww, locked, open: 0, target: 0, state: !inst ? 'none' : locked ? 'locked' : 'closed', installed: inst, col: cc, x: wp[0], z: wp[1], ang: th, hp: 3, panel, side: swing, interior: (inn) => 0 }; D.nx = Math.sin(th) * 0; W.doors.push(D); bd.doors.push(D); return D; };
   const furn = (kind, lx, lz, fa, table, label) => { const [fw, fh, fd, mat, c] = FURN[kind]; const sw = fa % 2 ? fd : fw, sd = fa % 2 ? fw : fd; box(mat, lx - sw / 2, lx + sw / 2, 0, fh, lz - sd / 2, lz + sd / 2, c, 1.5);
-    if (kind === 'couch') box('fabric', lx - sw / 2 - (fa % 2 ? 0 : 0), lx + sw / 2, fh, fh + .45, lz - sd / 2 + (fa === 0 ? -.1 : 0), lz + sd / 2, c); if (kind === 'bed') box('fabric', lx - sw / 2 + .08, lx + sw / 2 - .08, fh, fh + .12, lz - sd / 2 + .08, lz + sd / 2 - .08, '#b9b0a2');
-    colL(lx - sw / 2, lx + sw / 2, lz - sd / 2, lz + sd / 2, 'furn'); if (!table) return null;
+    if (kind === 'couch') { const fa4 = ((fa | 0) % 4 + 4) % 4, thk = .18, bh = .48; if (fa4 === 0) box('fabric', lx - sw / 2, lx + sw / 2, fh, fh + bh, lz - sd / 2, lz - sd / 2 + thk, c); else if (fa4 === 2) box('fabric', lx - sw / 2, lx + sw / 2, fh, fh + bh, lz + sd / 2 - thk, lz + sd / 2, c); else if (fa4 === 1) box('fabric', lx - sw / 2, lx - sw / 2 + thk, fh, fh + bh, lz - sd / 2, lz + sd / 2, c); else box('fabric', lx + sw / 2 - thk, lx + sw / 2, fh, fh + bh, lz - sd / 2, lz + sd / 2, c); } if (kind === 'bed') box('fabric', lx - sw / 2 + .08, lx + sw / 2 - .08, fh, fh + .12, lz - sd / 2 + .08, lz + sd / 2 - .08, '#b9b0a2');
+    if (kind === 'chair') { const fa4 = ((fa | 0) % 4 + 4) % 4, thk = .06, bh = .42; if (fa4 === 0) box(mat, lx - sw / 2, lx + sw / 2, fh, fh + bh, lz - sd / 2, lz - sd / 2 + thk, c, 1.5); else if (fa4 === 2) box(mat, lx - sw / 2, lx + sw / 2, fh, fh + bh, lz + sd / 2 - thk, lz + sd / 2, c, 1.5); else if (fa4 === 1) box(mat, lx - sw / 2, lx - sw / 2 + thk, fh, fh + bh, lz - sd / 2, lz + sd / 2, c, 1.5); else box(mat, lx + sw / 2 - thk, lx + sw / 2, fh, fh + bh, lz - sd / 2, lz + sd / 2, c, 1.5); }
+    colL(lx - sw / 2, lx + sw / 2, lz - sd / 2, lz + sd / 2, 'furn');
+    if (kind === 'chair' || kind === 'couch' || kind === 'bed') {
+      const wp = toW(lx, lz); const ry = th + fa * Math.PI / 2;
+      addSeat(W, { id: cfg.id + ':' + kind + ':' + lx.toFixed(2) + ',' + lz.toFixed(2), kind, x: wp[0], z: wp[1], ry, slots: kind === 'couch' ? 2 : 1, slotGap: kind === 'couch' ? .52 : .55, back: kind === 'bed' ? 0 : (kind === 'couch' ? -.12 : -.16), sitY: 0, hipY: kind === 'couch' ? fh + .04 : fh + .04, lieY: kind === 'bed' ? fh + .06 : undefined, sleepRy: kind === 'bed' ? ry + Math.PI : undefined, reach: kind === 'bed' ? 1.75 : 1.4, b: cfg.id });
+    }
+    if (!table) return null;
     const id = cfg.id + ':' + kind + ':' + bd.containers.length; const g = new THREE.Group(); g.position.set(lx, 0, lz); g.rotation.y = fa * Math.PI / 2; grp.add(g); const lid = new THREE.Group(); lid.position.set(-fw / 2, 0, fd / 2 + .01); g.add(lid);
     const pm = new THREE.Mesh(boxGeo(fw - .04, fh * .86, .04, 1.2), plain(M, mat, kind === 'fridge' ? '#bfc1ba' : '#6a5640')); pm.position.set(fw / 2, fh * .5, .02); lid.add(pm); pm.castShadow = true;
     const wp = toW(lx, lz); const fx = Math.sin(th + fa * Math.PI / 2), fz = Math.cos(th + fa * Math.PI / 2); const Cn = { id, table, label: label || LABEL[kind] || 'Container', x: wp[0], z: wp[1], fx, fz, reach: Math.max(fw, fd) / 2 + 1.0, looted: false, lid, open: 0, bid: cfg.id, kind }; W.containers.push(Cn); bd.containers.push(Cn); return Cn; };
@@ -66,8 +73,8 @@ export function makeBuilding(W, cfg) {
     wall('x', -hd, -hw, hw, [cfg.back ? dr(dxA) : win(dxA, nW), win(hw / 2, nW)], { inn: 1 }); if (cfg.back) door('back', dxA, -hd, 1.05, -1, rr() < .5);
     wall('x', 0, -hw, hw, [dr(dxA), dr(dxB)], { inn: 0 }); door('kitchen', dxA, 0, 1.0, 1, false); door('bedroom', dxB, 0, 1.0, 1, rr() < .2);
     wall('z', -hw, -hd, hd, [win(hd / 2, nW), win(-hd / 2, nW)], { inn: 1 }); wall('z', hw, -hd, hd, [win(hd / 2, nW), win(-hd / 2, nW)], { inn: -1 }); wall('z', hw / 6, -hd, 0, [], { inn: 0 });
-    furn('cabinet', hw - .35, hd / 2 + .4, 3, 'living'); furn('couch', -hw / 2 - .3, hd - .7, 2); furn('table', -.3, hd / 2 + .2, 0); furn('tv', -hw + .35, 1.1, 1);
-    furn('fridge', -hw + .45, -hd + .5, 0, 'kitchen'); furn('counter', -hw + .35, -hd / 2 + .5, 1, 'kitchen'); furn('table', -hw / 3 - .6, -hd / 2 - .3, 0);
+    furn('cabinet', hw - .35, hd / 2 + .4, 3, 'living'); furn('couch', -hw / 2 - .3, hd - .7, 2); furn('table', -.3, hd / 2 + .2, 0); furn('chair', -.3, hd / 2 + .2 + .7, 2); furn('chair', -.3, hd / 2 + .2 - .7, 0); furn('tv', -hw + .35, 1.1, 1);
+    furn('fridge', -hw + .45, -hd + .5, 0, 'kitchen'); furn('counter', -hw + .35, -hd / 2 + .5, 1, 'kitchen'); furn('table', -hw / 3 - .6, -hd / 2 - .3, 0); furn('chair', -hw / 3 - .6, -hd / 2 - .3 + .7, 2); furn('chair', -hw / 3 - .6, -hd / 2 - .3 - .7, 0);
     furn('bed', hw - 1.0, -hd + 1.15, 0); furn('wardrobe', hw / 2 - .1, -hd + .35, 0, 'bedroom'); furn('nightstand', hw - 2.15, -hd + .3, 0, 'bedroom');
     if (rr() < .55) furn('toolbox', hw - .45, .7, 3, 'garage', 'Toolbox'); if (rr() < .4) furn('desk', -hw + .4, hd - 2.6, 1);
   } else if (kind === 'store') {
