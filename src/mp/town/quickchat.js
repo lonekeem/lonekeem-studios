@@ -185,7 +185,7 @@ function rectsOverlap(a, b, pad) {
 
 const AVOID = LOCKED.concat([
   '#mpt .chatui', '#mpt .stick', '#mpt .btns', '#mpt .infbar', '#mpt .mini', '#mpt .top', '#mpt .bars',
-  '#mini', '#hpTxt', '#ammoTxt', '#wbar', '#hudr2', '#hudTop', '#obj', '#stickBase', '#tHorn',
+  '#mini', '#hpTxt', '#ammoTxt', '#wbar', '#hudr2', '#hudTop', '#obj', '#stickBase', '#tHorn', '.emwheel',
 ]);
 const TITLE_H = 20;
 
@@ -359,7 +359,10 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
   const setOpen = (v, nextMode) => {
     if (nextMode) mode = nextMode;
     open = v;
-    if (open) { paintWheel(); place(); }
+    if (open) {
+      try { if (window.__dance && window.__dance.close) window.__dance.close(); } catch (e) { /* dance */ }
+      paintWheel(); place();
+    }
     wheel.classList.toggle('on', open);
     btn.classList.toggle('on', open && mode === 'say');
   };
