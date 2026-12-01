@@ -416,6 +416,7 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
     send, suggest, onDoor, onLoot, showReply,
     openSay: () => { mode = 'say'; setOpen(true, 'say'); },
     openReply: (n, id) => showReply(n || 'Survivor', id || 'help'),
+    close: () => setOpen(false),
     flip: (d) => flipPage(d),
     isOpen: () => open,
     modeOf: () => mode,

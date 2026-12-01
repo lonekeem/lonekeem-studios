@@ -62,8 +62,8 @@ body.still .layer{animation:none!important}
 #cont{position:absolute;right:24px;bottom:calc(max(4vh,50vh - 28.125vw) + 10px);z-index:4;font:12px system-ui;color:#9ab;animation:blink 1.4s infinite}@keyframes blink{50%{opacity:.3}}
 #fade{position:fixed;inset:0;background:#000;pointer-events:none;opacity:1;transition:opacity 1s;z-index:20}
 .screen{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(2,8,4,.88)}
-/* sit above the prologue #cine overlay (z 40) so Resume is tappable after a background pause */
-#pause:not(.hidden){z-index:55}
+/* sit above the prologue #cine overlay (z 40), the FPS badge (80), and every HUD chip */
+#pause:not(.hidden){z-index:85}
 .panel{background:rgba(8,22,14,.95);border:1px solid var(--gd);border-radius:12px;padding:26px 30px;max-width:min(520px,92vw);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .panel.wide{max-width:min(860px,94vw)}.panel h2{margin:0 0 6px;color:var(--g);letter-spacing:.08em}
 .panel label{display:flex;justify-content:space-between;gap:12px;align-items:center;font:15px system-ui}.panel label.chk{justify-content:flex-start}
@@ -946,3 +946,21 @@ kbd.kk{display:inline-block;min-width:1.5em;padding:1px 6px;margin:0 2px;border-
 
 /* v1.9.129: Top Survivors panel removed from the cover art; leaderboard is a green menu button. */
 #title .tboard{display:none!important}
+
+/* Compact pause panel: two-column grid on short landscape, scroll fallback, HUD hidden behind it */
+#pause .panel{max-height:min(90vh,calc(100dvh - 16px));width:min(520px,92vw);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  #pause .panel{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:10px 12px;width:min(520px,94vw);max-height:min(94dvh,calc(100% - 8px));align-content:start}
+  #pause .panel h2{grid-column:1/-1;margin:0;font-size:16px;letter-spacing:.06em}
+  #pause #btnResume,#pause #btnQuit{grid-column:1/-1}
+  #pause .panel button{padding:7px 10px;font-size:13px;min-height:34px}
+}
+body.atq-pause #hud,body.atq-pause #touch,body.atq-pause #drive,body.atq-pause #hudr2,body.atq-pause #btnRotate,body.atq-pause #rotate,
+body.atq-pause #xhair,body.atq-pause #rld,body.atq-pause #toast,body.atq-pause #prompt,body.atq-pause #wp,
+body.atq-pause #dlg,body.atq-pause #atqFps,body.atq-pause #wmchip,body.atq-pause #worldmap,
+body.atq-pause .qcwheel,body.atq-pause #mpt .chatui,body.atq-pause #mpt .infbar,body.atq-pause #mpt .top,
+body.atq-pause #mpt .btns,body.atq-pause #mpt .stick,body.atq-pause #mpt .gauge,body.atq-pause #mpt .tip,
+body.atq-pause #mpt .prompt,body.atq-pause #mpt .mini{
+  visibility:hidden!important;pointer-events:none!important
+}
+body.atq-pause .screen:not(.hidden){z-index:90}

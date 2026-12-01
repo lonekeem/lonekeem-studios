@@ -384,32 +384,48 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // driving buttons (same four as the story's truck HUD)
   const drvBind = [['#dGas', 'gas'], ['#dBrake', 'brake'], ['#dL', 'l'], ['#dR', 'r']].map(([id, k]) => { const e = $q(id); if (!e) return null; const on = v => ev => { ev.preventDefault(); drv[k] = v ? 1 : 0; e.classList.toggle('on', v); }; const dn = on(true), up = on(false); e.addEventListener('pointerdown', dn); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => e.addEventListener(t, up)); return [e, dn, up]; });
   // pause (story's II button / Esc): Resume, Change look, Exit
-  const acct = el('div', { style: 'font-size:12px;text-align:center;opacity:.9;display:flex;flex-direction:column;gap:6px' }); const refreshAcct = async () => { acct.innerHTML = ''; acct.append(el('div', {}, online ? '● Online' : '○ Solo (offline)')); const u = await getUser(); if (u) { const r = await getRole(); acct.append(el('div', {}, (u.user_metadata && u.user_metadata.name || u.email || 'Signed in') + (r === 'admin' ? ' · admin' : r === 'moderator' ? ' · mod' : '')), el('button', { on: { click: async () => { await signOut(); refreshAcct(); } } }, 'Sign out')); } else if (onl) { if (await googleEnabled()) acct.append(el('button', { on: { click: () => signInGoogle().catch(e => toast('Sign-in unavailable: ' + e.message)) } }, 'Sign in with Google')); else acct.append(el('div', {}, 'Guest · Google sign-in coming soon')); } };
+  const acct = el('div', { cls: 'pauseacct' }); const refreshAcct = async () => { acct.innerHTML = ''; acct.append(el('div', {}, online ? '● Online' : '○ Solo (offline)')); const u = await getUser(); if (u) { const r = await getRole(); acct.append(el('div', {}, (u.user_metadata && u.user_metadata.name || u.email || 'Signed in') + (r === 'admin' ? ' · admin' : r === 'moderator' ? ' · mod' : '')), el('button', { on: { click: async () => { await signOut(); refreshAcct(); } } }, 'Sign out')); } else if (onl) { if (await googleEnabled()) acct.append(el('button', { on: { click: () => signInGoogle().catch(e => toast('Sign-in unavailable: ' + e.message)) } }, 'Sign in with Google')); else acct.append(el('div', {}, 'Guest · Google sign-in coming soon')); } };
+  const setPauseVis = (on) => {
+    pausePanel.style.display = on ? 'flex' : 'none';
+    try { document.body.classList.toggle('atq-pause', !!on); } catch (e) { /* ignore */ }
+    if (on) {
+      try { MAP && MAP.close && MAP.close(); } catch (e) { /* map */ }
+      try { qcHook && qcHook.close && qcHook.close(); } catch (e) { /* qc */ }
+    }
+  };
   const fillPause = () => {
     pausePanel.innerHTML = '';
-    const btns = [el('h3', {}, 'Paused'), el('button', { on: { click: () => { pausePanel.style.display = 'none'; try { aud.resumeAll(); } catch (e) { /* ignore */ } } } }, 'Resume')];
-    btns.push(el('button', { on: { click: () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('town'); } catch (e) { /* ignore */ } } } }, 'Settings'));
+    const grid = el('div', { cls: 'pausebtns' });
+    const add = (label, opts = {}, wide = false) => {
+      const b = el('button', opts, label);
+      if (wide) b.classList.add('pausewide');
+      if (label === 'Resume') b.classList.add('primary');
+      grid.append(b);
+      return b;
+    };
+    add('Resume', { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } } } }, true);
+    add('Settings', { on: { click: () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('town'); } catch (e) { /* ignore */ } } } });
     const v = qcVoiceOf();
-    btns.push(el('button', { on: { click: () => { const nv = setQcVoice(v === 'male' ? 'female' : 'male'); toast('Quick-chat voice: ' + (nv === 'female' ? 'Female' : 'Male'), 1.6); fillPause(); } } }, 'Voice: ' + (v === 'female' ? 'Female' : 'Male')));
+    add('Voice: ' + (v === 'female' ? 'Female' : 'Male'), { on: { click: () => { const nv = setQcVoice(v === 'male' ? 'female' : 'male'); toast('Quick-chat voice: ' + (nv === 'female' ? 'Female' : 'Male'), 1.6); fillPause(); } } });
     /* v1.9.90: controller players can't reach the top bar, so the pause menu carries the main town panels too */
     [['Jobs', () => { if (ACT) ACT.openPanel(); }], ['Bag', () => togglePanel('bag')], ['Shop', () => openArmory()]].forEach(([t, fn]) => {
-      btns.push(el('button', { on: { click: () => { pausePanel.style.display = 'none'; try { aud.resumeAll(); } catch (e) { /* ignore */ } fn(); } } }, t));
+      add(t, { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } fn(); } } });
     });
-    btns.push(el('button', { on: { click: () => { net.me.look.__edit = 1; exit(true); } } }, 'Change look'));
+    add('Change look', { on: { click: () => { net.me.look.__edit = 1; exit(true); } } });
     if (isStaffRole(net.me.role)) {
-      btns.push(el('button', { on: { click: () => { pausePanel.style.display = 'none'; openStaffSheet(); } } }, 'Staff tools'));
+      add('Staff tools', { on: { click: () => { openStaffSheet(); } } });
     }
     const others = [...remotes.values()].filter(r => r && r.uid);
-    if (others.length) btns.push(el('button', { on: { click: () => { pausePanel.style.display = 'none'; openReportSheet(others); } } }, 'Report a player'));
-    btns.push(el('button', { on: { click: () => exit() } }, 'Exit to menu'), acct);
-    pausePanel.append(...btns); refreshAcct();
+    if (others.length) add('Report a player', { on: { click: () => { openReportSheet(others); } } });
+    add('Exit to menu', { on: { click: () => exit() } }, true);
+    pausePanel.append(el('h3', {}, 'Paused'), grid, acct); refreshAcct();
   };
   const openSheet = (title, rows) => {
-    pausePanel.style.display = 'flex';
+    setPauseVis(true);
     pausePanel.innerHTML = '';
-    pausePanel.append(el('h3', {}, title));
-    rows.forEach(r => pausePanel.append(r));
-    pausePanel.append(el('button', { on: { click: () => fillPause() } }, 'Back'));
+    const sheet = el('div', { cls: 'pausesheet' });
+    rows.forEach(r => sheet.append(r));
+    pausePanel.append(el('h3', {}, title), sheet, el('button', { cls: 'pausewide', on: { click: () => fillPause() } }, 'Back'));
   };
   const openReportSheet = (list) => {
     const rows = list.map(r => el('button', { on: { click: () => { fileReport({ type: 'player', user: r.uid, reason: 'player' }).then(() => toast('Report sent')).catch(e => toast(friendlyModError(e))); fillPause(); } } }, 'Report ' + (r.name || 'player')));
@@ -431,9 +447,9 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     }) : [el('div', { cls: 'small' }, 'No signed-in players nearby.')];
     openSheet('Staff tools', rows);
   };
-  const openPause = () => { if (pausePanel.style.display === 'flex') { fillPause(); return; } pausePanel.style.display = 'flex'; fillPause(); };
-  const reopenPause = () => { pausePanel.style.display = 'flex'; fillPause(); };
-  const togglePause = () => { const on = pausePanel.style.display !== 'flex'; if (on) openPause(); else { pausePanel.style.display = 'none'; try { aud.resumeAll(); } catch (e) { /* ignore */ } } };
+  const openPause = () => { if (pausePanel.style.display === 'flex') { fillPause(); return; } setPauseVis(true); fillPause(); };
+  const reopenPause = () => { setPauseVis(true); fillPause(); };
+  const togglePause = () => { const on = pausePanel.style.display !== 'flex'; if (on) openPause(); else { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } } };
   shim.onPause = togglePause; const pauseB = $q('#btnPause'); const pauseH = e => { e.preventDefault(); e.stopPropagation(); togglePause(); }; pauseB.addEventListener('touchstart', pauseH, { passive: false }); pauseB.addEventListener('click', pauseH);
   // Online can't freeze the world, but leaving the app should open pause, drop input, and mute until Resume.
   let townOn = true;
@@ -752,7 +768,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // on iPhone the next mode then fought the dead town for memory / GL contexts, froze on the old frame, or the OS killed the tab (= back to the loading screen).
   function freeGL() { try { scene.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose && m.dispose(); } }); scene.clear(); } catch (e) { /* scene */ }
     try { renderer.renderLists.dispose(); renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gl */ } try { canvas.width = canvas.height = 1; canvas.remove(); } catch (e) { /* canvas */ } }
-  function exit(edit) { if (exit.done) return; exit.done = 1; townOn = false; running = false; try { W && W.disposeWilds && W.disposeWilds(); } catch (e) { /* wilds */ } try { WX.dispose(); } catch (e) { /* weather */ } try { ACT && ACT.dispose(); } catch (e) { /* activities */ } try { qcHook && qcHook.dispose && qcHook.dispose(); } catch (e) { /* qc */ } try { MAP && MAP.destroy && MAP.destroy(); } catch (e) { /* map */ } MAP = null; try { H.exit && H.exit(); } catch (e) { /* ignore */ } try { offLeave(); offReturn(); } catch (e) { /* ignore */ } try { document.exitPointerLock && document.pointerLockElement && document.exitPointerLock(); } catch (e) { /* ignore */ } try { aud.resumeAll(); aud.engine(false); aud.tires && aud.tires(false); aud.noKeem = false; aud.setMood('menu'); } catch (e) { /* ignore */ } removeEventListener('keydown', kd); removeEventListener('mouseup', mouseUp); shim.onPause = oldPause; shim.state.crouch = false; for (const [e, dn, up] of drvBind.filter(Boolean)) { e.classList.remove('on'); e.removeEventListener('pointerdown', dn); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => e.removeEventListener(t, up)); } /* v1.9.72: the town's touchstart preventDefault on #btnPause stayed after exit and swallowed the story's pause tap (dead buttons until the app was closed) */ try { pauseB.removeEventListener('touchstart', pauseH, { passive: false }); pauseB.removeEventListener('click', pauseH); } catch (e) { /* pause */ } for (const [e, d] of saved) e.style.display = d; try { if (objEl && objHTML != null) { objEl.innerHTML = objHTML; objEl.style.display = ''; } } catch (e) { /* obj */ } glEl && (glEl.style.display = ''); hudr2.remove(); document.body.classList.remove('driving'); document.body.classList.remove('mptown'); driveEl && driveEl.classList.add('hidden'); hudEl.classList.add('hidden'); touchEl.classList.add('hidden'); stage.classList.add('hidden'); try { if (statusIv) clearInterval(statusIv); } catch (e) { /* status */ } try { staffOff && staffOff(); } catch (e) { /* staff */ } try { net.close(); } catch (e) { /* net */ } freeGL(); root.remove(); try { detachWeaponBar('town'); if (G) attachGameWeaponBar(G); } catch (e) { /* ignore */ } try { G && G.unpark && G.unpark(); } catch (e) { /* ignore */ } try { if (window.__atq) delete window.__atq.applyTownQuality; } catch (e) { /* ignore */ } delete window.__mpTown; delete window.__mpLobby; /* v1.9.77: window.__mpChat.send closed over the whole town (scene, W, renderer, ACT) and kept ~190 MB alive after every exit; the heap grew per visit until iOS reloaded the page */ if (window.__mpChat && window.__mpChat.send === sendChat) delete window.__mpChat; if (edit === true) { import('../creator.js').then(m => m.openCreator({ onClose: onExit, onPlay: l => enterTown({ look: l, onExit, room }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
+  function exit(edit) { if (exit.done) return; exit.done = 1; townOn = false; running = false; try { W && W.disposeWilds && W.disposeWilds(); } catch (e) { /* wilds */ } try { WX.dispose(); } catch (e) { /* weather */ } try { ACT && ACT.dispose(); } catch (e) { /* activities */ } try { qcHook && qcHook.dispose && qcHook.dispose(); } catch (e) { /* qc */ } try { MAP && MAP.destroy && MAP.destroy(); } catch (e) { /* map */ } MAP = null; try { H.exit && H.exit(); } catch (e) { /* ignore */ } try { offLeave(); offReturn(); } catch (e) { /* ignore */ } try { document.exitPointerLock && document.pointerLockElement && document.exitPointerLock(); } catch (e) { /* ignore */ } try { aud.resumeAll(); aud.engine(false); aud.tires && aud.tires(false); aud.noKeem = false; aud.setMood('menu'); } catch (e) { /* ignore */ } removeEventListener('keydown', kd); removeEventListener('mouseup', mouseUp); shim.onPause = oldPause; shim.state.crouch = false; for (const [e, dn, up] of drvBind.filter(Boolean)) { e.classList.remove('on'); e.removeEventListener('pointerdown', dn); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => e.removeEventListener(t, up)); } /* v1.9.72: the town's touchstart preventDefault on #btnPause stayed after exit and swallowed the story's pause tap (dead buttons until the app was closed) */ try { pauseB.removeEventListener('touchstart', pauseH, { passive: false }); pauseB.removeEventListener('click', pauseH); } catch (e) { /* pause */ } for (const [e, d] of saved) e.style.display = d; try { if (objEl && objHTML != null) { objEl.innerHTML = objHTML; objEl.style.display = ''; } } catch (e) { /* obj */ } glEl && (glEl.style.display = ''); hudr2.remove(); document.body.classList.remove('driving'); document.body.classList.remove('mptown'); document.body.classList.remove('atq-pause'); driveEl && driveEl.classList.add('hidden'); hudEl.classList.add('hidden'); touchEl.classList.add('hidden'); stage.classList.add('hidden'); try { if (statusIv) clearInterval(statusIv); } catch (e) { /* status */ } try { staffOff && staffOff(); } catch (e) { /* staff */ } try { net.close(); } catch (e) { /* net */ } freeGL(); root.remove(); try { detachWeaponBar('town'); if (G) attachGameWeaponBar(G); } catch (e) { /* ignore */ } try { G && G.unpark && G.unpark(); } catch (e) { /* ignore */ } try { if (window.__atq) delete window.__atq.applyTownQuality; } catch (e) { /* ignore */ } delete window.__mpTown; delete window.__mpLobby; /* v1.9.77: window.__mpChat.send closed over the whole town (scene, W, renderer, ACT) and kept ~190 MB alive after every exit; the heap grew per visit until iOS reloaded the page */ if (window.__mpChat && window.__mpChat.send === sendChat) delete window.__mpChat; if (edit === true) { import('../creator.js').then(m => m.openCreator({ onClose: onExit, onPlay: l => enterTown({ look: l, onExit, room }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
   W.closed.update(me.x, me.z); renderer.compile(scene, cam);
   INF = attachInfest({ W, net, me, bag, toast, scene, remotes, Z: () => Z });
   try { ZED = attachZedSync({ net, Z, onPunch: d => hurt(d) }); } catch (e) { console.warn('[zed] sync', e); }

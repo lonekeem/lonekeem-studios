@@ -1,3 +1,11 @@
+# v1.9.150 — Compact pause menu that fits the screen and sits above the HUD (versionCode 178)
+
+Keem's iPhone landscape screenshot (~1024×471) showed the Quiet Falls pause menu as a tall single column of large buttons. Resume was cut off at the top, the Online · Players banner drew on top of the upper buttons, and the weapon slot chips covered Exit to menu so it could not be tapped. HUD buttons and the minimap stayed visible around the panel.
+
+Story and MP pause now use a compact panel that always fits: on short landscape screens the mid buttons sit in a two-column grid, Resume and Exit stay full width, and the panel can scroll if needed. While pause is open, a `body.atq-pause` class gives the menu the topmost z-index above the banner, weapon slots, minimap, Say wheel, touch controls, and the Rotate button, and those HUD elements are hidden with pointer-events disabled so nothing can be tapped through. The locked `#touch` layout positions are unchanged. `#btnLobby` and "Play as Keem" were not edited.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs on iPhone landscape 852×393, iPhone 1024×471, Pixel 7 915×412, and iPad landscape 1194×834, story and MP (admin with Staff tools and "Just keem · admin"): every menu button was fully on screen and was the topmost element at its center (`elementFromPoint`). Proofs: `/workspace/atq-pausefit-proof/pause/`. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
 # v1.9.149 — Smooth cartoon shop bags with visible shoulder straps (versionCode 177)
 
 The v1.9.147 bags read as flat stacked boxes on close-up Keem back proofs: the tactical pack was black blocks on a black jacket, maroon was a dark slab, and hiking was boxy blue panels.
