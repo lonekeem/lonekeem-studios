@@ -365,10 +365,13 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, toas
         wpE.style.display = '';
         try {
           const vec = new THREE.Vector3(wp.x, groundY(wp.x, wp.z) + 1.2, wp.z);
-          vec.project(cam);
+          // project in camera space so a far-away target (past the camera's far plane) still shows ahead, not flipped to the bottom
+          vec.applyMatrix4(cam.matrixWorldInverse); const behind = vec.z > -.1;
+          const L = vec.length(); if (L > 60) vec.multiplyScalar(60 / L);
+          if (behind) vec.z = Math.min(vec.z, -.1) - .5;
+          vec.applyMatrix4(cam.projectionMatrix);
           let x = (vec.x * .5 + .5) * innerWidth, y = (-vec.y * .5 + .5) * innerHeight;
-          const behind = vec.z > 1;
-          if (behind) { x = innerWidth - x; y = innerHeight - 40; }
+          if (behind) { y = innerHeight - 40; }
           [x, y] = clampHudMarker(x, y, 32, 28, 10);
           wpE.style.left = x + 'px'; wpE.style.top = y + 'px';
           const dEl = wpE.querySelector('.d'); if (dEl) dEl.textContent = fmtDist(wp.remain);

@@ -82,7 +82,7 @@ export const CAR_SPAWNS = [
   { id: 'c21', m: 'suv', x: -20, z: 70.2, ry: -Math.PI / 2, fuel: .6, lock: 0, tint: '#4a6a58' }, { id: 'c22', m: 'sedan', x: -40, z: -73.8, ry: Math.PI / 2, fuel: .25, lock: 1, tint: '#9a8a72' },
 ];
 // v1.9.163 (AQG-83): three original sports cars (fastest in the game), unlocked with good fuel, parked at the curb near spawn
-CAR_SPAWNS.push({ id: 'sp1', m: 'sports', x: -20.6, z: 49.4, ry: Math.PI, fuel: .9, lock: 0, tint: '#d81e2c' }, { id: 'sp2', m: 'sports', x: 27.4, z: 41, ry: 0, fuel: .85, lock: 0, tint: '#1f6fe0' }, { id: 'sp3', m: 'sports', x: -58.1, z: 20.6, ry: Math.PI / 2, fuel: .9, lock: 0, tint: '#f2b705' });
+CAR_SPAWNS.push({ id: 'sp1', m: 'sports', x: -20.6, z: 49.4, ry: Math.PI, fuel: .9, lock: 0, tint: '#d81e2c' }, { id: 'sp2', m: 'sports', x: 20.6, z: 57.7, ry: 0, fuel: .85, lock: 0, tint: '#1f6fe0' }, { id: 'sp3', m: 'sports', x: -58.1, z: 20.6, ry: Math.PI / 2, fuel: .9, lock: 0, tint: '#f2b705' });
 CAR_SPAWNS.push(...RING2_CARS); // v1.9.62 parked cars of the second ring (ambulances, police, taxis, trucks...)
 CAR_SPAWNS.push(...WILDS_CARS);
 export const BODIES = [{ x: -4, z: 23, ry: 1.1, k: 'h' }, { x: 12, z: -22, ry: .3, k: 'h' }, { x: 26, z: -24, ry: 4, k: 'z' }, { x: -24.5, z: 0, ry: 5, k: 'h' }, { x: -23, z: -12, ry: 1.7, k: 'z' }, { x: 24.5, z: 12, ry: 2, k: 'h' },

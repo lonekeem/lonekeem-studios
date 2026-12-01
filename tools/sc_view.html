@@ -1,0 +1,18 @@
+<!doctype html><html><body style="margin:0;background:#9cc">
+<canvas id="c" width="900" height="500"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { buildSportsCar } from '/src/mp/town/sportsCar.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color('#a8c4d8');
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture;
+s.add(new THREE.HemisphereLight('#dfefff', '#5a6a40', 1.4)); const d = new THREE.DirectionalLight('#fff4e0', 2.2); d.position.set(4, 8, 5); s.add(d);
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: '#555a5e' })); gnd.rotation.x = -Math.PI / 2; s.add(gnd);
+const tints = ['#d81e2c', '#1f6fe0', '#f2b705'];
+const views = JSON.parse(new URLSearchParams(location.search).get('v') || '[[5,1.6,5]]');
+const car = buildSportsCar({ name: 'high' }, { tint: tints[+(new URLSearchParams(location.search).get('t') || 0)] }); s.add(car);
+const cam = new THREE.PerspectiveCamera(40, 900 / 500, .1, 100);
+window.shot = (i) => { const v = views[i]; cam.position.set(...v); cam.lookAt(0, .55, 0); r.render(s, cam); return true; };
+window.ready = true;
+</script></body></html>
