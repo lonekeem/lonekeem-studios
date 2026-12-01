@@ -140,7 +140,7 @@ const CSS = `#mpt .chatui .qcbar{display:flex;gap:4px;align-items:center}
 .qcwheel .qcflip{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:1px solid #ffd34a66;background:#1c2029ee;color:#ffe9a8;font:700 14px/28px system-ui;padding:0;cursor:pointer;z-index:2}
 .qcwheel .qcflip:active{background:#ffd34a33}
 .qcwheel .qcpg{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font:600 8px system-ui;color:#cfead6cc;pointer-events:none;letter-spacing:.04em}
-.qcwheel .qctitle{position:absolute;left:50%;bottom:6px;top:auto;transform:translateX(-50%);font:650 8px system-ui;color:#cfead6cc;pointer-events:none;white-space:nowrap}
+.qcwheel .qctitle{position:absolute;left:50%;top:100%;bottom:auto;transform:translateX(-50%);margin-top:4px;padding:2px 7px;border-radius:7px;background:rgba(14,16,22,.78);font:650 8px system-ui;color:#cfead6ee;pointer-events:none;white-space:nowrap;text-shadow:0 1px 2px #000c}
 .qcwheel .qccat{position:absolute;left:50%;top:6px;transform:translateX(-50%);font:700 8px system-ui;color:#ffe9a8;pointer-events:none;white-space:nowrap;letter-spacing:.04em}
 `;
 
@@ -183,19 +183,53 @@ function rectsOverlap(a, b, pad) {
   return a.left < b.right + p && a.right > b.left - p && a.top < b.bottom + p && a.bottom > b.top - p;
 }
 
+const AVOID = LOCKED.concat([
+  '#mpt .chatui', '#mpt .stick', '#mpt .btns', '#mpt .infbar', '#mpt .mini', '#mpt .top', '#mpt .bars',
+  '#mini', '#hpTxt', '#ammoTxt', '#wbar', '#hudr2', '#hudTop', '#obj', '#stickBase', '#tHorn',
+]);
+const TITLE_H = 20;
+
+function visRect(sel) {
+  const n = document.querySelector(sel);
+  if (!n) return null;
+  const r = n.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return null;
+  const cs = getComputedStyle(n);
+  if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return null;
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+}
+
+function avoidRects() {
+  const out = [];
+  const seen = new Set();
+  for (const sel of AVOID) {
+    const r = visRect(sel);
+    if (!r) continue;
+    const k = [r.left, r.top, r.right, r.bottom].map(v => v.toFixed(1)).join(',');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(r);
+  }
+  return out;
+}
+
 function placeNear(el, anchor, size) {
   const b = anchor.getBoundingClientRect();
   const vw = window.innerWidth, vh = window.innerHeight;
-  const pad = 6;
-  // Prefer just below and slightly toward the center of the Say button, to the right of RUN/CRCH.
-  let cx = b.left + b.width * 0.55;
-  let cy = b.bottom + size * 0.58;
-  const clampC = () => {
-    cx = Math.max(size / 2 + pad, Math.min(vw - size / 2 - pad, cx));
-    cy = Math.max(size / 2 + pad, Math.min(vh - size / 2 - pad, cy));
-  };
-  clampC();
-  const apply = () => {
+  const pad = 8;
+  const boxH = size + TITLE_H;
+  const obstacles = avoidRects();
+  const ar = anchor.getBoundingClientRect();
+  if (ar.width >= 2 && ar.height >= 2) obstacles.push({ left: ar.left, top: ar.top, right: ar.right, bottom: ar.bottom });
+  const boxAt = (cx, cy) => ({
+    left: cx - size / 2,
+    top: cy - size / 2,
+    right: cx + size / 2,
+    bottom: cy - size / 2 + boxH,
+  });
+  const onScreen = (box) => box.left >= pad && box.top >= pad && box.right <= vw - pad && box.bottom <= vh - pad;
+  const clear = (box) => onScreen(box) && !obstacles.some(r => rectsOverlap(box, r, 4));
+  const apply = (cx, cy) => {
     el.style.position = 'fixed';
     el.style.left = (cx - size / 2) + 'px';
     el.style.top = (cy - size / 2) + 'px';
@@ -203,28 +237,56 @@ function placeNear(el, anchor, size) {
     el.style.height = size + 'px';
     el.style.zIndex = '12';
   };
-  apply();
-  // Nudge away from locked touch controls if we somehow overlap (never move the controls).
-  const wr = () => ({ left: cx - size / 2, top: cy - size / 2, right: cx + size / 2, bottom: cy + size / 2 });
-  const nudges = [[24, 0], [40, 0], [0, 24], [0, -24], [48, 16], [64, 0], [-24, 24], [24, -16], [80, 20]];
-  const hitsLocked = () => LOCKED.some(sel => {
-    const n = document.querySelector(sel);
-    if (!n) return false;
-    const r = n.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return false;
-    const cs = getComputedStyle(n);
-    if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return false;
-    return rectsOverlap(wr(), r, 2);
-  });
-  if (hitsLocked()) {
-    for (const [dx, dy] of nudges) {
-      cx = b.left + b.width * 0.55 + dx;
-      cy = b.bottom + size * 0.58 + dy;
-      clampC();
-      apply();
-      if (!hitsLocked()) break;
-    }
+  const chat = visRect('#mpt .chatui');
+  const cr = chat || b;
+  const rightEdge = Math.max(b.right, cr.right);
+  // Prefer just under Say when that stays clear (empty chat). If chat has grown,
+  // sit to the right of the chat box and the Say button so the wheel never covers
+  // chat, health, the joystick, the weapon bar, or any button.
+  const preferred = [
+    { cx: b.left + b.width * 0.55, cy: b.bottom + pad + size / 2 },
+    { cx: rightEdge + pad + size / 2, cy: b.bottom + pad + size / 2 },
+    { cx: rightEdge + pad + size / 2, cy: Math.max(pad + size / 2, Math.min(vh - pad - boxH + size / 2, b.top + size / 2)) },
+    { cx: b.left + b.width * 0.55, cy: b.top - pad - boxH + size / 2 },
+    { cx: cr.left - pad - size / 2, cy: b.bottom + pad + size / 2 },
+  ];
+  const wantX = b.left + b.width * 0.55;
+  const wantY = b.bottom + pad + size / 2;
+  let best = null, bestD = Infinity;
+  const consider = (cx, cy) => {
+    cx = Math.max(size / 2 + pad, Math.min(vw - size / 2 - pad, cx));
+    cy = Math.max(size / 2 + pad, Math.min(vh - pad - boxH + size / 2, cy));
+    if (!clear(boxAt(cx, cy))) return;
+    const d = (cx - wantX) * (cx - wantX) + (cy - wantY) * (cy - wantY);
+    if (d < bestD) { bestD = d; best = { cx, cy }; }
+  };
+  for (const p of preferred) consider(p.cx, p.cy);
+  for (let cy = pad + size / 2; cy <= vh - pad - boxH + size / 2; cy += 10) {
+    for (let cx = pad + size / 2; cx <= vw - size / 2 - pad; cx += 10) consider(cx, cy);
   }
+  if (best) { apply(best.cx, best.cy); return; }
+  // Last resort: pick the on-screen spot with the least overlap area.
+  let least = null, bestHit = Infinity;
+  const samples = preferred.concat([
+    { cx: vw / 2, cy: vh / 2 },
+    { cx: rightEdge + pad + size / 2, cy: (vh - boxH) / 2 + size / 2 },
+  ]);
+  for (const p of samples) {
+    let cx = Math.max(size / 2 + pad, Math.min(vw - size / 2 - pad, p.cx));
+    let cy = Math.max(size / 2 + pad, Math.min(vh - pad - boxH + size / 2, p.cy));
+    const box = boxAt(cx, cy);
+    let hit = 0;
+    if (!onScreen(box)) hit += 10000;
+    for (const r of obstacles) {
+      if (!rectsOverlap(box, r, 0)) continue;
+      const w = Math.min(box.right, r.right) - Math.max(box.left, r.left);
+      const h = Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top);
+      hit += Math.max(0, w) * Math.max(0, h);
+    }
+    if (hit < bestHit) { bestHit = hit; least = { cx, cy }; }
+  }
+  if (least) apply(least.cx, least.cy);
+  else apply(wantX, wantY);
 }
 
 export function attachQuickChat(T, { net, me, aud, root, myName }) {
@@ -471,6 +533,8 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
 
   const onResize = () => { if (open) place(); };
   addEventListener('resize', onResize);
+  const mo = new MutationObserver(() => { if (open) place(); });
+  try { mo.observe(chat, { childList: true, subtree: true, characterData: true, attributes: true }); } catch (e) { /* ignore */ }
 
   const suggest = (id) => {
     suggestId = id;
@@ -519,6 +583,7 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
       net.onEvt = prev;
       document.removeEventListener('pointerdown', onDocDown, true);
       removeEventListener('resize', onResize);
+      try { mo.disconnect(); } catch (e) { /* ignore */ }
       try { wheel.remove(); } catch (e) { /* ignore */ }
       try { if (window.__qc === api) delete window.__qc; } catch (e) { /* ignore */ }
     },
