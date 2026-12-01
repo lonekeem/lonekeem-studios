@@ -1,3 +1,13 @@
+# v1.9.152 — Sit on chairs and couches and sleep on beds (versionCode 180)
+
+Players can sit on chairs and couches and lie down or sleep on beds, in story houses and in multiplayer. The yellow hand prompt shows Sit down or Sleep when you are next to furniture, and Stand up when you are resting. Standing also happens if you move, jump, or get in a car. Other players see the pose in real time (net state `rest` / `rid` / `rslot` and a `rest` event for occupancy). Sleeping slowly heals (5 HP per second). Time skip is not used in multiplayer, so day and night stay in sync.
+
+Sitting uses `Sitting_Idle_Loop` with the hips snapped once onto the seat, slightly forward of the backrest so the torso does not clip through it. Sleep tips the idle pose onto the back and snaps the hips onto the mattress once. Story Keem's house dining chairs, couch, and bed are wired; multiplayer houses get chairs around both tables, plus couches and beds, and wilds cabin beds are registered too. The story couch backrest sits on the wall side so you face the room. A camera cut no longer overwrites a seated or sleeping pose with Idle_Loop, and aim-pose is skipped while resting.
+
+The locked `#touch` layout is unchanged. `#btnLobby` and "Play as Keem" were not edited. Cash, story character looks, and Kemy are unchanged.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s) after rebasing onto v1.9.151. Playwright close-ups on iPhone landscape 852×393, Pixel 7 915×412, and 1024×471 (story Keem's house, after the couch-backrest fix): `/workspace/atq-furnish-proof/` (`chair-*`, `couch-*`, `sleep-*`, each with a close crop). Inspected up close: the body sits on the chair and couch seats with bent knees and no backrest clipping, and lies on the bed mattress, not floating or through the floor. A two-local-client multiplayer occupancy proof was not re-run in this pass because the shared box was short on memory. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
 # v1.9.151 — Per-class car and truck sounds (versionCode 179)
 
 Every car and truck now has its own engine, horn, door, and brake sounds in story mode and in multiplayer. Different vehicle classes sound different. Clips were made with ElevenLabs sound effects (v2 looping idle and drive, v3 one-shots) for Lone Keem Studios; crash banks are the existing `car_hit_soft` / `car_hit_mid` / `car_hit_hard` and `car_glass`. Files are mono 22050 Hz 32 kbps MP3, about 793 KB for 96 clips, and are lazy-loaded per class so phones stay memory-safe. Other players' cars mix in 3D (equal-power panner, inverse distance, max distance ~70 m, up to 4 remote engine slots plus the local car). Start, horn, and door one-shots wait for the class pack so the first enter is not a generic fallback.
