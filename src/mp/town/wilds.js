@@ -10,6 +10,7 @@ import { ISLAND_ZONES, ISLAND_CARS, addIslands, inSea } from './islands.js';
 import { waterMaterial, markWater, waterPlane } from '../../game/water.js';
 import { GAS_STATIONS } from './gas.js';
 import { addSeat, byId } from './rest.js';
+import { addRoadside, addRoadsideWelcome } from './roadside.js';
 
 // Must match map.js TOWN (original Quiet Falls extent). Do not import map.js — that would cycle.
 const TOWN = { x: 212, z: 176 };
@@ -351,6 +352,7 @@ export function addWilds(W) {
   W.noTree = (x, z) => prevNo(x, z) || inRiver(x, z, 8) || inSea(x, z, 8) || onAnyRoad(W, x, z, 7) || inClearing(x, z);
   W.wildRoads = W.wildRoads || [];
   W.wilds = [];
+  try { addRoadsideWelcome(W); } catch (e) { console.warn('[roadside] welcome', e); }
 
   const asphalt = share(std('#3c4045', { roughness: .85 }));
   const dirt = share(std('#6a5a42', { roughness: .95 }));
@@ -535,6 +537,7 @@ export function addWilds(W) {
     else if (w.id === 'southwoods') buildSouth(g, first);
     else if (ring3 && ring3[w.id]) ring3[w.id](g, first);
     else if (islands && islands[w.id]) islands[w.id](g, first);
+    try { addRoadside(W, g, w.zone, first, { onAnyRoad, inRiver, inSea, inClearing, heightAt }); } catch (e) { console.warn('[roadside]', w.id, e); } // AQG-84 Maine roadside dressing
     if (!(islands && islands[w.id])) scatterZoneTrees(g, w.zone, seed(w.id), first);
     w.built = true;
     w.colReady = true;

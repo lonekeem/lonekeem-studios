@@ -56,6 +56,7 @@ export function attachZedSync({ net, Z, onPunch }) {
     if (!Z.authority || !net.peers.size) return;
     const rows = Z.snapshot();
     const msg = { n: ++seq, z: rows };
+    if (Z.wildSnap) { try { const d = Z.wildSnap(); if (d && d.length) msg.d = d; else msg.d = []; } catch (e) { /* wildlife */ } } // AQG-84 deer / moose rows
     lastRows = rows;
     let n = 24 + rows.length * 18;
     try { n = JSON.stringify(msg).length + 16; } catch (e) { /* approx */ }
@@ -81,6 +82,7 @@ export function attachZedSync({ net, Z, onPunch }) {
     if (payload.n != null) onZed._n = payload.n;
     lastRows = payload.z;
     try { Z.applySnap(payload.z || []); } catch (e) { console.warn('[zed] apply', e); }
+    if (payload.d && Z.wildApply) { try { Z.wildApply(payload.d); } catch (e) { console.warn('[zed] wildlife', e); } }
   }
 
   function onHit(e, from) {

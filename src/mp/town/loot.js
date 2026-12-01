@@ -27,6 +27,7 @@ export const ITEMS = {
   ammo_light: { n: '9mm round', w: .03, ic: '🔸', cat: 'ammo' }, ammo_shell: { n: 'Shotgun shell', w: .06, ic: '🟥', cat: 'ammo' },
   bat: meleeItem('bat'), crowbar: Object.assign(meleeItem('crowbar'), { pry: true }), pan: meleeItem('pan'),
   machete: meleeItem('machete'), axe: meleeItem('axe'), chainsaw: meleeItem('chainsaw'), katana: meleeItem('katana'), tomahawk: meleeItem('tomahawk'), longsword: meleeItem('longsword'),
+  raw_venison: { n: 'Raw venison', w: 1, ic: '🥩', cat: 'supply', heal: 2, eat: true, raw: true }, cooked_venison: { n: 'Cooked venison', w: .8, ic: '🍖', cat: 'supply', heal: 30, eat: true }, // AQG-84 hunting
   keys: { n: 'Car keys', w: .1, ic: '🔑', cat: 'tool' }, battery: { n: 'Car battery', w: 6, ic: '🔋', cat: 'material' },
 };
 // Every Story weapon must have an ITEMS entry so town seedLoadout() can copy it.
