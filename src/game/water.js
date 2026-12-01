@@ -161,17 +161,24 @@ void main() {
   vec2 uv2 = xz * (uScale * 1.15) + vec2(uTime * -0.027, uTime * 0.016);
   vec3 t1 = nmap(uN1, uv1);
   vec3 t2 = nmap(uN2, uv2);
-  float nK = 0.62 * uWaves;
+  float nK = 0.48 * uWaves;
   vec3 N = normalize(vec3((t1.x + t2.x * 0.85) * nK, 1.0, (t1.z + t2.z * 0.85) * nK));
 
   vec3 V = normalize(cameraPosition - vWorld);
+  // Fresnel from the geometric up-normal so looking down shows body color,
+  // not a sheet of ice from bumpy-normal sky reflections. A little of the
+  // perturbed fresnel keeps sparkle only near the horizon.
   float ndv = max(dot(N, V), 0.0);
-  float fres = mix(0.04, 1.0, pow(1.0 - ndv, 5.0));
+  float ndvG = max(dot(vec3(0.0, 1.0, 0.0), V), 0.0);
+  float fresG = mix(0.04, 1.0, pow(1.0 - ndvG, 5.0));
+  float fresP = mix(0.04, 1.0, pow(1.0 - ndv, 5.0));
+  float fres = mix(fresG, min(fresG * 1.25, fresP), 0.18);
 
   float shoreUv = 0.0;
   if (uEdge > 0.5) {
     float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
-    shoreUv = 1.0 - smoothstep(0.0, 0.08, e);
+    // Tight UV falloff so a long river does not grow a 20 m white foam skirt.
+    shoreUv = 1.0 - smoothstep(0.0, 0.016, e);
   }
   float shoreLand = 0.0;
   if (uLandN > 0) {
@@ -196,10 +203,14 @@ void main() {
   vec3 R = reflect(-V, N);
   float skyH = clamp(R.y * 0.55 + 0.45, 0.0, 1.0);
   vec3 skyCol = mix(uHor, uZen, pow(skyH, 0.65));
-  // Keep day reflections clearly watery (blue/grey), never a blown white sheet.
-  skyCol = mix(skyCol, vec3(0.18, 0.32, 0.40), 0.22 * day);
-  skyCol *= 0.32 + 0.58 * day;
-  skyCol += uSunCol * pow(max(dot(R, L), 0.0), mix(160.0, 500.0, day)) * (0.25 + 0.85 * day);
+  // Keep reflections watery (blue/grey) and never a blown white sheet, including snow.
+  skyCol = mix(skyCol, vec3(0.14, 0.26, 0.34), 0.28 + 0.12 * day);
+  skyCol *= 0.22 + 0.48 * day;
+  skyCol *= 1.0 - 0.38 * uSnow;
+  float skyLum = dot(skyCol, vec3(0.30, 0.59, 0.11));
+  float skyCap = mix(0.14, 0.40, day);
+  if (skyLum > skyCap) skyCol *= skyCap / max(skyLum, 1e-4);
+  skyCol += uSunCol * pow(max(dot(R, L), 0.0), mix(180.0, 520.0, day)) * (0.16 + 0.70 * day) * (1.0 - 0.5 * uSnow);
 
   vec3 refl = skyCol;
   if (uUsePlanar > 0.5 && abs(vWorld.y - uPlaneY) < 0.7) {
@@ -218,25 +229,35 @@ void main() {
   vec3 ambient = mix(uHor, uZen, 0.4) * (0.22 + 0.40 * day);
   float ndl = max(dot(N, L), 0.0);
   vec3 diffuse = body * (ambient + uSunCol * ndl * (0.14 + 0.40 * day));
-  vec3 col = mix(diffuse, refl, fres * (0.50 + 0.32 * day));
+  vec3 col = mix(diffuse, refl, fres * (0.40 + 0.26 * day));
   col += specCol;
 
-  float crest = pow(max(t1.x * 0.45 + t2.x * 0.45, 0.0), 4.0) * 0.10 * (0.35 + 0.65 * day);
-  float foam = max(shore * (0.5 + 0.5 * t2.x), crest);
-  foam *= 1.0 - uNight * 0.45;
-  vec3 foamCol = mix(vec3(0.72, 0.80, 0.84), vec3(0.28, 0.34, 0.38), uNight);
-  foamCol = mix(foamCol, foamCol * 0.85, uSnow);
-  col = mix(col, foamCol, clamp(foam, 0.0, 0.8));
+  float crest = pow(max(t1.x * 0.45 + t2.x * 0.45, 0.0), 5.0) * 0.06 * (0.30 + 0.70 * day);
+  float foam = max(shore * (0.28 + 0.22 * t2.x), crest);
+  foam *= 1.0 - uNight * 0.55;
+  vec3 foamCol = mix(vec3(0.58, 0.66, 0.70), vec3(0.20, 0.26, 0.30), uNight);
+  foamCol = mix(foamCol, foamCol * 0.80, uSnow);
+  col = mix(col, foamCol, clamp(foam, 0.0, 0.38));
 
   // Wet weather slightly darkens; never adds glow.
   col *= 1.0 - 0.12 * uWet;
   // Night floor: a readable navy after ACES, never a black hole and never a cyan glow.
-  col += vec3(0.03, 0.045, 0.065) * uNight;
+  col += vec3(0.02, 0.03, 0.045) * uNight;
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  #include <fog_fragment>
+  // Mute snow/white fog so close water stays a dark navy instead of a white sheet.
+  #ifdef USE_FOG
+    #ifdef FOG_EXP2
+      float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    #else
+      float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+    #endif
+    vec3 mutedFog = mix(fogColor, body, 0.40 + 0.30 * uNight);
+    mutedFog = mix(mutedFog, fogColor, 0.40);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mutedFog, fogFactor);
+  #endif
 }
 `;
 
