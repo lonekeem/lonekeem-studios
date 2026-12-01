@@ -126,16 +126,95 @@ export function applySit(root, seat, slot, motion) {
   }
 }
 
+export function sleepYaw(seat, sw) {
+  if (!seat) return 0;
+  const p = seat.pillow;
+  const ox = (sw && sw.x != null) ? sw.x : seat.x, oz = (sw && sw.z != null) ? sw.z : seat.z;
+  if (p && p.x != null && p.z != null) return Math.atan2(-(p.x - ox), -(p.z - oz));
+  return seat.sleepRy != null ? seat.sleepRy : ((sw && sw.ry) || seat.ry || 0);
+}
+
 export function applySleep(root, seat, slot, motion) {
   if (!root || !seat) return;
   const sw = slotWorld(seat, slot);
-  const yaw = seat.sleepRy != null ? seat.sleepRy : sw.ry;
+  const yaw = sleepYaw(seat, sw);
   if (motion) playSleep(motion);
   root.rotation.order = 'YXZ';
   root.rotation.set(-Math.PI / 2, yaw, 0);
   const hy = seat.lieY != null ? seat.lieY : .58;
-  const key = (seat.id || '') + ':' + slot;
+  const key = (seat.id || '') + ':' + slot + ':' + yaw.toFixed(3);
   if (root.userData._sleepKey !== key) { snapHip(root, sw.x, hy, sw.z); root.userData._sleepKey = key; }
+}
+
+// Raised side / 3/4 view that frames the whole body on a bed or seat.
+// opts.hit(x,z) should test walls only (not furniture). opts.inside(x,z) keeps the camera in the room.
+// opts.pull(origin, dir, far) returns the free distance along the look-to-cam ray.
+export function pickRestCam(seat, px, py, pz, opts) {
+  opts = opts || {};
+  const bed = !!(seat && seat.kind === 'bed');
+  const sw = seat ? slotWorld(seat, opts.slot || 0) : { x: px, z: pz };
+  let hx, hz;
+  if (seat && seat.pillow && seat.pillow.x != null) {
+    const L = Math.hypot(seat.pillow.x - px, seat.pillow.z - pz) || 1;
+    hx = (seat.pillow.x - px) / L; hz = (seat.pillow.z - pz) / L;
+  } else if (bed) {
+    const yaw = sleepYaw(seat, sw);
+    hx = -Math.sin(yaw); hz = -Math.cos(yaw);
+  } else {
+    const ry = (seat && seat.ry) || 0;
+    hx = Math.sin(ry); hz = Math.cos(ry);
+  }
+  const sx = -hz, sz = hx;
+  const lookY = bed ? Math.max(.42, ((seat.lieY != null ? seat.lieY : .55) + .08)) : (py + .72);
+  const lookX = px, lookZ = pz;
+  const hy = bed ? 1.58 : 1.62;
+  const side = bed ? 1.85 : 1.65;
+  const along = bed ? -.65 : .45;
+  const cands = [];
+  const push = (x, y, z) => { cands.push({ x, y, z }); };
+  for (const sgn of [1, -1]) {
+    push(px + sx * side * sgn + hx * along, hy, pz + sz * side * sgn + hz * along);
+    push(px + sx * (side + .15) * sgn + hx * along * .4, hy + .18, pz + sz * (side + .15) * sgn + hz * along * .4);
+    push(px + sx * (side - .2) * sgn, hy + .08, pz + sz * (side - .2) * sgn);
+  }
+  if (bed) {
+    push(px - hx * 2.2 + sx * .4, 1.7, pz - hz * 2.2 + sz * .4);
+    push(px - hx * 2.2 - sx * .4, 1.7, pz - hz * 2.2 - sz * .4);
+  }
+  const blocked = (x, z) => {
+    if (opts.hit && opts.hit(x, z)) return true;
+    if (opts.inside && opts.inside(px, pz) && !opts.inside(x, z)) return true;
+    return false;
+  };
+  const pullOne = (c) => {
+    let x = c.x, y = Math.min(c.y, 2.15), z = c.z;
+    const dx = x - lookX, dy = y - lookY, dz = z - lookZ;
+    const far = Math.hypot(dx, dy, dz) || 1;
+    const nx = dx / far, ny = dy / far, nz = dz / far;
+    let use = far;
+    if (opts.pull) {
+      const d = opts.pull({ x: lookX, y: lookY, z: lookZ }, { x: nx, y: ny, z: nz }, far);
+      if (d != null && d < far - .04) use = Math.max(1.2, d - .18);
+    } else {
+      for (let t = .55; t <= far; t += .16) {
+        if (blocked(lookX + nx * t, lookZ + nz * t)) { use = Math.max(1.2, t - .22); break; }
+      }
+    }
+    x = lookX + nx * use; y = Math.min(lookY + ny * use, 2.15); z = lookZ + nz * use;
+    if (blocked(x, z) && Math.hypot(x - lookX, z - lookZ) > .95) return null;
+    if (Math.hypot(x - lookX, y - lookY, z - lookZ) < 1.05) return null;
+    return { cam: { x, y, z }, look: { x: lookX, y: lookY, z: lookZ } };
+  };
+  for (const c of cands) {
+    if (blocked(c.x, c.z)) continue;
+    const got = pullOne(c);
+    if (got) return got;
+  }
+  for (const c of cands) {
+    const got = pullOne(c);
+    if (got) return got;
+  }
+  return { cam: { x: px + sx * 1.35 + hx * along * .5, y: hy, z: pz + sz * 1.35 + hz * along * .5 }, look: { x: lookX, y: lookY, z: lookZ } };
 }
 
 export function clearPose(root) {

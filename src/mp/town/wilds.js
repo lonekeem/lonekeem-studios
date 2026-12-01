@@ -154,6 +154,7 @@ function addCabin(group, col, x, z, ry, w, d, color, roof, W, placeCol = true) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(.07, 0.7, .07), std('#5a4632')); leg.position.set(lx, 0.35, lz); g.add(leg);
   }
   const bed = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 0.85), std('#6a5850')); bed.position.set(w * 0.22, 0.28, -d * 0.18); g.add(bed);
+  const pillowM = new THREE.Mesh(new THREE.BoxGeometry(.55, .1, .38), std('#c8c0ae')); pillowM.position.set(w * 0.22 + .52, 0.52, -d * 0.18); g.add(pillowM);
   const crate = new THREE.Mesh(new THREE.BoxGeometry(.55, .4, .55), std('#8a6a40')); crate.position.set(w * 0.22, 0.28, d * 0.18); g.add(crate);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd19a' }));
   lamp.position.set(0, H - 0.22, 0); g.add(lamp);
@@ -175,7 +176,9 @@ function addCabin(group, col, x, z, ry, w, d, color, roof, W, placeCol = true) {
     const lx = w * 0.22, lz = -d * 0.18;
     const bx = x + lx * c - lz * s, bz = z + lx * s + lz * c;
     const sid = bd.id + ':bed';
-    if (!byId(W, sid)) addSeat(W, { id: sid, kind: 'bed', x: bx, z: bz, ry: face, sleepRy: Math.atan2(c, s), slots: 1, lieY: .50, reach: 1.7, b: bd.id });
+    const plx = lx + .52, plz = lz;
+    const px = x + plx * c - plz * s, pz = z + plx * s + plz * c;
+    if (!byId(W, sid)) addSeat(W, { id: sid, kind: 'bed', x: bx, z: bz, ry: face, sleepRy: Math.atan2(-c, -s), pillow: { x: px, z: pz }, slots: 1, lieY: .50, reach: 1.7, b: bd.id });
   }
 }
 

@@ -4,7 +4,7 @@ import { chromium, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'fs';
 
 const URL = process.env.ATQ_URL || 'http://127.0.0.1:4446/';
-const OUT = process.env.ATQ_OUT || '/workspace/atq-furnish-proof';
+const OUT = process.env.ATQ_OUT || '/workspace/atq-furnish-proof/camfix-mp';
 mkdirSync(OUT, { recursive: true });
 
 const VIEWS = [
@@ -153,9 +153,8 @@ async function goSeat(page, kind, mode) {
       bb = { min, max, h: max.y - min.y };
     } catch (e) { bb = { err: String(e) }; }
     window.__atqPhoto = null;
-    const fr = window.framePhoto(mode === 'bed' ? 'bed' : 'sit', false);
     const prompt = (document.getElementById('prompt') || {}).textContent || '';
-    return { ok: !!ok && !!rest, kind: best.kind, id: best.id, x: best.x, z: best.z, b: best.b, restKind: rest && rest.kind, pose: root.rotation.toArray(), pos: root.position.toArray(), clip: T.me.av.motion && T.me.av.motion.curName, prompt, bb, fr };
+    return { ok: !!ok && !!rest, kind: best.kind, id: best.id, x: best.x, z: best.z, b: best.b, restKind: rest && rest.kind, pose: root.rotation.toArray(), pos: root.position.toArray(), clip: T.me.av.motion && T.me.av.motion.curName, prompt, bb, pillow: best.pillow || null };
   }, { kind, mode });
 }
 
@@ -200,11 +199,19 @@ async function shootPose(kind, mode, prefix) {
   for (const view of views) {
     await page.setViewportSize(view.viewport);
     await page.waitForTimeout(180);
-    await page.evaluate((mode) => window.framePhoto(mode, false), mode === 'bed' ? 'bed' : 'sit');
-    await page.waitForTimeout(180);
+    await page.evaluate((close) => {
+      const T = window.__mpTown, cam = T.getCamera && T.getCamera();
+      window.__atqPhoto = null;
+      if (cam) { cam.fov = close ? 46 : 54; cam.updateProjectionMatrix(); }
+    }, false);
+    await page.waitForTimeout(400);
     try { await page.screenshot({ path: `${OUT}/${prefix}-${view.tag}.png`, type: 'png', timeout: 30000 }); } catch (e) { console.log(view.tag, 'shot', prefix, e.message); }
-    await page.evaluate((mode) => window.framePhoto(mode, true), mode === 'bed' ? 'bed' : 'sit');
-    await page.waitForTimeout(180);
+    await page.evaluate(() => {
+      const T = window.__mpTown, cam = T.getCamera && T.getCamera();
+      window.__atqPhoto = null;
+      if (cam) { cam.fov = 46; cam.updateProjectionMatrix(); }
+    });
+    await page.waitForTimeout(220);
     try { await page.screenshot({ path: `${OUT}/${prefix}-${view.tag}-close.png`, type: 'png', timeout: 30000 }); } catch (e) { console.log(view.tag, 'shot', prefix + '-close', e.message); }
   }
   return { info, after };

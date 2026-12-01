@@ -10,7 +10,7 @@ import { loadBase, Avatar } from '../avatar.js';
 import { dress } from '../dress.js';
 import { animate } from '../anim.js';
 import { poseChair } from '../chair.js';
-import { addSeat, byId, nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playSit, playSleep, playStand, restLabel, HEAL_PS } from './rest.js';
+import { addSeat, byId, nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playSit, playSleep, playStand, restLabel, HEAL_PS, pickRestCam, sleepYaw } from './rest.js';
 import { stepMove, startRoll, startJump, stepFollowCam, CAM } from '../../game/pctl.js';
 import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from '../../game/viewmodel.js';
 import { setCockpitOn, updateCockpit, cockpitEyeWorld } from '../../game/cockpit.js';
@@ -260,9 +260,9 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     const seat = hit.seat; const slot = occupy(seat, hit.slot, net.id || 'me');
     if (slot < 0) { toast('Already taken'); return false; }
     me.rest = { seat, slot, kind: seat.kind }; S.spd = 0; me.sp = 0; S.roll = 0; S.y = 0; S.vy = 0; shim.state.crouch = false;
-    if (seat.kind === 'bed') fp = false;
+    fp = false;
     const sw = slotWorld(seat, slot);
-    me.x = sw.x; me.z = sw.z; me.ry = seat.kind === 'bed' ? (seat.sleepRy != null ? seat.sleepRy : seat.ry) : sw.ry;
+    me.x = sw.x; me.z = sw.z; me.ry = seat.kind === 'bed' ? sleepYaw(seat, sw) : sw.ry;
     if (seat.kind === 'bed') applySleep(me.av.root, seat, slot, me.av.motion);
     else applySit(me.av.root, seat, slot, me.av.motion);
     me.y = me.av.root.position.y;
@@ -272,6 +272,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   };
   const exitRest = (silent) => {
     if (!me.rest) return;
+    restLookOn = false;
     const { seat, slot, kind } = me.rest;
     release(seat, net.id || 'me', slot);
     me.rest = null;
@@ -575,7 +576,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (GR.parts) for (let i = GR.parts.length - 1; i >= 0; i--) { const q = GR.parts[i]; q.age += dt; const k = q.age / q.life; if (k >= 1) { scene.remove(q.sp); q.sp.material.dispose(); GR.parts.splice(i, 1); continue; } q.sp.position.x += q.vx * dt; q.sp.position.z += q.vz * dt; q.sp.position.y += q.vy * dt; const drag = Math.max(0, 1 - dt * (q.fire ? 1.8 : 1.4)); q.vx *= drag; q.vz *= drag; if (!q.fire) q.vy *= Math.max(0, 1 - dt * .5); q.sp.scale.setScalar(q.s0 + (q.s1 - q.s0) * Math.sqrt(k)); q.sp.material.opacity = q.fire ? (1 - k) * .95 : Math.max(0, Math.min(1, (q.age - .2) * 3)) * (1 - k) * .75; } };
   
   // ---- main loop ----
-  let wasDrv = false; let running = true, last = performance.now(), t = 0, sendAcc = 0; const sp = { v: 0 }; let stAcc = 0, navAcc = 0, minAcc = 0, camIn = 0; const camPos = new THREE.Vector3(); let camInit = false;
+  let wasDrv = false; let running = true, last = performance.now(), t = 0, sendAcc = 0; const sp = { v: 0 }; let stAcc = 0, navAcc = 0, minAcc = 0, camIn = 0; const camPos = new THREE.Vector3(); let camInit = false; const restLook = new THREE.Vector3(); let restLookOn = false;
   const miniEl = $q('#mini'); const MSZ = miniEl.width, mini = miniEl.getContext('2d'); const MS = MSZ / 150; // minimap (the story's #mini canvas): 150 m window around the player
   function drawMini() { const g = mini, driving = !!(me.drv || me.ride); g.clearRect(0, 0, MSZ, MSZ); g.save(); g.beginPath(); g.arc(MSZ / 2, MSZ / 2, MSZ / 2 - 2, 0, 7); g.clip(); g.fillStyle = '#5b7d47'; g.fillRect(0, 0, MSZ, MSZ);
     const heading = driving ? ((me.drv || (me.ride && me.ride.car) || {}).ry || me.ry) : me.ry;
@@ -804,21 +805,24 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     }
     else if (me.rest && me.rest.seat && !fp) {
       const seat = me.rest.seat;
-      const lookY = seat.kind === 'bed' ? (me.y + .15) : (me.y + .85);
-      const hy = lookY + (seat.kind === 'bed' ? .95 : .95);
-      const dist0 = seat.kind === 'bed' ? 2.35 : 2.4;
-      const fy = Math.sin(seat.ry || 0), fz = Math.cos(seat.ry || 0);
-      const rx = Math.cos(seat.ry || 0), rz = -Math.sin(seat.ry || 0);
-      const tries = [[rx, rz, dist0], [-rx, -rz, dist0], [fy, fz, dist0], [-fy, -fz, dist0 * 1.1]];
-      let ox = me.x + fy * dist0, oz = me.z + fz * dist0;
-      for (const [dx, dz, d] of tries) {
-        const x = me.x + dx * d, z = me.z + dz * d;
-        if (col.hit && col.hit(x, z, .2)) continue;
-        ox = x; oz = z; break;
-      }
-      const want = new THREE.Vector3(ox, hy, oz);
-      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 6));
-      cam.position.copy(camPos); cam.lookAt(me.x, lookY, me.z);
+      const room = inb && inb.rect;
+      const inset = .38;
+      const inside = (x, z) => !room || (x > room.x0 + inset && x < room.x1 - inset && z > room.z0 + inset && z < room.z1 - inset);
+      const hit = (x, z) => camBlocked(W, cars, me.drv || rideCar, x, 1.55, z, { skipFurn: true });
+      const pull = (o, dir, far) => {
+        for (let d = .5; d <= far + .01; d += .18) {
+          if (camBlocked(W, cars, me.drv || rideCar, o.x + dir.x * d, o.y + dir.y * d, o.z + dir.z * d, { skipFurn: true }) || (room && !inside(o.x + dir.x * d, o.z + dir.z * d))) return Math.max(1.15, d - .2);
+        }
+        return far;
+      };
+      const t = pickRestCam(seat, me.x, me.y, me.z, { hit, pull, inside, slot: me.rest.slot });
+      const want = new THREE.Vector3(t.cam.x, t.cam.y, t.cam.z);
+      const wantLook = new THREE.Vector3(t.look.x, t.look.y, t.look.z);
+      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 5));
+      if (!restLookOn) { restLook.copy(wantLook); restLookOn = true; } else restLook.lerp(wantLook, Math.min(1, dt * 5));
+      cam.position.copy(camPos);
+      cam.lookAt(restLook);
+      followSt.d = cam.position.distanceTo(new THREE.Vector3(me.x, me.y + 1.3, me.z));
     }
     else { // shared over-the-shoulder arm (same distance / FOV / no rubber-band as story + Survival)
       const aimOn = !!(S.aim && curGun()); const syaw = camYaw + Math.PI;

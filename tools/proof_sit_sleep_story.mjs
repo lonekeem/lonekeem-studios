@@ -4,7 +4,7 @@ import { chromium, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'fs';
 
 const URL = process.env.ATQ_URL || 'http://127.0.0.1:4446/';
-const OUT = process.env.ATQ_OUT || '/workspace/atq-furnish-proof';
+const OUT = process.env.ATQ_OUT || '/workspace/atq-furnish-proof/camfix';
 mkdirSync(OUT, { recursive: true });
 
 const VIEWS = [
@@ -107,53 +107,35 @@ async function goSeat(kind) {
 }
 
 async function applyCam(kind, close) {
-  await page.evaluate(({ kind, close }) => {
+  await page.evaluate(({ close }) => {
     const g = window.__atq.game;
-    const seat = g.rest && g.rest.seat;
-    const p = g.player.root.position;
-    const mode = kind === 'bed' ? 'bed' : 'sit';
-    const base = seat && (mode === 'bed' ? (seat.sleepRy != null ? seat.sleepRy : seat.ry) : seat.ry) || 0;
-    const hy = mode === 'bed' ? 1.45 : 1.65;
-    const lookY = mode === 'bed' ? 0.55 : 0.70;
-    const dists = close ? [1.8, 1.55, 2.1, 2.4] : [2.3, 2.0, 2.6];
-    const yaws = mode === 'bed'
-      ? [base + Math.PI, base - Math.PI / 2, base + Math.PI / 2, base + 2.4, base + 0.7]
-      : [base + 0.95, base - 0.95, base + Math.PI / 2, base - Math.PI / 2, base + 0.5];
-    // Stay inside Keem's house so the camera isn't in a wall or out in the dark.
-    const KH = { x0: 12.4, x1: 19.6, z0: 35.4, z1: 44.6 };
-    let cx = 16.2, cz = 40.2, used = 'fallback';
-    for (const yaw of yaws) {
-      for (const d of dists) {
-        const x = p.x + Math.sin(yaw) * d, z = p.z + Math.cos(yaw) * d;
-        if (x > KH.x0 && x < KH.x1 && z > KH.z0 && z < KH.z1) { cx = x; cz = z; used = 'ok'; break; }
-      }
-      if (used === 'ok') break;
-    }
-    const V3 = (x, y, z) => new g.camera.position.constructor(x, y, z);
+    g.cut = null;
     g.cam.fp = false;
-    g.cut = {
-      snap: true,
-      anim: (g.player && g.player.curName) || (mode === 'bed' ? 'Idle_Loop' : 'Sitting_Idle_Loop'),
-      cam: V3(cx, hy, cz),
-      look: V3(p.x, lookY, p.z),
-      fov: close ? 46 : 52,
-    };
-    // A little fill so indoor close-ups are readable
+    g.camera.fov = close ? 46 : 54;
+    g.camera.updateProjectionMatrix();
     if (!g.__pl) { g.__pl = new g.faceL.constructor('#fff0dc', 1.6, 10, 1.4); g.scene.add(g.__pl); }
-    g.__pl.position.set(cx, hy, cz);
     g.__pl.visible = true;
-    g.__pl.intensity = 1.6;
-    g.render(1 / 30);
+    g.__pl.intensity = 1.7;
+    g.__pl.position.copy(g.camera.position);
+    // Advance a few frames so the rest camera lerp can settle without a cut.
+    for (let i = 0; i < 8; i++) g.render(1 / 30);
+    g.__pl.position.copy(g.camera.position);
   }, { kind, close });
 }
 
 async function shootPose(kind, prefix) {
   const info = await goSeat(kind);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(900);
   const after = await page.evaluate(() => {
     const g = window.__atq.game, root = g.player.root;
     const prompt = document.getElementById('prompt');
-    return { rest: !!g.rest, kind: g.rest && g.rest.kind, clip: g.player.curName, pos: root.position.toArray(), rot: [root.rotation.x, root.rotation.y, root.rotation.z], prompt: (prompt && prompt.textContent) || '', y: root.position.y };
+    let head = null, pillow = g.rest && g.rest.seat && g.rest.seat.pillow;
+    try {
+      root.updateMatrixWorld(true);
+      root.traverse(o => { if (!head && /head|Head/.test(o.name || '')) { const v = o.getWorldPosition(new root.position.constructor()); head = [v.x, v.y, v.z]; } });
+    } catch (e) {}
+    const cam = g.camera.position;
+    return { rest: !!g.rest, kind: g.rest && g.rest.kind, clip: g.player.curName, pos: root.position.toArray(), rot: [root.rotation.x, root.rotation.y, root.rotation.z], prompt: (prompt && prompt.textContent) || '', y: root.position.y, cam: [cam.x, cam.y, cam.z], head, pillow, dHeadPillow: (head && pillow) ? Math.hypot(head[0] - pillow.x, head[2] - pillow.z) : null };
   });
   console.log(prefix, JSON.stringify({ info, after }));
   for (const view of views) {

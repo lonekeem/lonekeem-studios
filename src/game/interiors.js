@@ -106,6 +106,6 @@ export function keemHouseRests() {
     { id: 'story:chair:dining-w', kind: 'chair', x: tx - .95, z: tz, ry: Math.PI / 2, slots: 1, back: -.16, sitY: 0, hipY: .50, reach: 1.35 },
     { id: 'story:chair:dining-s', kind: 'chair', x: tx, z: tz + .85, ry: Math.PI, slots: 1, back: -.16, sitY: 0, hipY: .50, reach: 1.35 },
     { id: 'story:couch', kind: 'couch', x: 14.6, z: 44.38, ry: Math.PI, slots: 3, slotGap: .62, back: -.12, sitY: 0, hipY: .52, reach: 1.6 },
-    { id: 'story:bed', kind: 'bed', x: 18.9, z: 42.6, ry: 0, sleepRy: 0, slots: 1, lieY: .62, sitY: 0, reach: 1.8 }
+    { id: 'story:bed', kind: 'bed', x: 18.9, z: 42.6, ry: 0, sleepRy: Math.PI, pillow: { x: 18.9, z: 43.38 }, slots: 1, lieY: .62, sitY: 0, reach: 1.8 }
   ];
 }

@@ -8,7 +8,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { townUpdate, townReset } from './townlife.js';
 import { buildWorld } from './world.js';
 import { keemHouseRests } from './interiors.js';
-import { nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playStand, restLabel, HEAL_PS } from '../mp/town/rest.js';
+import { nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playStand, restLabel, HEAL_PS, pickRestCam } from '../mp/town/rest.js';
 import { CAST, randomLook, raiderLook, DEFAULT_LOOK, zVoiceAssign } from './looks.js';
 import { applyStoryShopLook, currentStoreOutfitId, attachArmorVisual } from './shopVisuals.js';
 import { resolveKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, kindMinimapColor, kindKillXP, knockFrom } from './zedKinds.js';
@@ -1042,7 +1042,8 @@ export class Game {
     this.rest = { seat, slot, kind: seat.kind };
     this.state.spd = 0; this.state.crouch = false;
     const sw = slotWorld(seat, slot);
-    if (seat.kind === 'bed') { this.cam.fp = false; applySleep(this.player.root, seat, slot, this.player); }
+    this.cam.fp = false;
+    if (seat.kind === 'bed') applySleep(this.player.root, seat, slot, this.player);
     else applySit(this.player.root, seat, slot, this.player);
     this.toast(seat.kind === 'bed' ? 'Sleeping' : 'Sitting');
     return true;
@@ -1332,6 +1333,32 @@ export class Game {
         try { setCockpitOn(T.g, false, kind, tint); } catch (e) { /* cockpit */ }
         const dd = 8.4 + Math.abs(T.v) * .12; const desired = V3(p.x - Math.sin(T.ch) * dd, 3.6, p.z - Math.cos(T.ch) * dd); cam.position.lerp(desired, Math.min(1, rdt * 4)); cam.lookAt(p.x + Math.sin(T.ch) * 6.2, 1.05, p.z + Math.cos(T.ch) * 6.2); C.yaw = T.ch + Math.PI;
       } }
+    else if (this.rest && this.rest.seat && !C.fp) {
+      const p = P.root.position;
+      const K = this.world && this.world.KH;
+      const inset = .35;
+      const inside = (x, z) => !K || (x > K.x0 + inset && x < K.x1 - inset && z > K.z0 + inset && z < K.z1 - inset);
+      const hit = (x, z) => this.inCol(x, z, .22);
+      const pull = (o, dir, far) => {
+        const rc = this._camRc || (this._camRc = new THREE.Raycaster());
+        rc.set(V3(o.x, o.y, o.z), V3(dir.x, dir.y, dir.z)); rc.near = 0; rc.far = far;
+        const h = rc.intersectObjects(this.shotWalls(), false)[0];
+        let d = h ? h.distance : far;
+        for (let t = .5; t <= d; t += .16) {
+          const x = o.x + dir.x * t, z = o.z + dir.z * t;
+          if ((K && !inside(x, z)) || this.inCol(x, z, .18)) { d = Math.max(1.15, t - .2); break; }
+        }
+        return d;
+      };
+      const t = pickRestCam(this.rest.seat, p.x, p.y, p.z, { hit, pull, inside, slot: this.rest.slot });
+      const want = V3(t.cam.x, t.cam.y, t.cam.z);
+      const look = V3(t.look.x, t.look.y, t.look.z);
+      cam.position.lerp(want, Math.min(1, rdt * 5));
+      this._lk = this._lk ? this._lk.lerp(look, Math.min(1, rdt * 5)) : look.clone();
+      cam.lookAt(this._lk);
+      const st = this._camFollow || (this._camFollow = {});
+      st.d = cam.position.distanceTo(V3(p.x, p.y + 1.3, p.z));
+    }
     else if (C.fp) { cam.position.copy(P.root.position).setY(P.root.position.y + (this.state.crouch ? 1.04 : 1.52)); const f = V3(-Math.sin(C.yaw), 0, -Math.cos(C.yaw)); cam.position.addScaledVector(f, .14); // eye height, a touch forward of the (hidden) head
       cam.rotation.set(0, 0, 0, 'YXZ'); cam.rotation.order = 'YXZ'; cam.rotation.y = C.yaw; cam.rotation.x = C.pitch; }
     else { const hitDist = (origin, dir, far) => { const rc = this._camRc || (this._camRc = new THREE.Raycaster()); rc.set(origin, dir); rc.near = 0; rc.far = far; const h = rc.intersectObjects(this.shotWalls(), false)[0]; return h ? h.distance : far; };
