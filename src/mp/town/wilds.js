@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry, signTex } from './kit.js';
 import { RING3_ZONES, RING3_CARS, addRing3, heightAt, slopeBlocked, addHill } from './ring3.js';
 import { ISLAND_ZONES, ISLAND_CARS, addIslands, inSea } from './islands.js';
+import { waterMaterial, markWater, waterPlane } from '../../game/water.js';
 import { GAS_STATIONS } from './gas.js';
 import { addSeat, byId } from './rest.js';
 
@@ -325,7 +326,7 @@ export function addWilds(W) {
 
   const asphalt = share(std('#3c4045', { roughness: .85 }));
   const dirt = share(std('#6a5a42', { roughness: .95 }));
-  const water = share(new THREE.MeshBasicMaterial({ color: '#3a88a0', transparent: true, opacity: .92, side: THREE.DoubleSide, depthWrite: false }));
+  const water = share(waterMaterial('river'));
   const sharedSet = new Set([asphalt, dirt, water]);
   W._wildShared = sharedSet;
 
@@ -366,10 +367,9 @@ export function addWilds(W) {
     addRoad(g, 310, 380, 24 - ROAD_HALF, 24 + ROAD_HALF, 'asphalt', first);
     const riverX = 280, halfW = 16;
     for (const [z0, z1] of [[-300, 10], [38, 300]]) {
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, z1 - z0), water);
+      const w = waterPlane(halfW * 2, z1 - z0, 'river');
       w.rotation.x = -Math.PI / 2;
       w.position.set(riverX, 0.04, (z0 + z1) / 2);
-      w.receiveShadow = true;
       g.add(w);
     }
     const bankMat = new THREE.MeshBasicMaterial({ color: '#6a7a4a' });

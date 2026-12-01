@@ -2,6 +2,7 @@
 // sample, the Harbor Authority comes up the only stairwell, Commander Harlow, take-off under fire, and a voice from home.
 // World band z -4500..-4800.
 import * as THREE from 'three';
+import { waterMaterial, markWater, waterPlane } from '../water.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, dadGun, dadTick, pg, rnd, $q } from './helpers.js';
 import { walk, tickMv, cam, snap, script, cast, followAll, freeze, place, face, act, allyTick, holdTick, keepUp, ring, tickRings, squad, spawnAuth, paintAuth, shieldOn, helmOn, heli, rotorBlur, tracerLine, LOOK } from './ch15_kit.js';
 import { buildRoofHelipad } from './kit/roof.js';
@@ -19,7 +20,7 @@ export function buildZone(ctx) {
   const winTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#10161c'; x.fillRect(0, 0, 64, 128); for (let i = 0; i < 8; i++) for (let j = 0; j < 16; j++) { const on = ((i * 7 + j * 13) % 5) === 0; x.fillStyle = on ? '#ffd890' : '#1c2630'; x.fillRect(i * 8 + 2, j * 8 + 2, 4, 5); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; })();
   const B = (x, z, w, h, d) => { const t = winTex.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(Math.max(w, d) / 8)), Math.max(1, Math.round(h / 8))); const bM = new T.MeshStandardMaterial({ color: '#8a96a4', map: t, roughness: .8, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .9 }); const m = new T.Mesh(new T.BoxGeometry(w, h, d), bM); m.position.set(x, h / 2 - 12, z); ctx.scene.add(m); };
   [[-70, -4500, 24, 60, 24], [-64, -4560, 18, 90, 20], [-72, -4620, 26, 46, 26], [-60, -4680, 20, 120, 18], [-58, -4740, 30, 70, 24], [70, -4470, 20, 50, 20], [0, -4660, 30, 80, 20], [-30, -4690, 22, 64, 22], [30, -4700, 20, 100, 20], [0, -4440, 40, 30, 20]].forEach(a => B(...a));
-  const water = new T.Mesh(new T.PlaneGeometry(200, 500), new T.MeshStandardMaterial({ color: '#0e2430', roughness: .12, metalness: .5 })); water.rotation.x = -PI / 2; water.position.set(130, -12, -4600); ctx.scene.add(water);
+  const water = waterPlane(200, 500, 'ocean'); water.rotation.x = -PI / 2; water.position.set(130, -12, -4600); ctx.scene.add(water);
   // roof below-edge: the street is far below, so a dark drop plane outside the parapet
   const drop = new T.Mesh(new T.PlaneGeometry(260, 420), new T.MeshStandardMaterial({ color: '#0a0d10', roughness: 1 })); drop.rotation.x = -PI / 2; drop.position.set(0, -12, -4600); ctx.scene.add(drop);
   // warm work lights on the helipad so the cutscenes read

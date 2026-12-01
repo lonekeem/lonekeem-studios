@@ -2,6 +2,7 @@
 // searchlights, take the deck, find Vance in the hold among Hale's strain tanks, put down the Bosun, then hold the ship's lab
 // while Vance and Dr. Reyes make the Biscuit dose. Hale slips away to Portland Head Light with the tanks. World band z -7500..-7800.
 import * as THREE from 'three';
+import { waterMaterial, markWater, waterPlane } from '../water.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, pg, rnd, $q } from './helpers.js';
 import { walk, tickMv, cam, snap, cast, followAll, place, face, act, allyTick, holdTick, keepUp, ring, tickRings, squad, spawnAuth, paintAuth, LOOK } from './ch15_kit.js';
 import { mats, floor, prop, lamp, wallX, wallZ, table, crate, shelfUnit } from './kit/common.js';
@@ -24,8 +25,8 @@ function cage(ctx, x, z, w = 3, d = 3) { const T = ctx.THREE, bar = new T.MeshSt
 
 export function buildZone(ctx) {
   const K = mats(ctx), T = ctx.THREE; A = { spots: [] };
-  const water = new T.MeshStandardMaterial({ color: '#1e3442', roughness: .12, metalness: .4, emissive: '#06121a' });
-  { const w = new T.Mesh(new T.PlaneGeometry(260, 320), water); w.rotation.x = -PI / 2; w.position.set(0, .03, -7650); ctx.scene.add(w); ctx.updaters.push((dt, t) => { water.emissiveIntensity = .8 + Math.sin(t * .7) * .2; }); }
+  const water = waterMaterial('ocean');
+  { const w = waterPlane(260, 320, 'ocean'); w.rotation.x = -PI / 2; w.position.set(0, .03, -7650); ctx.scene.add(w); }
   // the pier: planks, bollards, containers for cover, low rails so nobody walks into the harbor
   const plank = new T.MeshStandardMaterial({ color: '#5a4a3a', roughness: .95 }); floor(ctx, 0, -7553, 22, 100, plank, .05);
   for (let z = -7506; z > -7602; z -= 2.2) floor(ctx, 0, z, 22, .06, new T.MeshStandardMaterial({ color: '#3a3026', roughness: 1 }), .055);

@@ -3,6 +3,7 @@
 // the Gray, the first carrier, with Vance's Biscuit-dose darts and Dad's hammer. Sunrise at the lighthouse. THE END.
 // World band z -7900..-8200.
 import * as THREE from 'three';
+import { waterMaterial, markWater, waterPlane } from '../water.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, boss, pg, rnd, $q, ensureAllyGun, allyShotFx } from './helpers.js';
 import { walk, tickMv, cam, snap, cast, followAll, place, face, act, allyTick, holdTick, keepUp, ring, tickRings, squad, spawnAuth, paintAuth, shieldOn, helmOn, dawn, card, hideCard } from './ch15_kit.js';
 import { mats, floor, prop, lamp, wallX, wallZ, crate } from './kit/common.js';
@@ -20,11 +21,10 @@ let A = null;
 
 export function buildZone(ctx) {
   const K = mats(ctx), T = ctx.THREE; A = { tanks: [] };
-  const water = new T.MeshStandardMaterial({ color: '#2a4a5a', roughness: .14, metalness: .4, emissive: '#081820' }), sand = new T.MeshStandardMaterial({ color: '#b8a888', roughness: 1 }), grass = new T.MeshStandardMaterial({ color: '#4a6a3e', roughness: 1 });
+  const water = waterMaterial('ocean'), sand = new T.MeshStandardMaterial({ color: '#b8a888', roughness: 1 }), grass = new T.MeshStandardMaterial({ color: '#4a6a3e', roughness: 1 });
   const rockM = new T.MeshStandardMaterial({ color: '#6a6660', roughness: 1 }), rockD = new T.MeshStandardMaterial({ color: '#4e4a46', roughness: 1 });
   // the sea: north of the beach and both sides of the headland
-  [[0, -7884, 140, 40], [-62, -8050, 60, 320], [62, -8050, 60, 320]].forEach(([x, z, w, d]) => { const m = new T.Mesh(new T.PlaneGeometry(w, d), water); m.rotation.x = -PI / 2; m.position.set(x, .032, z); ctx.scene.add(m); });
-  ctx.updaters.push((dt, t) => { water.emissiveIntensity = .8 + Math.sin(t * .6) * .2; });
+  [[0, -7884, 140, 40], [-62, -8050, 60, 320], [62, -8050, 60, 320]].forEach(([x, z, w, d]) => { const m = waterPlane(w, d, 'ocean'); m.rotation.x = -PI / 2; m.position.set(x, .032, z); ctx.scene.add(m); });
   // beach + the beached lifeboat
   floor(ctx, 0, -7922, 64, 36, sand, .021); { const lb = new T.Mesh(new T.CapsuleGeometry(1, 4, 4, 10), new T.MeshStandardMaterial({ color: '#e8641a', roughness: .6 })); lb.rotation.set(PI / 2, 0, .3); lb.position.set(6, .6, -7910); ctx.scene.add(lb); ctx.box(4.4, 7.6, -7913, -7907); }
   // the cliff path: rock walls both sides, climbing toward the fort

@@ -2,6 +2,7 @@
 // Subject Zero, Dad and the hammer, the jets stand down, and a morning on Mr. Dube's porch. World band z -6200..-6600
 // (the epilogue goes back to Elm Street, Chapter 17's set).
 import * as THREE from 'three';
+import { waterMaterial, markWater, waterPlane } from '../water.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, boss, pg, rnd, $q } from './helpers.js';
 import { walk, tickMv, cam, snap, script, cast, followAll, place, face, act, allyTick, holdTick, keepUp, ring, tickRings, squad, heli, rotorBlur, dawn, card, hideCard, paintAuth, shieldOn, helmOn } from './ch15_kit.js';
 import { mats, floor, prop, lamp, wallX, crate } from './kit/common.js';
@@ -21,9 +22,8 @@ export function buildZone(ctx) {
   streetLamp(ctx, 6.6, -6230, true); streetLamp(ctx, -6.6, -6244, false);
   ctx.sign(['RIVERSIDE BRIDGE', 'EST. 1931'], -9.5, 2.3, -6248, 0, 3.2, 1, '#2a3a4a'); prop(ctx, .12, 2.3, .12, K.steelDark, -9.5, 1.15, -6248.2);
   // the river: dark water both sides of the deck, banks at each end
-  const water = new T.MeshStandardMaterial({ color: '#2a4656', roughness: .15, metalness: .35, emissive: '#0a1a24' });
-  [-1, 1].forEach(s => { const w = new T.Mesh(new T.PlaneGeometry(40, BR.z0 - BR.z1), water); w.rotation.x = -PI / 2; w.position.set(s * 28.6, .035, (BR.z0 + BR.z1) / 2); ctx.scene.add(w); });
-  ctx.updaters.push((dt, t) => { water.emissiveIntensity = .8 + Math.sin(t * .8) * .2; });
+  const water = waterMaterial('river');
+  [-1, 1].forEach(s => { const w = waterPlane(40, BR.z0 - BR.z1, 'river'); w.rotation.x = -PI / 2; w.position.set(s * 28.6, .035, (BR.z0 + BR.z1) / 2); ctx.scene.add(w); });
   // deck, curbs, rails (solid so nobody walks into the river), steel arches
   floor(ctx, 0, (BR.z0 + BR.z1) / 2, BR.w * 2 + 1.4, BR.z0 - BR.z1, new T.MeshStandardMaterial({ color: '#5c5c5a', roughness: .9 }), .04);
   for (let z = BR.z0 - 4; z > BR.z1; z -= 8) floor(ctx, 0, z, .18, 3.4, new T.MeshStandardMaterial({ color: '#d8c860', emissive: '#d8c860', emissiveIntensity: .1 }), .05);

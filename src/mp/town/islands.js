@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { signTex } from './kit.js';
 import { addHill, heightAt } from './ring3.js';
 import { addOutpostGas, stationsForZone } from './gas.js';
+import { waterMaterial, markWater, waterPlane, setWaterShores } from '../../game/water.js';
 
 export const MAINLAND = { x: 800, z: 760 };
 export const OUTER_SEA = { x: 1400, z: 1220 }; // matches map.js BOUNDS after the island expansion
@@ -505,12 +506,12 @@ export function addIslands(W, ctx) {
     const waters = waterRects();
     W.waters = waters.map(([x0, x1, z0, z1]) => ({ x0, x1, z0, z1 }));
     const sea = new THREE.Group(); sea.name = 'islands-sea';
-    const waterMat = new THREE.MeshBasicMaterial({ color: '#3a88a0', transparent: true, opacity: .92, side: THREE.DoubleSide, depthWrite: false });
-    waterMat.userData.shared = true;
+    const waterMat = waterMaterial('ocean');
     if (W._wildShared) W._wildShared.add(waterMat);
+    setWaterShores(landCuts());
     for (const [x0, x1, z0, z1] of waters) {
       if (x1 - x0 < 2 || z1 - z0 < 2) continue;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), waterMat);
+      const m = waterPlane(x1 - x0, z1 - z0, 'ocean');
       m.rotation.x = -Math.PI / 2;
       m.position.set((x0 + x1) / 2, -0.02, (z0 + z1) / 2);
       sea.add(m);

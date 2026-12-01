@@ -2,6 +2,7 @@
 // Haverford is hiding in the freezer in a lobster suit, the market is booby-trapped, and Larry the Lobster wants his suit back.
 // World band z -4100..-4400.
 import * as THREE from 'three';
+import { waterMaterial, markWater, waterPlane } from '../water.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, dadGun, dadTick, pg, rnd, $q } from './helpers.js';
 import { walk, tickMv, cam, snap, script, cast, followAll, freeze, place, face, act, allyTick, holdTick, keepUp, lobsterSuit, LOOK } from './ch15_kit.js';
 import { buildMarket } from './kit/market.js';
@@ -19,7 +20,7 @@ export function buildZone(ctx) {
   // waterfront street: service door from the hospital tunnel, harbor water to the east, lamps and wrecks
   floor(ctx, 0, -4116, 96, 34, K.concrete, .02);
   if (ctx.road) try { ctx.road(0, -4116, 96, 10, 0); } catch (e) { /* optional */ }
-  const water = new T.Mesh(new T.PlaneGeometry(60, 400), new T.MeshStandardMaterial({ color: '#16303c', roughness: .15, metalness: .4 })); water.rotation.x = -PI / 2; water.position.set(64, -.25, -4250); ctx.scene.add(water);
+  const water = waterPlane(60, 400, 'inland'); water.rotation.x = -PI / 2; water.position.set(64, -.25, -4250); ctx.scene.add(water);
   ctx.box(34, 48, -4400, -4100);
   for (let z = -4104; z > -4400; z -= 6) prop(ctx, .3, 1.1, .3, K.steelDark, 33.6, .55, z, false); // bollards along the pier edge
   prop(ctx, 14, 5, 1.2, K.brick, -6, 2.5, -4099.6, true); prop(ctx, 14.4, .4, 1.6, K.concrete, -6, 5.1, -4099.6); prop(ctx, 2, 2.6, .12, K.steel, -6, 1.3, -4098.95); prop(ctx, 2.4, .2, .3, K.steelDark, -6, 2.7, -4098.9);

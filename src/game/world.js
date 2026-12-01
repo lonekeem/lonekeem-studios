@@ -3,6 +3,7 @@ import { signTex, grassBladeTex, rnd, canvasTex } from './util.js';
 import { ZONE_BUILDERS } from './chapters/index.js';
 import { furnishKeemHouse } from './interiors.js';
 import { makeEnv } from './env.js';
+import { waterMaterial, markWater, waterPlane } from './water.js';
 
 // Riverside, Maine — procedural night town built from CC0 Poly Haven PBR textures.
 export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
@@ -166,7 +167,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   sign(['RIVERSIDE BRIDGE', 'Kennebec Crossing'], 7.5, 2.4, -105, 0, 3.6, 1);
 
   // river + bridge
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(420, 22), new THREE.MeshStandardMaterial({ color: '#10181a', roughness: .06, metalness: .3, envMapIntensity: 2 })); water.rotation.x = -Math.PI / 2; water.position.set(0, -0.6, -120); scene.add(water);
+  const water = waterPlane(420, 22, 'river', Q); water.rotation.x = -Math.PI / 2; water.position.set(0, -0.6, -120); scene.add(water);
   const bank = new THREE.Mesh(new THREE.PlaneGeometry(420, 26), new THREE.MeshStandardMaterial({ color: '#000' })); bank.rotation.x = -Math.PI / 2; bank.position.set(0, -1.6, -120); scene.add(bank);
   ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(420, 420); // ground is hidden under the river by the water plane being lit; mask with river cut
   const cut = new THREE.Mesh(new THREE.BoxGeometry(420, 1.2, 21.5), new THREE.MeshStandardMaterial({ color: '#0c1210' })); cut.position.set(0, -0.62, -120); scene.add(cut); water.position.y = 0.02; cut.visible = false;
@@ -348,7 +349,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   // CH6 — Fort Williams Park + Portland Head Light, Cape Elizabeth (z -640..-770)
   earlyZone[6] = () => {
     road(0, -680, 10, 70); road(0, -720, 60, 20);
-    const Z_sea = new THREE.Mesh(new THREE.PlaneGeometry(420, 140), new THREE.MeshStandardMaterial({ color: '#0e1a22', roughness: .05, metalness: .4 })); Z_sea.rotation.x = -Math.PI / 2; Z_sea.position.set(0, -.4, -820); scene.add(Z_sea);
+    const Z_sea = waterPlane(420, 140, 'ocean', Q); Z_sea.rotation.x = -Math.PI / 2; Z_sea.position.set(0, -.4, -820); scene.add(Z_sea);
     const Z_rock = new THREE.MeshStandardMaterial({ color: '#4a4844', roughness: 1 });
     for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rnd(1.5, 3.5)), Z_rock); r.position.set(-45 + i * 7, .2, -752 + rnd(-3, 3)); scene.add(r); }
     const Z_stone = new THREE.MeshStandardMaterial({ color: '#7a7060', roughness: 1 });
@@ -366,12 +367,12 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   // ===== v1.7 CHAPTERS 7–9 · far south strip (x -48..48, z -1000..-1700), reached by checkpoint =====
   farFns.push(() => { box(-300, -48, -1800, -1000); box(48, 300, -1800, -1000); box(-300, 300, -1900, -1700); [-1256, -1456].forEach(Z_barrier); });
   const gS7 = new THREE.Mesh(new THREE.PlaneGeometry(300, 720), groundMat); gS7.rotation.x = -Math.PI / 2; gS7.position.set(0, -0.006, -1350); gS7.receiveShadow = true; scene.add(gS7);
-  const Z_wood = plankMat('#6a5238'), Z_sea2 = new THREE.MeshStandardMaterial({ color: '#0e1a22', roughness: .05, metalness: .4 });
+  const Z_wood = plankMat('#6a5238');
   // CH7 — Route 77 coastal drive to Cape Marina (z -1005..-1255)
   await y();
   earlyZone[7] = () => {
     road(0, -1130, 16, 250); box(-48, -20, -1240, -1005); box(20, 48, -1240, -1005);
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(28, 240), Z_sea2); sea.rotation.x = -Math.PI / 2; sea.position.set(-34, -.3, -1125); scene.add(sea);
+    const sea = waterPlane(28, 240, "inland", Q); sea.rotation.x = -Math.PI / 2; sea.position.set(-34, -.3, -1125); scene.add(sea);
     [[-6, -1060, .4], [7, -1090, 2.5], [-8, -1130, 1.2], [6, -1170, .2], [-5, -1200, 2.8]].forEach(([x, z, r], i) => car(x, z, r, ['#4a4a4a', '#6a2a1a', '#2a3a5a', '#5a5a3a', '#3a3a3a'][i], { burnt: i % 2 }));
     for (let z = -1020; z > -1240; z -= 24) { Z_lamp(-9, z, '#ffc98a', z % 48 === 0); }
     sign(['ROUTE 77', 'CAPE MARINA 3 MI'], 9.5, 2.4, -1030, Math.PI, 3.4, 1, '#1d4a2a');
@@ -381,7 +382,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   // CH8 — Casco Bay ferry terminal + car deck (z -1260..-1455)
   earlyZone[8] = () => {
     road(0, -1300, 30, 80); const deck = new THREE.Mesh(new THREE.PlaneGeometry(26, 110), Z_wood); deck.rotation.x = -Math.PI / 2; deck.position.set(0, .03, -1395); scene.add(deck);
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), Z_sea2); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -.35, -1395); scene.add(sea);
+    const sea = waterPlane(120, 120, "inland", Q); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -.35, -1395); scene.add(sea);
     box(-48, -13, -1452, -1340); box(13, 48, -1452, -1340); wallBox(.2, 1.2, 110, Z_white, -13, .6, -1395, false); wallBox(.2, 1.2, 110, Z_white, 13, .6, -1395, false);
     wallBox(10, 6, 8, Z_white, 0, 3, -1440); gable(0, -1440, 10, 8, 6, false, Z_red);
     sign(['CASCO BAY LINES', 'PEAKS ISLAND FERRY'], 0, 3.4, -1336, Math.PI, 4, 1, '#1a3a5a');
@@ -441,7 +442,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
   // CH10 — Long Wharf, Quarantine Row searchlights, Public Garden swan boats
   earlyZone[10] = () => {
     road(0, -2150, 14, 300); const wharf = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), Z_wood); wharf.rotation.x = -Math.PI / 2; wharf.position.set(0, .03, -2002); scene.add(wharf);
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 320), Z_sea2); sea.rotation.x = -Math.PI / 2; sea.position.set(-40, -.3, -2150); scene.add(sea); box(-48, -26, -2320, -1990);
+    const sea = waterPlane(60, 320, "inland", Q); sea.rotation.x = -Math.PI / 2; sea.position.set(-40, -.3, -2150); scene.add(sea); box(-48, -26, -2320, -1990);
     sign(['LONG WHARF', 'BOSTON HARBOR'], 6, 2.6, -2016, Math.PI, 3.4, .9, '#1a2a4a'); sign(['BOSTON QUARANTINE ZONE', 'CHECKPOINT 3 · INFECTED WILL BE FIRED UPON'], 0, 3.2, -2030, Math.PI, 5, 1, '#5a1010');
     const fenceM = new THREE.MeshStandardMaterial({ color: '#555b60', metalness: .6, roughness: .5, transparent: true, opacity: .6 }); wallBox(.15, 3, 100, fenceM, -22, 1.5, -2075); wallBox(.15, 3, 100, fenceM, 22, 1.5, -2075);
     [[-18, -2090], [17, -2060]].forEach(([x, z]) => { wallBox(4, 2.2, 5, new THREE.MeshStandardMaterial({ color: '#4a5a3a', roughness: 1 }), x, 1.1, z); }); sign(['FUEL · DO NOT SMOKE'], -18, 2.6, -2087.4, Math.PI, 2, .5, '#6a3a10');
@@ -450,7 +451,7 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
       const head = new THREE.Group(); head.position.set(x, 8, z); const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, .8, 10), new THREE.MeshStandardMaterial({ color: '#222', emissive: '#fff4c8', emissiveIntensity: 3 })); lamp.rotation.x = Math.PI / 2; head.add(lamp); scene.add(head);
       const disc = new THREE.Mesh(new THREE.CircleGeometry(3.6, 24), discM()); disc.rotation.x = -Math.PI / 2; disc.position.set(0, .05, z); scene.add(disc); spots.push({ head, disc }); });
     // Public Garden: pond, swan boats, the ducklings statue
-    const pond = new THREE.Mesh(new THREE.PlaneGeometry(36, 40), Z_sea2); pond.rotation.x = -Math.PI / 2; pond.position.set(0, .04, -2232); scene.add(pond);
+    const pond = waterPlane(36, 40, "inland", Q); pond.rotation.x = -Math.PI / 2; pond.position.set(0, .04, -2232); scene.add(pond);
     const dock = new THREE.Mesh(new THREE.BoxGeometry(10, .3, 6), Z_wood); dock.position.set(0, .15, -2206); scene.add(dock); box(-18, -3, -2252, -2212); box(3, 18, -2252, -2212);
     const swan = (x, z, ry) => { const g = new THREE.Group(); const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, .6, 4), Z_swan); hull.position.y = .3; g.add(hull);
       const neck = new THREE.Mesh(new THREE.CylinderGeometry(.18, .3, 2, 8), Z_swan); neck.position.set(0, 1.4, -1.6); neck.rotation.x = -.35; g.add(neck); const hd = new THREE.Mesh(new THREE.SphereGeometry(.32, 10, 8), Z_swan); hd.position.set(0, 2.4, -1.95); g.add(hd);

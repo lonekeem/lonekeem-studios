@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>water preview</title>
+<style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { waterPlane, tickWater, setWaterShores } from '/src/game/water.js';
+import { dnState } from '/src/game/daynight.js';
+
+const w = innerWidth, h = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setSize(w, h, false);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 1.05;
+r.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(r.domElement);
+
+const scene = new THREE.Scene();
+const p = +(new URLSearchParams(location.search).get('p') ?? 0.5);
+const snow = +(new URLSearchParams(location.search).get('snow') ?? 0);
+const kind = new URLSearchParams(location.search).get('kind') || 'river';
+const S = dnState(p);
+scene.fog = new THREE.Fog(S.fog, 8, 80);
+scene.background = S.hor.clone();
+const hemi = new THREE.HemisphereLight(S.hs, S.hg, S.hemiI);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(S.sun, S.sunI);
+sun.position.copy(S.sunDir).multiplyScalar(40);
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: snow > 0.5 ? '#d8dee4' : '#4a6a3a', roughness: 1 }));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.02; scene.add(ground);
+
+const water = waterPlane(36, 48, kind);
+water.rotation.x = -Math.PI/2; water.position.set(0, 0.04, -6);
+scene.add(water);
+if (kind === 'ocean') setWaterShores([{ x0: -40, x1: 40, z0: 14, z1: 40 }]);
+
+const cam = new THREE.PerspectiveCamera(58, w/h, 0.1, 200);
+cam.position.set(0, 3.2, 8);
+cam.lookAt(0, 0.04, -4);
+
+let t = 0;
+function frame() {
+  t += 1/30;
+  tickWater(1/30, { camera: cam, renderer: r, scene, dn: S, wx: { snowCover: snow, wet: 0, K: { snow } }, Q: { name: 'med', _phone: true } });
+  r.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+frame();
+window.__ready = true;
+</script>
+</body></html>

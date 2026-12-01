@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { padMode, padHint, useGlyph } from '../ui/padnav.js';
 import { survivalDN } from './daynight.js';
+import { tickWater } from './water.js';
 import { partnerEnter, partnerUpdate, ventUse } from './partner.js';
 import { glowUpdate, keyModel, cardModel } from './glow.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -1386,6 +1387,7 @@ export class Game {
     fl.position.copy(fpos).addScaledVector(fdir, fpT ? .85 : .3); fl.target.position.copy(fpos).addScaledVector(fdir, 10); fl.visible = !this.cut || this.cut.flash;
     // moon shadow follows
     const mp = P.root.position; this.moon.position.set(mp.x - 20, 40, mp.z + 14); this.moon.target.position.copy(mp); survivalDN(this, rdt || 0); // v1.9.52 Survival day/night (moves the sun/moon, sky, fog, lamps, torch)
+    try { tickWater(rdt || 0, { camera: cam, renderer: this.renderer, scene: this.scene, dn: this.dnState, sun: this.moon, hemi: this.hemi, Q: this.Q, sky: this.world && this.world.env && this.world.env.sky }); } catch (e) { /* water */ }
     if (this.player && this.scene) { if (!this.faceL) { this.faceL = new THREE.PointLight('#ffe6cc', 0, 4.5, 1.6); this.faceL.castShadow = false; this.scene.add(this.faceL); } this.faceL.visible = true; this.faceL.intensity = this.cut ? 0.7 : 0; /* v1.9.10: face fill only in cutscenes (made the player glow white in play); keep the light in the scene so shaders are not recompiled */ const hp = this.cut && this.cut.look ? this.cut.look : this.player.root.position, hy = this.cut && this.cut.look ? hp.y + .25 : hp.y + 1.7, cp = cam.position; this.faceL.position.set(hp.x + (cp.x - hp.x) * .45, hy, hp.z + (cp.z - hp.z) * .45); }
     if (this.audio.listen) { const K = this.world && this.world.KH, c = cam.position; this.audio.listen(cam, !!((this.world.flags && this.world.flags.indoor) || (K && c.x > K.x0 && c.x < K.x1 && c.z > K.z0 && c.z < K.z1))); }
     try { glowUpdate(this); } catch (e) { if (!this._glowErr) { this._glowErr = 1; console.warn('glow', e); } }
