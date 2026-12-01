@@ -106,7 +106,7 @@ export function buildSportsCar(Q = { name: 'med' }, opt = {}) {
   // wheels: big rims, flush with the body side
   const S = { tireR: TIRE_R, tireW: TIRE_W };
   // satin silver rims (full chrome mirrored the sky and read blue in game)
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#c9cdd3', metalness: .55, roughness: .32, emissive: '#3a3c40', emissiveIntensity: .25, envMapIntensity: .6 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#d6d6d4', metalness: .25, roughness: .38, emissive: '#3a3a3a', emissiveIntensity: .25, envMapIntensity: .6 }); // v1.9.172: neutral silver (the blue-grey #c9cdd3 at metalness .55 took the sky/hemi tint and read lavender)
   // dark brake disc inside each rim so you never see the body through the spokes
   const hubG = new THREE.CircleGeometry(TIRE_R * .62, 20), hubM = new THREE.MeshStandardMaterial({ color: '#2a2c30', metalness: .4, roughness: .5, side: THREE.DoubleSide });
   const xw = W / 2 - TIRE_W * .5 - .02;
