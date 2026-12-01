@@ -15,7 +15,7 @@ const VIEWS = [
 
 const INIT = () => {
   const at = Date.now() - 86400000;
-  localStorage.setItem('atq3.settings', JSON.stringify({ qual: 'med', voices: false, music: 0, sfxVol: 0, hudv2: false, ctlRev: 3 }));
+  localStorage.setItem('atq3.settings', JSON.stringify({ qual: 'low', voices: false, music: 0, sfxVol: 0, hudv2: false, ctlRev: 3 }));
   localStorage.setItem('atq_prologue_seen', '1');
   localStorage.setItem('atq.tut.seen', '1');
   localStorage.setItem('atq.town.tut', '1');

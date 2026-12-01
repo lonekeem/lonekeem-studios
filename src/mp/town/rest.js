@@ -180,10 +180,17 @@ export function pickRestCam(seat, px, py, pz, opts) {
   if (bed) {
     push(px - hx * 2.2 + sx * .4, 1.7, pz - hz * 2.2 + sz * .4);
     push(px - hx * 2.2 - sx * .4, 1.7, pz - hz * 2.2 - sz * .4);
+  } else {
+    // In tight rooms, a shorter arm in front of the sitter stays inside the walls.
+    push(px + hx * 1.5, hy + .1, pz + hz * 1.5);
+    push(px + hx * 1.2 + sx * .6, hy + .12, pz + hz * 1.2 + sz * .6);
+    push(px + hx * 1.2 - sx * .6, hy + .12, pz + hz * 1.2 - sz * .6);
   }
   const blocked = (x, z) => {
     if (opts.hit && opts.hit(x, z)) return true;
-    if (opts.inside && opts.inside(px, pz) && !opts.inside(x, z)) return true;
+    // Always keep the camera in the room when a room test is provided, even if
+    // the seat sits so close to a wall that the player fails the same inset.
+    if (opts.inside && !opts.inside(x, z)) return true;
     return false;
   };
   const pullOne = (c) => {
@@ -214,7 +221,14 @@ export function pickRestCam(seat, px, py, pz, opts) {
     const got = pullOne(c);
     if (got) return got;
   }
-  return { cam: { x: px + sx * 1.35 + hx * along * .5, y: hy, z: pz + sz * 1.35 + hz * along * .5 }, look: { x: lookX, y: lookY, z: lookZ } };
+  let fx = px + sx * 1.35 + hx * along * .5, fz = pz + sz * 1.35 + hz * along * .5;
+  if (opts.inside && !opts.inside(fx, fz)) {
+    for (const k of [.8, .55, .35]) {
+      const x = lookX + (fx - lookX) * k, z = lookZ + (fz - lookZ) * k;
+      if (opts.inside(x, z)) { fx = x; fz = z; break; }
+    }
+  }
+  return { cam: { x: fx, y: hy, z: fz }, look: { x: lookX, y: lookY, z: lookZ } };
 }
 
 export function clearPose(root) {
