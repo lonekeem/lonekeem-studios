@@ -1,3 +1,13 @@
+# v1.9.149 — Smooth cartoon shop bags with visible shoulder straps (versionCode 177)
+
+The v1.9.147 bags read as flat stacked boxes on close-up Keem back proofs: the tactical pack was black blocks on a black jacket, maroon was a dark slab, and hiking was boxy blue panels.
+
+All four styles (Backpack, Duffel, Tactical, Hiking) are rebuilt as shared smooth rounded cartoon meshes in `src/mp/bagMesh.js` (one set of geometries per style, reused by every character). Shapes are beveled or capsule-rounded, with a top handle, zipper or flap, and side pockets. Hiking has a rolled bedroll. The duffel is a strap-and-handle barrel. Tactical has short MOLLE webbing rows on the pocket and lower face. Shoulder straps go over both shoulders and hug the chest. Dark colors stay dark but get a small lift and edge highlight so black and maroon still read on a dark jacket. Attach offsets close the side gap so the bag sits snug on Play as Keem, the guy, the girl, the heavier guy, and the curvier girl, without changing the character's look.
+
+`#btnLobby`, "Play as Keem", the locked `#touch` layout, and the minimap size were not edited. `npm run test:ctl` must pass before this ships.
+
+Close-up back, side, and 3/4 proofs for Keem (backpack olive/maroon/black, duffel tan/olive, tactical black/olive, hiking navy/forest) and for guy, girl, guyHeavy, and girlCurve in several colors: `/workspace/atq-bags144/proofs/148/`. Inspected up close in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
 # v1.9.148 — Wheels sit flush in the arches on every car and truck (versionCode 176)
 
 Keem's iPhone shot showed the green pickup's wheels tucked far inside the body, under big tan fender flares. Same issue on every Kenney car and truck in story and multiplayer (carKit is only the fallback).

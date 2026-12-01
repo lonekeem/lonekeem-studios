@@ -2,6 +2,7 @@
 // avatar's measured head/body landmarks, merged per material key and rigidly skinned to one bone. Original geometry, no logos.
 import * as THREE from 'three';
 import { Builder } from './build.js';
+import { addBagToBuilder } from './bagMesh.js';
 const PI = Math.PI;
 
 function measure(av) { // head landmarks of the *current* (morphed) mesh
@@ -387,13 +388,12 @@ export const RING = {
 };
 // ---------- bags / belts ----------
 export const BAG = {
-  pack(B, c, o) { const y = c.P.Spine01.y + .02, z = c.torsoZ(y, true) - (o.d ?? .09) / 2 - .01, h = o.h ?? .36, w = o.w ?? .27, d = o.d ?? .1; B.add(new THREE.BoxGeometry(w, h, d, 1, 1, 1), 'a', [0, y, z], [0, 0, 0]); B.box(w * .8, h * .35, d * .5, [0, y - h * .18, z - d * .45], 'b'); B.box(w * .92, .02, d * 1.02, [0, y + h * .5 - .06, z], 'b');
-    for (const s of [-1, 1]) B.tube([[s * .07, y + h * .45, z + d * .5], [s * .085, y + h * .25, c.torsoZ(y + .22, false) * .8 - .02], [s * .09, y - .02, c.torsoZ(y, false) * .75 - .015], [s * .07, y - h * .45, z + d * .5]], .016, 'b', false, 24, 6); },
+  pack(B, c, o) { addBagToBuilder(B, c, o, 'backpack'); },
   small(B, c, o) { const y = c.P.Spine01.y + .06, z = c.torsoZ(y, true) - .045; B.add(new THREE.BoxGeometry(.22, .26, .07), 'a', [0, y, z]); B.box(.19, .08, .075, [0, y - .08, z], 'b'); for (const s of [-1, 1]) B.tube([[s * .065, y + .13, z + .035], [s * .085, y + .1, c.torsoZ(y + .1, false) * .8 - .015], [s * .09, y - .03, c.torsoZ(y, false) * .75], [s * .065, y - .13, z + .035]], .013, 'b', false, 24, 6); },
   cross(B, c, o) { const y0 = c.P.Spine.y; const pts = []; for (let i = 0; i <= 12; i++) { const k = i / 12; pts.push([(-.12 + k * .26) * 1.0, y0 + .02 - k * .36, (k < .2 || k > .85 ? c.torsoZ(y0 - k * .36, false) + .016 : (k < .5 ? c.torsoZ(y0 - k * .36, false) + .02 : c.torsoZ(y0 - k * .36, true) - .016))]); } B.tube(pts, .014, 'b', false, 30, 6); B.add(new THREE.BoxGeometry(.2, .14, .06), 'a', [.12, y0 - .3, c.torsoZ(y0 - .3, true) - .036]); },
-  duffel(B, c, o) { const y = c.P.Spine01.y - .02, z = c.torsoZ(y, true) - .075; B.cyl(.07, .07, .4, [0, y, z], 'a', [0, 0, PI / 2]); B.tube([[-.18, y + .02, z], [-.07, y + .2, z + .01], [.07, y + .2, z + .01], [.18, y + .02, z]], .01, 'b', false, 20, 6); },
-  tactical(B, c, o) { const y = c.P.Spine01.y + .02, z = c.torsoZ(y, true) - .08, h = o.h ?? .38, w = o.w ?? .3, d = o.d ?? .12; B.add(new THREE.BoxGeometry(w, h, d, 1, 1, 1), 'a', [0, y, z]); B.box(w * .72, h * .32, d * .5, [0, y + .04, z - d * .5], 'b'); for (const s of [-1, 1]) B.box(.08, h * .42, d * .7, [s * (w * .5 + .02), y - .02, z], 'b'); B.box(w * .94, .03, d * 1.02, [0, y + h * .5 - .03, z], 'b'); for (const k of [-.1, 0, .1]) B.box(w * .85, .012, .02, [0, y + k, z - d * .52], 'b'); for (const s of [-1, 1]) B.tube([[s * .08, y + h * .42, z + d * .5], [s * .09, y + .2, c.torsoZ(y + .18, false) * .8 - .02], [s * .09, y - .04, c.torsoZ(y, false) * .75 - .015], [s * .08, y - h * .42, z + d * .5]], .014, 'b', false, 24, 6); },
-  hiking(B, c, o) { const y = c.P.Spine01.y + .04, z = c.torsoZ(y, true) - .09, h = o.h ?? .5, w = o.w ?? .3, d = o.d ?? .14; B.add(new THREE.BoxGeometry(w, h, d, 1, 1, 1), 'a', [0, y, z]); B.box(w * .88, .1, d * 1.05, [0, y + h * .5 - .02, z], 'b'); B.box(w * .72, h * .28, d * .5, [0, y - .02, z - d * .48], 'b'); B.cyl(.055, .055, w * .95, [0, y - h * .5 + .02, z], 'b', [0, 0, PI / 2]); for (const s of [-1, 1]) B.tube([[s * .08, y + h * .42, z + d * .5], [s * .09, y + .22, c.torsoZ(y + .2, false) * .8 - .02], [s * .09, y - .04, c.torsoZ(y, false) * .75 - .015], [s * .08, y - h * .42, z + d * .5]], .015, 'b', false, 24, 6); },
+  duffel(B, c, o) { addBagToBuilder(B, c, o, 'duffel'); },
+  tactical(B, c, o) { addBagToBuilder(B, c, o, 'tactical'); },
+  hiking(B, c, o) { addBagToBuilder(B, c, o, 'hiking'); },
 };
 export const BELT = {
   belt(B, c, o) { const y = c.P.Hips.y + .06; const ez = c.torsoZ(y); const bz = c.torsoZ(y, true); const rx = .15 * (o.rx ?? 1), rz = (ez - bz) / 2 + .012; ring(B, 'a', 0, y, (ez + bz) / 2, rx * (1 + 0 * rz), rz, .009); B.box(.036, .028, .008, [0, y, ez + .014], 'm'); },
