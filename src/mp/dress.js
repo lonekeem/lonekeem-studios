@@ -20,6 +20,7 @@ import * as C from './catalog.js';
 import { tintHands } from '../game/hands.js';
 import { MORPH_KEYS } from './look.js';
 import { liftBagColor, liftBagTrim } from './bagMesh.js';
+import { bagMatOf } from '../game/bags.js';
 
 const col = h => new THREE.Color(h);
 const byId = (list, id, k = 0) => list.find(t => t[k] === id);
@@ -98,7 +99,8 @@ export function wearBag(av, bag) {
   const ctx = av._ctx || headCtx(av, makeCtx(av)); av._ctx = ctx;
   const B = new Builder(); BAG[bg[2]](B, ctx, bg[3] || {});
   if (av._shopBagFit) delete av._shopBagFit;
-  mount(av, 'bag', B, { a: { c: liftBagColor(bag.c || '#2e3a2a'), r: .58, mt: .05 }, b: { c: liftBagTrim(bag.c2 || bag.c || '#3a4632'), r: .5, mt: .07 }, m: { c: '#d0cbb8', mt: .65, r: .32 } }, 'Spine02');
+  const mat = bagMatOf({ bagMat: bag && bag.mat });
+  mount(av, 'bag', B, { a: { c: liftBagColor(bag.c || '#2e3a2a'), r: mat.r, mt: mat.mt }, b: { c: liftBagTrim(bag.c2 || bag.c || '#3a4632'), r: mat.trimR, mt: mat.trimMt }, m: { c: '#d0cbb8', mt: .65, r: .32 } }, 'Spine02');
 }
 
 export function dress(av, look) {

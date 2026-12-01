@@ -15,7 +15,7 @@ import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
-import { BAG_TIERS, BAG_STYLES, BAG_COLORS, bagCapOf, bagCapText, hasShopBag, ownedBagIds, bestBagTier, buyBagTier, setBagStyle, setBagColor } from './game/bags.js';
+import { BAG_TIERS, BAG_STYLES, BAG_COLORS, BAG_MATS, bagCapOf, bagCapText, hasShopBag, ownedBagIds, bestBagTier, buyBagTier, setBagStyle, setBagColor, setBagAccent, setBagMat, bagColorsResolved, matchBagToOutfit } from './game/bags.js';
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
@@ -565,16 +565,34 @@ function renderShop() {
       card(`<b>${t.name}</b><div class="st">${st}</div><div class="small">${t.desc}</div>`, btns, eq);
     });
     if (hasShopBag(save)) {
-      const sh = document.createElement('div'); sh.className = 'gi'; sh.style.gridColumn = '1 / -1'; sh.innerHTML = '<b>Style</b><div class="st">Same bag, different shape. Fits every character.</div>'; L.appendChild(sh);
+      const sh = document.createElement('div'); sh.className = 'gi'; sh.style.gridColumn = '1 / -1'; sh.innerHTML = '<b>Style</b><div class="st">Same bag, different shape. Fits every character. You can also change this in My Character → Gear.</div>'; L.appendChild(sh);
       BAG_STYLES.forEach(s => {
         const eq = (save.bagStyle || 'backpack') === s.id;
         card(`<b>${s.name}</b><div class="st">${eq ? 'Wearing now' : 'Style'}</div>`, [[eq ? 'Wearing' : 'Wear', () => { if (setBagStyle(save, s.id)) applyBag(); }, eq]], eq);
       });
-      const ch = document.createElement('div'); ch.className = 'gi'; ch.style.gridColumn = '1 / -1'; ch.innerHTML = '<b>Colour</b>'; L.appendChild(ch);
+      const resolved = bagColorsResolved(save);
+      const ch = document.createElement('div'); ch.className = 'gi'; ch.style.gridColumn = '1 / -1'; ch.innerHTML = '<b>Bag colour</b><div class="st">Main fabric colour.</div>'; L.appendChild(ch);
       BAG_COLORS.forEach(c => {
-        const eq = (save.bagColor || 'olive') === c.id;
-        card(`<b>${c.name}</b><div class="st">${eq ? 'Wearing now' : 'Colour'}</div><div class="small"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.c};border:1px solid ${c.c2};vertical-align:middle;margin-right:6px"></span></div>`, [[eq ? 'Wearing' : 'Wear', () => { if (setBagColor(save, c.id)) applyBag(); }, eq]], eq);
+        const eq = !save.bagColorHex && (save.bagColor || 'olive') === c.id;
+        card(`<b>${c.name}</b><div class="st">${eq ? 'Wearing now' : 'Colour'}</div><div class="small"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.c};border:1px solid ${c.c};vertical-align:middle;margin-right:6px"></span></div>`, [[eq ? 'Wearing' : 'Wear', () => { if (setBagColor(save, c.id)) applyBag(); }, eq]], eq);
       });
+      const ac = document.createElement('div'); ac.className = 'gi'; ac.style.gridColumn = '1 / -1'; ac.innerHTML = '<b>Strap / accent</b><div class="st">Straps, piping and pockets.</div>'; L.appendChild(ac);
+      BAG_COLORS.forEach(c => {
+        const eq = !save.bagAccentHex && (save.bagAccent || '') === c.id;
+        card(`<b>${c.name}</b><div class="st">${eq ? 'Wearing now' : 'Accent'}</div><div class="small"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.c};border:1px solid ${c.c};vertical-align:middle;margin-right:6px"></span></div>`, [[eq ? 'Wearing' : 'Wear', () => { if (setBagAccent(save, c.id)) applyBag(); }, eq]], eq);
+      });
+      const mh = document.createElement('div'); mh.className = 'gi'; mh.style.gridColumn = '1 / -1'; mh.innerHTML = '<b>Material</b>'; L.appendChild(mh);
+      BAG_MATS.forEach(m => {
+        const eq = (save.bagMat || 'canvas') === m.id;
+        card(`<b>${m.name}</b><div class="st">${eq ? 'Using now' : 'Material'}</div>`, [[eq ? 'Using' : 'Use', () => { if (setBagMat(save, m.id)) applyBag(); }, eq]], eq);
+      });
+      const matchOn = !!resolved.match;
+      card(`<b>Match outfit</b><div class="st">${matchOn ? 'Colours matched to your current outfit' : 'Set the bag and straps to your outfit colours'}</div>`, [['Match outfit', () => {
+        let look = null;
+        try { const pr = window.__atqProfile && window.__atqProfile.getProfile && window.__atqProfile.getProfile(); look = pr && pr.look; } catch (e) { look = null; }
+        if (!look) { try { look = JSON.parse(localStorage.getItem('atq.mp.look.v1') || 'null'); } catch (e) { look = null; } }
+        if (matchBagToOutfit(save, look)) applyBag();
+      }, matchOn]], matchOn);
     }
   }
   if (shopTab === 'clothes') {

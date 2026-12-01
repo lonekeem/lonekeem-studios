@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { BAG_STYLES } from '../game/bags.js';
+import { BAG_STYLES, bagMatOf } from '../game/bags.js';
 
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
 const PARTS = new Map(); // primitive cache
@@ -104,14 +104,15 @@ export function liftBagColor(hex) { return '#' + liftHex(hex, 0.145).getHexStrin
 export function liftBagTrim(hex) { return '#' + liftHex(hex, 0.28, 0.55).getHexString(); }
 export function bagPiping(hex) { return '#' + liftHex(hex, 0.52, 0.35).getHexString(); }
 
-export function bagMaterials(c, c2) {
+export function bagMaterials(c, c2, mat) {
   const bodyC = liftHex(c, 0.145);
   const trimC = liftHex(c2 || c, 0.28);
   const pipeC = liftHex(c2 || c, 0.55, 0.3);
+  const p = (mat && mat.r != null) ? mat : bagMatOf({ bagMat: mat });
   // A little warmth in the emissive so black/maroon still read on a dark jacket.
   const em = bodyC.clone().multiplyScalar(0.07);
-  const body = new THREE.MeshStandardMaterial({ color: bodyC, roughness: 0.56, metalness: 0.05, emissive: em, emissiveIntensity: 0.35 });
-  const trim = new THREE.MeshStandardMaterial({ color: trimC, roughness: 0.48, metalness: 0.07, emissive: pipeC, emissiveIntensity: 0.12 });
+  const body = new THREE.MeshStandardMaterial({ color: bodyC, roughness: p.r, metalness: p.mt, emissive: em, emissiveIntensity: 0.35 });
+  const trim = new THREE.MeshStandardMaterial({ color: trimC, roughness: p.trimR, metalness: p.trimMt, emissive: pipeC, emissiveIntensity: 0.12 });
   const metal = new THREE.MeshStandardMaterial({ color: '#d0cbb8', roughness: 0.32, metalness: 0.72 });
   return { body, trim, metal, a: body, b: trim, m: metal };
 }
@@ -281,7 +282,7 @@ export function bagStrapGeos(style) {
 /** Char / Story Keem: a group of meshes sharing style geometries. Do not dispose those geos. */
 export function makeBagGroup(spec) {
   const sid = styleId(spec);
-  const mats = bagMaterials(spec && spec.c, spec && spec.c2);
+  const mats = bagMaterials(spec && spec.c, spec && spec.c2, bagMatOf({ bagMat: spec && spec.mat }));
   const geos = bagStyleGeos(sid);
   const g = new THREE.Group();
   g.name = 'shopBag';

@@ -3,7 +3,7 @@
 // the other copy can only ADD progress: furthest chapter, finished flags, level/xp, kills, everything bought or unlocked, upgrade tiers.
 // The server applies the same floor (supabase/migrations/20261123_cloud_save_guard.sql), so progress can never go backwards.
 import { mergeWeekly } from '../ui/weeklyCore.js';
-const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items'];
+const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags'];
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
 export function mergeSave(newer, older) {
@@ -24,6 +24,8 @@ export function mergeSave(newer, older) {
     if (!nck || os > ns) m.ck = clone(ock);
   }
   for (const k of UNION) if (Array.isArray(older[k]) || Array.isArray(m[k])) m[k] = [...new Set([...(Array.isArray(m[k]) ? m[k] : []), ...(Array.isArray(older[k]) ? older[k] : [])])];
+  // Owned bag tiers union above; keep the higher carry-capacity as the active bagTier. Style/colour stay on the newer copy.
+  { const cap = { daypack: 40, hiking: 64, tactical: 100, hauler: 160, endless: 9000 }; if ((cap[older.bagTier] || 0) > (cap[m.bagTier] || 0)) m.bagTier = older.bagTier; }
   if (older.up && typeof older.up === 'object') { m.up = m.up && typeof m.up === 'object' ? m.up : {};
     for (const w of Object.keys(older.up)) { const o = older.up[w]; if (!o || typeof o !== 'object') continue; const n = m.up[w] = (m.up[w] && typeof m.up[w] === 'object') ? m.up[w] : {};
       for (const s of Object.keys(o)) if (num(o[s]) > num(n[s])) n[s] = o[s]; } }
