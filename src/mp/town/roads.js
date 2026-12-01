@@ -149,6 +149,9 @@ export function maneuvers(pts) {
   for (let i = 1; i < pts.length - 1; i++) {
     const a = pts[i - 1], b = pts[i], c = pts[i + 1]; acc += Math.hypot(b.x - a.x, b.z - a.z);
     let d = Math.atan2(c.x - b.x, c.z - b.z) - Math.atan2(b.x - a.x, b.z - a.z); d = Math.atan2(Math.sin(d), Math.cos(d));
+    const lin = Math.hypot(b.x - a.x, b.z - a.z), lout = Math.hypot(c.x - b.x, c.z - b.z);
+    // ignore the tiny hop from where you stand onto the road, and the last few steps off the road to the pin
+    if ((i === 1 && lin < 14) || (i === pts.length - 2 && lout < 14)) continue;
     if (Math.abs(d) > .5) out.push({ i, at: acc, dir: d > 0 ? 'left' : 'right' });
   }
   return out;

@@ -105,9 +105,11 @@ export function buildSportsCar(Q = { name: 'med' }, opt = {}) {
   add(box(.5, .4, .1, .38, 1.0, -.55), M.seat, 'seats', false);
   // wheels: big rims, flush with the body side
   const S = { tireR: TIRE_R, tireW: TIRE_W };
+  // satin silver rims (full chrome mirrored the sky and read blue in game)
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#c9cdd3', metalness: .55, roughness: .32, emissive: '#3a3c40', emissiveIntensity: .25, envMapIntensity: .6 });
   const xw = W / 2 - TIRE_W * .5 - .02;
   for (const [name, x, z] of [['wheel-front-left', xw, WF], ['wheel-front-right', -xw, WF], ['wheel-back-left', xw, WR], ['wheel-back-right', -xw, WR]]) {
-    const w = carWheel(S, Math.max(2, Qd), M); w.name = name; w.position.set(x, TIRE_R, z); root.add(w);
+    const w = carWheel(S, Math.max(2, Qd), M); w.name = name; w.traverse(o => { if (o.isMesh && (o.material === M.chrome || o.material === M.rim)) o.material = rimMat; }); w.position.set(x, TIRE_R, z); root.add(w);
   }
   return root;
 }
