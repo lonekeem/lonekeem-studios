@@ -63,13 +63,11 @@ function lumSat(r, g, b) {
 }
 
 function isGlass(r, g, b, relY, relZ, ny) {
-  return false; // painted Kenney windows — extraction punched holes in some bodies
   const { lum, sat } = lumSat(r, g, b);
-  // Kenney windows are a pale / mid grey on the cabin, not the roof (ny high) or skirts.
-  if (relY < .56 || relY > .86 || relZ < .18 || relZ > .86) return false;
-  if (ny > .4) return false; // roof / hood
-  if (sat < .2 && lum > .22 && lum < .78) return true;
-  if (lum < .2 && sat < .28) return true;
+  // Tight window band only. The old lum<0.2 trim rule pulled dark body panels out and punched holes.
+  if (relY < .58 || relY > .84 || relZ < .22 || relZ > .82) return false;
+  if (ny > .35) return false; // roof / hood
+  if (sat < .16 && lum > .28 && lum < .82) return true;
   return false;
 }
 

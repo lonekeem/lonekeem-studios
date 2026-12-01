@@ -1,3 +1,9 @@
+# v1.9.144 — Multiplayer car hits like story, and ride along as a passenger (versionCode 172)
+
+In multiplayer, hitting a zombie with a car now uses the same impact, knockback, ragdoll, damage, and crunch/thud sounds as story mode, and other players hear and see the hit. Other players can also get in a driven car as a passenger with the existing yellow ✋ hand (Ride along / Exit car). They sit in a cabin seat, can look around and shoot from the window, and everyone sees the car and its seated riders move in real time. The driver stays authoritative; exiting puts you beside the car. Passengers keep the on-foot look/fire controls (the locked `#touch` layout is unchanged). Kenney car windows are real glass again (a tight window-band extract, without the old dark-trim rule that punched holes in some bodies) so seated riders are visible through the cabin.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs: car-hit kills with logged `car_hit_hard` / thud / splat / zed_thud on iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471; two local `test-` room clients (never the real lobby) with one driving and one riding, both seated bodies visible through the windows, passenger FIRE/look controls on, 0 page errors. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-mpcarhit-proof/`.
+
 # v1.9.143 — Voiced co-op story missions, Say wheel, minimap off the buttons (versionCode 171)
 
 Five new story-quality multiplayer missions, each with a survivor who fights zombies and talks to you, with dialogue choices that change the ending (join, supplies, or they leave). All voices are from Keem's ElevenLabs plan (48 clips: 20 mission lines and 28 male/female quick-chat lines). The Say wheel sits next to text chat and does not move the locked `#touch` controls.

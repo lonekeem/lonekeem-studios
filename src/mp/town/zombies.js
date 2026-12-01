@@ -89,8 +89,10 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
 
   // -------- damage / death --------
   function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++;
-    if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
-    else { z.play('Death01', { once: true, force: true, speed: o.car ? 1.6 : 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * (o.car ? 7 : 2.2), 0, dir.z * (o.car ? 7 : 2.2)); }
+    const boom = !!(o && (o.boom || o.car));
+    if (boom) { try { z.play('Death01', { once: true, force: true, speed: 1.6, fade: .12 }); } catch (e) { /* pose */ } if (dir) { z.vel.set(dir.x * 9, 0, dir.z * 9); z.air = true; z.vy = 6; z.spinX = (Math.random() - .5) * 8; z.spinZ = (Math.random() - .5) * 8; } }
+    else if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
+    else { z.play('Death01', { once: true, force: true, speed: 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * 2.2, 0, dir.z * 2.2); }
     z.pool = poolMesh(z.root.position.x, z.root.position.z, .5); z.poolGrow = 1; onEvent && onEvent('kill', z); }
   function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
   function reportHit(z, dmg, dir, o) {
@@ -105,31 +107,51 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   // hitscan: nearest living zombie within .45 m of the ray (origin ox,oz heading dx,dz unit) inside `range`; returns {t,dead} or null
   out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = reportHit(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
   out.lastHit = null;
+  // Story updateTruck + killZ({ boom: true }): radius 2.1, speed > 3.5 deals 200 and launches (vel * 9, vy = 6, Death01 @ 1.6).
+  function launchCar(q, dir) {
+    if (!q || !q.root) return;
+    q.air = true; q.vy = 6;
+    if (q.vel) q.vel.set((dir && dir.x) || 0, 0, (dir && dir.z) || 0);
+    if (q.vel) q.vel.set(q.vel.x * 9, 0, q.vel.z * 9);
+    q.spinX = (Math.random() - .5) * 8; q.spinZ = (Math.random() - .5) * 8;
+    try { if (!q.dead) q.play('Death01', { once: true, force: true, speed: 1.6, fade: .12 }); } catch (e) { /* pose */ }
+  }
+  function applyCarBoom(q, dir, o = {}) {
+    if (!q) return false;
+    if (q.hitCar > t) { if (!q.air && dir) launchCar(q, dir); return !!q.dead; }
+    q.hitCar = t + .55;
+    const d = dir || { x: 0, z: 1 };
+    launchCar(q, d);
+    if (authority) { if (!q.dead) hurt(q, 200, d, { boom: true, car: true, fly: true }); }
+    else if (o.report !== false) reportHit(q, 200, d, { boom: true, car: true, fly: true });
+    return !!q.dead;
+  }
+  out.applyCarBoom = applyCarBoom;
   out.runOver = (car) => {
     out.lastHit = null; if (!car) return 0; const sp = Math.abs(car.v); if (sp < 1.25) return 0;
-    let n = 0, killed = 0, kind = 'bump'; const cs = car.circles();
-    const sx = Math.sin(car.ry) * Math.sign(car.v || 1), sz = Math.cos(car.ry) * Math.sign(car.v || 1);
+    let n = 0, killed = 0, kind = 'bump'; const hits = [];
+    const pts = [[car.x, car.z], ...((car.circles && car.circles()) || [])];
     for (const q of zs) {
-      if (q.dead || q.air || (q.hitCar > t)) continue; const p = q.root.position;
-      for (const [cx, cz] of cs) {
-        const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz >= 1.55 * 1.55) continue;
-        q.hitCar = t + (sp >= 9 ? 1.15 : .45);
-        const len = Math.hypot(dx, dz) || 1;
-        let ux = sx * .82 + (dx / len) * .18, uz = sz * .82 + (dz / len) * .18; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
-        const k = sp < 4 ? 'bump' : sp < 9 ? 'mid' : 'hard';
-        if (k === 'hard') kind = 'hard'; else if (k === 'mid' && kind === 'bump') kind = 'mid';
-        if (k === 'bump') { if (authority) { q.vel.set(ux * (2.2 + sp * .35), 0, uz * (2.2 + sp * .35)); q.hurtT = .18; } else reportHit(q, Math.max(4, sp * 2), { x: ux, z: uz }, { car: true }); }
-        else {
-          const dmg = k === 'hard' ? sp * 16 : (sp - 2) * 10;
-          const fly = k === 'hard' || (k === 'mid' && sp >= 7 && !q.tank);
-          const push = k === 'hard' ? 8 + sp * .45 : 4 + sp * .35;
-          if (fly) { q.air = true; q.vy = (k === 'hard' ? 3.6 : 2.2) + Math.min(5, (sp - 7) * .45); q.spinX = (Math.random() - .5) * (k === 'hard' ? 10 : 6); q.spinZ = (Math.random() - .5) * (k === 'hard' ? 10 : 6); }
-          const dead = reportHit(q, dmg, { x: ux, z: uz }, { car: true, fly }); if (authority) q.vel.set(ux * push, 0, uz * push); if (dead) killed++;
-        }
-        car.hp = Math.max(0, car.hp - (k === 'hard' ? 2.2 : k === 'mid' ? 1 : .25)); n++; break;
+      if (q.dead || (q.hitCar > t)) continue; const p = q.root.position;
+      let hit = false;
+      for (const [cx, cz] of pts) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz < 2.1 * 2.1) { hit = true; break; } }
+      if (!hit) continue;
+      const len = Math.hypot(p.x - car.x, p.z - car.z) || 1;
+      const dir = { x: (p.x - car.x) / len, z: (p.z - car.z) / len };
+      if (sp <= 3.5) {
+        q.hitCar = t + .25;
+        if (authority) { q.st = 'chase'; q.lose = 0; }
+        n++; continue;
       }
+      kind = sp > 8 ? 'hard' : 'mid';
+      const dead = applyCarBoom(q, dir);
+      if (dead) killed++;
+      car.hp = Math.max(0, car.hp - 2);
+      if (q.sid) hits.push({ i: q.sid, x: dir.x, z: dir.z, k: kind });
+      n++;
     }
-    if (n) { car.v *= kind === 'hard' ? .74 : kind === 'mid' ? .88 : .97; out.lastHit = { n, killed, kind, sp }; }
+    if (n && kind !== 'bump') { car.v *= .95; out.lastHit = { n, killed, kind, sp, hits }; }
+    else if (n) out.lastHit = { n, killed: 0, kind: 'bump', sp, hits: [] };
     return n;
   };
   out.spawnAt = (x, z, o) => make(x, z, o);
@@ -194,8 +216,10 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       q._to = { x, z, ry, t: now };
       if (bid) { q.bid = bid; if (packI != null && packI >= 0) q.packI = packI; }
       q.hp = hp;
-      if (dead && !q.dead) kill(q, { x: Math.sin(ry), z: Math.cos(ry) });
-      else if (!dead && q.dead) { q.dead = false; q.deadT = 0; q._deadHeld = false; }
+      const air = !!(flags & 2);
+      if (dead && !q.dead) kill(q, { x: Math.sin(ry), z: Math.cos(ry) }, air ? { boom: true, car: true } : {});
+      else if (!dead && q.dead) { q.dead = false; q.deadT = 0; q._deadHeld = false; q.air = false; }
+      if (air && !q.air && q.dead) { q.air = true; q.vy = q.vy || 6; }
       if (!dead) {
         const name = ANIM_S[anim] || 'Walk_Loop';
         if (name !== 'Death01' && q.curName !== name && !q.hurtT) {
@@ -211,6 +235,21 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (now - z._missAt > 500) dropZ(z);
     }
   }
+  function stepAir(z, dt) {
+    if (!z || !z.air || !z.root) return false;
+    const pp = z.root.position;
+    z.vy = (z.vy || 0) - 22 * dt; pp.y += z.vy * dt;
+    if (z.vel) { const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .35); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(Math.max(0, 1 - dt * .7)); }
+    z.root.rotation.x += (z.spinX || 0) * dt; z.root.rotation.z += (z.spinZ || 0) * dt;
+    if (z.root.visible !== false) { try { z.mixer.update(dt * .25); zBones(z); } catch (e) { /* ignore */ } }
+    if (pp.y <= 0) {
+      pp.y = 0; z.air = false; z.vy = 0; z.spinX = 0; z.spinZ = 0; z.root.rotation.x = 0; z.root.rotation.z = 0;
+      if (z.dead) { try { z.play('Death01', { once: true, force: true, speed: 1.3, fade: .05 }); } catch (e) { /* ignore */ } z.deadT = 0; }
+      else { z.hurtT = Math.max(z.hurtT || 0, .2); try { z.play(Math.random() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.5, fade: .08, cb: () => { z.curName = ''; } }); } catch (e) { /* ignore */ } }
+      onEvent && onEvent(z.dead ? 'thud' : 'hurt', z);
+    }
+    return true;
+  }
   function updateClient(dt) {
     const P = (getPlayers && getPlayers()) || [];
     const p0 = P[0] || { x: 0, z: 0 };
@@ -220,6 +259,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (!z.root) continue;
       if (z._keepBody || z.victim) { if (z.mixer) try { /* settled map bodies */ } catch (e) {} continue; }
       const pp = z.root.position;
+      if (z.air) { stepAir(z, dt); if (z.dead) dead++; else alive++; continue; }
       if (z._from && z._to) {
         const span = 140; // one snapshot interval, phone-safe
         const u = Math.max(0, Math.min(1, (now - z._to.t) / span));
@@ -275,22 +315,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     tickKindFx(scene, dt, { x: p0.x, y: 0, z: p0.z }, (n, from) => { onHitPlayer && onHitPlayer(n, { x: from.x, z: from.z, id: 'me' }); }, aud, !!p0.drv);
     let alive = 0, dead = 0;
     for (let i = 0; i < zs.length; i++) { const z = zs[i], pp = z.root.position; if (z.hp < z.hp0) { { const vl = Math.hypot(z.vel.x, z.vel.z); if (vl > .05) wound(z, { x: z.vel.x / vl, z: z.vel.z / vl }, false); } z.hp0 = z.hp; if (z.hp > 0) z.mat.userData.u.uBlood.value = Math.min(1.3, z.mat.userData.u.uBlood.value + .15); }
-      if (z.air) {
-        z.vy = (z.vy || 0) - 22 * dt; pp.y += z.vy * dt;
-        const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .35); pp.x = nx; pp.z = nz;
-        z.vel.multiplyScalar(Math.max(0, 1 - dt * .7));
-        z.root.rotation.x += (z.spinX || 0) * dt; z.root.rotation.z += (z.spinZ || 0) * dt;
-        const visAir = z.root.visible !== false;
-        if (visAir) { try { z.mixer.update(dt * .25); zBones(z); } catch (e) { /* ignore */ } }
-        if (pp.y <= 0) {
-          pp.y = 0; z.air = false; z.vy = 0; z.spinX = 0; z.spinZ = 0; z.root.rotation.x = 0; z.root.rotation.z = 0;
-          if (z.dead) { try { z.play('Death01', { once: true, force: true, speed: 1.3, fade: .05 }); } catch (e) { /* ignore */ } z.deadT = 0; }
-          else { z.hurtT = Math.max(z.hurtT || 0, .2); try { z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.5, fade: .08, cb: () => { z.curName = ''; } }); } catch (e) { /* ignore */ } }
-          onEvent && onEvent(z.dead ? 'thud' : 'hurt', z);
-        }
-        if (z.dead) dead++; else alive++;
-        continue;
-      }
+      if (z.air) { stepAir(z, dt); if (z.dead) dead++; else alive++; continue; }
       if (z.dead) { dead++; z.deadT += dt;
         if (!z._deadHeld) {
           z.mixer.update(dt);

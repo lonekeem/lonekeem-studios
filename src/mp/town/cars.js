@@ -62,7 +62,7 @@ export class Car {
     // v1.9.62 lights: head/tail lenses placed from the model's own bounds, additive beams + road pool when the engine runs (brighter at night),
     // brake/reverse lamps, flashing roof lights on police + ambulance. No real lights per car (phone budget); town.js moves ONE spot light onto the car you drive.
     const bb = this.m ? new THREE.Box3().setFromObject(this.m) : new THREE.Box3(new THREE.Vector3(-.9, 0, -this.L / 2), new THREE.Vector3(.9, 1.5, this.L / 2));
-    const fz = bb.max.z, rz = bb.min.z, hw = Math.min(.95, (bb.max.x - bb.min.x) / 2), ly = bb.min.y + (bb.max.y - bb.min.y) * (LIGHT_Y[spec.m] ?? .36); this.box = bb;
+    const fz = bb.max.z, rz = bb.min.z, hw = Math.min(.95, (bb.max.x - bb.min.x) / 2), ly = bb.min.y + (bb.max.y - bb.min.y) * (LIGHT_Y[spec.m] ?? .36); this.box = bb; this.roofY = bb.max.y;
     const lm = (c, e, i) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: i, roughness: .3 }); this.tailM = lm('#3a0808', '#200000', 1); this.headM = lm('#c8c8bc', '#000', 1);
     const lx = hw - .3;
     const proc = !!(this.m && this.m.userData && this.m.userData.proc);
@@ -87,7 +87,7 @@ export class Car {
     this.wheels = []; if (this.m) this.m.traverse(o => { if (o && /^wheel-/.test(o.name || '')) this.wheels.push(o); });
     // state
     const r = mulberry((spec.id.length * 977 + spec.x * 13 + spec.z * 7) | 0);
-    this.x = spec.x; this.z = spec.z; this.ry = spec.ry; this.v = 0; this.steer = 0; this.fuel = spec.fuel * CAP; this.engine = false; this.driver = null; this.lock = spec.lock; this.hp = 100; this.spin = 0; this.crashed = false; this.net = null;
+    this.x = spec.x; this.z = spec.z; this.ry = spec.ry; this.v = 0; this.steer = 0; this.fuel = spec.fuel * CAP; this.engine = false; this.driver = null; this.pax = []; this.lock = spec.lock; this.hp = 100; this.spin = 0; this.crashed = false; this.net = null;
     this.broken = spec.lock !== 1; // 0 unlocked, 1 locked, 2 window already smashed
     this.cabin = { id: spec.id + ':cabin', table: 'car', label: 'Glovebox and seats', x: this.x, z: this.z, reach: 2.4, looted: false, car: this, need: 'cabin', kind: 'car' };
     this.trunk = { id: spec.id + ':trunk', table: 'trunk', label: 'Trunk', x: this.x, z: this.z, reach: 3.4, looted: false, car: this, need: 'trunk', kind: 'car' };
@@ -156,8 +156,24 @@ export class Car {
     this.tailM.emissiveIntensity = on ? (brake || rev ? 4.2 : 1.8 + nk * 1.6) : park ? .9 + nk : .4;
     this.beams.visible = on && nk > .02; this.tails.visible = on || park; if (this.tails.visible) for (const t of this.tails.children) t.scale.setScalar(brake ? 1.35 : .8 + nk * .3);
     if (this.siren) { const ph = (performance.now() / 1000 + this.L) * 3.2; const a = on ? (Math.sin(ph * Math.PI) > 0 ? 1 : .08) : 0, b = on ? (Math.sin(ph * Math.PI) > 0 ? .08 : 1) : 0; this.siren[0].material.opacity = a * .95; this.siren[1].material.opacity = b * .95; this.siren[2].material.opacity = on ? (Math.sin(ph * Math.PI * 2) > .6 ? .7 : 0) : 0; } }
-  netState() { return { id: this.id, x: this.x, z: this.z, ry: this.ry, v: this.v, steer: this.steer, fuel: this.fuel, engine: this.engine ? 1 : 0, broken: this.broken ? 1 : 0 }; }
+  netState() { return { id: this.id, x: this.x, z: this.z, ry: this.ry, v: this.v, steer: this.steer, fuel: this.fuel, engine: this.engine ? 1 : 0, broken: this.broken ? 1 : 0, pax: (this.pax || []).map(p => [p.id, p.seat]) }; }
+  seatLocal(seat) { return seatLocal(this, seat); }
+  freeSeat() { const used = new Set((this.pax || []).map(p => p.seat | 0)); used.add(0); for (let i = 1; i < SEAT_N; i++) if (!used.has(i)) return i; return -1; }
+  addPax(id, seat) { if (!id) return -1; this.pax = this.pax || []; const ix = this.pax.findIndex(p => p.id === id); if (ix >= 0) { if (seat != null) this.pax[ix].seat = seat; return this.pax[ix].seat; } if (seat == null || seat < 1) seat = this.freeSeat(); if (seat < 0) return -1; this.pax.push({ id, seat }); return seat; }
+  removePax(id) { if (!this.pax) return; this.pax = this.pax.filter(p => p.id !== id); }
+  setPax(list) { this.pax = Array.isArray(list) ? list.map(p => Array.isArray(p) ? { id: p[0], seat: p[1] | 0 } : { id: p.id, seat: p.seat | 0 }).filter(p => p.id) : []; }
+  seatWorld(seat) { const s = seatLocal(this, seat), fy = Math.sin(this.ry), fz = Math.cos(this.ry), rx = Math.cos(this.ry), rz = -Math.sin(this.ry); return { x: this.x + rx * s.x + fy * s.z, y: (this.y || 0) + s.y, z: this.z + rz * s.x + fz * s.z, ry: this.ry }; }
 }
+
+// Seat offsets in car space: x = right, y = up, z = forward. Index 0 is the driver.
+export const SEAT_N = 4;
+export function seatLocal(car, seat) {
+  const L = (car && car.L) || 4.5;
+  const y = 0.58, x = 0.42, zF = 0.12, zR = -Math.min(0.9, L * 0.2);
+  const seats = [{ x: -x, y, z: zF }, { x, y, z: zF }, { x: -x, y, z: zR }, { x, y, z: zR }];
+  return seats[(seat | 0)] || seats[1];
+}
+
 
 // ---------------- manager: spawn all cars, enter / exit / break in / drive, collisions with the player ----------------
 export function createCars({ scene, W, models, specs = CAR_SPAWNS, onCrash }) {
