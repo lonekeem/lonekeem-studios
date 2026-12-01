@@ -472,6 +472,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     [['Jobs', () => { if (ACT) ACT.openPanel(); }], ['Bag', () => togglePanel('bag')], ['Shop', () => openArmory()]].forEach(([t, fn]) => {
       add(t, { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } fn(); } } });
     });
+    add('Weekly challenges', { on: { click: () => { import('../../ui/weekly.js').then(m => m.openWeekly('town')).catch(() => {}); } } }); // v1.9.163
     add('Change look', { on: { click: () => { net.me.look.__edit = 1; exit(true); } } });
     if (isStaffRole(net.me.role)) {
       add('Staff tools', { on: { click: () => { openStaffSheet(); } } });
@@ -923,6 +924,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const chat = el('div', { cls: 'chatui' }, el('div', { cls: 'chatlog' }), el('form', { cls: 'chatform', on: { submit: ev => { ev.preventDefault(); const inp = ev.target.querySelector('input'); sendChat(inp.value); inp.value = ''; } } }, el('input', { type: 'text', maxlength: '80', placeholder: 'Chat (Enter)', autocomplete: 'off' })));
   root.append(chat);
   api.pushChat = pushChat;
+  api.DN = DN; // v1.9.163 Weekly Challenges reads the night state (read-only)
   try { qcHook = attachQuickChat(api, { net, me, aud, root, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor' }); } catch (e) { console.warn('[qc]', e); }
   try { danceHook = attachDanceWheel(api, { net, me, aud, root }); } catch (e) { console.warn('[dance]', e); }
   if (!solo && !online && !localNet) try { toast("Couldn't reach other players — you're in solo mode.", 3.2); } catch (e) { /* ignore */ }

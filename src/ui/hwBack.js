@@ -33,6 +33,7 @@ export function handleHardwareBack() {
     if (labeled) { labeled.click(); return true; }
   }
 
+  if (document.querySelector('#weekly.on')) return click('#wkBack'); // v1.9.163 Weekly Challenges overlay
   if (vis('#rewards')) return click('#rewards .back');
   if (vis('#dailies')) return click('#dailies .back');
   if (vis('#online')) return click('#online .wback');

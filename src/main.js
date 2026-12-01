@@ -11,6 +11,7 @@ import { runLaunchFlow, playIntroThen, applySafeDefaults, installGateSettings, i
 import { playStudioIdent } from './ui/studioIdent.js';
 import { ensureAccount, markCloudReset } from './ui/accountGate.js';
 import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
+import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
@@ -96,6 +97,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
       $('#endH').textContent = 'End of Chapter ' + ch + ' · ' + C[ch].title; $('#endQ').textContent = C[ch].endQuote; $('#endNext').textContent = last ? (C[ch].nextTeaser || 'To be continued — Chapter ' + (ch + 1) + ' coming soon.') : 'Chapter ' + (ch + 1) + ' · ' + C[ch + 1].title + ' is unlocked. Your level, cash and weapons carry over.'; $('#btnEndNext').textContent = 'Continue to Chapter ' + nx; $('#btnEndNext').classList.toggle('hidden', last); showScreen('#ending'); { const ep = $('#ending .panel'); if (ep) ep.scrollTop = 0; } audio.setMood('sad'); };
     try { trackGame(g, i => i === SURVIVAL_STEP); } catch (e) { console.warn('leaderboard tracking off', e); }
     try { attachDailies(g); } catch (e) { console.warn('dailies tracking off', e); }
+    try { attachWeekly(g); } catch (e) { console.warn('weekly tracking off', e); }
     try { attachRewards(g); } catch (e) { console.warn('rewards tracking off', e); }
     try { onTutReady(g); } catch (e) { /* ignore */ }
     if (dropStory) { try { if (g.evictForTown) g.evictForTown(); } catch (e) { /* ignore */ } game = null; gamePromise = null; if (!quiet) hideLoading(); return null; } game = g; if (window.__atqQualToast && g.toast) { g.toast(window.__atqQualToast, 4.5); window.__atqQualToast = null; } if (!quiet) hideLoading(); return g; })().catch(e => { gamePromise = null; console.error(e); try { hideLoading(); } catch (x) {} try { window.__atqShowErr && window.__atqShowErr('The game could not finish loading.<br><small>' + String((e && e.message) || e).slice(0, 140) + '</small>'); } catch (x) {} throw e; });
@@ -779,6 +781,7 @@ else { $('#warning').classList.add('hidden'); applySafeDefaults(S, saveS); runLa
 initMenu();
 initDailies();
 initRewards();
+try { initWeekly(); } catch (e) { console.warn('weekly off', e); }
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
 try { window.__atq.play = (step, o) => play(step, o); window.__atq.audSnapshot = () => audio.audSnapshot && audio.audSnapshot(); window.__atq.audio = audio; } catch (e) {}
 window.__atqBooted = true;
