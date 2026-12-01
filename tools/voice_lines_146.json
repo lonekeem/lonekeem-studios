@@ -1,0 +1,730 @@
+{
+  "lines": [
+    {
+      "kind": "npc",
+      "who": "reyes",
+      "text": "I left the mainland to treat who I could here. I've got one good crate of medicine left and a market full of people who still need it. So. Are you a ride out, or a pair of hands?",
+      "hash": "o44rg8",
+      "mission": "salt",
+      "stage": "reyes_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "reyes",
+      "text": "Then we clear this square first. I'm not leaving sick people with the door hanging open.",
+      "hash": "142snkw",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "Come back with us. Town can use a real doctor.",
+      "hash": "10xyaw0",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "Come back with us. Town can use a real doctor.",
+      "hash": "1ar8403",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "npc",
+      "who": "reyes",
+      "text": "Take the crate and the two bags behind the stall. I'm staying. If you waste a single dose, don't come back.",
+      "hash": "jeld41",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We need medicine. Can you spare the clinic stores?",
+      "hash": "1lic5vg",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We need medicine. Can you spare the clinic stores?",
+      "hash": "197y55r",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "npc",
+      "who": "reyes",
+      "text": "Then get off my island before you lead them to the stall. I didn't drive a boat out here to be rescued.",
+      "hash": "1gudvar",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We can't stay. You're on your own here.",
+      "hash": "1631gn5",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We can't stay. You're on your own here.",
+      "hash": "pry4jm",
+      "mission": "salt",
+      "stage": "reyes_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "npc",
+      "who": "wren",
+      "text": "Tide's dropping. In twenty minutes those flats are a road, and not for us. I can walk out with you, or you can take what's in the smokehouse and leave me the cove. Pick one. Don't dawdle.",
+      "hash": "1a4xird",
+      "mission": "tide",
+      "stage": "wren_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "wren",
+      "text": "Alright. We hold the camp until the path is clear — then I'm right behind you. Don't you leave me on the mud.",
+      "hash": "1v1ebhb",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "Walk out with us. We'll get you to the dock.",
+      "hash": "1g5s90m",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "Walk out with us. We'll get you to the dock.",
+      "hash": "f29uv9",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "npc",
+      "who": "wren",
+      "text": "Take the racks and the salt barrel. That's a week if you're careful. I'm staying with the nets. Close the door on your way.",
+      "hash": "1dzcotw",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We need food. What's in the smokehouse?",
+      "hash": "283po",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We need food. What's in the smokehouse?",
+      "hash": "ocmmn",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "npc",
+      "who": "wren",
+      "text": "Then get off my flats before the tide turns you into a signpost. I didn't ask for company.",
+      "hash": "11f9z4u",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We're leaving. You should too, but we can't wait.",
+      "hash": "1yys8d3",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We're leaving. You should too, but we can't wait.",
+      "hash": "q3cf6c",
+      "mission": "tide",
+      "stage": "wren_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "npc",
+      "who": "dube",
+      "text": "I didn't come all this way to sit in the dark. That lamp used to bring boats home. I can light it with you, or we can sneak down and leave it dead. Your call. I already made mine once, back on Elm.",
+      "hash": "12ohsb0",
+      "mission": "beacon",
+      "stage": "dube_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "dube",
+      "text": "That's the one. Help me strike the lamp — they'll come to the light, so we hold the tower, then we go. Hammer's in my hand if you need me.",
+      "hash": "1a7mkhe",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We light it together. Then I walk you down.",
+      "hash": "1jxmxsx",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We light it together. Then I walk you down.",
+      "hash": "1ucdmaq",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "npc",
+      "who": "dube",
+      "text": "I hate leaving it cold. But I'd rather walk down with you than die making a pretty light. Stay close.",
+      "hash": "arokkw",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "quiet"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "Don't light it. We take the dark path down, together.",
+      "hash": "ejo9no",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "quiet"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "Don't light it. We take the dark path down, together.",
+      "hash": "16qxpif",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "quiet"
+    },
+    {
+      "kind": "npc",
+      "who": "dube",
+      "text": "There's a pack by the rail and two cans of oil. Take 'em. I'll keep the light. If you see Elm Street before I do, tell 'em Dube's still working.",
+      "hash": "9hnemy",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "split"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "You stay with the lamp. We'll take whatever you can spare.",
+      "hash": "ukxhxt",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "split"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "You stay with the lamp. We'll take whatever you can spare.",
+      "hash": "s14hwy",
+      "mission": "beacon",
+      "stage": "dube_meet",
+      "choice": "split"
+    },
+    {
+      "kind": "npc",
+      "who": "sable",
+      "text": "Furnace is the only warm thing left on this key, and I've almost got a motor that'll start. I can walk to the marina with you, or you can take the fuel and leave me the fire. Don't make me ask twice. It's loud in here.",
+      "hash": "j1crlg",
+      "mission": "furnace",
+      "stage": "sable_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "sable",
+      "text": "Then we fire this generator first so I can move the motor. After that I'm with you — but if the fire dies, this whole trip was for nothing.",
+      "hash": "1chj7u2",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "Come with us to the marina. We'll get the motor there.",
+      "hash": "9rdlzt",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "Come with us to the marina. We'll get the motor there.",
+      "hash": "19riibe",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "npc",
+      "who": "sable",
+      "text": "Take the cans by the south wall. That's all I can give and still keep this thing lit. I'm not leaving the works. Don't spill it.",
+      "hash": "lxkrgv",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We need fuel. Can you spare what's in the shed?",
+      "hash": "1sd355b",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We need fuel. Can you spare what's in the shed?",
+      "hash": "1gvzf9o",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "npc",
+      "who": "sable",
+      "text": "Then get to the marina and don't look back. If you hear the furnace go quiet, you already know what happened.",
+      "hash": "1o3x2sg",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "player",
+      "who": "male",
+      "text": "We have to go. You should come, but we can't wait.",
+      "hash": "xexhc",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "player",
+      "who": "female",
+      "text": "We have to go. You should come, but we can't wait.",
+      "hash": "17cwpcz",
+      "mission": "furnace",
+      "stage": "sable_meet",
+      "choice": "leave"
+    }
+  ],
+  "byWho": {
+    "reyes": [
+      {
+        "kind": "npc",
+        "who": "reyes",
+        "text": "I left the mainland to treat who I could here. I've got one good crate of medicine left and a market full of people who still need it. So. Are you a ride out, or a pair of hands?",
+        "hash": "o44rg8",
+        "mission": "salt",
+        "stage": "reyes_meet"
+      },
+      {
+        "kind": "npc",
+        "who": "reyes",
+        "text": "Then we clear this square first. I'm not leaving sick people with the door hanging open.",
+        "hash": "142snkw",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "npc",
+        "who": "reyes",
+        "text": "Take the crate and the two bags behind the stall. I'm staying. If you waste a single dose, don't come back.",
+        "hash": "jeld41",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "npc",
+        "who": "reyes",
+        "text": "Then get off my island before you lead them to the stall. I didn't drive a boat out here to be rescued.",
+        "hash": "1gudvar",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "leave"
+      }
+    ],
+    "male": [
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "Come back with us. Town can use a real doctor.",
+        "hash": "10xyaw0",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We need medicine. Can you spare the clinic stores?",
+        "hash": "1lic5vg",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We can't stay. You're on your own here.",
+        "hash": "1631gn5",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "leave"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "Walk out with us. We'll get you to the dock.",
+        "hash": "1g5s90m",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We need food. What's in the smokehouse?",
+        "hash": "283po",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We're leaving. You should too, but we can't wait.",
+        "hash": "1yys8d3",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "leave"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We light it together. Then I walk you down.",
+        "hash": "1jxmxsx",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "Don't light it. We take the dark path down, together.",
+        "hash": "ejo9no",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "quiet"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "You stay with the lamp. We'll take whatever you can spare.",
+        "hash": "ukxhxt",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "split"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "Come with us to the marina. We'll get the motor there.",
+        "hash": "9rdlzt",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We need fuel. Can you spare what's in the shed?",
+        "hash": "1sd355b",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "player",
+        "who": "male",
+        "text": "We have to go. You should come, but we can't wait.",
+        "hash": "xexhc",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "leave"
+      }
+    ],
+    "female": [
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "Come back with us. Town can use a real doctor.",
+        "hash": "1ar8403",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We need medicine. Can you spare the clinic stores?",
+        "hash": "197y55r",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We can't stay. You're on your own here.",
+        "hash": "pry4jm",
+        "mission": "salt",
+        "stage": "reyes_meet",
+        "choice": "leave"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "Walk out with us. We'll get you to the dock.",
+        "hash": "f29uv9",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We need food. What's in the smokehouse?",
+        "hash": "ocmmn",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We're leaving. You should too, but we can't wait.",
+        "hash": "q3cf6c",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "leave"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We light it together. Then I walk you down.",
+        "hash": "1ucdmaq",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "Don't light it. We take the dark path down, together.",
+        "hash": "16qxpif",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "quiet"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "You stay with the lamp. We'll take whatever you can spare.",
+        "hash": "s14hwy",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "split"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "Come with us to the marina. We'll get the motor there.",
+        "hash": "19riibe",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We need fuel. Can you spare what's in the shed?",
+        "hash": "1gvzf9o",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "player",
+        "who": "female",
+        "text": "We have to go. You should come, but we can't wait.",
+        "hash": "17cwpcz",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "leave"
+      }
+    ],
+    "wren": [
+      {
+        "kind": "npc",
+        "who": "wren",
+        "text": "Tide's dropping. In twenty minutes those flats are a road, and not for us. I can walk out with you, or you can take what's in the smokehouse and leave me the cove. Pick one. Don't dawdle.",
+        "hash": "1a4xird",
+        "mission": "tide",
+        "stage": "wren_meet"
+      },
+      {
+        "kind": "npc",
+        "who": "wren",
+        "text": "Alright. We hold the camp until the path is clear — then I'm right behind you. Don't you leave me on the mud.",
+        "hash": "1v1ebhb",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "npc",
+        "who": "wren",
+        "text": "Take the racks and the salt barrel. That's a week if you're careful. I'm staying with the nets. Close the door on your way.",
+        "hash": "1dzcotw",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "npc",
+        "who": "wren",
+        "text": "Then get off my flats before the tide turns you into a signpost. I didn't ask for company.",
+        "hash": "11f9z4u",
+        "mission": "tide",
+        "stage": "wren_meet",
+        "choice": "leave"
+      }
+    ],
+    "dube": [
+      {
+        "kind": "npc",
+        "who": "dube",
+        "text": "I didn't come all this way to sit in the dark. That lamp used to bring boats home. I can light it with you, or we can sneak down and leave it dead. Your call. I already made mine once, back on Elm.",
+        "hash": "12ohsb0",
+        "mission": "beacon",
+        "stage": "dube_meet"
+      },
+      {
+        "kind": "npc",
+        "who": "dube",
+        "text": "That's the one. Help me strike the lamp — they'll come to the light, so we hold the tower, then we go. Hammer's in my hand if you need me.",
+        "hash": "1a7mkhe",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "npc",
+        "who": "dube",
+        "text": "I hate leaving it cold. But I'd rather walk down with you than die making a pretty light. Stay close.",
+        "hash": "arokkw",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "quiet"
+      },
+      {
+        "kind": "npc",
+        "who": "dube",
+        "text": "There's a pack by the rail and two cans of oil. Take 'em. I'll keep the light. If you see Elm Street before I do, tell 'em Dube's still working.",
+        "hash": "9hnemy",
+        "mission": "beacon",
+        "stage": "dube_meet",
+        "choice": "split"
+      }
+    ],
+    "sable": [
+      {
+        "kind": "npc",
+        "who": "sable",
+        "text": "Furnace is the only warm thing left on this key, and I've almost got a motor that'll start. I can walk to the marina with you, or you can take the fuel and leave me the fire. Don't make me ask twice. It's loud in here.",
+        "hash": "j1crlg",
+        "mission": "furnace",
+        "stage": "sable_meet"
+      },
+      {
+        "kind": "npc",
+        "who": "sable",
+        "text": "Then we fire this generator first so I can move the motor. After that I'm with you — but if the fire dies, this whole trip was for nothing.",
+        "hash": "1chj7u2",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "join"
+      },
+      {
+        "kind": "npc",
+        "who": "sable",
+        "text": "Take the cans by the south wall. That's all I can give and still keep this thing lit. I'm not leaving the works. Don't spill it.",
+        "hash": "lxkrgv",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "food"
+      },
+      {
+        "kind": "npc",
+        "who": "sable",
+        "text": "Then get to the marina and don't look back. If you hear the furnace go quiet, you already know what happened.",
+        "hash": "1o3x2sg",
+        "mission": "furnace",
+        "stage": "sable_meet",
+        "choice": "leave"
+      }
+    ]
+  }
+}

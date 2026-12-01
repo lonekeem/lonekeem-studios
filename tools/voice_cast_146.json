@@ -1,0 +1,44 @@
+{
+  "reyes": {
+    "voice_id": "aKOin2rqDjrG5Ejekwnt",
+    "name": "Michele D",
+    "gender": "female",
+    "model": "eleven_v3",
+    "hint": "calm, expressive American doctor, middle-aged, steady, not breathy"
+  },
+  "wren": {
+    "voice_id": "lRGgBdmdfHYNiqPVpbiS",
+    "name": "Gretchen",
+    "gender": "female",
+    "model": "eleven_v3",
+    "hint": "American fisher, raspy, sarcastic, direct, coastal"
+  },
+  "dube": {
+    "voice_id": "rZbZnXAJrO5SpeFzEHvF",
+    "name": "Seafarer's Wisdom",
+    "gender": "male",
+    "model": "eleven_v3",
+    "hint": "warm seasoned American neighbor, 60s, thoughtful, not theatrical"
+  },
+  "sable": {
+    "voice_id": "NpLMBUIyEqztA0S4OsRV",
+    "name": "Nik",
+    "gender": "female",
+    "model": "eleven_v3",
+    "hint": "low-toned American mechanic, middle-aged, direct, not overly feminine"
+  },
+  "female": {
+    "voice_id": "6M6w154nmTpnBXJmNrnz",
+    "name": "Mia - Confident, Sharp, Friendly",
+    "gender": "female",
+    "model": "eleven_v3",
+    "hint": "young adult American woman, natural, clear, short replies"
+  },
+  "male": {
+    "voice_id": "3LKfsHBQ3VMiSU7eAXqz",
+    "name": "Jack - Calm and Friendly Young Male",
+    "gender": "male",
+    "model": "eleven_v3",
+    "hint": "young adult American man, natural, clear, short replies"
+  }
+}
