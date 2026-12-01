@@ -1,3 +1,9 @@
+# v1.9.153 — More Say lines, gender-filtered voice picker, Jamal for Play as Keem (versionCode 181)
+
+The Say wheel now has 48 voiced lines in four categories (Callouts, Team, Social, Replies). Players pick a voice when creating a character or using Change look, filtered by body: male characters choose from male voices, female characters from female voices. This build ships complete clip sets for **Jamal** and **Miles** (male) and **Sia** (female). Play as Keem is locked to Young Jamal for all Say lines. Jett, J. Thomas, Jarnathan, Ivanna, Sabrina, Kayla, and Katie are listed as Coming soon until ElevenLabs credits refill. Missing clips fall back to the default voice for that gender. Mission player replies still use the existing male/female clips.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs (iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471): male and female pickers, the Keem lock, and all 8 Say-wheel pages, with no overlap on locked `#touch` controls. Jamal Say clips fetch correctly. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-sayvoices/proofs/sayvoices/`.
+
 # v1.9.152 — Sit on chairs and couches and sleep on beds (versionCode 180)
 
 Players can sit on chairs and couches and lie down or sleep on beds, in story houses and in multiplayer. The yellow hand prompt shows Sit down or Sleep when you are next to furniture, and Stand up when you are resting. Standing also happens if you move, jump, or get in a car. Other players see the pose in real time (net state `rest` / `rid` / `rslot` and a `rest` event for occupancy). Sleeping slowly heals (5 HP per second). Time skip is not used in multiplayer, so day and night stay in sync.
