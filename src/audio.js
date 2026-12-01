@@ -1,3 +1,4 @@
+import { installVehAudio } from './vehAudio.js';
 // Procedural audio synthesized at runtime, plus (v1.3.2) a sample layer at the bottom of this file.
 export class AudioSys {
   constructor(settings) { this.s = settings; this.ctx = null; }
@@ -345,7 +346,7 @@ export class AudioSys {
 // Every method falls back to the synthesized version above if its sample has not loaded yet.
 export const vhash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 // Bump SFX_VER whenever public/sfx gun/flame/saw files change so phones fetch the new bytes.
-export const SFX_VER = '19117';
+export const SFX_VER = '19146';
 const BASE = (import.meta.env && import.meta.env.BASE_URL || '/') + 'sfx/';
 const FAM = { thunder: 3, z_growl: 6, z_moan: 4, z_attack: 3, z_eat: 3, z_chew: 4, z_tear: 3, scream: 4, acid_spit: 2, acid_sizzle: 2, acid_splat: 2, tank_charge: 2, tank_stomp: 2, car_hit_soft: 2, car_hit_mid: 2, car_hit_hard: 2, zed_thud: 2, car_glass: 2,
   step_concrete: 5, step_grass: 5, step_wood: 5, punch: 5, bat: 5, flesh: 5, metal: 5, shell: 5, plank: 5, glass: 5, cloth: 2, step_mud: 5, step_asphalt: 5, z_shuffle: 4, breath: 4, jump: 2, land: 2, squelch: 3 };
@@ -705,3 +706,6 @@ P.bedsFor = function ({ indoor = false, mood = 'night', rain = false, survival =
 P.bedsOff = function () { this.beds({}); };
 /** soft UI sounds for menus: kind = tap | confirm | back */
 P.ui = function (kind = 'tap') { if (!this.ctx || this.ctx.state !== 'running') return; const now = performance.now(); if (now - (this._uiT || 0) < 45) return; this._uiT = now; this.play('ui_' + kind, { vol: kind === 'tap' ? .35 : .45, jit: .03, flat: true }); };
+
+installVehAudio(P);
+export { VEH_KINDS, VEH_CLIPS, vehKind } from './vehAudio.js';

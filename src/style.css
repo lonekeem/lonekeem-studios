@@ -229,6 +229,7 @@ body.snap .layer{transition:none!important}
 #drive .dl { left: calc(22px + env(safe-area-inset-left)); } #drive .dr { right: calc(22px + env(safe-area-inset-right)); align-items: flex-end; }
 #drive .dbtn { width: 84px; height: 84px; font-size: 18px; font-weight: 800; touch-action: none; }
 #drive .gas { width: 96px; height: 120px; background: rgba(40,140,70,.45); } #drive .dbtn.on { background: rgba(255,255,255,.35); }
+#drive .horn { width: 72px; height: 72px; font-size: 14px; background: rgba(180,140,40,.4); }
 body.driving #stickZone, body.driving #lbtns, body.driving #tbtns > :not(#tUse), body.driving #btnGren, body.driving #lookRing { display: none !important; }
 
 /* v1.4 customizer */

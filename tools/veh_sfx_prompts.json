@@ -1,0 +1,965 @@
+{
+  "count": 96,
+  "clips": [
+    {
+      "id": "sedan/idle",
+      "kind": "sedan",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a modest 4-cylinder family sedan engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "sedan/drive",
+      "kind": "sedan",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a modest 4-cylinder family sedan engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "sedan/start",
+      "kind": "sedan",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Modest 4-cylinder family sedan engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "sedan/horn",
+      "kind": "sedan",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short mid-pitch two-tone family sedan horn beep, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "sedan/door_open",
+      "kind": "sedan",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "regular sedan car door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "sedan/door_close",
+      "kind": "sedan",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "regular sedan car door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "sedan/brake",
+      "kind": "sedan",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "light sedan disc-brake pads squealing on a firm stop, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "sedan/skid",
+      "kind": "sedan",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "sedan tires skidding on dry asphalt, short rubber screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "suv/idle",
+      "kind": "suv",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a midsize V6 SUV engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "suv/drive",
+      "kind": "suv",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a midsize V6 SUV engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "suv/start",
+      "kind": "suv",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Midsize v6 suv engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "suv/horn",
+      "kind": "suv",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short mid-low SUV horn, fuller and slightly deeper than a sedan, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "suv/door_open",
+      "kind": "suv",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "heavier SUV door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "suv/door_close",
+      "kind": "suv",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "heavier SUV door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "suv/brake",
+      "kind": "suv",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "midweight SUV brake pads squealing, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "suv/skid",
+      "kind": "suv",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "SUV tires skidding on dry asphalt, heavier rubber screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "suv-luxury/idle",
+      "kind": "suv-luxury",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a smooth refined luxury V8 SUV engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "suv-luxury/drive",
+      "kind": "suv-luxury",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a smooth refined luxury V8 SUV engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "suv-luxury/start",
+      "kind": "suv-luxury",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Smooth refined luxury v8 suv engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "suv-luxury/horn",
+      "kind": "suv-luxury",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short refined soft luxury-car horn, polite and expensive sounding, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "suv-luxury/door_open",
+      "kind": "suv-luxury",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "solid luxury SUV door with a tight expensive thunk unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "suv-luxury/door_close",
+      "kind": "suv-luxury",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "solid luxury SUV door with a tight expensive thunk closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "suv-luxury/brake",
+      "kind": "suv-luxury",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "refined luxury SUV brake squeal, shorter and tighter, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "suv-luxury/skid",
+      "kind": "suv-luxury",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "luxury SUV tires skidding, tight short screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "hatchback-sports/idle",
+      "kind": "hatchback-sports",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a high-revving turbocharged sports hatchback engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "hatchback-sports/drive",
+      "kind": "hatchback-sports",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a high-revving turbocharged sports hatchback engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "hatchback-sports/start",
+      "kind": "hatchback-sports",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "High-revving turbocharged sports hatchback engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "hatchback-sports/horn",
+      "kind": "hatchback-sports",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short sharp high sporty car horn, bright and aggressive, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "hatchback-sports/door_open",
+      "kind": "hatchback-sports",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "light sporty hatchback door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "hatchback-sports/door_close",
+      "kind": "hatchback-sports",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "light sporty hatchback door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "hatchback-sports/brake",
+      "kind": "hatchback-sports",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "sharp sports-hatch brake squeal, high and quick, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "hatchback-sports/skid",
+      "kind": "hatchback-sports",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "sports hatchback tires chirping and skidding, high short screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "van/idle",
+      "kind": "van",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a work van 4-cylinder with a muffled exhaust engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "van/drive",
+      "kind": "van",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a work van 4-cylinder with a muffled exhaust engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "van/start",
+      "kind": "van",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Work van 4-cylinder with a muffled exhaust engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "van/horn",
+      "kind": "van",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short mid commercial van horn, slightly brash, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "van/door_open",
+      "kind": "van",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "sliding work-van side door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "van/door_close",
+      "kind": "van",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "sliding work-van side door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "van/brake",
+      "kind": "van",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "work van brake squeal, slightly duller, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "van/skid",
+      "kind": "van",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "work van tires skidding, duller heavier screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "truck/idle",
+      "kind": "truck",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a throaty V8 pickup truck engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "truck/drive",
+      "kind": "truck",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a throaty V8 pickup truck engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "truck/start",
+      "kind": "truck",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Throaty v8 pickup truck engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "truck/horn",
+      "kind": "truck",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short mid pickup-truck horn, slightly deeper and nasal, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "truck/door_open",
+      "kind": "truck",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "pickup truck door, slightly heavier than a sedan unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "truck/door_close",
+      "kind": "truck",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "pickup truck door, slightly heavier than a sedan closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "truck/brake",
+      "kind": "truck",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "pickup truck brake squeal, mid-low, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "truck/skid",
+      "kind": "truck",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "pickup truck tires skidding on asphalt, mid rubber screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "police/idle",
+      "kind": "police",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a police cruiser V6 sedan engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "police/drive",
+      "kind": "police",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a police cruiser V6 sedan engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "police/start",
+      "kind": "police",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Police cruiser v6 sedan engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "police/horn",
+      "kind": "police",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short firm authoritative police-cruiser horn, not a siren, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "police/door_open",
+      "kind": "police",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "solid police cruiser door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "police/door_close",
+      "kind": "police",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "solid police cruiser door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "police/brake",
+      "kind": "police",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "police cruiser hard-brake squeal, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "police/skid",
+      "kind": "police",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "police cruiser tires skidding hard on asphalt, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "taxi/idle",
+      "kind": "taxi",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a worn yellow-cab 4-cylinder taxi engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "taxi/drive",
+      "kind": "taxi",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a worn yellow-cab 4-cylinder taxi engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "taxi/start",
+      "kind": "taxi",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Worn yellow-cab 4-cylinder taxi engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "taxi/horn",
+      "kind": "taxi",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short classic taxi beep horn, mid-high and familiar, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "taxi/door_open",
+      "kind": "taxi",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "tired taxi door with a light rattle unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "taxi/door_close",
+      "kind": "taxi",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "tired taxi door with a light rattle closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "taxi/brake",
+      "kind": "taxi",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "worn taxi brake squeal, a bit raspy, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "taxi/skid",
+      "kind": "taxi",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "taxi tires skidding, slightly worn rubber screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "ambulance/idle",
+      "kind": "ambulance",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a ambulance van diesel engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "ambulance/drive",
+      "kind": "ambulance",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a ambulance van diesel engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "ambulance/start",
+      "kind": "ambulance",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Ambulance van diesel engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "ambulance/horn",
+      "kind": "ambulance",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short higher emergency-adjacent van horn, not a siren, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "ambulance/door_open",
+      "kind": "ambulance",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "ambulance rear-cab door, heavier van door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "ambulance/door_close",
+      "kind": "ambulance",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "ambulance rear-cab door, heavier van door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "ambulance/brake",
+      "kind": "ambulance",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "ambulance van brake squeal, heavier, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "ambulance/skid",
+      "kind": "ambulance",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "ambulance van tires skidding, heavier screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "boxtruck/idle",
+      "kind": "boxtruck",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a medium-duty diesel box truck engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "boxtruck/drive",
+      "kind": "boxtruck",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a medium-duty diesel box truck engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "boxtruck/start",
+      "kind": "boxtruck",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Medium-duty diesel box truck engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "boxtruck/horn",
+      "kind": "boxtruck",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short medium air-horn of a box truck, mid-low blast, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "boxtruck/door_open",
+      "kind": "boxtruck",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "heavy commercial box-truck cab door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "boxtruck/door_close",
+      "kind": "boxtruck",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "heavy commercial box-truck cab door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "boxtruck/brake",
+      "kind": "boxtruck",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "heavy box-truck brake squeal, low and long, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "boxtruck/skid",
+      "kind": "boxtruck",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "box truck tires skidding, low heavy rubber roar, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "semi/idle",
+      "kind": "semi",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a heavy diesel semi truck engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "semi/drive",
+      "kind": "semi",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a heavy diesel semi truck engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "semi/start",
+      "kind": "semi",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Heavy diesel semi truck engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "semi/horn",
+      "kind": "semi",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short loud low semi-truck air horn blast, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "semi/door_open",
+      "kind": "semi",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "heavy semi-truck cab door, big metal latch unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "semi/door_close",
+      "kind": "semi",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "heavy semi-truck cab door, big metal latch closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "semi/brake",
+      "kind": "semi",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "heavy semi air-brake hiss and pad squeal, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "semi/skid",
+      "kind": "semi",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "semi-truck tires skidding, long low heavy screech, close-mic, dry, no music, no voices, no horn, no engine"
+    },
+    {
+      "id": "military/idle",
+      "kind": "military",
+      "clip": "idle",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a heavy military diesel truck engine idling, steady low rumble, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "military/drive",
+      "kind": "military",
+      "clip": "drive",
+      "model": "eleven_text_to_sound_v2",
+      "loop": true,
+      "duration": 4.0,
+      "influence": 0.6,
+      "prompt": "Close-mic seamless loop of a heavy military diesel truck engine at a steady mid-rpm cruise, light exhaust, dry, no music, no voices, no horn, no tire noise"
+    },
+    {
+      "id": "military/start",
+      "kind": "military",
+      "clip": "start",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 2.2,
+      "influence": 0.65,
+      "prompt": "Heavy military diesel truck engine starting up, starter crank then the engine catches and settles, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "military/horn",
+      "kind": "military",
+      "clip": "horn",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.0,
+      "influence": 0.7,
+      "prompt": "short deep harsh military truck horn blast, close-mic, dry, no music, no voices, no engine"
+    },
+    {
+      "id": "military/door_open",
+      "kind": "military",
+      "clip": "door_open",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.85,
+      "influence": 0.65,
+      "prompt": "heavy metal military truck hatch door unlatching and swinging open, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "military/door_close",
+      "kind": "military",
+      "clip": "door_close",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 0.75,
+      "influence": 0.65,
+      "prompt": "heavy metal military truck hatch door closing with a solid thunk, close-mic, dry, no music, no voices"
+    },
+    {
+      "id": "military/brake",
+      "kind": "military",
+      "clip": "brake",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.3,
+      "influence": 0.65,
+      "prompt": "heavy military truck brake squeal, rough and low, close-mic, dry, no music, no voices, no horn"
+    },
+    {
+      "id": "military/skid",
+      "kind": "military",
+      "clip": "skid",
+      "model": "eleven_text_to_sound_v3",
+      "loop": false,
+      "duration": 1.5,
+      "influence": 0.65,
+      "prompt": "military truck tires skidding on dirt and asphalt, rough low screech, close-mic, dry, no music, no voices, no horn, no engine"
+    }
+  ]
+}
