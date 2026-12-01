@@ -1,3 +1,11 @@
+# v1.9.159 — Say wheel stays clear of chat, the Dance button, and the HUD (versionCode 187)
+
+The Say wheel now opens next to the real Say button and moves if the chat log grows, so it does not cover chat, the Dance button, health or cash, the joystick, the weapon bar, or any other button. The page label hangs under the wheel in a small pill, not on a slice. Opening Say also closes the Dance wheel.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs of a local solo town (Supabase blocked, never the real lobby) on iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471, with the world rendered, for both an empty chat log and a full 8-line log. Inspected up close. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-sayvoices/proofs/saywheel-ingame-158/`.
+
+**Known issue, not fixed in this patch:** a local solo `enterTown({ solo: true })` boot logs `Cannot read properties of null (reading 'rigs')` once during load. It does not block town play or the Say wheel. Repro: from the title screen, enter a local solo room with requests to `supabase.co` aborted, on iPhone 852×393, Pixel 7, or 1024×471; the page error appears once while the town is starting.
+
 # v1.9.158 — Natural third-person weapon holds (versionCode 186)
 
 One-hand melee and tools (katana, machete, bat, and the same hold on other side-arm items) hang down at the hip in the right hand, blade or shaft forward or down, with a slightly bent elbow. The chainsaw sits low in front at the waist in both hands, blade pointing forward and down. Rifles, shotguns, and other long guns use a two-hand low-ready at the waist, barrel forward and down. The pistol hangs at the side. The grenade sits in the hanging right hand when it is forced into the grip; in live multiplayer, grenades are thrown with G and are not a selectable held weapon.
