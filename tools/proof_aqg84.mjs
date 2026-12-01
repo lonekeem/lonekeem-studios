@@ -95,7 +95,7 @@ for (const v of views) {
         await page.waitForTimeout(k ? 1500 : 3000); await hideShell(page);
         const p = `${OUT}/${v.tag}-zombie-feed-${k}.png`; await page.screenshot({ path: p }); console.log('shot', p);
       }
-      R.info.feedAfter = await page.evaluate(() => { const T = window.__mpTown; T.renderer.render = T.__or; const Z = T.zombiesApi(); const z = Z.zombies.find(q => q.st === 'feed'); return z ? { st: z.st, anim: z.curName, t: z.cur && +z.cur.time.toFixed(2) } : 'none'; });
+      R.info.feedAfter = await page.evaluate(() => { const T = window.__mpTown; T.renderer.render = T.__or; const Z = T.zombiesApi(); return Z.zombies.filter(q => q.st === 'feed' || q._kneelRe || q.preyCool).map(z => ({ st: z.st, anim: z.curName, t: z.cur && +z.cur.time.toFixed(2), re: z._kneelRe, why: z._kneelWhy, feedT: z.feedT && +z.feedT.toFixed(1), cool: z.preyCool })); });
       console.log('feedAfter', JSON.stringify(R.info.feedAfter));
     }
   }
@@ -114,7 +114,7 @@ for (const v of views) {
       const hv = await page.evaluate(async () => { const T = window.__mpTown; T.use(); await new Promise(r => setTimeout(r, 2800)); const lab = document.querySelector('#prompt')?.textContent; return { bag: Object.assign({}, T.bag.items), prompt: lab, toast: document.querySelector('#toast')?.textContent }; });
       R.info.harvest = hv; console.log('harvest', JSON.stringify(hv));
       await shot(page, v.tag + '-hunt-harvested', 300);
-      const fire = await page.evaluate(async () => { const T = window.__mpTown, WL = T.wildlife(); T.setPos(-14, 40); await new Promise(r => setTimeout(r, 1500)); const f = WL.fires.find(q => q.placed && Math.hypot(q.x + 14, q.z - 46) < 40); return f ? { x: f.x, z: f.z } : { dbg: WL.fires.slice(0,3).map(q => ({x:q.x,z:q.z,placed:q.placed,bad:q.bad})), wl: WL.stats() }; });
+      const fire = await page.evaluate(async () => { const T = window.__mpTown, WL = T.wildlife(); T.setPos(-14, 40); let f = null; for (let i = 0; i < 40 && !f; i++) { await new Promise(r => setTimeout(r, 400)); f = WL.fires.find(q => q.placed && Math.hypot(q.x + 14, q.z - 46) < 40); } return f ? { x: f.x, z: f.z } : { dbg: WL.fires.slice(0,3).map(q => ({x:q.x,z:q.z,placed:q.placed,bad:q.bad})), wl: WL.stats() }; });
       R.info.fire = fire; console.log('fire', JSON.stringify(fire));
       if (fire && fire.x != null) {
         await view(page, { x: fire.x - 2.1, z: fire.z - 1.2, lx: fire.x, lz: fire.z, dist: 3.4, pitch: .2, day: .9 }); await shot(page, v.tag + '-campfire-cook-prompt', 1800);

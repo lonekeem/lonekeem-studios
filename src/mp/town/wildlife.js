@@ -262,6 +262,7 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
   // ---------- zombies: chase + feed ----------
   const prey = {
     find(x, z, r, zed) {
+      if (zed && zed.preyCool > t) return null;
       let best = null, bd = r;
       for (const a of animals) { const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; best = a; } }
       for (const c of carcs) { if (c.fading || c.feeders >= 2 || c.harvested) continue; const d = Math.hypot(c.x - x, c.z - z); if (d < bd * .8) { bd = d; best = c; } }
@@ -275,8 +276,10 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
         zed.feedT -= dt;
         const want = Math.atan2(c.x - pp.x, c.z - pp.z); zed.root.rotation.y += angDiff(zed.root.rotation.y, want) * Math.min(1, dt * 4);
         const a = zed.cur; if (zed.curName === 'Fixing_Kneeling' && a) { if (a.time >= 2.5) { a.time = 2.5; a.timeScale = 0; } }
-        else { try { zed.play('Fixing_Kneeling', { force: true, fade: .25, speed: 1.4 }); } catch (e) { /* clip */ } }
-        if (zed.feedT <= 0) { prey.release(zed); return null; }
+        else { // something (a finished one-shot restoring idle) took the clip: go straight back to the held kneel, no stand-up
+          zed._kneelRe = (zed._kneelRe || 0) + 1; zed._kneelWhy = zed.curName; zed.oneShot = null;
+          try { zed.play('Fixing_Kneeling', { force: true, fade: .12, speed: 1.4 }); const b = zed.cur; if (b && zed.curName === 'Fixing_Kneeling') { b.time = 2.5; b.timeScale = 0; } } catch (e) { /* clip */ } }
+        if (zed.feedT <= 0) { zed.preyCool = t + 40; prey.release(zed); return null; }
         return { feed: true };
       }
       let o = zed.prey; if (!o || o.gone || (o.carcass && (o.fading || o.feeders >= 2 || o.harvested)) || (!o.carcass && animals.indexOf(o) < 0 && !carcs.some(c => c.id === o.id))) { zed.prey = null; return null; }
@@ -290,7 +293,7 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
         const side = c.feeders === 1 ? 1 : -1, ang = c.ry + side * Math.PI / 2, rr = .75 * c.sp.sc;
         const nx = c.x + Math.sin(ang) * rr, nz = c.z + Math.cos(ang) * rr; if (!col.hit(nx, nz, .25)) { pp.x = nx; pp.z = nz; }
         zed.root.rotation.y = Math.atan2(c.x - pp.x, c.z - pp.z);
-        try { zed.play('Fixing_Kneeling', { force: true, fade: .25, speed: 1.4 }); } catch (e) { /* clip */ }
+        zed.oneShot = null; try { zed.play('Fixing_Kneeling', { force: true, fade: .25, speed: 1.4 }); } catch (e) { /* clip */ }
         try { bloodyMouth(zed, .35); } catch (e) { /* gore */ }
         onSound && onSound('feed', c.x, c.z);
         return { feed: true };
