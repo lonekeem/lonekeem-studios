@@ -71,7 +71,8 @@ async function mountUi(page) {
         if (k === 'cls') e.className = p[k];
         else if (k === 'style') e.setAttribute('style', p[k]);
         else if (k === 'on') for (const ev in p.on) e.addEventListener(ev, p.on[ev]);
-        else e.setAttribute(k, p[k]);
+        else if (k === 'disabled') { if (p[k]) e.disabled = true; }
+        else e[k] = p[k];
       }
       for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
       return e;
@@ -112,6 +113,7 @@ async function mountUi(page) {
 
 function mountPicker(kind) {
   return `(() => {
+    const kind = ${JSON.stringify(kind)};
     const voices = window.__proofVoices;
     const el = (t, p = {}, ...kids) => {
       const e = document.createElement(t);
@@ -119,7 +121,8 @@ function mountPicker(kind) {
         if (k === 'cls') e.className = p[k];
         else if (k === 'style') e.setAttribute('style', p[k]);
         else if (k === 'on') for (const ev in p.on) e.addEventListener(ev, p.on[ev]);
-        else e.setAttribute(k, p[k]);
+        else if (k === 'disabled') { if (p[k]) e.disabled = true; }
+        else e[k] = p[k];
       }
       for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
       return e;
@@ -144,7 +147,7 @@ function mountPicker(kind) {
       on: r.classList.contains('on'),
       disabled: !!(r.querySelector('.vpick') && r.querySelector('.vpick').disabled),
     }));
-    return { rows, lockedNote: !!(box.innerText || '').includes('Jamal') };
+    return { rows, lockedNote: /Play as Keem always uses the Jamal voice/.test(box.innerText || '') };
   })()`;
 }
 
@@ -159,12 +162,11 @@ async function shotPicker(page, tag, kind) {
 
 async function shotWheel(page, tag) {
   const pages = [];
-  const n = await page.evaluate(() => {
+  await page.evaluate(() => { try { window.__qc.openSay(); } catch (e) {} });
+  const total = await page.evaluate(() => {
     try { window.__qc.openSay(); } catch (e) {}
-    return window.__qc && window.__qc.pageOf != null ? 6 : 0;
+    return 8;
   });
-  // 4 cats × 2 pages = 6
-  const total = 6;
   for (let i = 0; i < total; i++) {
     if (i) await page.evaluate(() => { try { window.__qc.flip(1); } catch (e) {} });
     await page.waitForTimeout(60);
@@ -263,6 +265,11 @@ for (const [tag, r] of Object.entries(report.views)) {
   const soonF = (r.female && r.female.rows || []).filter(x => x.soon);
   if (soonM.some(x => !/coming soon/i.test(x.blurb) || !x.disabled)) bad.push(tag + ' male coming soon');
   if (soonF.some(x => !/coming soon/i.test(x.blurb) || !x.disabled)) bad.push(tag + ' female coming soon');
+  if ((r.male && r.male.rows || []).filter(x => !x.soon).some(x => x.disabled)) bad.push(tag + ' ready male disabled');
+  if ((r.female && r.female.rows || []).filter(x => !x.soon).some(x => x.disabled)) bad.push(tag + ' ready female disabled');
+  if (r.male && r.male.lockedNote) bad.push(tag + ' male list should not show Keem lock note');
+  if (r.keem && r.keem.rows && r.keem.rows.some(x => x.name !== 'Jamal')) bad.push(tag + ' keem picker not jamal-only');
+
   if (r.keem && !r.keem.lockedNote) bad.push(tag + ' keem lock note missing');
   if (r.wheel && r.wheel.overlap && !r.wheel.overlap.ok) bad.push(tag + ' wheel overlap ' + JSON.stringify(r.wheel.overlap.hits));
   if (r.wheel && r.wheel.pages && r.wheel.pages.length < 6) bad.push(tag + ' wheel pages ' + (r.wheel.pages || []).length);

@@ -208,7 +208,7 @@ export function voicePickerEl(el, look, { locked, onChange } = {}) {
     const on = ready && v.id === cur;
     const row = el('div', { cls: 'vrow' + (on ? ' on' : '') + (ready ? '' : ' soon') });
     const blurb = ready ? (v.blurb + (on ? ' · Selected' : '')) : (v.blurb + ' · Coming soon');
-    const pick = el('button', { cls: 'vpick' + (on ? ' on' : ''), type: 'button', disabled: !ready, on: { click: () => {
+    const pickProps = { cls: 'vpick' + (on ? ' on' : ''), type: 'button', on: { click: () => {
       if (lock || !ready) return;
       look.voice = v.id;
       setPlayerVoice(v.id, look);
@@ -216,7 +216,9 @@ export function voicePickerEl(el, look, { locked, onChange } = {}) {
       wrap.querySelectorAll('.vpick').forEach(n => n.classList.remove('on'));
       row.classList.add('on'); pick.classList.add('on');
       if (onChange) onChange(v.id);
-    } } }, el('b', {}, v.name), el('span', { cls: 'vblurb' }, blurb));
+    } } };
+    if (!ready) pickProps.disabled = true;
+    const pick = el('button', pickProps, el('b', {}, v.name), el('span', { cls: 'vblurb' }, blurb));
     const prev = el('button', { cls: 'vprev', type: 'button', on: { click: ev => { ev.preventDefault(); ev.stopPropagation(); playPreview(null, v.id); } } }, 'Preview');
     row.append(pick, prev);
     wrap.append(row);
