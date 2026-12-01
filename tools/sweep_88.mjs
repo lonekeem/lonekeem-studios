@@ -47,7 +47,7 @@ if (MODE === 'town') {
   }
   errs.push('--- town boot start');
   await page.evaluate(async () => {
-    document.getElementById('title')?.classList.add('hidden');
+    try { const t = document.getElementById('title'); window.__rotBefore = getComputedStyle(document.getElementById('btnRotate')).display; t?.classList.add('hidden'); } catch (e) {}
     const Kc = await import('/src/mp/keemCustom.js'); const L = Kc.keemDefaultLook(); L.keemCustom = true; Kc.saveKeemCustom(L);
     const tw = await import('/src/mp/town/town.js');
     await tw.enterTown({ look: L, solo: true, local: true, room: 'sweep88-' + Date.now(), onExit: () => {} });
