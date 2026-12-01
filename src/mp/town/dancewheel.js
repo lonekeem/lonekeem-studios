@@ -1,7 +1,7 @@
 // Radial Dance / Emote wheel. Mirrors the compact Say wheel (pages, swipe, placement)
 // and lives in #mpt .chatui, never touching the locked #touch layout.
 
-import { EMOTE_CATS, EMOTE_ITEMS, emotePages, itemById, installEmoteClips, startEmote, stopEmote, playNameOf } from './emotes.js';
+import { EMOTE_CATS, EMOTE_ITEMS, emotePages, itemById, startEmote, stopEmote } from './emotes.js';
 
 const PAGE = 8;
 const WHEEL = 168;
