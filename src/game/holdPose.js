@@ -1,40 +1,57 @@
-// Third-person weapon hold: after the locomotion / idle clip poses the body, the upper-body
-// is blended onto a per-weapon hold. Legs keep walking / running.
+// Third-person weapon hold.
 //
-// Root cause of Keem's "arms stuck out / chainsaw floating (or on the back) when holding stuff":
-//  * Melee and tools used Idle_Loop, so the arms hung at the sides and the weapon sat at the hip.
-//  * Walk / run never overlaid a hold, so arm-swing clips (or a mixer bind T-pose) took over.
-//  * Sword_Idle's arm tracks, applied through the mannequin→avatar retarget, put the right hand
-//    *behind* the torso on these rigs, so a bat / chainsaw appeared on the back.
-// Guns already have a good Quaternius Pistol_Idle / Aim pose, so those still use the clip.
-// Melee / tools use a two-bone IK reach to a point in front of the body instead.
+// v1.9.146 used Sword_Idle + IK to a chest-height point in front of the body.
+// From the MP follow camera that looked worse: a stiff arm, the blade over the
+// back, a twisted spine, and a chainsaw jammed across the chest.
+//
+// This version does not run IK and does not play Sword_Idle (its retarget parks
+// the right hand behind the torso and bends the spine). Legs and spine stay on
+// Idle / Walk / Run. One-handed holds keep the clip's natural hanging arm.
+//
+// Two-handed low-ready and the chainsaw take the *world* arm pose from
+// Quaternius Pistol_Aim_Down (hands together at the waist, both arms down) and
+// re-express it onto the current upright idle/walk spine. Copying that clip's
+// local arm quats alone is wrong: Aim_Down is authored on a chest pitched
+// sharply forward, so those locals park the hands at chest height on an
+// upright body and leave a long gun hanging down the back.
 import * as THREE from 'three';
 import { getHold } from './hands.js';
 
-const POSE_BONES = [
-  'DEF-spine.002', 'DEF-spine.003', 'DEF-neck',
+const SKIP = /Roll|Jump_|Death|Punch_|Sword_Attack|Hit_|Sitting|Driving|Swim|Fixing|Pistol_Shoot|Pistol_Reload|Pistol_Aim/;
+
+const ARM_BONES = [
   'DEF-shoulder.L', 'DEF-upper_arm.L', 'DEF-forearm.L', 'DEF-hand.L',
   'DEF-shoulder.R', 'DEF-upper_arm.R', 'DEF-forearm.R', 'DEF-hand.R',
 ];
+// Needed only to measure Aim_Down's world arm pose; they are never left applied.
+const SPINE_BONES = ['DEF-hips', 'DEF-spine.001', 'DEF-spine.002', 'DEF-spine.003'];
+const POSE_BONES = SPINE_BONES.concat(ARM_BONES);
 
-const CLIP_FOR = {
-  empty: null,
-  pistol: 'Pistol_Idle_Loop',
-  gun: 'Pistol_Idle_Loop',
-  melee: 'Sword_Idle',
-  item: 'Sword_Idle',
-};
+// side: 1H hang at the right hip (katana, bat, machete, grenade, tools, pistol)
+// saw:  2H waist carry (chainsaw)
+// low:  2H low-ready (rifle, shotgun and other long guns)
+function holdStyle(id, hold) {
+  if (!id || id === 'fists' || !hold || hold.hide || hold.kind === 'empty') return null;
+  if (id === 'chainsaw') return 'saw';
+  if (hold.kind === 'gun') return 'low';
+  return 'side';
+}
 
-const SKIP = /Roll|Jump_|Death|Punch_|Sword_Attack|Hit_|Sitting|Driving|Swim|Fixing/;
+export function holdIdleClip(/* id */) {
+  // Never swap the base clip to Sword_Idle or Pistol_Idle_Loop.
+  return null;
+}
 
-export function holdIdleClip(id) {
-  if (!id || id === 'fists') return null;
-  const h = getHold(id);
-  if (!h || h.hide || h.kind === 'empty') return null;
-  // Guns: Pistol_Idle_Loop. Melee idle can use Sword_Idle as a shoulder start, then IK
-  // pulls the hand in front (the raw Sword_Idle retarget parks it behind the back).
-  if (h.kind === 'melee' || h.kind === 'item') return h.idleClip || 'Sword_Idle';
-  return h.idleClip || CLIP_FOR[h.kind] || null;
+function skipHold(ch) {
+  if (!ch || ch._deadHeld || ch.dead || ch._seatLock) return true;
+  const n = ch.curName || '';
+  if (SKIP.test(n)) {
+    const a = (ch.oneShot && ch.oneShot.a) || ch.cur;
+    if (ch._actionPosing && ch._actionPosing(a) > 0.25) return true;
+    if (ch.oneShot) return true;
+    if (/Pistol_Aim/.test(n)) return true;
+  }
+  return false;
 }
 
 function clipQuat(clip, b) {
@@ -45,16 +62,15 @@ function clipQuat(clip, b) {
 }
 
 const _cache = new WeakMap();
-export function holdPoseOf(ch, id) {
-  const clipName = holdIdleClip(id);
-  if (!clipName || !ch || !ch.lib || !ch.lib.clips) return null;
+function poseFromClip(ch, clipName, names) {
+  if (!ch || !ch.lib || !ch.lib.clips) return null;
   const clip = ch.lib.clips[clipName];
   if (!clip) return null;
   let bag = _cache.get(ch);
   if (bag && bag.clipName === clipName) return bag.pose;
   const out = [];
-  for (const n of POSE_BONES) {
-    const b = ch.bone && ch.bone(n);
+  for (const n of names) {
+    const b = ch.bone && (ch.bone(n) || ch.bone(n.replace(/[.]/g, '')));
     if (!b) continue;
     const tr = clipQuat(clip, b);
     if (!tr) continue;
@@ -64,92 +80,65 @@ export function holdPoseOf(ch, id) {
   return out.length ? out : null;
 }
 
-function skipHold(ch) {
-  if (!ch || ch._deadHeld || ch.dead || ch._seatLock) return true;
-  const n = ch.curName || '';
-  if (SKIP.test(n) || /Pistol_Shoot|Pistol_Reload/.test(n)) {
-    const a = (ch.oneShot && ch.oneShot.a) || ch.cur;
-    if (ch._actionPosing && ch._actionPosing(a) > 0.25) return true;
-    if (ch.oneShot) return true;
-  }
-  return false;
-}
-
-const _t = new THREE.Vector3(), _ee = new THREE.Vector3(), _bp = new THREE.Vector3();
-const _q = new THREE.Quaternion(), _pw = new THREE.Quaternion(), _bw = new THREE.Quaternion();
-
-// CCD two-bone IK on the game (mannequin) skeleton. side is 'L' or 'R'.
-export function reachHand(ch, side, target, iters = 8) {
-  if (!ch || !target || !ch.bone) return false;
-  const upper = ch.bone('DEF-upper_arm.' + side) || ch.bone('DEF-upper_arm' + side);
-  const mid = ch.bone('DEF-forearm.' + side) || ch.bone('DEF-forearm' + side);
-  const end = ch.bone('DEF-hand.' + side) || ch.bone('DEF-hand' + side);
-  if (!upper || !mid || !end) return false;
-  end.getWorldPosition(_ee);
-  // Skip only truly impossible reaches (dismembered / unsynced matrix). 1.35m was too tight
-    // after a Sword_Idle retarget (hand behind the back) or a stale first frame in town.
-    if (_ee.distanceTo(target) > 2.6) return false;
-  for (let i = 0; i < iters; i++) {
-    for (const b of [mid, upper]) {
-      end.getWorldPosition(_ee); b.getWorldPosition(_bp);
-      const toE = _ee.sub(_bp); if (toE.lengthSq() < 1e-8) continue; toE.normalize();
-      const toT = _t.copy(target).sub(_bp); if (toT.lengthSq() < 1e-8) continue; toT.normalize();
-      _q.setFromUnitVectors(toE, toT);
-      if (b.parent) b.parent.getWorldQuaternion(_pw); else _pw.identity();
-      b.getWorldQuaternion(_bw); _bw.premultiply(_q);
-      b.quaternion.copy(_pw.clone().invert().multiply(_bw));
-      b.updateMatrixWorld(true);
-    }
-  }
-  return true;
-}
-
-// Character-local hand targets, metres, at scale 1. x = right, y = up, z = forward.
-function meleeTarget(ch, hold) {
-  const k = ch.scale || 1;
-  const two = hold.hands === 2;
-  // 2H (chainsaw, longsword): both hands in front of the belly / lower chest.
-  // 1H (bat, pan, blade): right hand beside the hip, slightly in front — a ready carry, not a back-slung sword.
-  return two
-    ? new THREE.Vector3(0.14 * k, 1.10 * k, 0.30 * k)
-    : new THREE.Vector3(0.24 * k, 0.98 * k, 0.16 * k);
-}
-
+const _pw = new THREE.Quaternion();
+const _wq = [];
+const _saved = [];
 
 export function applyHoldPose(ch, weight = 1) {
   if (skipHold(ch)) { if (ch) ch._holdPosed = false; return false; }
   const id = ch._holdId;
   if (!id) return false;
   const hold = ch._hold || getHold(id);
-  if (!hold || hold.hide || hold.kind === 'empty') return false;
+  const style = holdStyle(id, hold);
+  if (!style) { ch._holdPosed = false; return false; }
+
   const W = Math.max(0, Math.min(1, weight));
   if (W <= 0.001) return false;
 
-  if (hold.kind === 'pistol' || hold.kind === 'gun') {
-    const pose = holdPoseOf(ch, id);
-    if (!pose || !pose.length) return false;
-    for (const { b, q } of pose) {
-      if (W >= 0.999) b.quaternion.copy(q);
-      else b.quaternion.slerp(q, W);
-    }
-    if (ch.root && ch.root.updateMatrixWorld) ch.root.updateMatrixWorld(true);
+  // One-handed: leave the locomotion clip alone so the arm hangs or swings
+  // naturally and the weapon (oriented down-forward in the palm) follows it.
+  if (style === 'side') {
     ch._holdPosed = true;
+    ch._holdStyle = style;
     return true;
   }
 
-  // melee / item / grenade: IK the right hand to a point in front of the body
-  if (!ch.root) return false;
-  ch.root.updateMatrixWorld(true);
-  const local = meleeTarget(ch, hold);
-  const target = ch.root.localToWorld(local);
-  reachHand(ch, 'R', target);
-  if (hold.hands === 2) {
-    const k = ch.scale || 1;
-    const l = ch.root.localToWorld(new THREE.Vector3(-0.02 * k, 1.10 * k, 0.34 * k));
-    reachHand(ch, 'L', l);
+  // Two-handed: take Aim_Down's world arm pose (waist, in front) and rewrite
+  // it as locals on the current upright spine, so the torso stays unbent.
+  const pose = poseFromClip(ch, 'Pistol_Aim_Down', POSE_BONES);
+  if (!pose || !pose.length) return false;
+
+  const arm = [];
+  for (let i = 0; i < pose.length; i++) {
+    const p = pose[i];
+    if (p.n.startsWith('DEF-hips') || p.n.startsWith('DEF-spine')) continue;
+    arm.push(p);
   }
-  ch.root.updateMatrixWorld(true);
+  if (!arm.length) return false;
+
+  while (_saved.length < pose.length) _saved.push(new THREE.Quaternion());
+  while (_wq.length < arm.length) _wq.push(new THREE.Quaternion());
+
+  for (let i = 0; i < pose.length; i++) _saved[i].copy(pose[i].b.quaternion);
+  for (let i = 0; i < pose.length; i++) pose[i].b.quaternion.copy(pose[i].q);
+  if (ch.root && ch.root.updateMatrixWorld) ch.root.updateMatrixWorld(true);
+  for (let i = 0; i < arm.length; i++) arm[i].b.getWorldQuaternion(_wq[i]);
+  for (let i = 0; i < pose.length; i++) pose[i].b.quaternion.copy(_saved[i]);
+
+  for (let i = 0; i < arm.length; i++) {
+    const b = arm[i].b;
+    if (b.parent) {
+      b.parent.updateWorldMatrix(true, false);
+      b.parent.getWorldQuaternion(_pw);
+      _pw.invert().multiply(_wq[i]);
+      if (W >= 0.999) b.quaternion.copy(_pw);
+      else b.quaternion.slerp(_pw, W);
+    } else if (W >= 0.999) b.quaternion.copy(_wq[i]);
+    else b.quaternion.slerp(_wq[i], W);
+  }
+  if (ch.root && ch.root.updateMatrixWorld) ch.root.updateMatrixWorld(true);
   ch._holdPosed = true;
+  ch._holdStyle = style;
   return true;
 }
 

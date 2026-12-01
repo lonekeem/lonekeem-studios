@@ -199,18 +199,23 @@ export function applyCartoonHands(owner, opt = {}) {
 // ---------- hold table ----------
 // Transforms are in the GAME right-hand bone frame (the same space `attachSkin` uses).
 // item space: grip at origin, barrel / shaft along +Z.
-// guns: barrel along the bone (historical rot [PI/2,0,0], pos [0, .08, .02]).
-// melee / tools: shaft across the fist (rot [0,0,0]); `along` slides the handle through the palm (metres).
-// After attach, mountHeld snaps the grip origin to the cartoon palm, then applies `along`.
+// A hanging idle hand has +Y down-and-forward and +Z forward-and-up. Rx(-PI/2)
+// maps item +Z onto hand +Y, so a blade, bat or pistol hangs down by the hip.
+// Rx(+PI/2) pointed the shaft up the back (what Keem saw on the follow camera).
+// Two-hand guns use a low-ready arm pose whose hand +Y points down and +Z points
+// forward, so Rx(-0.80) aims the barrel forward and about 35 deg down. The
+// chainsaw uses a slightly steeper Rx(-0.95). Aimed fire still orients the
+// gun with lookAt in updateAimPose, so this rot only shows while idle.
+// `along` slides the handle through the palm (metres) after the palm snap.
 const PI = Math.PI;
-const MELEE = { kind: 'melee', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], boneRot: [0, 0, 0], along: 0.10 };
-const BLADE = { kind: 'melee', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.04], boneRot: [0, 0, 0], along: 0.05 };
-const PISTOL = { kind: 'pistol', pose: 'pistol', hands: 1, bonePos: [0, 0.08, 0.02], boneRot: [PI / 2, 0, 0] };
-const GUN2 = { kind: 'gun', pose: 'pistol', hands: 2, bonePos: [0, 0.08, 0.02], boneRot: [PI / 2, 0, 0], left: [0, 0, 0.28] };
-const ITEM = { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], boneRot: [0, 0, 0], along: 0.04 };
+const MELEE = { kind: 'melee', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], boneRot: [-PI / 2, 0, 0], along: 0.10 };
+const BLADE = { kind: 'melee', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.04], boneRot: [-PI / 2, 0, 0], along: 0.05 };
+const PISTOL = { kind: 'pistol', pose: 'pistol', hands: 1, bonePos: [0, 0.08, 0.02], boneRot: [-PI / 2, 0, 0] };
+const GUN2 = { kind: 'gun', pose: 'pistol', hands: 2, bonePos: [0, 0.08, 0.02], boneRot: [-0.80, 0, 0], left: [0, 0, 0.28] };
+const ITEM = { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], boneRot: [-PI / 2, 0, 0], along: 0.04 };
 
 export const HOLDS = {
-  default: { kind: 'gun', pose: 'grip', hands: 1, bonePos: [0, 0.08, 0.02], boneRot: [PI / 2, 0, 0] },
+  default: { kind: 'gun', pose: 'grip', hands: 1, bonePos: [0, 0.08, 0.02], boneRot: [-0.80, 0, 0] },
   fists: { kind: 'empty', pose: 'fist', hands: 0, hide: true, bonePos: [0, 0, 0], boneRot: [0, 0, 0] },
   pan: { ...MELEE, along: 0.10 },
   bat: { ...MELEE, along: 0.12 },
@@ -219,8 +224,8 @@ export const HOLDS = {
   axe: { ...MELEE, along: 0.12 },
   tomahawk: { ...MELEE, along: 0.08 },
   katana: { ...BLADE, along: 0.06 },
-  longsword: { ...BLADE, hands: 2, along: 0.08, left: [0, 0, 0.35] },
-  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.02], boneRot: [0.15, 0, 0.1], left: [0, 0.06, 0.20] },
+  longsword: { ...BLADE, along: 0.08 },
+  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [0, 0.05, 0.22] },
   hammer: { ...MELEE, along: 0.08 },
   plank: { ...ITEM, along: 0.12 },
   pistol: { ...PISTOL },
@@ -239,7 +244,7 @@ export const HOLDS = {
   flamer: { ...GUN2, left: [0, 0, 0.28] },
   launcher: { ...GUN2, left: [0, 0, 0.24] },
   flashlight: { ...ITEM, along: 0.05 },
-  grenade: { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.04, 0.03], boneRot: [0, 0, 0] },
+  grenade: { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.04, 0.03], boneRot: [-PI / 2, 0, 0] },
 };
 
 export function getHold(id) { return HOLDS[id] || HOLDS.default; }
@@ -254,10 +259,11 @@ export function applyHoldTransform(group, id) {
   const h = getHold(id);
   group.visible = !h.hide;
   const pos = h.bonePos || (h.kind === 'melee' || h.kind === 'item' ? [0, 0.02, 0.05] : [0, 0.08, 0.02]);
-  const rot = h.boneRot || (h.kind === 'melee' || h.kind === 'item' ? [0, 0, 0] : [Math.PI / 2, 0, 0]);
+  const rot = h.boneRot || [-Math.PI / 2, 0, 0];
   group.position.set(...pos);
   group.rotation.set(...rot);
   group.scale.set(1, 1, 1);
+  group.userData.holdId = id;
   let lg = group.getObjectByName('leftGrip');
   if (h.hands === 2) {
     if (!lg) { lg = new THREE.Object3D(); lg.name = 'leftGrip'; group.add(lg); }

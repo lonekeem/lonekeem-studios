@@ -1,3 +1,11 @@
+# v1.9.158 — Natural third-person weapon holds (versionCode 186)
+
+One-hand melee and tools (katana, machete, bat, and the same hold on other side-arm items) hang down at the hip in the right hand, blade or shaft forward or down, with a slightly bent elbow. The chainsaw sits low in front at the waist in both hands, blade pointing forward and down. Rifles, shotguns, and other long guns use a two-hand low-ready at the waist, barrel forward and down. The pistol hangs at the side. The grenade sits in the hanging right hand when it is forced into the grip; in live multiplayer, grenades are thrown with G and are not a selectable held weapon.
+
+The arms come from the Pistol_Aim_Down clip's world orientations, rewritten onto the upright idle and walk spine, plus each item's boneRot. There is no IK to a fixed point in front, and the torso stays upright.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs (iPhone 14 landscape 852×393, default MP follow camera and a 3/4 side view) cover Keem, guy, heavier, and curvier bodies idle and walking with katana, chainsaw, rifle, pistol, and grenade; girl was fully proofed on katana, and the curvy body uses the same female base. Swing, shot, and run were not re-proofed. Other long guns and melee tools share these holds but were not photographed separately. From some side angles the chainsaw's left hand can look tucked, and on the heavier body the saw sits close to the belly. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-grips-proof/`.
+
 # v1.9.157 — Sit/sleep camera frames the whole body (versionCode 185)
 
 While you sit or sleep, the follow camera eases to a raised side or 3/4 view that frames the whole body on the seat or bed, instead of sitting behind the head so the cap fills the screen. It stays out of walls in small rooms (collision and pull-in), and eases back to the normal follow camera when you stand up. Sleep pose is flat on the back along the mattress, with the head on the pillow end, in story and multiplayer houses (and wilds cabin beds).

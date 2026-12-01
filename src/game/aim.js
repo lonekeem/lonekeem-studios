@@ -7,6 +7,7 @@
 //  * the held gun is turned so its barrel points at that spot, and the muzzle flash + tracer start at the real barrel tip every frame.
 import * as THREE from 'three';
 import { WEAPONS } from './data.js';
+import { getHold } from './hands.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _pr = new THREE.Vector3(), _ps = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
@@ -72,19 +73,32 @@ export function aimTarget(g, out) { const ray = g.aimRay(1, true); const nr = ra
   for (const z of zs) { if (z.dead) continue; const h = hitChar(ray, z, bd); if (h) bd = h.t; }
   return ray.at(Math.max(bd, nr + 1.2), out); }
 
-const DEF_HAND_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+const _eRest = new THREE.Euler();
+const _qRest = new THREE.Quaternion();
+// Idle / walk rest orientation comes from the item's hold, not a hardcoded
+// +PI/2. The old constant overwrote every mounted weapon every frame, which
+// is why a katana's boneRot was ignored and the blade sat up the back.
+function holdRestQ(g) {
+  const id = (g.hand && g.hand.userData && g.hand.userData.holdId)
+    || (g.player && g.player._holdId) || (g.save && g.save.cur) || null;
+  const rot = (id && getHold(id) && getHold(id).boneRot) || [-Math.PI / 2, 0, 0];
+  return _qRest.setFromEuler(_eRest.set(rot[0] || 0, rot[1] || 0, rot[2] || 0, 'XYZ'));
+}
 // call right after the player's mixer update
 export function updateAimPose(g, dt) {
   const P = g.player, s = g.state, I = g.input, w = g.save && g.save.cur; const gun = !!(g.ws && g.weaponMeshes[w] && g.weaponMeshes[w].getObjectByName('muzzle'));
   const holding = gun && !g.cam.fp && !g.cut && !g.dying && !(g.truck && g.truck.driving) && !(s.roll > 0) && !(s.stun > 0);
   const sight = holding && (s.aim || s.shotT > 0 || (I.atk && !g.dlgCur));
-  // Keep a ready hold whenever a gun is in hand (idle included). Only the full sight picture snaps on a shot.
-  // v1.9.36 left aimW at 0 while idle, and the idle clip's arm tracks did not show, so the rifle/pistol stuck out in a T-pose.
-  const want = holding;
+  // Only blend into the high Aim_Neutral pose while aiming or firing. Idle and
+  // walk use applyHoldPose (pistol hangs at the side; rifle / shotgun stay in a
+  // two-hand low-ready). v1.9.36 used a constant ready hold because the idle
+  // clip left the gun in a T-pose; that ready hold is what made guns sit at
+  // neck height from the follow camera.
+  const want = !!(holding && sight);
   s.aimW = want ? (sight || s.shotT > 0 ? 1 : Math.min(1, (s.aimW || 0) + dt * 14)) : Math.max(0, (s.aimW || 0) - dt * 6);
   s.aimW = Math.min(1, Math.max(0, s.aimW || 0)); // never let a stale / unclamped weight pretzel the spine or head
   const W = s.aimW; const hand = g.hand;
-  if (W <= 0.001) { if (hand && !hand.quaternion.equals(DEF_HAND_Q)) hand.quaternion.copy(DEF_HAND_Q); g._aimP = null; return; }
+  if (W <= 0.001) { if (hand) { const rest = holdRestQ(g); if (!hand.quaternion.equals(rest)) hand.quaternion.copy(rest); } g._aimP = null; return; }
   const tgt = aimTarget(g, g._aimPt || (g._aimPt = new THREE.Vector3())); g._aimP = tgt;
   // 1) arms into the aim / ready pose (blend over whatever the legs' animation left on them)
   const pose = aimPoseOf(P); if (pose) for (const { b, q } of pose) b.quaternion.slerp(q, W);
@@ -107,7 +121,7 @@ export function updateAimPose(g, dt) {
   // 3) the gun itself: barrel (+Z of the weapon frame) at the target, upright
   if (hand && hand.parent) { hand.parent.updateWorldMatrix(true, false); hand.getWorldPosition(_a);
     _m.lookAt(tgt, _a, _up); _q.setFromRotationMatrix(_m); hand.parent.getWorldQuaternion(_q2); _q2.invert().multiply(_q); // parent-local
-    hand.quaternion.copy(DEF_HAND_Q).slerp(_q2, W); hand.updateMatrixWorld(true); }
+    hand.quaternion.copy(holdRestQ(g)).slerp(_q2, W); hand.updateMatrixWorld(true); }
 }
 
 // muzzle world position of the held weapon (third person) or the view model (first person)
