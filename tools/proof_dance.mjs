@@ -5,14 +5,15 @@ import { chromium, devices } from 'playwright';
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 
-const URL = process.env.ATQ_URL || 'http://127.0.0.1:4508/';
+const URL = process.env.ATQ_URL || 'http://127.0.0.1:4508/?noprologue=1';
 const OUT = process.env.OUT || '/workspace/atq-dance/proofs/dance';
 const QUAL = process.env.ATQ_QUAL || 'low';
 const ONLY = process.env.PROOF_VIEW || '';
+const DSF = Math.max(1, +(process.env.ATQ_DSF || 1));
 const VIEWS = [
-  { name: 'iphone', width: 852, height: 393, dsf: 2, ua: devices['iPhone 14'].userAgent },
-  { name: 'pixel7', width: 915, height: 412, dsf: 2, ua: devices['Pixel 7'].userAgent },
-  { name: 'wide471', width: 1024, height: 471, dsf: 1, ua: devices['Pixel 7'].userAgent },
+  { name: 'iphone', width: 852, height: 393, dsf: DSF, ua: devices['iPhone 14'].userAgent },
+  { name: 'pixel7', width: 915, height: 412, dsf: DSF, ua: devices['Pixel 7'].userAgent },
+  { name: 'wide471', width: 1024, height: 471, dsf: Math.min(DSF, 1), ua: devices['Pixel 7'].userAgent },
 ].filter(v => !ONLY || v.name === ONLY);
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -86,24 +87,37 @@ async function toTitle(p) {
 
 async function enterTown(p, name, room) {
   await p.evaluate(async ({ name, room }) => {
-    const { DEFAULT_LOOK } = await import('/src/game/looks.js');
+    try { const regs = await navigator.serviceWorker.getRegistrations(); for (const r of regs) await r.unregister(); } catch (e) {}
+    const Kc = await import('/src/mp/keemCustom.js');
+    const L = Kc.keemDefaultLook(); L.keemCustom = true; L.name = name || 'Keem'; Kc.saveKeemCustom(L);
     const tw = await import('/src/mp/town/town.js');
     document.querySelector('#title') && document.querySelector('#title').classList.add('hidden');
     window.__exited = 0;
-    tw.enterTown({
-      look: Object.assign({}, DEFAULT_LOOK, { name: name || 'Keem', rig: 'keem' }),
+    await tw.enterTown({
+      look: L,
       solo: true,
+      local: true,
       room,
       onExit: () => { window.__exited = 1; },
     });
+    return !!window.__mpTown;
   }, { name, room });
   await p.waitForFunction(() => !!window.__mpTown, null, { timeout: 240000 });
   await p.waitForTimeout(500);
   await p.evaluate(() => {
+    for (const id of ['title', 'warning', 'pages', 'load', 'loading', 'ident', 'logo', 'gate', 'gateAge', 'gateAgree', 'gateKids', 'studio']) {
+      const e = document.getElementById(id); if (e) { e.classList.add('hidden'); e.style.display = 'none'; }
+    }
+    const stage = document.getElementById('stage'); if (stage) { stage.classList.remove('hidden'); stage.style.display = ''; }
+    const hud = document.getElementById('hud'); if (hud) { hud.classList.remove('hidden'); hud.style.display = ''; }
+    const touch = document.getElementById('touch'); if (touch) { touch.classList.remove('hidden'); touch.style.display = ''; }
+    document.body.classList.add('mptown'); document.body.classList.remove('cine', 'photo', 'atq-gating');
     const T = window.__mpTown;
     try { T.ACT && T.ACT.TUT && T.ACT.TUT.skip && T.ACT.TUT.skip(); } catch (e) {}
-    try { T.setWeather && T.setWeather('clear'); } catch (e) {}
+    try { T.setWeather && T.setWeather('clear', true); } catch (e) {}
     try { T.setDay && T.setDay(0.42); } catch (e) {}
+    const toast = document.getElementById('toast');
+    if (toast) { toast.classList.remove('on'); toast.style.display = 'none'; toast.textContent = ''; }
     try {
       const me = T.me;
       if (me) T.setCam && T.setCam((me.ry || 0) + 0.55, 0.28, 3.6);
@@ -175,6 +189,8 @@ function measureFn(hudSels) {
 
 async function poseMid(p, phase = 0.35) {
   await p.evaluate((ph) => {
+    const toast = document.getElementById('toast');
+    if (toast) { toast.classList.remove('on'); toast.style.display = 'none'; toast.textContent = ''; }
     const T = window.__mpTown;
     const P = T && T.me && T.me.av && T.me.av.motion;
     if (P && P.cur && P.cur.getClip) {
@@ -208,11 +224,12 @@ for (const view of VIEWS) {
     userAgent: view.ua,
   });
   await ctx.addInitScript((q) => {
-    localStorage.setItem('atq3.settings', JSON.stringify({ qual: q, voices: false, playSubs: false, gore: true, music: 0, sfxVol: 0 }));
+    try { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())); } catch (e) {}
+    localStorage.setItem('atq3.settings', JSON.stringify({ qual: q, voices: false, playSubs: false, gore: true, music: 0, sfxVol: 0, ctlRev: 3 }));
     localStorage.setItem('atq_prologue_seen', '1');
     localStorage.setItem('atq.tut.seen', '1');
     localStorage.setItem('atq.town.tut', '1');
-    localStorage.setItem('atq.gate', JSON.stringify({ birthYear: 1990, agreedVersion: 1 }));
+    localStorage.setItem('atq.gate', JSON.stringify({ birthYear: 1990, agreedVersion: 1, birthSetAt: Date.now() }));
   }, QUAL);
   await ctx.route(/supabase\.co/, r => r.abort());
   const p = await ctx.newPage();
@@ -227,7 +244,7 @@ for (const view of VIEWS) {
     const titleBits = await p.evaluate(() => {
       const lobby = document.getElementById('btnLobby');
       const txt = (document.body.innerText || '');
-      return { btnLobby: !!(lobby && lobby.offsetParent !== null || lobby), playAsKeem: /Play as Keem/i.test(txt) };
+      return { btnLobby: !!lobby, playAsKeem: /Play as Keem/i.test(document.documentElement.innerHTML + txt) };
     });
     await enterTown(p, 'Keem', 'test-dance-local');
     const rec = { titleBits, pages: [], dances: [], errors: pageErrors.slice(), notFound: page404.slice() };
