@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, signTex } from './kit.js';
 import { RING3_ZONES, RING3_CARS, addRing3, heightAt, slopeBlocked, addHill } from './ring3.js';
+import { ISLAND_ZONES, ISLAND_CARS, addIslands, inSea } from './islands.js';
+import { GAS_STATIONS } from './gas.js';
 
 // Must match map.js TOWN (original Quiet Falls extent). Do not import map.js — that would cycle.
 const TOWN = { x: 212, z: 176 };
@@ -23,6 +25,7 @@ export const WILDS_ZONES = [
   { id: 'cabins', name: 'Hunter Cabins', x0: -390, x1: -220, z0: -90, z1: 90, fill: '#7a6248' },
   { id: 'southwoods', name: 'South Woods', x0: -180, x1: 180, z0: -370, z1: -190, fill: '#4f6a45' },
   ...RING3_ZONES,
+  ...ISLAND_ZONES,
 ];
 
 export const WILDS_CARS = [
@@ -30,6 +33,7 @@ export const WILDS_CARS = [
   { id: 'w2', m: 'suv', x: 236, z: 28.6, ry: 0, fuel: .55, lock: 1, tint: '#3d5a73' },
   { id: 'w3', m: 'sedan', x: 8, z: 200.4, ry: Math.PI / 2, fuel: .3, lock: 0, tint: '#8a3b34' },
   ...RING3_CARS,
+  ...ISLAND_CARS,
 ];
 
 const ROAD_HALF = 5;
@@ -279,12 +283,14 @@ function makeBackdrop(root) {
   const g = new THREE.Group(); g.name = 'wilds-backdrop';
   const parts = [];
   const peaks = [
-    { x: -200, z: 920, r: 80, h: 48, shade: '#4a4840' },
-    { x: -90, z: 945, r: 95, h: 62, shade: '#3e403a' },
-    { x: 30, z: 935, r: 88, h: 56, shade: '#4a4842' },
-    { x: 150, z: 950, r: 100, h: 68, shade: '#3a3c38' },
-    { x: 250, z: 925, r: 78, h: 50, shade: '#4a483e' },
-    { x: -300, z: 910, r: 70, h: 42, shade: '#3e423c' },
+    { x: -200, z: 1480, r: 80, h: 48, shade: '#4a4840' },
+    { x: -90, z: 1510, r: 95, h: 62, shade: '#3e403a' },
+    { x: 30, z: 1495, r: 88, h: 56, shade: '#4a4842' },
+    { x: 150, z: 1520, r: 100, h: 68, shade: '#3a3c38' },
+    { x: 250, z: 1485, r: 78, h: 50, shade: '#4a483e' },
+    { x: -300, z: 1470, r: 70, h: 42, shade: '#3e423c' },
+    { x: 400, z: 1460, r: 72, h: 44, shade: '#4a483e' },
+    { x: -400, z: 1465, r: 68, h: 40, shade: '#3e423c' },
   ];
   for (const p of peaks) {
     parts.push(hillGeo({ x: p.x, z: p.z, r: p.r, h: p.h, moss: '#3a3e36', rock: p.shade, dirt: '#4a4e44', pale: '#6a6860' }));
@@ -305,7 +311,7 @@ export function addWilds(W) {
   const { root, col } = W;
   W.zones = (W.zones || []).concat(WILDS_ZONES);
   const prevNo = W.noTree || (() => false);
-  W.noTree = (x, z) => prevNo(x, z) || inRiver(x, z, 8) || onAnyRoad(W, x, z, 7) || inClearing(x, z);
+  W.noTree = (x, z) => prevNo(x, z) || inRiver(x, z, 8) || inSea(x, z, 8) || onAnyRoad(W, x, z, 7) || inClearing(x, z);
   W.wildRoads = W.wildRoads || [];
   W.wilds = [];
 
@@ -482,6 +488,7 @@ export function addWilds(W) {
 
   const firstOf = (id) => { const w = W.wilds.find(z => z.id === id); return !!(w && !w.colReady); };
   const ring3 = addRing3(W, { groups, addRoad, firstOf, seed, scatterTrees, mountainRidge, addCabin, asphalt, dirt });
+  const islands = addIslands(W, { groups, addRoad, firstOf, seed, scatterTrees, mountainRidge, addCabin, asphalt, dirt });
 
   function buildZone(w) {
     if (!w || w.built) return;
@@ -491,7 +498,8 @@ export function addWilds(W) {
     else if (w.id === 'cabins') buildCabins(g, first);
     else if (w.id === 'southwoods') buildSouth(g, first);
     else if (ring3 && ring3[w.id]) ring3[w.id](g, first);
-    scatterZoneTrees(g, w.zone, seed(w.id), first);
+    else if (islands && islands[w.id]) islands[w.id](g, first);
+    if (!(islands && islands[w.id])) scatterZoneTrees(g, w.zone, seed(w.id), first);
     w.built = true;
     w.colReady = true;
     if (g) g.visible = true;
@@ -528,6 +536,7 @@ function inClearing(x, z) {
   if (Math.hypot(x, z + 500) < 26) return true;
   if (Math.hypot(x + 520, z + 450) < 28) return true;
   if (Math.hypot(x, z - 530) < 22) return true;
+  for (const s of GAS_STATIONS) if (Math.hypot(x - s.x, z - s.z) < 22) return true;
   return false;
 }
 function onWildRoad(x, z, pad = 6) {
@@ -567,4 +576,4 @@ export function streamWilds(W, x, z, r = STREAM_R) {
   }
 }
 
-export { inRiver, onWildRoad, inClearing, heightAt, slopeBlocked, onAnyRoad };
+export { inRiver, onWildRoad, inClearing, heightAt, slopeBlocked, onAnyRoad, inSea };

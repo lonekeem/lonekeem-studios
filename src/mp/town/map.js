@@ -13,9 +13,11 @@ import { addWilds, WILDS_CARS } from './wilds.js';
 export const CORE = { ZR: [-24, 24], XR: [-24, 24], EXT: 80, HOUSES: 25, ENTERABLE: 7 };
 // v1.9.62 (world update): a second outer ring (z = +-136, x = +-168), wider roads (10 m), map ~424 x 352 m. Core lots still use the old 4 m half-width (LOT_R) so no house moves.
 export const CFG = { ZR: [-136, -72, -24, 24, 72, 136], XR: [-168, -104, -24, 24, 104, 168], EXT: 80, HOUSES: 25, ENTERABLE: 7, ROAD_HALF: 5 };
-// TOWN is the original Quiet Falls grid (lots, mission spots, street lamps). BOUNDS is the walkable world after the v1.9.141 country expansion (~1600 x 1520 m).
+// TOWN is the original Quiet Falls grid (lots, mission spots, street lamps).
+// MAINLAND is the v1.9.141 country (~1600 x 1520 m). BOUNDS is the walkable world after the v1.9.144 islands (~2800 x 2440 m).
 export const TOWN = { x: 212, z: 176 };
-export const BOUNDS = { x: 800, z: 760 }; export const ROAD_HALF = 5; const LOT_R = 4;
+export const MAINLAND = { x: 800, z: 760 };
+export const BOUNDS = { x: 1400, z: 1220 }; export const ROAD_HALF = 5; const LOT_R = 4;
 
 // ---------- spatial grid of rect colliders ----------
 export class Colliders {
@@ -33,7 +35,7 @@ export class Colliders {
 }
 const NDX = [1, -1, 0, 0, 1, -1, 1, -1], NDZ = [0, 0, 1, -1, 1, 1, -1, -1];
 export class Nav { // Counted blockers (doors toggle) and a BFS flow field to the player.
-  // Phones and desktop both use 2 m on the ~1600 x 1520 m map so the nav arrays stay modest.
+  // Cell is 3 m on the ~2800 x 2440 m island map so the nav arrays stay near the old size.
   constructor(col, cell = 1) {
     this.cell = cell || 1;
     this.W = Math.ceil((BOUNDS.x * 2) / this.cell);
@@ -127,12 +129,12 @@ class Closed { // all closed houses = 4 instanced variants; LOD swaps hi/lo body
 }
 
 export function buildTown(scene, opts = {}) {
-  const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, 2); const rnd = mulberry(4242);
+  const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, 3); const rnd = mulberry(4242);
   const root = new THREE.Group(); scene.add(root);
   const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
   const R = ROAD_HALF, MX = TOWN.x + 30, MZ = TOWN.z + 30;
   // ground
-  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(440, 400); const ground = new THREE.Mesh(new THREE.PlaneGeometry(BOUNDS.x * 2 + 120, BOUNDS.z * 2 + 120), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
+  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(440, 400); const ground = new THREE.Mesh(new THREE.PlaneGeometry(MAINLAND.x * 2 + 80, MAINLAND.z * 2 + 80), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
   // roads: east-west full strips, north-south strips between east-west roads (no overlap at intersections)
   const roadMesh = (x0, x1, z0, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 6, uv.getY(i) * (z1 - z0) / 6); const m = new THREE.Mesh(g, M.asphalt); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); };
   const zs = [...CFG.ZR].sort((a, b) => a - b), xsr = [...CFG.XR].sort((a, b) => a - b);

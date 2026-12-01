@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, signTex } from './kit.js';
+import { addOutpostGas, stationsForZone } from './gas.js';
 
 export const OUTER = { x: 700, z: 620 };
 export const RH = 5;
@@ -188,6 +189,7 @@ export function addRing3(W, ctx) {
 
   function buildNW(g, first) {
     paintRoadsFor('nw', g, first);
+    placeGas('nw', g, first);
     const rr = seed('nw');
     poleSign(g, -470, 404, Math.PI, ['NORTH WOODS', 'Loop road'], '#2a3a28');
     const spots = [];
@@ -214,6 +216,7 @@ export function addRing3(W, ctx) {
 
   function buildSW(g, first) {
     paintRoadsFor('sw', g, first);
+    placeGas('sw', g, first);
     const rr = seed('sw');
     poleSign(g, -470, -404, Math.PI, ['GRANITE QUARRY', 'Watch your step'], '#3a3a32');
     const pit = new THREE.Mesh(new THREE.CylinderGeometry(14, 18, 2.2, 12), std('#6a6558'));
@@ -240,23 +243,17 @@ export function addRing3(W, ctx) {
     if (spots.length) scatterTrees(g, col, spots, rr, first, W);
   }
 
+  function placeGas(id, g, first) { for (const st of stationsForZone(id)) addOutpostGas(g, col, W, st, first); }
+
   function buildEext(g, first) {
     paintRoadsFor('eext', g, first);
-    poleSign(g, 630, 30.5, Math.PI / 2, ['RIVER GAS', 'Last pumps'], '#1d3b26');
-    box(g, 6, 3.2, 4.5, 652, 1.6, 8, '#c4b89a');
-    box(g, 0.2, 3.0, 0.2, 644, 1.5, 20, '#c45a3a');
-    box(g, 0.2, 3.0, 0.2, 658, 1.5, 20, '#c45a3a');
-    box(g, 14.2, 0.16, 0.2, 651, 3.08, 20, '#c45a3a');
-    box(g, 1.1, 0.7, 0.7, 646, 0.45, 22, '#2a2d33');
-    box(g, 1.1, 0.7, 0.7, 656, 0.45, 22, '#2a2d33');
-    if (first) {
-      col.add(649, 655, 5.75, 10.25, 'kiosk', true);
-      (W.wildMarks || (W.wildMarks = [])).push({ kind: 'gas', x: 650, z: 24, label: 'River Gas' });
-    }
+    placeGas('eext', g, first);
+    poleSign(g, 630, 30.5, Math.PI / 2, ['RIVER GAS', 'Pumps ahead'], '#1d3b26');
   }
 
   function buildWext(g, first) {
     paintRoadsFor('wext', g, first);
+    placeGas('wext', g, first);
     poleSign(g, -600, 30.5, -Math.PI / 2, ['PINE CAMP', 'Hunter road'], '#3a2a1c');
     if (first) {
       addCabin(g, col, -640, 10, Math.PI / 2, 8, 7, '#8a6a48', null, W, true);
@@ -270,6 +267,7 @@ export function addRing3(W, ctx) {
 
   function buildNext(g, first) {
     paintRoadsFor('next', g, first);
+    placeGas('next', g, first);
     const rr = seed('next');
     const y = heightAt(W, 0, 530);
     poleSign(g, 8, 516, Math.PI, ['RIDGE LOOKOUT', 'Pine Ridge'], '#2a3a28', y);
@@ -293,6 +291,7 @@ export function addRing3(W, ctx) {
 
   function buildSext(g, first) {
     paintRoadsFor('sext', g, first);
+    placeGas('sext', g, first);
     poleSign(g, 8, -480, Math.PI, ['LOGGING CAMP', 'South Woods'], '#2a3a28');
     if (first) {
       addCabin(g, col, -16, -508, 0, 8, 7, '#6e5238', null, W, true);

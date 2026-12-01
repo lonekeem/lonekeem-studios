@@ -5,11 +5,12 @@ import * as THREE from 'three';
 import { signTex, klTex } from './kit.js';
 import { makeBuilding } from './building.js';
 import { addStorefront } from './storefront.js';
-import { GAS_LOT } from './map.js';
+
 
 export const PRICE = 0;        // $ per litre: 0 = free fill-ups for now (pass `pay(cost)->bool` / set PRICE to charge)
 export const GAS_CAN_L = 5;    // litres in a full gas can
 export const PUMP_RATE = 7;    // litres per second while fuelling
+const GAS_LOT = { x0: 31, x1: 62, z0: -20, z1: -1, roadZ: -24, pumpZ: -13.5, kioskCX: 46, kioskCZ: -5.5 };
 const CX = 46, CZ = -13.5;     // station centre (pumps line, matches GAS_LOT.pumpZ)
 
 // pole-sign face: text is measured so it always fits (the shared signTex sizes by height only and clipped 'GAS · SNACKS')
@@ -83,3 +84,94 @@ export function gasActions(W, { me, bag, cars = W.cars || [], toast = () => {}, 
     const want = Math.min(cap - car.fuel, p.fuel); L.push({ label: 'Refuel ' + (car.kind || 'car') + ' (' + Math.round(car.fuel) + '/' + cap + ' L)', d: .3, dur: Math.max(.8, Math.min(8, want / PUMP_RATE)), run: () => { const n = Math.min(cap - car.fuel, p.fuel); car.fuel += n; p.fuel -= n; car.stalled = false; toast('+' + Math.round(n) + ' L'); if (car.driver === 'me' && !car.engine && car.fuel > 0) { car.engine = true; toast('Engine started'); } } }); }
   return L;
 }
+
+
+// Outpost stations on the country roads and islands (v1.9.144). Same refuel rules as the town KL Fuel lot
+// (pumpNear / gasActions / fillCan). Visuals are original cartoon pumps under a green-and-yellow canopy — no brand logos.
+export const GAS_STATIONS = [
+  { id: 'town', name: 'KL Fuel', x: 46, z: -13.5, zone: 'town' },
+  { id: 'rivergas', name: 'River Gas', x: 650, z: 14, ry: 0, zone: 'eext' },
+  { id: 'pinegas', name: 'Pine Gas', x: -580, z: 40, ry: Math.PI, zone: 'wext' },
+  { id: 'southgas', name: 'South Gas', x: 40, z: -436, ry: 0, zone: 'sext' },
+  { id: 'ridgegas', name: 'Ridge Gas', x: 120, z: 436, ry: Math.PI, zone: 'next' },
+  { id: 'quarrygas', name: 'Quarry Gas', x: -460, z: -436, ry: 0, zone: 'sw' },
+  { id: 'woodsgas', name: 'Woods Gas', x: -480, z: 436, ry: Math.PI, zone: 'nw' },
+  { id: 'herongas', name: 'Heron Gas', x: 1100, z: 40, ry: Math.PI, zone: 'heron' },
+  { id: 'ottergas', name: 'Otter Gas', x: -1100, z: 40, ry: Math.PI, zone: 'otter' },
+  { id: 'gullgas', name: 'Gull Gas', x: 24, z: 980, ry: -Math.PI / 2, zone: 'gull' },
+  { id: 'cindergas', name: 'Cinder Gas', x: 24, z: -1000, ry: -Math.PI / 2, zone: 'cinder' },
+];
+
+function stdMat(c, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color: c, roughness: extra.roughness ?? .9, metalness: extra.metalness ?? 0, ...extra });
+}
+
+function outpostSignTex(name) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d');
+  g.fillStyle = '#1f6f45'; g.fillRect(0, 0, 512, 320); g.strokeStyle = '#fff6d6'; g.lineWidth = 8; g.strokeRect(10, 10, 492, 300);
+  g.fillStyle = '#fff6d6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fit = (t, y, px) => { g.font = `bold ${px}px system-ui,sans-serif`; while (g.measureText(t).width > 440 && px > 18) { px -= 4; g.font = `bold ${px}px system-ui,sans-serif`; } g.fillText(t, 256, y); };
+  fit(String(name || 'KL FUEL').toUpperCase(), 118, 86); fit('KL FUEL', 238, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+/** Compact 2-pump station for streamed country / island zones. Pumps face local +Z (toward the road). */
+export function addOutpostGas(group, col, W, st, first = true) {
+  if (!st || !group) return;
+  const cx = st.x, cz = st.z, ry = st.ry || 0;
+  const c = Math.cos(ry), s = Math.sin(ry);
+  const wx = (lx, lz) => cx + lx * c - lz * s;
+  const wz = (lx, lz) => cz + lx * s + lz * c;
+  const box = (w, h, d, lx, y, lz, color) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stdMat(color));
+    m.position.set(wx(lx, lz), y, wz(lx, lz)); m.rotation.y = ry; m.castShadow = false; m.receiveShadow = true; group.add(m); return m;
+  };
+  const addCol = (lx0, lx1, lz0, lz1, tag) => {
+    if (!first || !col) return;
+    const pts = [[lx0, lz0], [lx1, lz0], [lx1, lz1], [lx0, lz1]].map(([lx, lz]) => [wx(lx, lz), wz(lx, lz)]);
+    const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+    col.add(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), tag, true);
+  };
+  // slab + canopy
+  box(14, 0.08, 9, 0, 0.04, 0.4, '#c9c6bb');
+  box(13, 0.38, 8.2, 0, 4.7, 0.2, '#f1efe6');
+  box(13.1, 0.18, 0.18, 0, 4.72, 4.25, '#2e8b57');
+  box(13.1, 0.18, 0.18, 0, 4.72, -3.85, '#2e8b57');
+  box(13.2, 0.16, 0.16, 0, 4.42, 4.35, '#f2c230');
+  box(13.2, 0.16, 0.16, 0, 4.42, -3.95, '#f2c230');
+  for (const lx of [-5.8, 5.8]) { box(0.28, 4.4, 0.28, lx, 2.2, 3.4, '#e9e6dc'); box(0.28, 4.4, 0.28, lx, 2.2, -3.0, '#e9e6dc'); addCol(lx - 0.25, lx + 0.25, 3.15, 3.65, 'prop'); addCol(lx - 0.25, lx + 0.25, -3.25, -2.75, 'prop'); }
+  const lm = new THREE.MeshBasicMaterial({ color: '#fff4cf' });
+  for (const lx of [-4, 0, 4]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.45), lm); l.rotation.x = Math.PI / 2; l.position.set(wx(lx, 0.2), 4.5, wz(lx, 0.2)); group.add(l); }
+  // two pumps on one island
+  box(7.2, 0.22, 1.4, 0, 0.14, 0, '#d8d5ca');
+  box(7.2, 0.05, 0.28, 0, 0.26, 0, '#f2c230');
+  W.pumps = W.pumps || [];
+  for (const lx of [-1.7, 1.7]) {
+    box(0.76, 1.24, 0.54, lx, 0.88, 0, '#d8392f');
+    box(0.84, 0.16, 0.62, lx, 1.58, 0, '#f4f1e8');
+    box(0.54, 0.32, 0.58, lx, 1.22, 0, '#1a1d22');
+    box(0.2, 0.16, 0.6, lx, 1.22, 0, '#6df08a');
+    box(0.76, 0.14, 0.58, lx, 0.33, 0, '#f2c230');
+    addCol(lx - 0.5, lx + 0.5, -0.4, 0.4, 'prop');
+    if (first) W.pumps.push({ id: 'pump' + W.pumps.length, x: wx(lx, 0), z: wz(lx, 0), station: st.id, fuel: 240, max: 240, reach: 3.2 });
+  }
+  // kiosk behind the pumps
+  box(6.2, 3.1, 4.4, 0, 1.55, -5.6, '#c4b89a');
+  box(6.6, 0.28, 4.8, 0, 3.2, -5.6, '#5a2a1c');
+  box(1.2, 1.8, 0.08, 0, 1.1, -3.38, '#5b4632');
+  addCol(-3.2, 3.2, -7.9, -3.3, 'kiosk');
+  // pole sign toward the road
+  box(0.16, 5.6, 0.16, -7.2, 2.8, 4.6, '#8d9296');
+  addCol(-7.4, -7.0, 4.4, 4.8, 'prop');
+  const tex = outpostSignTex(st.name);
+  const SX = wx(-7.2, 4.6), SZ = wz(-7.2, 4.6);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.1, 0.18), stdMat('#1b5a39'));
+  slab.position.set(SX, 6.4, SZ); slab.rotation.y = ry; group.add(slab);
+  for (const f of [1, -1]) {
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.95), new THREE.MeshStandardMaterial({ map: tex, roughness: .7, emissive: '#2f9a63', emissiveMap: tex, emissiveIntensity: .45 }));
+    sg.rotation.y = ry + (f > 0 ? 0 : Math.PI); sg.position.set(wx(-7.2, 4.6 + f * 0.12), 6.4, wz(-7.2, 4.6 + f * 0.12)); group.add(sg);
+  }
+  if (first) (W.wildMarks || (W.wildMarks = [])).push({ kind: 'gas', x: cx, z: cz, label: st.name });
+}
+
+export function stationsForZone(id) { return GAS_STATIONS.filter(s => s.zone === id); }
