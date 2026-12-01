@@ -283,7 +283,8 @@ function syncRotateBtn() {
   if (isIOS() || isNativeApp() || !isAndroid()) { btn.classList.add('hidden'); return; }
   const menu = Array.from(document.querySelectorAll('.screen')).some(s => !s.classList.contains('hidden'));
   const studioOn = document.getElementById('studio') && !document.getElementById('studio').classList.contains('hidden');
-  btn.classList.toggle('hidden', !menu || studioOn);
+  const inTown = document.body.classList.contains('mptown');
+  btn.classList.toggle('hidden', !menu || studioOn || inTown);
 }
 function installRotateButton() {
   if (isIOS() || isNativeApp() || !isAndroid()) return;
@@ -297,6 +298,9 @@ function installRotateButton() {
     try { dispatchEvent(new Event('resize')); } catch (e) {}
   });
   syncRotateBtn();
+  // AQG-88: screens are often hidden with classList directly (title -> multiplayer town, studio, etc.), which skipped
+  // syncRotateBtn and left the Rotate pill on top of the in-game eye / pause buttons while playing. Re-check on any screen change.
+  try { const mo = new MutationObserver(() => { try { syncRotateBtn(); } catch (e) {} }); document.querySelectorAll('.screen, #studio').forEach(s => mo.observe(s, { attributes: true, attributeFilter: ['class'] })); mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
 }
 
 function installPwaPrompt() {

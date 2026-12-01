@@ -334,6 +334,7 @@ html.atq-css-land #cine .hint { top: calc(var(--atq-lh) * 0.09 + 18px); }
   cursor: pointer;
 }
 .atq-rotate-btn.hidden { display: none !important; }
+body.mptown #btnRotate { display: none !important; } /* AQG-88: never over the town HUD (eye / pause) */
 
 /* v1.9.1 UI fixes */
 #pages{display:none}
