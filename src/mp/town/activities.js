@@ -49,7 +49,7 @@ const JOBS = [
 ];
 const REPEAT_S = 600; // a finished job comes back after 10 minutes
 
-export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col, root, save, insideB, solo, cam , isSafe }) {
+export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col, root, save, insideB, solo, cam, isSafe, isSafeDoor, hasSH = false }) {
   const freeSpot = (x, z, r = .7) => { if (!col.hit(x, z, r)) return [x, z]; for (let k = 1; k < 30; k++) { const a = k * 2.4, d = .8 * k; const nx = x + Math.cos(a) * d, nz = z + Math.sin(a) * d; if (!col.hit(nx, nz, r)) return [nx, nz]; } return [x, z]; };
   const place = (key) => { const p = Array.isArray(key) ? key : P[key]; const f = freeSpot(p[0], p[1]); return { x: f[0], z: f[1], name: Array.isArray(key) ? 'the checkpoint' : P[key][2] }; };
   const pay = (n, why) => { n = Math.round(n); bag.add('cash', n); try { save(); } catch (e) { /* wallet */ } toast(`+$${n} · ${why}`, 2.6); try { aud.play && aud.play('coins', { vol: .6, flat: true }); } catch (e) { /* sfx */ } };
@@ -99,7 +99,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
       const tb = el('button', { cls: st.track === j.id ? '' : 'apghost', on: { click: () => { st.track = st.track === j.id ? null : j.id; refreshPanel(); } } }, st.track === j.id ? 'Tracking' : 'Track'); r.append(tb); body.append(r); }
     body.append(el('h4', {}, 'SAFE HOUSE & TRAPS'));
     const sb = st.safe && W.buildings.find(b => (b.cfg && b.cfg.id) === st.safe);
-    body.append(el('div', { cls: 'aprow' }, el('div', { cls: 'apg' }, el('div', {}, sb ? 'Your safe house is marked with a green house on the map. You respawn there.' : 'No safe house yet. Go inside any house and choose “Make this my safe house”.'), el('div', { cls: 'apsub' }, 'Barricade doorways ($30) at any building. Zombies have to smash through them. Traps hurt anything that walks over them.'))));
+    body.append(el('div', { cls: 'aprow' }, el('div', { cls: 'apg' }, el('div', {}, sb ? 'Your safehouse is the green house on the map (tap it for GPS). You respawn there. Board it up, use the chest and sleep in its bed.' : 'No safehouse yet. Walk up to any house in town and tap the hand: “Claim as my safehouse”.'), el('div', { cls: 'apsub' }, 'Barricade doorways ($30) at any building. Zombies have to smash through them. Traps hurt anything that walks over them.'))));
     const buyRow = (k, name, price, txt) => body.append(el('div', { cls: 'aprow' }, el('div', { cls: 'apg' }, el('div', {}, `${name} · you have ${st.traps[k] | 0}`), el('div', { cls: 'apsub' }, txt)), el('button', { on: { click: () => { if (bag.count('cash') < price) { toast('Not enough cash'); return; } bag.remove('cash', price); save(); st.traps[k] = (st.traps[k] | 0) + 1; LS.set('atq.town.traps', st.traps); refreshPanel(); } } }, `Buy $${price}`)));
     buyRow('spike', 'Spike trap', 40, 'Planks full of nails. Hurts every zombie that walks over it (12 hits).'); buyRow('snare', 'Snare trap', 60, 'Grabs one zombie, holds it for 4 seconds and hurts it badly. Re-arms itself 3 times.');
     body.append(el('div', { cls: 'apsub' }, 'Traps go down from the hand button near your safe house or a barricade.'));
@@ -207,8 +207,8 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
   function acts(px, pz) { const L = []; if (me.drv) return L; const now = Date.now() / 1000;
     if (!st.job) for (const j of JOBS) { const p = jobPos[j.id]; const d = Math.hypot(p.x - px, p.z - pz); if (d > 3.2) continue; if ((st.done[j.id] || 0) + REPEAT_S > now) continue; L.push({ label: `Start job: ${j.name} ($${j.pay})`, d: d - 1, run: () => { startJob(j); TUT.ev('job'); } }); }
     if (st.job && st.job.def.type === 'deliver' && !st.job.picked) { /* picked up at start */ }
-    const b = insideB(px, pz); if (b && b.kind === 'house' && (b.cfg && b.cfg.id) !== st.safe) L.push({ label: 'Make this my safe house', d: 2.5, alt: 1, run: () => { st.safe = b.cfg.id; LS.set('atq.town.safe', st.safe); toast('Safe house claimed. You respawn here now.', 2.4); refreshPanel(); } });
-    for (const D of W.doors || []) { const d = Math.hypot(D.x - px, D.z - pz); if (d > 2.2) continue; const have = bars.find(x => x.D === D);
+    const b = insideB(px, pz); if (!hasSH && b && b.kind === 'house' && (b.cfg && b.cfg.id) !== st.safe) L.push({ label: 'Make this my safe house', d: 2.5, alt: 1, run: () => { st.safe = b.cfg.id; LS.set('atq.town.safe', st.safe); toast('Safe house claimed. You respawn here now.', 2.4); refreshPanel(); } });
+    for (const D of W.doors || []) { const d = Math.hypot(D.x - px, D.z - pz); if (d > 2.2) continue; if (isSafeDoor && isSafeDoor(D)) continue; /* AQG-89: your safehouse doors use the safehouse boards */ const have = bars.find(x => x.D === D);
       if (!have) L.push({ label: 'Barricade doorway ($30)', d: d + .3, alt: 1, dur: 1.6, run: () => { if (D.state === 'open' || D.state === 'none' || D.state === 'broken' || !D.installed) { /* doorway is open: fine */ } if (bag.count('cash') < 30) { toast('Not enough cash'); return; } if (Math.hypot(D.x - me.x, D.z - me.z) < .45) { toast('Step out of the doorway first'); return; } bag.remove('cash', 30); save(); buildBar(D); toast('Doorway barricaded', 1.4); } });
       else L.push({ label: have.hp < 100 ? `Repair barricade (${Math.round(have.hp)}%)` : 'Take barricade down', d: d + .3, alt: 1, dur: have.hp < 100 ? 1.2 : .8, run: () => { if (have.hp < 100) have.hp = 100; else dropBar(have, false); } }); }
     const ss = safeSpawn(); const nearHome = (ss && Math.hypot(ss.x - px, ss.z - pz) < 18) || bars.some(q => Math.hypot(q.x - px, q.z - pz) < 6); /* traps go down around your safe house / barricades, so the hand button is not hijacked everywhere */
@@ -218,7 +218,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
     const dot = (x, z, c, s = 4, edge = false) => { let px = X(x), pz = Z2(z); const dx = px - cx, dz = pz - cx, d = Math.hypot(dx, dz); if (d > R) { if (!edge) return; px = cx + dx / d * R; pz = cx + dz / d * R; } g.fillStyle = c; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, pz - s); g.lineTo(px + s, pz); g.lineTo(px, pz + s); g.lineTo(px - s, pz); g.closePath(); g.fill(); g.stroke(); };
     if (!st.job) for (const j of JOBS) { if ((st.done[j.id] || 0) + REPEAT_S > now) continue; const p = jobPos[j.id]; dot(p.x, p.z, st.track === j.id ? '#ffffff' : '#ffb43a', st.track === j.id ? 5 : 3.5, st.track === j.id); }
     if (st.job && st.job.target) dot(st.job.target.x, st.job.target.z, '#5cff8a', 5, true);
-    const sb = st.safe && W.buildings.find(b => (b.cfg && b.cfg.id) === st.safe); if (sb) { const x = (sb.rect.x0 + sb.rect.x1) / 2, z = (sb.rect.z0 + sb.rect.z1) / 2; dot(x, z, '#59e07a', 5, true); }
+    const sb = st.safe && W.buildings.find(b => (b.cfg && b.cfg.id) === st.safe); if (sb && !hasSH) { const x = (sb.rect.x0 + sb.rect.x1) / 2, z = (sb.rect.z0 + sb.rect.z1) / 2; dot(x, z, '#59e07a', 5, true); }
     if (st.horde.boss) { const q = st.horde.boss.root.position; dot(q.x, q.z, '#ff3b2f', 6, true); }
     for (const b of bars) { g.fillStyle = '#c89a5a'; g.fillRect(X(b.x) - 2, Z2(b.z) - 2, 4, 4); } }
   function safeSpawn() { const sb = st.safe && W.buildings.find(b => (b.cfg && b.cfg.id) === st.safe); if (!sb) return null; const x = (sb.rect.x0 + sb.rect.x1) / 2, z = (sb.rect.z0 + sb.rect.z1) / 2; const f = freeSpot(x, z, .5); return { x: f[0], z: f[1] }; }

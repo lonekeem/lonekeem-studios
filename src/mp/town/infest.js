@@ -179,9 +179,12 @@ export function attachInfest(T) {
     // Clients do not spawn their own pack: the host simulates and the snapshot creates them.
     if (Z.authority !== false && Z.spawnAt) {
       for (let i = 0; i < s.spots.length; i++) {
-        const p = s.spots[i];
-        const z = Z.spawnAt(p.x, p.z, { kind: p.kind || (s.kinds && s.kinds[i]) || 'walker', chase: false, home, bid: id, packI: i });
-        if (z) { z.home = home; z.bid = id; z.packI = i; z.st = 'wander'; z.lose = 0; s.zeds.push(z); }
+        let p = s.spots[i];
+        // AQG-89: a player's safehouse never fills up from inside: this pack gathers OUTSIDE it instead (and will try the boards)
+        const shOut = !!(Z.isSafehouse && Z.isSafehouse(id));
+        if (shOut) { const cx = (home.x0 + home.x1) / 2, cz = (home.z0 + home.z1) / 2; let dx = p.x - cx, dz = p.z - cz; const L = Math.hypot(dx, dz) || 1; if (L < .2) { dx = Math.cos(i * 2.1); dz = Math.sin(i * 2.1); } const R = Math.max(home.x1 - home.x0, home.z1 - home.z0) / 2 + 3.5; p = { x: cx + dx / (L < .2 ? 1 : L) * R, z: cz + dz / (L < .2 ? 1 : L) * R, kind: p.kind }; }
+        const z = Z.spawnAt(p.x, p.z, shOut ? { kind: p.kind || (s.kinds && s.kinds[i]) || 'walker', chase: false, bid: id, packI: i } : { kind: p.kind || (s.kinds && s.kinds[i]) || 'walker', chase: false, home, bid: id, packI: i });
+        if (z) { if (!shOut) z.home = home; z.bid = id; z.packI = i; z.st = 'wander'; z.lose = 0; s.zeds.push(z); }
       }
     }
     s.spawned = true; s.at = Date.now();

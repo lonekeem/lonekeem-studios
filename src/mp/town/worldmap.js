@@ -75,15 +75,16 @@ function chime() {
   try { const A = new (window.AudioContext || window.webkitAudioContext)(); const t = A.currentTime; [523, 659, 784, 1047].forEach((f, i) => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = f; o.connect(g); g.connect(A.destination); g.gain.setValueAtTime(0.0001, t + i * 0.12); g.gain.exponentialRampToValueAtTime(0.1, t + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.4); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.45); }); setTimeout(() => { try { A.close(); } catch (e) { /* */ } }, 1500); } catch (e) { /* audio optional */ }
 }
 
-export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, toast = () => {} } = {}) {
+export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, getHomes, drawHouse, toast = () => {} } = {}) {
   injectCss();
   let open = false, wp = null, graph = null, graphKey = -1, roads = null, tipT = 0, drawAcc = 0;
   const V = { x: 0, z: 0, s: 1, follow: true };
   const root = document.createElement('div'); root.id = 'worldmap';
-  root.innerHTML = `<div class="wmbar"><h2>🗺️ Quiet Falls</h2><button type="button" class="clear" hidden>Stop GPS</button><button type="button" class="close">Close</button></div><div class="wmc"><canvas></canvas><div class="wmzoom"><button type="button" class="zi" aria-label="Zoom in">＋</button><button type="button" class="zo" aria-label="Zoom out">－</button><button type="button" class="me" aria-label="Center on me">📍</button><button type="button" class="all" aria-label="Whole map">🌍</button></div><div class="wmtip" hidden></div></div><div class="wmleg"><span><i style="background:#3b82f6"></i>You</span><span><i style="background:#6ac7ff"></i>Players</span><span><i style="background:#5c626b;border-radius:1px"></i>Roads</span><span><i style="background:#22d3ee;border-radius:1px"></i>GPS route</span><span><i style="background:#2e8b57"></i>Gas</span><span><i style="background:#d8c15a"></i>Places</span><span>Tap a place to start GPS</span></div>`;
+  root.innerHTML = `<div class="wmbar"><h2>🗺️ Quiet Falls</h2><button type="button" class="home" hidden>🏠 Safehouse</button><button type="button" class="clear" hidden>Stop GPS</button><button type="button" class="close">Close</button></div><div class="wmc"><canvas></canvas><div class="wmzoom"><button type="button" class="zi" aria-label="Zoom in">＋</button><button type="button" class="zo" aria-label="Zoom out">－</button><button type="button" class="me" aria-label="Center on me">📍</button><button type="button" class="all" aria-label="Whole map">🌍</button></div><div class="wmtip" hidden></div></div><div class="wmleg"><span><i style="background:#3b82f6"></i>You</span><span><i style="background:#6ac7ff"></i>Players</span><span><i style="background:#5c626b;border-radius:1px"></i>Roads</span><span><i style="background:#22d3ee;border-radius:1px"></i>GPS route</span><span><i style="background:#2e8b57"></i>Gas</span><span><i style="background:#59e07a;border-radius:2px"></i>Safehouse</span><span><i style="background:#d8c15a"></i>Places</span><span>Tap a place to start GPS</span></div>`;
   document.body.appendChild(root);
   const cv = root.querySelector('canvas');
-  const clearBtn = root.querySelector('.clear');
+  const clearBtn = root.querySelector('.clear'); const homeBtn = root.querySelector('.home');
+  const myHome = () => { try { return ((getHomes && getHomes()) || []).find(h => h.mine) || null; } catch (e) { return null; } };
   const tipEl = root.querySelector('.wmtip');
   let chip = document.getElementById('wmchip');
   if (!chip) { chip = document.createElement('div'); chip.id = 'wmchip'; (document.getElementById('hud') || document.body).appendChild(chip); }
@@ -172,7 +173,7 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, toas
   function sizeCanvas() { const r = cv.getBoundingClientRect(); const d = dprOf(); const w = Math.max(64, Math.floor(r.width * d)), h = Math.max(64, Math.floor(r.height * d)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 
   function draw() {
-    const W = getW && getW(); const me = getMe && getMe(); if (!me) return;
+    const W = getW && getW(); const me = getMe && getMe(); if (!me) return; homeBtn.hidden = !myHome();
     sizeCanvas(); ensureRoads();
     const dpr = dprOf();
     if (V.follow) { V.x = me.x; V.z = me.z; }
@@ -214,6 +215,8 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, toas
       g.fillStyle = '#6ac7ff'; g.beginPath(); g.arc(px, pz, Math.max(4, 5 * dpr), 0, TAU); g.fill(); g.strokeStyle = '#042'; g.lineWidth = dpr; g.stroke();
       if (r.name) labels.push({ name: r.name, px, pz, kind: 'peer', fill: '#cfe8ff', w: g.measureText(r.name).width, h: fs + 2 });
     }
+    // AQG-89 safehouses: green house = yours (tap for GPS), blue = other players' in this lobby
+    try { for (const h of ((getHomes && getHomes()) || [])) { const hx = X(h.x), hz = Z(h.z); if (drawHouse) drawHouse(g, hx, hz, (h.mine ? 9 : 7) * dpr, h.mine ? '#59e07a' : '#8fb4d8'); labels.push({ name: h.name, px: hx, pz: hz, kind: 'place', fill: h.mine ? '#b9f5c6' : '#cfe0f2', w: g.measureText(h.name).width, h: fs + 2 }); } } catch (e) { /* homes */ }
     placeLabels(g, labels, dpr);
     // you: Kemy-style blue arrow exactly at your character / car, pointing where you face
     const px = X(me.x), pz = Z(me.z), hd = headingOf(me);
@@ -273,6 +276,7 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, toas
 
   root.querySelector('.close').addEventListener('click', ev => { ev.stopPropagation(); closeMap(); });
   clearBtn.addEventListener('click', ev => { ev.stopPropagation(); setWp(null); draw(); toast('GPS stopped'); });
+  homeBtn.addEventListener('click', ev => { ev.stopPropagation(); const h = myHome(); if (!h) return; setWp({ x: h.x, z: h.z, name: 'My safehouse' }); draw(); if (wp) showTip('🏠 My safehouse · ' + fmtDist(wp.len)); toast('GPS to your safehouse'); });
   root.querySelector('.wmbar').addEventListener('pointerdown', ev => ev.stopPropagation());
   const zoomBy = (k, cx, cy) => { const before = cx != null ? toWorld(cx, cy) : null; V.s = clampS(V.s * k); if (before) { const after = toWorld(cx, cy); V.x += before.x - after.x; V.z += before.z - after.z; V.follow = false; } draw(); };
   const zb = root.querySelector('.wmzoom');
@@ -287,6 +291,7 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, toas
     const dpr = dprOf();
     let place = null, bd = 26 * dpr;
     for (const q of allPlaces()) { const d = Math.hypot(X(q.x) - cx, Z(q.z) - cy); if (d < bd) { bd = d; place = q; } }
+    try { for (const h of ((getHomes && getHomes()) || [])) { if (!h.mine) continue; const d = Math.hypot(X(h.x) - cx, Z(h.z) - cy); if (d < bd + 6 * dpr) { bd = d; place = { id: 'safehouse', name: h.name, x: h.x, z: h.z }; } } } catch (e) { /* homes */ }
     if (place) { setWp(place); draw(); showTip((place.gas ? 'Gas · ' : '') + place.name + ' · ' + fmtDist(wp.len)); toast((place.gas ? 'GPS to gas: ' : 'GPS to ') + place.name); return; }
     if (!landAt(p.x, p.z)) { showTip('That is water — pick a spot on land'); return; }
     setWp({ x: p.x, z: p.z, name: 'Dropped pin' }); draw(); showTip('Dropped pin · ' + fmtDist(wp.len)); toast('GPS route set');
