@@ -1,4 +1,4 @@
-// v1.9.163 Weekly Challenges proof: title button, panel, claim -> shared wallet, no double claim,
+// v1.9.164 Weekly Challenges proof: title button, panel, claim -> shared wallet, no double claim,
 // real town kill -> progress toast, town pause entry + claim into the town bag. Local solo only; Supabase blocked.
 import { chromium, devices } from 'playwright';
 import fs from 'fs';

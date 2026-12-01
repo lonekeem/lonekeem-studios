@@ -13,7 +13,7 @@ import { isThinSave, onSaveWritten } from '../game/data.js';
 const LSx = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } } };
 const rd = k => { try { return JSON.parse(LSx.get(k) || 'null'); } catch (e) { return null; } }, wr = (k, v) => LSx.set(k, JSON.stringify(v));
 const META = 'atq.profile.v1', SEL = 'atq3.look', LOOK = 'atq.mp.look.v1', SAVE = 'atq3_save', BEST = 'atq3.survBest';
-const WEEKLY = 'atq.weekly.v1'; // v1.9.163 Weekly Challenges (merged: progress only goes up, claims never undone)
+const WEEKLY = 'atq.weekly.v1'; // v1.9.164 Weekly Challenges (merged: progress only goes up, claims never undone)
 const REWARDS = 'atq.rewards.v1', DAILIES = 'atq.dailies.v1', JOBS = 'atq.town.jobs', VISITED = 'atq.town.visited', SAFE = 'atq.town.safe';
 const revKey = uid => 'atq.profile.rev.' + uid;
 

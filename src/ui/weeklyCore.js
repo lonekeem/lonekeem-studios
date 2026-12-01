@@ -1,4 +1,4 @@
-// v1.9.163 Weekly Challenges — pure logic (no DOM): week key, rotation, units, merge.
+// v1.9.164 Weekly Challenges — pure logic (no DOM): week key, rotation, units, merge.
 // The week runs Monday 00:00 → Sunday 23:59 America/New_York, so every player sees the same set at the same time.
 export const MILE = 1609.344; // metres (the town map is in metres)
 export const FOOT = 0.3048;

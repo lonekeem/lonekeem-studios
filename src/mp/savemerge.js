@@ -40,6 +40,6 @@ export function mergePayload(local, cloud) {
   m.save = mergeSave(N.save, O.save); m.survBest = Math.max(num(local.survBest), num(cloud.survBest));
   m.settings = N.settings || O.settings || null; m.sel = N.sel || O.sel || null; m.at = Math.max(num(local.at), num(cloud.at));
   for (const k of ['keemLook', 'look', 'rewards', 'dailies', 'town', 'chars']) if (m[k] == null && O[k] != null) m[k] = clone(O[k]);
-  if (local.weekly || cloud.weekly) m.weekly = mergeWeekly(local.weekly, cloud.weekly); // v1.9.163: a claimed weekly challenge stays claimed on every device
+  if (local.weekly || cloud.weekly) m.weekly = mergeWeekly(local.weekly, cloud.weekly); // v1.9.164: a claimed weekly challenge stays claimed on every device
   return m;
 }

@@ -1,4 +1,4 @@
-// v1.9.163 Weekly Challenges: 6 challenges a week (same set for everyone, new set Mondays 12:00 AM New York time).
+// v1.9.164 Weekly Challenges: 6 challenges a week (same set for everyone, new set Mondays 12:00 AM New York time).
 // Progress is local (atq.weekly.v1) and rides along with the existing cloud save for Google accounts (own-row RLS profile_save).
 // Rewards go into the ONE shared wallet (story / Survival / town cash). Each challenge can be claimed once per week.
 // No server writes of its own, no scores posted, no lobby traffic.
