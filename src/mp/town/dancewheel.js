@@ -300,6 +300,7 @@ export function attachDanceWheel(T, { net, me, aud, root }) {
     pageOf: () => page,
     setPage: (i) => { page = Math.max(0, i | 0); if (open) { paintWheel(); place(); } },
     items: () => EMOTE_ITEMS.slice(),
+    pages: () => emotePages(),
     cats: () => EMOTE_CATS.slice(),
     current: () => (me && me.emote) || 0,
     dispose() {

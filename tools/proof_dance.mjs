@@ -6,7 +6,7 @@ import fs from 'fs';
 import { execFileSync } from 'child_process';
 
 const URL = process.env.ATQ_URL || 'http://127.0.0.1:4508/?noprologue=1';
-const OUT = process.env.OUT || '/workspace/atq-dance/proofs/dance';
+const OUT = process.env.OUT || '/workspace/atq-fn-dances/proofs/dance';
 const QUAL = process.env.ATQ_QUAL || 'low';
 const ONLY = process.env.PROOF_VIEW || '';
 const DSF = Math.max(1, +(process.env.ATQ_DSF || 1));
@@ -249,10 +249,11 @@ for (const view of VIEWS) {
     await enterTown(p, 'Keem', 'test-dance-local');
     const rec = { titleBits, pages: [], dances: [], errors: pageErrors.slice(), notFound: page404.slice() };
 
-    // Wheel pages: Dances 1, Dances 2, Emotes 1, Emotes 2
+    // Wheel pages: all Dances and Emotes pages
     await p.evaluate(() => { if (window.__dance) window.__dance.open(); });
     await p.waitForTimeout(200);
-    for (let i = 0; i < 4; i++) {
+    const nPages = await p.evaluate(() => (window.__dance && window.__dance.pages && window.__dance.pages().length) || 5);
+    for (let i = 0; i < nPages; i++) {
       if (i > 0) {
         await p.evaluate(() => { if (window.__dance) window.__dance.flip(1); });
         await p.waitForTimeout(80);
@@ -266,14 +267,18 @@ for (const view of VIEWS) {
     }
     await p.evaluate(() => { if (window.__dance) window.__dance.close(); });
 
-    const want = (process.env.ATQ_MOVES || 'skywave,twostep,wave,flex,madeit').split(',').map(s => s.trim()).filter(Boolean);
+    const want = (process.env.ATQ_MOVES || 'blockrock,backswing,gotchahop,cinderpump,handshigh,sundaystep').split(',').map(s => s.trim()).filter(Boolean);
     const allMoves = [
-      { id: 'twostep', phase: 0.35, name: 'twostep' },
-      { id: 'skywave', phase: 0.4, name: 'skywave' },
-      { id: 'madeit', phase: 0.3, name: 'madeit' },
-      { id: 'wave', phase: 0.45, name: 'wave' },
-      { id: 'salute', phase: 0.5, name: 'salute' },
-      { id: 'flex', phase: 0.5, name: 'flex' },
+      { id: 'blockrock', phase: 0.35, name: 'blockrock' },
+      { id: 'backswing', phase: 0.3, name: 'backswing' },
+      { id: 'gotchahop', phase: 0.35, name: 'gotchahop' },
+      { id: 'cinderpump', phase: 0.4, name: 'cinderpump' },
+      { id: 'sparkstep', phase: 0.4, name: 'sparkstep' },
+      { id: 'handshigh', phase: 0.35, name: 'handshigh' },
+      { id: 'allout', phase: 0.3, name: 'allout' },
+      { id: 'sundaystep', phase: 0.4, name: 'sundaystep' },
+      { id: 'trailride', phase: 0.35, name: 'trailride' },
+      { id: 'dockreel', phase: 0.45, name: 'dockreel' },
     ];
     const moves = allMoves.filter(m => want.includes(m.id) || want.includes(m.name));
     for (const mv of moves) {

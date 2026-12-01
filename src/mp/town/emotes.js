@@ -30,6 +30,17 @@ export const EMOTE_ITEMS = [
   { id: 'madeit', cat: 'dances', label: 'We Made It', loop: true, dur: 1.3 },
   { id: 'bootstomp', cat: 'dances', label: 'Boot Stomp', loop: true, dur: 1.15 },
   { id: 'nightbounce', cat: 'dances', label: 'Night Bounce', loop: true, dur: 1.1 },
+  // Fortnite-style batch: original names, no Fortnite audio/assets/logos.
+  { id: 'blockrock', cat: 'dances', label: 'Block Rock', loop: true, dur: 2.0 },
+  { id: 'backswing', cat: 'dances', label: 'Backline Swing', loop: true, dur: 1.15 },
+  { id: 'gotchahop', cat: 'dances', label: 'Gotcha Hop', loop: true, dur: 1.05 },
+  { id: 'cinderpump', cat: 'dances', label: 'Cinder Pump', loop: true, dur: 1.5 },
+  { id: 'sparkstep', cat: 'dances', label: 'Spark Step', loop: true, dur: 1.7 },
+  { id: 'handshigh', cat: 'dances', label: 'Hands High', loop: true, dur: 1.2 },
+  { id: 'allout', cat: 'dances', label: 'All Out', loop: true, dur: 1.05 },
+  { id: 'sundaystep', cat: 'dances', label: 'Sunday Step', loop: true, dur: 1.4 },
+  { id: 'trailride', cat: 'dances', label: 'Trail Ride', loop: true, dur: 1.25 },
+  { id: 'dockreel', cat: 'dances', label: 'Dock Reel', loop: true, dur: 1.6 },
   // ---- Emotes ----
   { id: 'wave', cat: 'emotes', label: 'Hey There', loop: true, dur: 2.0 },
   { id: 'salute', cat: 'emotes', label: 'Solid Salute', loop: true, dur: 2.2 },
@@ -290,6 +301,259 @@ const RECIPES = {
         'DEF-shin.L': [10 + b * 12, 0, 0],
         'DEF-shin.R': [10 + b * 12, 0, 0],
         'DEF-head': [b * 3, a * 6, 0],
+      },
+    };
+  },
+
+  // ---- Fortnite-style dances (original names; procedural on this rig) ----
+  blockrock(t) {
+    // Casual side-to-side rock, bent elbows, hands by the hips, easy bounce.
+    const a = osc(t, 1);
+    const b = osc(t, 1, 0, 2);
+    return {
+      hipsP: [a * 0.06, 0.015 + b * 0.012, 0],
+      bones: {
+        'DEF-hips': [6, a * 16, a * -8],
+        'DEF-spine.001': [2, a * 6, 0],
+        'DEF-spine.002': [4, a * 12, 0],
+        'DEF-spine.003': [2, a * 6, 0],
+        'DEF-head': [b * 3, a * -8, 0],
+        'DEF-upper_arm.L': [18 + b * 8, 16 + a * 10, 10],
+        'DEF-upper_arm.R': [18 + b * 8, -16 + a * 10, -10],
+        'DEF-forearm.L': [70 + a * 8, 12, 8],
+        'DEF-forearm.R': [70 - a * 8, -12, -8],
+        'DEF-hand.L': [a * 6, 0, 6],
+        'DEF-hand.R': [-a * 6, 0, -6],
+        'DEF-thigh.L': [4, 0, a * 10],
+        'DEF-thigh.R': [4, 0, a * 10],
+        'DEF-shin.L': [10 + Math.max(0, a) * 8, 0, 0],
+        'DEF-shin.R': [10 + Math.max(0, -a) * 8, 0, 0],
+      },
+    };
+  },
+  backswing(t) {
+    // Both arms sweep together left-right, hips go the other way, step in place.
+    const a = osc(t, 1);
+    const step = osc(t, 1, 0, 2);
+    return {
+      hipsP: [a * -0.03, 0.012 + Math.abs(step) * 0.01, 0],
+      bones: {
+        'DEF-hips': [4, a * -16, a * 8],
+        'DEF-spine.002': [0, a * -12, 0],
+        'DEF-spine.003': [0, a * -6, 0],
+        'DEF-upper_arm.L': [a * 28, 8 + a * 26, 8],
+        'DEF-upper_arm.R': [a * 28, -8 + a * 26, -8],
+        'DEF-forearm.L': [18 + Math.max(0, -a) * 16, a * 16, 0],
+        'DEF-forearm.R': [18 + Math.max(0, a) * 16, a * 16, 0],
+        'DEF-hand.L': [0, a * 8, 0],
+        'DEF-hand.R': [0, a * 8, 0],
+        'DEF-thigh.L': [step * -8, 0, 6],
+        'DEF-thigh.R': [step * 8, 0, -6],
+        'DEF-shin.L': [8 + Math.max(0, step) * 8, 0, 0],
+        'DEF-shin.R': [8 + Math.max(0, -step) * 8, 0, 0],
+        'DEF-head': [0, a * 8, 0],
+      },
+    };
+  },
+  gotchahop(t) {
+    // Hop foot to foot with one hand up at the forehead, the other out to the side.
+    const side = osc(t, 1);
+    const hop = Math.max(0, osc(t, 1, 0, 2));
+    const Lup = Math.max(0, side);
+    const Rup = Math.max(0, -side);
+    return {
+      hipsP: [side * 0.05, 0.02 + hop * 0.08, 0],
+      bones: {
+        'DEF-hips': [6, side * 10, 0],
+        'DEF-spine.002': [-4, side * 6, 0],
+        'DEF-head': [8, side * 8, 6],
+        'DEF-upper_arm.R': [-42, -10, -6],
+        'DEF-forearm.R': [95, -8, 14],
+        'DEF-hand.R': [10, 0, -16],
+        'DEF-upper_arm.L': [8, 18, 8],
+        'DEF-forearm.L': [20, 10, 0],
+        'DEF-thigh.L': [4 + Lup * -22, 0, 6],
+        'DEF-shin.L': [8 + Lup * 20, 0, 0],
+        'DEF-foot.L': [Lup * -8, 0, 0],
+        'DEF-thigh.R': [4 + Rup * -22, 0, -6],
+        'DEF-shin.R': [8 + Rup * 20, 0, 0],
+        'DEF-foot.R': [Rup * -8, 0, 0],
+      },
+    };
+  },
+  cinderpump(t) {
+    // Lean back, kick one leg forward, arms circling and pumping in front.
+    const kick = Math.max(0, osc(t, 1, 0, 2));
+    const circ = osc(t, 1);
+    const circ2 = osc(t, 1, 0.25);
+    return {
+      hipsP: [0, 0.02 + kick * 0.03, -0.02],
+      bones: {
+        'DEF-hips': [14 + kick * 4, circ * 4, 0],
+        'DEF-spine.002': [-16, circ * 6, 0],
+        'DEF-spine.003': [-10, 0, 0],
+        'DEF-head': [-6, circ * 6, 0],
+        'DEF-upper_arm.L': [-8 + circ * 28, 16 + circ2 * 14, 12],
+        'DEF-forearm.L': [55 + circ2 * 20, 14, 8],
+        'DEF-upper_arm.R': [-8 + circ2 * 28, -16 - circ * 14, -12],
+        'DEF-forearm.R': [55 + circ * 20, -14, -8],
+        'DEF-hand.L': [circ * 10, 0, 0],
+        'DEF-hand.R': [circ2 * 10, 0, 0],
+        'DEF-thigh.L': [8, 0, 4],
+        'DEF-shin.L': [10, 0, 0],
+        'DEF-thigh.R': [kick * -28, 0, -4],
+        'DEF-shin.R': [12 + kick * 24, 0, 0],
+        'DEF-foot.R': [kick * -12, 0, 0],
+      },
+    };
+  },
+  sparkstep(t) {
+    // Sliding side steps with electric arm waves and a little dip.
+    const s = osc(t, 1);
+    const dip = Math.max(0, -osc(t, 1, 0, 2));
+    const w = osc(t, 1, 0, 2);
+    const w2 = osc(t, 1, 0.2, 2);
+    return {
+      hipsP: [s * 0.1, 0.012 - dip * 0.03, 0],
+      bones: {
+        'DEF-hips': [4 + dip * 6, s * 18, s * -4],
+        'DEF-spine.002': [dip * 4, s * 12, w * 4],
+        'DEF-spine.003': [0, s * 6, 0],
+        'DEF-upper_arm.L': [-12 + w * 22, 22 + s * 8, 10],
+        'DEF-forearm.L': [50 + w * 30, 12, 6],
+        'DEF-hand.L': [w * 18, 0, 8],
+        'DEF-upper_arm.R': [-12 + w2 * 22, -22 + s * 8, -10],
+        'DEF-forearm.R': [50 + w2 * 30, -12, -6],
+        'DEF-hand.R': [w2 * 18, 0, -8],
+        'DEF-thigh.L': [dip * 4, 0, s * 16],
+        'DEF-thigh.R': [dip * 4, 0, s * 16],
+        'DEF-shin.L': [8 + Math.max(0, -s) * 10, 0, 0],
+        'DEF-shin.R': [8 + Math.max(0, s) * 10, 0, 0],
+        'DEF-foot.L': [s * -6, 0, 0],
+        'DEF-foot.R': [s * 6, 0, 0],
+        'DEF-head': [dip * 4, s * 10, 0],
+      },
+    };
+  },
+  handshigh(t) {
+    // Bounce on the toes with both arms up, waving together side to side.
+    const a = osc(t, 1);
+    const b = Math.max(0, osc(t, 1, 0, 2));
+    return {
+      hipsP: [a * 0.02, 0.025 + b * 0.055, 0],
+      bones: {
+        'DEF-hips': [6 + b * 4, a * 8, 0],
+        'DEF-spine.002': [-10 - b * 6, a * 10, 0],
+        'DEF-spine.003': [-8, a * 6, 0],
+        'DEF-upper_arm.L': [-58, 16 + a * 14, 8],
+        'DEF-upper_arm.R': [-58, -16 + a * 14, -8],
+        'DEF-forearm.L': [12 + a * 10, 8, 0],
+        'DEF-forearm.R': [12 + a * 10, -8, 0],
+        'DEF-hand.L': [a * 10, 0, 0],
+        'DEF-hand.R': [a * 10, 0, 0],
+        'DEF-thigh.L': [b * -12, 0, 4],
+        'DEF-thigh.R': [b * -12, 0, -4],
+        'DEF-shin.L': [10 + b * 12, 0, 0],
+        'DEF-shin.R': [10 + b * 12, 0, 0],
+        'DEF-head': [b * -4, a * 8, 0],
+      },
+    };
+  },
+  allout(t) {
+    // High-energy jumps with both arms pumping up.
+    const hop = Math.max(0, osc(t, 1, 0, 2));
+    const punch = osc(t, 1);
+    return {
+      hipsP: [punch * 0.02, 0.02 + hop * 0.11, 0],
+      bones: {
+        'DEF-hips': [8 + hop * 8, punch * 6, 0],
+        'DEF-spine.002': [-14 - hop * 8, punch * 6, 0],
+        'DEF-spine.003': [-10, 0, 0],
+        'DEF-upper_arm.L': [-30 - hop * 28, 12, 8],
+        'DEF-upper_arm.R': [-30 - hop * 28, -12, -8],
+        'DEF-forearm.L': [20 + hop * 8, 6, 0],
+        'DEF-forearm.R': [20 + hop * 8, -6, 0],
+        'DEF-head': [-6 - hop * 6, punch * 6, 0],
+        'DEF-thigh.L': [hop * -18, 0, 6],
+        'DEF-thigh.R': [hop * -18, 0, -6],
+        'DEF-shin.L': [12 + hop * 18, 0, 0],
+        'DEF-shin.R': [12 + hop * 18, 0, 0],
+        'DEF-foot.L': [hop * -10, 0, 0],
+        'DEF-foot.R': [hop * -10, 0, 0],
+      },
+    };
+  },
+  sundaystep(t) {
+    // Snappy side steps, chest proud, fingers pointing with a bouncy pump.
+    const a = osc(t, 1);
+    const pump = osc(t, 1, 0, 2);
+    return {
+      hipsP: [a * 0.08, 0.018 + Math.max(0, pump) * 0.02, 0],
+      bones: {
+        'DEF-hips': [4, a * 12, a * -6],
+        'DEF-spine.002': [-6, a * 8, 0],
+        'DEF-spine.003': [-4, 0, 0],
+        'DEF-head': [pump * 4, a * 10, 0],
+        'DEF-upper_arm.L': [-8 + pump * -16, 14 + a * 6, 8],
+        'DEF-forearm.L': [40 + pump * 10, 12, 8],
+        'DEF-hand.L': [8, 0, 10],
+        'DEF-thumb.01.L': [-10, 16, 8],
+        'DEF-upper_arm.R': [-8 + pump * -16, -14 + a * 6, -8],
+        'DEF-forearm.R': [40 + pump * 10, -12, -8],
+        'DEF-hand.R': [8, 0, -10],
+        'DEF-thumb.01.R': [-10, -16, -8],
+        'DEF-thigh.L': [Math.max(0, a) * -12, 0, a * 12],
+        'DEF-shin.L': [10 + Math.max(0, a) * 12, 0, 0],
+        'DEF-thigh.R': [Math.max(0, -a) * -12, 0, a * 12],
+        'DEF-shin.R': [10 + Math.max(0, -a) * 12, 0, 0],
+      },
+    };
+  },
+  trailride(t) {
+    // Jog in place with both arms circling as if riding.
+    const L = osc(t, 1);
+    const R = osc(t, 1, 0.5);
+    const bob = osc(t, 1, 0, 2);
+    return {
+      hipsP: [0, 0.02 + Math.max(0, bob) * 0.04, 0.02],
+      bones: {
+        'DEF-hips': [6, L * 6, 0],
+        'DEF-spine.002': [2, L * 6, 0],
+        'DEF-upper_arm.L': [-16 + L * 22, 18, 14],
+        'DEF-forearm.L': [50 + L * 25, 16, 8],
+        'DEF-hand.L': [L * 8, 0, 6],
+        'DEF-upper_arm.R': [-16 + R * 22, -18, -14],
+        'DEF-forearm.R': [50 + R * 25, -16, -8],
+        'DEF-hand.R': [R * 8, 0, -6],
+        'DEF-thigh.L': [L * -16, 0, 4],
+        'DEF-shin.L': [10 + Math.max(0, L) * 16, 0, 0],
+        'DEF-foot.L': [L * -6, 0, 0],
+        'DEF-thigh.R': [R * -16, 0, -4],
+        'DEF-shin.R': [10 + Math.max(0, R) * 16, 0, 0],
+        'DEF-foot.R': [R * -6, 0, 0],
+        'DEF-head': [0, L * 5, 0],
+      },
+    };
+  },
+  dockreel(t) {
+    // One arm holds out, the other cranks; lean back and set the hook.
+    const crank = osc(t, 1, 0, 2);
+    const set = pulse(t, 0.7, 1.0);
+    return {
+      hipsP: [0, 0.015 + set * 0.02, -0.03 - set * 0.03],
+      bones: {
+        'DEF-hips': [8 + set * 6, 12, 0],
+        'DEF-spine.002': [4 - set * 10, 10, 0],
+        'DEF-spine.003': [-set * 6, 6, 0],
+        'DEF-head': [-set * 6, 10, 0],
+        'DEF-upper_arm.L': [-18 - set * 10, 22, 12],
+        'DEF-forearm.L': [30, 14, 8],
+        'DEF-upper_arm.R': [8 - set * 20, -16 + crank * 18, -10],
+        'DEF-forearm.R': [80 + crank * 16, -14, -8],
+        'DEF-hand.R': [crank * 14, 0, -8],
+        'DEF-thigh.L': [set * 6, 0, 4],
+        'DEF-thigh.R': [set * -8, 0, -4],
+        'DEF-shin.R': [8 + set * 10, 0, 0],
       },
     };
   },
