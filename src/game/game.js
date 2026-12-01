@@ -1054,6 +1054,7 @@ export class Game {
     const { seat, slot } = this.rest;
     release(seat, 'story', slot);
     this.rest = null;
+    this._restCamOn = false;
     try { document.body.classList.remove('atq-rest'); } catch (e) { /* hud */ }
     try { clearPose(this.player.root); } catch (e) { /* pose */ }
     const col = { hit: (x, z, r) => this.inCol(x, z, r) };
@@ -1353,8 +1354,8 @@ export class Game {
       const t = pickRestCam(this.rest.seat, p.x, p.y, p.z, { hit, pull, inside, center, slot: this.rest.slot });
       const want = V3(t.cam.x, t.cam.y, t.cam.z);
       const look = V3(t.look.x, t.look.y, t.look.z);
-      cam.position.lerp(want, Math.min(1, rdt * 5));
-      this._lk = this._lk ? this._lk.lerp(look, Math.min(1, rdt * 5)) : look.clone();
+      if (!this._restCamOn) { cam.position.copy(want); this._lk = look.clone(); this._restCamOn = true; }
+      else { cam.position.lerp(want, Math.min(1, rdt * 5)); this._lk = this._lk ? this._lk.lerp(look, Math.min(1, rdt * 5)) : look.clone(); }
       cam.lookAt(this._lk);
       const st = this._camFollow || (this._camFollow = {});
       st.d = cam.position.distanceTo(V3(p.x, p.y + 1.3, p.z));
