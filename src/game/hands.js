@@ -225,7 +225,7 @@ export const HOLDS = {
   tomahawk: { ...MELEE, along: 0.08 },
   katana: { ...BLADE, along: 0.06 },
   longsword: { ...BLADE, along: 0.08 },
-  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [0, 0.11, 0.08] }, // left hand on the top/front handle (was on the bar at [0,.05,.22], which pulled the off hand down and in so it looked tucked)
+  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [-0.03, -0.14, 0.02] }, // off hand ~12 cm ahead of the right hand on the saw's front (measured in-game); the old [0,.05,.22] sat on the bar and dragged the left hand down and in so it looked tucked
   hammer: { ...MELEE, along: 0.08 },
   plank: { ...ITEM, along: 0.12 },
   pistol: { ...PISTOL },

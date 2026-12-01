@@ -31,7 +31,7 @@ await page.addInitScript(() => {
 });
 const H = {
   OUT, VIEW, errs, cons,
-  shot: async (name) => { const p = `${OUT}/${VIEW}-${name}.png`; await page.screenshot({ path: p }); return p; },
+  shot: async (name) => { const p = `${OUT}/${VIEW}-${name}.png`; await page.screenshot({ path: p, timeout: 150000 }); return p; },
   wait: (ms) => page.waitForTimeout(ms),
   hideShell: () => page.evaluate(() => {
     for (const id of ['title', 'warning', 'pages', 'load', 'loading', 'ident', 'logo', 'gate', 'gateAge', 'gateAgree', 'gateKids']) { const e = document.getElementById(id); if (e) { e.classList.add('hidden'); e.style.display = 'none'; } }
