@@ -1,3 +1,17 @@
+# v1.9.170 — Day and night: 22-minute day synced to the lobby host, banner clock + night warning, safer campfires (versionCode 198)
+
+The open-world town already had a day/night cycle (v1.9.52); this release makes it a real survival loop (AQG-89):
+- **22-minute day** (`TOWN_CYCLE` in `src/mp/town/townNight.js`), measured in real seconds so a slow phone frame rate no longer slows the sun. Every visit still starts just after sunrise.
+- **Host-authoritative time.** The zombie host (same election as `zedSync.js`) adds its phase to every zombie snapshot (`msg.dn`); everyone else eases onto it (snaps only if more than one game hour apart). A new host keeps its own already-synced clock. Two-tab BroadcastChannel test: the joiner moved from 9:36 PM to the host's 8:30 AM within one snapshot and stayed within 0.0003 of a day.
+- **Banner clock** in `#obj` (never `#touch`): "☀️ 4:50 PM · Night in 1 min" (orange) before dark, "🌙 10:10 PM" at night, plus "Safer here" when you are protected.
+- **Night zombies**: up to 1.5x as many (`setNight(1 + .5·nightK)`), and their speed bonus now applies live (also to zombies that spawned by day), up to +22%; bosses unchanged.
+- **Safe spots at night**: within 9 m of a lit campfire, or inside your safehouse, 80% of ring/edge spawns within 85 m of you are rejected (`Z.safeNear`), and Horde Night waves drop from 5 to 2 zombies.
+- Street lamps, house windows and car headlights still come on at dusk; story chapters keep their own lighting.
+
+`npm run test:ctl` ALL OK (0 page errors, 0 404s). Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg89-proof: p1-*-dusk-warning, p1-*-night-street, p1-*-campfire-safe, p1-*-night-drive; mp-A/mp-B for the two-tab clock sync. Live: version.json 1.9.170, ATQ_VER 1.9.170, the town chunk contains the new clock, `#btnLobby` and "Play as Keem" present.
+
+Known: a THREE `texSubImage2D` "Overload resolution failed" warning appears once after teleporting around town; it is already in v1.9.168 and not from this change.
+
 # v1.9.169 — Bag colours match their swatches; Match outfit stays on screen (versionCode 197)
 
 Bag colour swatches were being washed out (ACES tone mapping + leather metalness + a lift that could dull the hue), so a selected maroon bag read as muddy grey-brown. Bags now use the exact swatch colour, skip tone mapping, keep metalness very low, and add a little same-hue emissive so the colour still reads in shadow. This applies in Customize, in-game, and for other players, on all four materials and styles. Match outfit moved to the footer next to Cancel/Save so it is fully visible on iPhone 852×393 without scrolling.
