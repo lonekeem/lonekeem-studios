@@ -1,3 +1,9 @@
+# v1.9.169 — Bag colours match their swatches; Match outfit stays on screen (versionCode 197)
+
+Bag colour swatches were being washed out (ACES tone mapping + leather metalness + a lift that could dull the hue), so a selected maroon bag read as muddy grey-brown. Bags now use the exact swatch colour, skip tone mapping, keep metalness very low, and add a little same-hue emissive so the colour still reads in shadow. This applies in Customize, in-game, and for other players, on all four materials and styles. Match outfit moved to the footer next to Cancel/Save so it is fully visible on iPhone 852×393 without scrolling.
+
+`npm run test:ctl` ALL OK (0 page errors, 0 404s). Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg86-proof: Customize maroon/navy/rust-orange, Save+reload, Match outfit in the footer, and in-game back views of maroon, navy and rust/orange. Best shots: iphone_02_gear_maroon.png, iphone_10_ingame_maroon.png. Not tested on a real phone.
+
 # v1.9.168 — Bug sweep: rigs error, zombies through houses, chainsaw hand, Dance pill, Rotate pill (versionCode 196)
 
 - **"Cannot read properties of null (reading 'rigs')" is gone.** The story game kept loading its later-chapter rigs in the background; entering multiplayer freed the story game (`lib = null`) and the finished load then read `this.lib.rigs`. It now keeps its own reference, and rigs that finish after the free are dropped instead of kept in memory.
