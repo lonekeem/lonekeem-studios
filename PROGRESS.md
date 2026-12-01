@@ -1,3 +1,11 @@
+# v1.9.156 — Dance and Emote wheel (versionCode 184)
+
+A radial Dance wheel sits next to Say in the multiplayer chat bar (not on the locked `#touch` layout). It has two categories, Dances and Emotes, with pages you flip like the Say wheel. There are 12 original dances (Quiet Two-Step, Skyline Wave, Porch Shimmy, Lamppost Spin, Rust Robot, Sidewalk Shuffle, Can Clap, Sunset Sway, Yard Sweep, We Made It, Boot Stomp, Night Bounce) and 12 emotes (Hey There, Solid Salute, Thumbs Up, Big Laugh, Facepalm, Up Top, Beats Me, Over There, Take a Load Off, Show Out, Respect, Come On Then). Moves are procedurally keyframed on the existing player rig, loop until you move, attack, or tap the same move again, and sync to other players through the usual town state field `em`. A quiet bed can play from the existing menu theme while you dance. `registerTrackedEmote()` is ready for pose-tracked clips later (original names, slightly varied moves, no TikTok audio).
+
+The locked `#touch` layout is unchanged. `#btnLobby` and "Play as Keem" were not edited. Story character looks, cash, and Kemy are unchanged. No ElevenLabs or Fal credits were used.
+
+`npm run test:ctl` layout assertions passed (ALL OK, 0 page errors, 0 404s) with deviceScaleFactor 1 after a dsf 2 boot crashed on this shared box from memory pressure (same CSS-pixel lock positions). Playwright proofs on iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471 (local solo town, Supabase blocked, never the real lobby): both Dances pages and both Emotes pages with `hits: []` on locked `#touch` controls, plus mid-move follow-camera shots of Skyline Wave, Hey There, and Show Out. `#btnLobby` and "Play as Keem" were present. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-dance/proofs/dance/`.
+
 # v1.9.155 — Island landmark rebuild and a clear HUD stack (versionCode 183)
 
 The co-op waypoint pin, weapon chips, and play subtitle now stack on short landscape phones instead of drawing on top of each other. The pin is clamped off `#wbar`, `#dlg`, and `#subs`. The subtitle sits above the weapon bar (`bottom: max(18%, 92px)`). Entering the town also clears leftover story `#dlg` (a chapter-1 line like "Hold up… is that screaming?" could stay on after a `?step=0` boot). `#touch` was not changed.
