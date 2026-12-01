@@ -493,6 +493,18 @@ function valueSize(track) {
   return 3;
 }
 
+// THREE.PropertyBinding strips '.' from node names in track paths
+// (DEF-upper_arm.L -> DEF-upper_armL.quaternion). Recipe keys keep the glTF dots.
+function poseFor(pose, trackBone) {
+  if (!pose || !pose.bones) return null;
+  if (pose.bones[trackBone]) return pose.bones[trackBone];
+  const want = trackBone.replace(/\./g, '');
+  for (const k of Object.keys(pose.bones)) {
+    if (k.replace(/\./g, '') === want) return pose.bones[k];
+  }
+  return null;
+}
+
 function restValue(track) {
   const n = valueSize(track);
   return Array.from(track.values.slice(0, n));
@@ -542,7 +554,7 @@ function buildClip(lib, item) {
     const values = [];
     for (const pose of poses) {
       if (kind === 'q') {
-        const eul = pose.bones && pose.bones[bone];
+        const eul = poseFor(pose, bone);
         values.push(...applyDelta(base, eul));
       } else if (kind === 'p' && bone === 'DEF-hips' && pose.hipsP) {
         values.push(base[0] + pose.hipsP[0], base[1] + pose.hipsP[1], base[2] + pose.hipsP[2]);
@@ -593,7 +605,8 @@ export function clipFromPoseFrames(lib, id, frames, opts = {}) {
     const kind = name.endsWith('.quaternion') ? 'q' : name.endsWith('.position') ? 'p' : 's';
     const values = [];
     for (const f of sorted) {
-      const spec = f.bones && f.bones[bone];
+      const raw = poseFor(f, bone);
+      const spec = raw && !Array.isArray(raw) ? raw : (raw && Array.isArray(raw) ? { e: raw } : null);
       if (kind === 'q') {
         if (spec && spec.q) values.push(spec.q[0], spec.q[1], spec.q[2], spec.q[3]);
         else if (spec && spec.e) values.push(...applyDelta(base, [spec.e[0] * angleK, spec.e[1] * angleK, spec.e[2] * angleK]));

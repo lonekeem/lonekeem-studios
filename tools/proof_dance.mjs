@@ -266,7 +266,8 @@ for (const view of VIEWS) {
     }
     await p.evaluate(() => { if (window.__dance) window.__dance.close(); });
 
-    const moves = [
+    const want = (process.env.ATQ_MOVES || 'skywave,twostep,wave,flex,madeit').split(',').map(s => s.trim()).filter(Boolean);
+    const allMoves = [
       { id: 'twostep', phase: 0.35, name: 'twostep' },
       { id: 'skywave', phase: 0.4, name: 'skywave' },
       { id: 'madeit', phase: 0.3, name: 'madeit' },
@@ -274,6 +275,7 @@ for (const view of VIEWS) {
       { id: 'salute', phase: 0.5, name: 'salute' },
       { id: 'flex', phase: 0.5, name: 'flex' },
     ];
+    const moves = allMoves.filter(m => want.includes(m.id) || want.includes(m.name));
     for (const mv of moves) {
       await p.evaluate((id) => { const d = window.__dance; if (d) { d.close(); d.play(id); } }, mv.id);
       await poseMid(p, mv.phase);
