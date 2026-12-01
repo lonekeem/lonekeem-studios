@@ -211,6 +211,14 @@ async function poseMid(p, phase = 0.35) {
 }
 
 const report = { views: {}, errors: [] };
+try {
+  const prev = JSON.parse(fs.readFileSync(`${OUT}/report.json`, 'utf8'));
+  if (prev && prev.views) Object.assign(report.views, prev.views);
+  if (prev && Array.isArray(prev.errors)) report.errors.push(...prev.errors);
+} catch (e) { /* fresh */ }
+// A failed view should not keep a stale error after a later successful retry.
+report.errors = (report.errors || []).filter(e => !String(e).startsWith((ONLY || '') + ':'));
+
 
 for (const view of VIEWS) {
   const b = await chromium.launch({
