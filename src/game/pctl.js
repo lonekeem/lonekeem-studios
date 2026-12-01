@@ -36,10 +36,14 @@ export function stepMove(C, dt) {
     // stick (up to 2.6 m/s on a 1.1 m/s walk clip) or wall-sliding made Keem glide with barely-moving legs, and short pushes could stay in Idle.
     const inst = dt > 0 ? Math.hypot(p.x - px0, p.z - pz0) / dt : 0; s.aspd = lerp(s.aspd || 0, inst < 14 ? inst : 0, Math.min(1, dt * 18));
     const moving = (mag > .08 && !(s.stun > 0)) || inst > .15 || (P.locoOn && s.aspd > .2);
+    if (P._emote && (moving || s.y > 0 || s.atk > 0 || s.roll > 0 || s.crouch || (s.aim && gun))) {
+      const cb = P._onEmoteStop, eid = P._emoteId; P._emote = ''; P._emoteId = ''; P._onEmoteStop = null; if (cb) try { cb('move', eid); } catch (e) { /* emote */ }
+    }
     if (!P.oneShot) { if (s.y > 0) P.play('Jump_Loop');
       else if (moving) { const asp = Math.max(inst, mag > .08 ? .3 : 0); // pushing into a wall still steps (slowly) instead of freezing mid-stride
         if (s.crouch) P.play('Crouch_Fwd_Loop', { speed: clamp(asp / (P.natSpeed ? P.natSpeed('Crouch_Fwd_Loop') : .7), .4, 2.4) });
         else { const fy = P.root.rotation.y, bk = faceAim && inst > .3 && (Math.sin(fy) * MV.x + Math.cos(fy) * MV.z) < -.5 * Math.hypot(MV.x, MV.z); if (!P.locomote(asp, bk ? -1 : 1, dt, 6.4, Math.max(s.aspd, asp * .5))) P.play(run ? 'Sprint_Loop' : 'Jog_Fwd_Loop'); } }
+      else if (P._emote && P.act(P._emote)) P.play(P._emote);
       else if (s.crouch) P.play('Crouch_Idle_Loop'); else if (s.aim && gun && P.act('Pistol_Aim_Neutral')) P.play('Pistol_Aim_Neutral'); else { const holdIdle = holdIdleClip(C.holdId || (gun ? 'pistol' : null)); if (holdIdle && P.act(holdIdle)) P.play(holdIdle); else P.play('Idle_Loop'); } }
   return { mag, run, spd, faceAim };
 }

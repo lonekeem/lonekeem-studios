@@ -7,11 +7,13 @@ import { attachRig, loadRigs } from '../game/avatar.js';
 import { BASE_URL } from './avatar.js';
 import { applyStoryTints } from './keemStory.js';
 import { holdIdleClip } from '../game/holdPose.js';
+import { installEmoteClips, playNameOf, itemById } from './town/emotes.js';
 
 let _lib = null;
 export function getLib() {
-  const G = typeof window !== 'undefined' && window.__atq && window.__atq.game; if (G && G.lib) return Promise.resolve(G.lib);
-  return _lib || (_lib = new GLTFLoader().loadAsync(BASE_URL + 'models/AnimationLibrary_Godot_Standard.gltf').then(g => new CharLib(g)));
+  const ready = (lib) => { try { installEmoteClips(lib); } catch (e) { /* emotes */ } return lib; };
+  const G = typeof window !== 'undefined' && window.__atq && window.__atq.game; if (G && G.lib) return Promise.resolve(ready(G.lib));
+  return _lib || (_lib = new GLTFLoader().loadAsync(BASE_URL + 'models/AnimationLibrary_Godot_Standard.gltf').then(g => ready(new CharLib(g))));
 }
 const MANN = { skin: '#c9a38a', shirt: '#445', pants: '#334', shoes: '#222' };
 export const STORY_SCALE = 0.9;
@@ -26,10 +28,18 @@ export function driveRemote(P, dt, s) {
   if (!P) return; const f = s.f | 0; // bit0 crouch, bit1 rolling, bit2 airborne, bit3 attacking, bit6 down (dead / downed in a co-op mission)
   if (f & 64) { if (!P._down) { P._down = 1; P.play('Death01', { once: true, force: true, speed: 1.1, cb: () => { /* stay down */ } }); } P.mixer.update(dt); return; }
   if (P._down) { P._down = 0; P._deadHeld = false; P._deadPose = null; P.dead = false; P._seated = false; P.oneShot = null; P.curName = ''; try { P.mixer.stopAllAction(); } catch (e) { /* ignore */ } P.locoOn = false; P.locoW = 0; P.cur = null; P.play('Idle_Loop', { force: true, fade: 0 }); }
+  const busy = (f & 15) || (s.spd || 0) > .35;
+  if (busy && P._emote) { P._emote = ''; P._emoteId = ''; }
   if (!P.oneShot) { if (f & 32 && !(f & 6)) P.play('Hit_Chest', { once: true, force: true, speed: 1.6, cb: () => { P.curName = ''; } }); else if (f & 4) P.play('Jump_Loop'); else if (f & 2) P.play('Roll', { once: true, force: true, speed: 1.35, cb: () => { P.curName = ''; } });
     else if (f & 8) P.play(f & 16 ? 'Sword_Attack' : 'Punch_Jab', { once: true, force: true, speed: f & 16 ? .9 : 1.1, cb: () => { P.curName = ''; } });
     else if (f & 1) { if ((s.spd || 0) > .3) P.play('Crouch_Fwd_Loop', { speed: Math.max(.4, Math.min(2.2, s.spd / .64)) }); else P.play('Crouch_Idle_Loop'); }
-    else if ((s.spd || 0) > .35) { if (!P.locomote(s.spd, 1, dt)) P.play('Jog_Fwd_Loop'); } else { const holdIdle = holdIdleClip(s.g); P.play((holdIdle && P.act(holdIdle)) ? holdIdle : 'Idle_Loop'); } }
+    else if ((s.spd || 0) > .35) { if (!P.locomote(s.spd, 1, dt)) P.play('Jog_Fwd_Loop'); }
+    else if (s.em) {
+      try { installEmoteClips(P.lib); } catch (e) { /* clips */ }
+      const item = itemById(s.em); const name = playNameOf(item);
+      if (name && P.act(name)) { P._emote = name; P._emoteId = s.em; P.play(name); }
+      else { const holdIdle = holdIdleClip(s.g); P.play((holdIdle && P.act(holdIdle)) ? holdIdle : 'Idle_Loop'); }
+    } else { const holdIdle = holdIdleClip(s.g); P.play((holdIdle && P.act(holdIdle)) ? holdIdle : 'Idle_Loop'); } }
   P.mixer.update(dt);
 }
 
