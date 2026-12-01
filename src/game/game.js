@@ -158,7 +158,7 @@ export class Game {
     this.lib = new CharLib(gltf); this.lib.rigs = await loadRigs(base, RIG_CORE, yieldPaint);
     setLoad(0.84); await yieldPaint();
     // Remaining story/survival rigs used to block first load for a long sit at ~80%. Chapter 1 only needs RIG_CORE; the rest load in the background.
-    this._rigsRest = loadMoreRigs(this.lib.rigs, base, RIG_REST, yieldPaint).then(() => { this._rigsRestDone = true; return this.lib.rigs; }).catch(() => { this._rigsRestDone = true; return this.lib.rigs; });
+    { const rigs = this.lib.rigs; /* keep a local ref: entering multiplayer frees the story game (this.lib = null) while these still load, and the old `this.lib.rigs` threw "Cannot read properties of null (reading 'rigs')" */ this._rigsRest = loadMoreRigs(rigs, base, RIG_REST, yieldPaint).then(() => { this._rigsRestDone = true; if (!this.lib || this.lib.rigs !== rigs) { for (const k in rigs) delete rigs[k]; this._rigsRest = null; } /* freed meanwhile: let late rigs go */ return rigs; }).catch(() => { this._rigsRestDone = true; return rigs; }); }
     // World textures use fire-and-forget loader.load(), so the manager can sit short of itemsTotal. Do not block first load for them.
     await new Promise(res => { if (mgr.itemsLoaded >= mgr.itemsTotal) res(); else { mgr.onLoad = res; mgr.onError = res; setTimeout(res, 1500); } });
     // drive buttons (touch / mouse)

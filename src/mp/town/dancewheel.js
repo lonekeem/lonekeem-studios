@@ -5,6 +5,7 @@ import { EMOTE_CATS, EMOTE_ITEMS, emotePages, itemById, startEmote, stopEmote } 
 
 const PAGE = 8;
 const WHEEL = 168;
+const TITLE_H = 20; // page pill hangs under the wheel (same as the Say wheel)
 const LOCKED = ['#stick', '#tRun', '#tCrouch', '#tJump', '#tRoll', '#tReload', '#tAtk', '#tUse', '#tAim', '#lbtns', '#tGas', '#tBrake'];
 
 const CSS = `#mpt .chatui .chatform{display:flex;gap:4px;align-items:center}
@@ -20,7 +21,7 @@ const CSS = `#mpt .chatui .chatform{display:flex;gap:4px;align-items:center}
 .emwheel .qclab{position:absolute;left:0;top:0;width:52px;margin-left:-26px;margin-top:-14px;text-align:center;font:650 9px/1.12 system-ui;color:#f3f6f4;text-shadow:0 1px 2px #000c;pointer-events:none;user-select:none;white-space:normal}
 .emwheel .qcflip{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:1px solid #ffd34a66;background:#1c2029ee;color:#ffe9a8;font:700 14px/28px system-ui;padding:0;cursor:pointer;z-index:2}
 .emwheel .qcflip:active{background:#ffd34a33}
-.emwheel .qctitle{position:absolute;left:50%;bottom:6px;top:auto;transform:translateX(-50%);font:650 8px system-ui;color:#cfead6cc;pointer-events:none;white-space:nowrap}
+.emwheel .qctitle{position:absolute;left:50%;top:100%;bottom:auto;transform:translateX(-50%);margin-top:4px;padding:2px 7px;border-radius:7px;background:rgba(14,16,22,.78);font:650 8px system-ui;color:#cfead6ee;pointer-events:none;white-space:nowrap;text-shadow:0 1px 2px #000c}
 `;
 
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -47,7 +48,7 @@ function placeNear(el, anchor, size) {
   let cy = b.bottom + size * 0.58;
   const clampC = () => {
     cx = Math.max(size / 2 + pad, Math.min(vw - size / 2 - pad, cx));
-    cy = Math.max(size / 2 + pad, Math.min(vh - size / 2 - pad, cy));
+    cy = Math.max(size / 2 + pad, Math.min(vh - size / 2 - pad - TITLE_H, cy)); // leave room for the page pill under the wheel
   };
   clampC();
   const apply = () => {
@@ -59,7 +60,7 @@ function placeNear(el, anchor, size) {
     el.style.zIndex = '12';
   };
   apply();
-  const wr = () => ({ left: cx - size / 2, top: cy - size / 2, right: cx + size / 2, bottom: cy + size / 2 });
+  const wr = () => ({ left: cx - size / 2, top: cy - size / 2, right: cx + size / 2, bottom: cy + size / 2 + TITLE_H });
   const nudges = [[24, 0], [40, 0], [0, 24], [0, -24], [48, 16], [64, 0], [-24, 24], [24, -16], [80, 20], [-40, 20]];
   const hitsLocked = () => LOCKED.some(sel => {
     const n = document.querySelector(sel);
