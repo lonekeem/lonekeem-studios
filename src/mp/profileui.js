@@ -11,6 +11,7 @@ import { applySel, ALL_PARTS } from './storeLook.js';
 import { getProfile, saveProfile, hasProfile, pullProfile, DEFAULT_SEL } from './profile.js';
 import { upsertChar, setActiveId, getChar, KEEM_ID } from './chars.js';
 import { keemDefaultLook, KEEM_DEFAULT_SEL, isDefaultKeemDress, isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom, selFromKeemLook } from './keemCustom.js';
+import { voicePickerEl, VOICE_PICKER_CSS, resolveVoice, setPlayerVoice, KEEM_VOICE, bodyGender, DEFAULT_VOICE, voicesFor } from './voices.js';
 import { OUTFITS, OUTFIT, HAIRS, HAIR_COLORS, SKINS, FACES, BEARDS, EYES } from '../game/looks.js';
 import * as COS from './cosmetics.js';
 import * as C from './catalog.js';
@@ -49,10 +50,11 @@ const CSS = `
 #prof .welcome .g{background:#fff;color:#222;border-color:#fff}#prof .welcome .pri{background:#3d8f5c;border-color:#5fc086}#prof .welcome .note{font-size:12.5px;color:#7f998a}
 #prof .subs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}#prof .subs button{background:#14201a;border:1px solid #2a3e32;border-radius:999px;padding:5px 10px;font-size:12px;color:#b9cbbf}#prof .subs button.on{background:#3d8f5c;border-color:#5fc086;color:#fff;font-weight:700}
 @media (orientation:portrait){#prof .main{flex-direction:column}#prof .stage{flex:0 0 40%}#prof .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+#prof .vlist{display:flex;flex-direction:column;gap:6px}#prof .vrow{display:flex;align-items:stretch;gap:6px}#prof .vrow .vpick{flex:1;min-height:44px;text-align:left;padding:7px 10px;border-radius:10px;border:1px solid #2a3e32;background:#14201a;color:#e8f0ea}#prof .vrow.on .vpick,#prof .vrow .vpick.on{border-color:#5fc086;background:#1a3a28}#prof .vrow .vpick b{display:block;font:700 13px system-ui}#prof .vrow .vblurb{display:block;font:600 11px/1.25 system-ui;opacity:.75;margin-top:2px}#prof .vrow .vprev{flex:none;min-width:64px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #ffd34a66;background:#1c2029ee;color:#ffe9a8;font:700 11px system-ui}
 `;
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'cls') e.className = v; else if (k === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn); else if (k === 'style') e.style.cssText = v; else e[k] = v; } for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c))); return e; };
-const STEPS = [['name', 'Name'], ['skin', 'Skin & eyes'], ['face', 'Face'], ['hair', 'Hair'], ['outfit', 'Outfits'], ['clothes', 'Clothes'], ['extra', 'Accessories']];
-const SUB = { name: 'This is what other players see above your head.', skin: 'Pick a skin tone and eye colour. You can also pick a body.', face: 'Face shape, eyes, brows, nose, mouth, makeup and facial hair.', hair: 'Hairstyle and colour, including dyed looks.', outfit: 'Ready-made outfits. Free ones plus ones you buy with shared cash.', clothes: 'Shirts, jackets, pants and shoes. Some are free, some you buy in the Store.', extra: 'Hats, glasses, earrings, piercings, chains, a wheelchair, backpack and build.' };
+const STEPS = [['name', 'Name'], ['skin', 'Skin & eyes'], ['voice', 'Voice'], ['face', 'Face'], ['hair', 'Hair'], ['outfit', 'Outfits'], ['clothes', 'Clothes'], ['extra', 'Accessories']];
+const SUB = { name: 'This is what other players see above your head.', skin: 'Pick a skin tone and eye colour. You can also pick a body.', voice: 'Pick the voice other players hear when you talk. You can preview each one.', face: 'Face shape, eyes, brows, nose, mouth, makeup and facial hair.', hair: 'Hairstyle and colour, including dyed looks.', outfit: 'Ready-made outfits. Free ones plus ones you buy with shared cash.', clothes: 'Shirts, jackets, pants and shoes. Some are free, some you buy in the Store.', extra: 'Hats, glasses, earrings, piercings, chains, a wheelchair, backpack and build.' };
 const NAMES = ['Ash', 'Rook', 'Juno', 'Dex', 'Nova', 'Kai', 'Mars', 'Sage', 'Rio', 'Zuri', 'Blaze', 'Echo', 'Onyx', 'Ivy', 'Jett', 'Remy'];
 const CLOSE = { skin: 1, face: 1, hair: 1, extra: 1 };
 
@@ -95,7 +97,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
     function build() { root.innerHTML = '';
       const top = el('div', { cls: 'top' }, el('h2', {}, editingKeem ? 'Customize Lone Keem' : (mode === 'create' ? 'Create your profile' : 'Your profile')), el('div', { cls: 'cash', id: 'profCash' }), el('button', { cls: 'x', on: { click: () => finish(null) } }, mode === 'create' ? 'Cancel' : 'Close'));
       { // admin (Keem's own account) only: play online as the real story Keem (story look + voice) instead of the custom character; the custom one is saved and kept, so he can switch back on any visit
-        const kb = el('button', { cls: 'keemBtn', style: 'display:none;background:#b8741c;border:1px solid #e0a050;color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;margin-left:auto;margin-right:8px', on: { click: () => { const p = saveProfile({ name: name || 'Survivor', sel, look: look() }); finish(Object.assign({}, p, { playAsKeem: true, look: Object.assign({}, p.look, { exclusive: 'skin.keem_story', name: 'Keem', outfit: sel.outfit }) })); } } }, '★ Play as Keem');
+        const kb = el('button', { cls: 'keemBtn', style: 'display:none;background:#b8741c;border:1px solid #e0a050;color:#fff;border-radius:8px;padding:6px 12px;font-weight:700;margin-left:auto;margin-right:8px', on: { click: () => { const p = saveProfile({ name: name || 'Survivor', sel, look: look() }); finish(Object.assign({}, p, { playAsKeem: true, look: Object.assign({}, p.look, { exclusive: 'skin.keem_story', name: 'Keem', outfit: sel.outfit, voice: KEEM_VOICE }) })); } } }, '★ Play as Keem');
         top.insertBefore(kb, top.lastChild); window.__profKeemBtn = kb;
         import('./online.js').then(async o => { const u = await o.getUser().catch(() => null); const r = u ? await o.getRole().catch(() => null) : null; const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
           if (r === 'admin' || (local && window.__MP_FORCE_ADMIN)) { kb.style.display = ''; storyAdmin = true; if (running && STEPS[step][0] === 'skin') render(); } }).catch(() => {}); }
@@ -118,9 +120,10 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           if (L.acc && L.acc.hat && L.acc.hat.id === 'hijab') L.acc.hat = null;
           L.keemCustom = !isDefaultKeemDress(L);
           if (!L.keemCustom) delete L.keemCustom;
+          L.voice = KEEM_VOICE;
           return L;
         }
-        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; } return L; };
+        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; L.voice = KEEM_VOICE; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; L.voice = resolveVoice(Object.assign({}, L, { voice: sel.voice || L.voice || (base && base.voice) })); } return L; };
       const rebuild = async () => { const L = look(); const g = ++gen;
         const useStoryMesh = L.exclusive === KEEM_SKIN && !isKeemCustomLook(L) && !(editingKeem && L.keemCustom);
         if (useStoryMesh) { L.outfit = sel.outfit; if (av && av.isKeem) { try { applyStoryTints(av, L); } catch (e) {} try { const { applyStoryShopLook } = await import('../game/shopVisuals.js'); applyStoryShopLook(av, { outfitId: sel.outfit, baseLook: L }); } catch (e) {} return; } const { makeKeemChar } = await import('./motion.js'); const P = await makeKeemChar(L); if (g !== gen || !running) { P.dispose(); return; } if (av) { scene.remove(av.root); av.dispose(); } av = P; P.play('Idle_Loop', { fade: 0 }); scene.add(av.root); return; }
@@ -148,7 +151,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         name: () => { const inp = el('input', { cls: 'name', value: name, maxLength: 18, placeholder: 'Your name', on: { input: e => { name = e.target.value; nm.textContent = name; } } }); setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 50);
           return [inp, el('div', { cls: 'lbl' }, 'Ideas'), el('div', { cls: 'grid' }, NAMES.slice(0, 8).map(n => card(n, { click: () => { name = n; inp.value = n; nm.textContent = n; } })))]; },
         skin: () => { const story = !!(sel.story && storyOK());
-          const bodies = editingKeem ? el('div', { cls: 'note', style: 'font-size:13px;color:#cfe6d6;margin:0 0 8px' }, 'This is Lone Keem. Change his skin tone, eyes, hair, clothes and hat — the original look is still the default until you save a change.') : el('div', { cls: 'grid' }, [['mp_m1', 'Guy'], ['mp_f1', 'Girl']].map(([id, n]) => card(n, { on: !story && (sel.base || 'mp_m1') === id, click: () => set('skin', () => { sel.story = false; sel.base = id; base = Object.assign({}, base, { base: id }); }) })),
+          const bodies = editingKeem ? el('div', { cls: 'note', style: 'font-size:13px;color:#cfe6d6;margin:0 0 8px' }, 'This is Lone Keem. Change his skin tone, eyes, hair, clothes and hat — the original look is still the default until you save a change.') : el('div', { cls: 'grid' }, [['mp_m1', 'Guy'], ['mp_f1', 'Girl']].map(([id, n]) => card(n, { on: !story && (sel.base || 'mp_m1') === id, click: () => set('skin', () => { sel.story = false; sel.base = id; base = Object.assign({}, base, { base: id }); const g = id.startsWith('mp_f') ? 'female' : 'male'; const cur = sel.voice || base.voice; if (!voicesFor(g, { readyOnly: true }).some(v => v.id === cur)) { sel.voice = DEFAULT_VOICE[g]; base.voice = sel.voice; } }) })),
             storyOK() ? card('Story Keem', { on: story, tag: story ? 'Wearing' : 'Real model', tagCls: story ? 'wear' : 'own', click: () => set('skin', () => { sel.story = true; }) }) : null);
           if (!story) return [el('div', { cls: 'lbl' }, 'Body'), bodies, el('div', { cls: 'lbl' }, 'Skin tone'), swatches('skin', SKINS, 'skin'), el('div', { cls: 'lbl' }, 'Eye colour'), swatches('eyes', EYES, 'skin')];
           const sk = sel.sk || {}; const out = [el('div', { cls: 'lbl' }, 'Body'), bodies, el('div', { cls: 'note storyNote', style: 'font-size:12px;opacity:.85;margin:6px 0' }, "The real Story Mode Keem. His face, hair, beard, cap and glasses are sculpted into the model, so you change his colours here.")];
@@ -157,6 +160,10 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
               ...STORY_SWATCHES.filter(c => c !== def).map(c => el('button', { cls: 'sw' + (sk[k] === c ? ' on' : ''), style: 'background:' + c, title: c, on: { click: () => set('skin', () => { sel.sk = Object.assign({}, sel.sk || {}, { [k]: c }); }) } }))]));
           }
           return out; },
+        voice: () => {
+          const L = look();
+          return [voicePickerEl(el, L, { locked: editingKeem || !!(sel.story && storyOK()), onChange: id => { sel.voice = id; if (base) base.voice = id; setPlayerVoice(id, L); } })];
+        },
         face: () => { const tabs = [['shape', 'Shape'], ['eyes', 'Eyes'], ['brows', 'Brows'], ['nose', 'Nose'], ['mouth', 'Mouth'], ['makeup', 'Makeup'], ['hairf', 'Facial hair']];
           const faceIdx = () => ({ keem: 0, soft: 1, strong: 2, narrow: 3, round: 4, sharp: 5, elder: 6 }[sel.face] );
           const curEye = sel.eyeShape != null ? sel.eyeShape : ({ keem: 0, soft: 1, strong: 11, narrow: 3, round: 7, sharp: 9, elder: 6 }[sel.face] || 0);
@@ -223,7 +230,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           if (L.acc && L.acc.hat && L.acc.hat.id === 'hijab') L.acc.hat = null;
           const saved = isDefaultKeemDress(L) ? clearKeemCustom() : saveKeemCustom(L);
           setActiveId(KEEM_ID);
-          finish({ name: 'Keem', sel, look: saved || { exclusive: KEEM_SKIN, name: 'Keem', base: 'mp_m1' }, slotId: KEEM_ID, playAsKeem: true });
+          finish({ name: 'Keem', sel, look: Object.assign({}, saved || { exclusive: KEEM_SKIN, name: 'Keem', base: 'mp_m1' }, { voice: KEEM_VOICE }), slotId: KEEM_ID, playAsKeem: true });
           return;
         }
         L.name = name || 'Survivor';

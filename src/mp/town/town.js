@@ -36,6 +36,7 @@ import { mulberry, angDiff, clamp } from './kit.js';
 import { hash } from './building.js';
 import { CSS, el, drawGauge } from './ui.js';
 import { attachQuickChat, qcVoiceOf, setQcVoice } from './quickchat.js';
+import { voicesFor, bodyGender, keemLocked, voiceOf, KEEM_VOICE } from '../voices.js';
 import { attachWorldMap } from './worldmap.js';
 import { AudioSys } from '../../audio.js';
 import { weaponMesh } from '../../game/chars.js';
@@ -443,7 +444,18 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     add('Resume', { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } } } }, true);
     add('Settings', { on: { click: () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('town'); } catch (e) { /* ignore */ } } } });
     const v = qcVoiceOf();
-    add('Voice: ' + (v === 'female' ? 'Female' : 'Male'), { on: { click: () => { const nv = setQcVoice(v === 'male' ? 'female' : 'male'); toast('Quick-chat voice: ' + (nv === 'female' ? 'Female' : 'Male'), 1.6); fillPause(); } } });
+    const vName = (voiceOf(v) && voiceOf(v).name) || v;
+    const lockedV = keemLocked(me && me.look, { isKeem: !!(me && me.av && me.av.isKeem), playAsKeem: !!(me && me.playAsKeem) });
+    add(lockedV ? 'Voice: Jamal' : ('Voice: ' + vName), { on: { click: () => {
+      if (lockedV) { toast('Keem always uses the Jamal voice', 1.6); return; }
+      const g = bodyGender(me && me.look);
+      const list = voicesFor(g, { readyOnly: true });
+      if (!list.length) return;
+      const i = Math.max(0, list.findIndex(x => x.id === v));
+      const nv = setQcVoice(list[(i + 1) % list.length].id, me && me.look);
+      const nm = (voiceOf(nv) && voiceOf(nv).name) || nv;
+      toast('Voice: ' + nm, 1.6); fillPause();
+    } } });
     /* v1.9.90: controller players can't reach the top bar, so the pause menu carries the main town panels too */
     [['Jobs', () => { if (ACT) ACT.openPanel(); }], ['Bag', () => togglePanel('bag')], ['Shop', () => openArmory()]].forEach(([t, fn]) => {
       add(t, { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } fn(); } } });

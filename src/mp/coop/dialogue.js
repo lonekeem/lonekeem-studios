@@ -2,6 +2,8 @@
 // First player to tap a choice wins; the host writes it into coS and everyone else locks in.
 // Does not touch #touch or #dlg (story box). Lives under #coopUI / #mpt.
 import { vhash } from '../../audio.js';
+import { qcVoiceOf } from '../town/quickchat.js';
+import { missionWho } from '../voices.js';
 
 const CSS = `#mpDlg{position:absolute;left:50%;top:max(52px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);pointer-events:auto;z-index:40;width:min(520px,calc(100% - 24px));max-height:calc(100% - 100px);display:none;flex-direction:column;gap:6px;background:linear-gradient(#1d2b22f4,#121a15f4);border:1px solid #ffd34a88;border-radius:16px;padding:10px 12px 12px;box-shadow:0 8px 28px #000a;color:#fff;font-family:system-ui,sans-serif;box-sizing:border-box;overflow:auto}
 #mpDlg.on{display:flex}#mpDlg .who{font:800 12px system-ui;letter-spacing:.16em;color:#ffd34a;text-transform:uppercase;flex:none}
@@ -49,8 +51,22 @@ export function mountDialogue(T, { net, aud } = {}) {
     box.classList.add('on');
     try { document.body.classList.add('mpdlg'); } catch (e) { /* ignore */ }
     cur = st;
-    if (pick && talk.reply) playLine(st.who, talk.reply);
-    else playLine(st.who, st.line);
+    if (pick && talk.reply) {
+      const say = talk.say || ((st.choices || []).find(c => c.id === pick) || {}).say;
+      const pVoice = missionWho(talk.voice || qcVoiceOf());
+      const key = (pVoice || '') + '|' + (say || '') + '|' + (st.who || '') + '|' + talk.reply;
+      if (voiced !== key) {
+        voiced = key;
+        if (say && aud && aud.voice) {
+          Promise.resolve(aud.voice(pVoice, say)).then(dur => {
+            const wait = Math.max(180, ((dur || 0) * 1000) + 120);
+            setTimeout(() => { try { aud.voice(st.who, talk.reply); } catch (e) { /* ignore */ } }, wait);
+          }).catch(() => { try { aud.voice(st.who, talk.reply); } catch (e) { /* ignore */ } });
+        } else {
+          playLine(st.who, talk.reply);
+        }
+      }
+    } else playLine(st.who, st.line);
   };
 
   box.addEventListener('click', ev => {

@@ -1,41 +1,123 @@
 // Premade voiced quick-chat wheel for multiplayer town. Reuses #mpt .chatui (no #touch changes).
-// Gender is picked in Settings (qcVoice: male|female). Lines are lazy-loaded from sfx/qc/.
-// Compact radial wheel (~8 slices per page) near Say: tap or hold Say, swipe to a line and
-// release to say it (a tap on a slice also works). Swipe or the arrow flips the page.
-// Reply uses the same compact wheel. Must not cover the joystick, RUN/CRCH, or locked #touch.
+// Voice comes from the character (creator / Change look). Male/female remain default aliases.
+// Play as Keem is locked to Jamal. Lines are lazy-loaded from sfx/qc/{voice}_{id}.mp3.
+// Compact radial wheel (~8 slices per page) near Say, organized by category (Callouts, Team,
+// Social, Replies). Tap or hold Say, swipe to a line and release to say it. Swipe or the
+// arrow flips the page. Reply uses the same compact wheel. Must not cover locked #touch.
+
+import { resolveVoice, setPlayerVoice, clipName, voiceOf, keemLocked } from '../voices.js';
+
+export const QC_CATS = [
+  { id: 'callouts', label: 'Callouts' },
+  { id: 'team', label: 'Team' },
+  { id: 'social', label: 'Social' },
+  { id: 'replies', label: 'Replies' },
+];
 
 export const QC_LINES = [
-  { id: 'behind', label: 'Behind you!', text: 'Behind you!' },
-  { id: 'follow', label: 'Follow me', text: 'Follow me!' },
-  { id: 'thanks', label: 'Thanks', text: 'Thanks.' },
-  { id: 'help', label: 'Need help', text: 'I need help!' },
-  { id: 'here', label: 'Over here', text: 'Over here!' },
-  { id: 'reload', label: 'Reloading', text: 'Reloading!' },
-  { id: 'clear', label: 'All clear', text: "It's clear." },
-  { id: 'wait', label: 'Wait up', text: 'Wait up!' },
-  { id: 'move', label: "Let's move", text: "Let's move!" },
-  { id: 'sorry', label: 'Sorry', text: 'Sorry.' },
-  { id: 'yes', label: 'Yes', text: 'Yeah.' },
-  { id: 'no', label: 'No', text: 'No.' },
-  { id: 'open', label: "It's open!", text: "It's open!", interact: 'door' },
-  { id: 'look', label: 'Check this out', text: 'Check this out!', interact: 'loot' },
+  // Callouts
+  { id: 'behind', cat: 'callouts', label: 'Behind you!', text: 'Behind you!' },
+  { id: 'zleft', cat: 'callouts', label: 'Zombies left!', text: 'Zombies left!' },
+  { id: 'ammo', cat: 'callouts', label: 'Need ammo', text: 'Need ammo!' },
+  { id: 'cover', cat: 'callouts', label: 'Cover me', text: 'Cover me!' },
+  { id: 'reload', cat: 'callouts', label: 'Reloading', text: 'Reloading!' },
+  { id: 'horde', cat: 'callouts', label: 'Horde coming!', text: 'Horde coming!' },
+  { id: 'quiet', cat: 'callouts', label: 'Stay quiet', text: 'Stay quiet!' },
+  { id: 'here', cat: 'callouts', label: 'Over here!', text: 'Over here!' },
+  { id: 'clear', cat: 'callouts', label: 'All clear', text: "It's clear." },
+  { id: 'help', cat: 'callouts', label: 'Need help', text: 'I need help!' },
+  { id: 'right', cat: 'callouts', label: 'On the right!', text: 'On the right!' },
+  { id: 'left', cat: 'callouts', label: 'On the left!', text: 'On the left!' },
+  // Team
+  { id: 'follow', cat: 'team', label: 'Follow me', text: 'Follow me!' },
+  { id: 'move', cat: 'team', label: "Let's move", text: "Let's move!" },
+  { id: 'wait', cat: 'team', label: 'Wait up', text: 'Wait up!' },
+  { id: 'car', cat: 'team', label: "Car's here", text: "Car's here, get in!" },
+  { id: 'gas', cat: 'team', label: 'Gas station', text: "Let's go to the gas station!" },
+  { id: 'waypoint', cat: 'team', label: 'Waypoint', text: 'Follow the waypoint!' },
+  { id: 'house', cat: 'team', label: 'In the house', text: 'In the house!' },
+  { id: 'heal', cat: 'team', label: 'Need a bandage', text: 'I need a bandage!' },
+  { id: 'open', cat: 'team', label: "It's open!", text: "It's open!", interact: 'door' },
+  { id: 'look', cat: 'team', label: 'Check this out', text: 'Check this out!', interact: 'loot' },
+  { id: 'fuel', cat: 'team', label: 'We need gas', text: 'We need gas!' },
+  { id: 'bridge', cat: 'team', label: 'The bridge', text: 'Meet me at the bridge!' },
+  // Social
+  { id: 'hi', cat: 'social', label: 'Hi!', text: 'Hi!' },
+  { id: 'thanks', cat: 'social', label: 'Thanks', text: 'Thanks.' },
+  { id: 'niceshot', cat: 'social', label: 'Nice shot!', text: 'Nice shot!' },
+  { id: 'goodgame', cat: 'social', label: 'Good game', text: 'Good game!' },
+  { id: 'cheer', cat: 'social', label: 'We got this', text: 'We got this!' },
+  { id: 'joke1', cat: 'social', label: 'Anyone hungry?', text: 'Anyone else hungry? Just me?' },
+  { id: 'joke2', cat: 'social', label: 'Not built for this', text: 'I was not built for running!' },
+  { id: 'ready', cat: 'social', label: "I'm ready", text: 'Ready when you are!' },
+  { id: 'wow', cat: 'social', label: 'That was close', text: 'Whoa, that was close!' },
+  { id: 'bye', cat: 'social', label: 'See you later', text: 'See you later!' },
+  { id: 'lol', cat: 'social', label: 'Kinda funny', text: 'That was kinda funny.' },
+  { id: 'respect', cat: 'social', label: 'Respect', text: 'Respect.' },
+  // Replies
+  { id: 'yes', cat: 'replies', label: 'Yes', text: 'Yeah.' },
+  { id: 'no', cat: 'replies', label: 'No', text: 'No.' },
+  { id: 'sorry', cat: 'replies', label: 'Sorry', text: 'Sorry.' },
+  { id: 'coming', cat: 'replies', label: 'On my way', text: "On my way!" },
+  { id: 'gotit', cat: 'replies', label: 'Got it', text: 'Got it!' },
+  { id: 'withyou', cat: 'replies', label: "I'm with you", text: "I'm with you!" },
+  { id: 'lead', cat: 'replies', label: 'You lead', text: "You lead, I'll follow!" },
+  { id: 'goahead', cat: 'replies', label: 'Go ahead', text: 'Go ahead!' },
+  { id: 'nice', cat: 'replies', label: 'Nice!', text: 'Nice!' },
+  { id: 'later', cat: 'replies', label: 'In a minute', text: 'In a minute!' },
+  { id: 'stay', cat: 'replies', label: 'Stay close', text: 'Stay close!' },
+  { id: 'allgood', cat: 'replies', label: 'All good', text: 'All good!' },
 ];
 
 export const QC_REPLIES = {
   behind: ['thanks', 'here', 'yes'],
-  follow: ['yes', 'wait', 'no'],
-  thanks: ['yes', 'sorry'],
-  help: ['here', 'move', 'wait'],
-  here: ['yes', 'wait', 'move'],
+  zleft: ['gotit', 'coming', 'yes'],
+  ammo: ['here', 'wait', 'gotit'],
+  cover: ['gotit', 'coming', 'yes'],
   reload: ['wait', 'here', 'yes'],
+  horde: ['gotit', 'coming', 'move'],
+  quiet: ['gotit', 'yes', 'stay'],
+  here: ['yes', 'coming', 'move'],
   clear: ['yes', 'move', 'follow'],
-  wait: ['yes', 'sorry', 'move'],
+  help: ['coming', 'here', 'wait'],
+  right: ['gotit', 'yes', 'coming'],
+  left: ['gotit', 'yes', 'coming'],
+  follow: ['yes', 'wait', 'lead'],
   move: ['yes', 'wait', 'follow'],
-  sorry: ['yes', 'thanks'],
-  yes: ['thanks', 'follow'],
-  no: ['sorry', 'wait'],
+  wait: ['yes', 'sorry', 'coming'],
+  car: ['yes', 'coming', 'no'],
+  gas: ['yes', 'coming', 'wait'],
+  waypoint: ['yes', 'gotit', 'coming'],
+  house: ['yes', 'coming', 'wait'],
+  heal: ['coming', 'here', 'gotit'],
   open: ['thanks', 'move', 'yes'],
   look: ['thanks', 'here', 'yes'],
+  fuel: ['gotit', 'yes', 'coming'],
+  bridge: ['yes', 'coming', 'wait'],
+  hi: ['hi', 'yes', 'thanks'],
+  thanks: ['yes', 'allgood'],
+  niceshot: ['thanks', 'nice', 'yes'],
+  goodgame: ['goodgame', 'thanks', 'yes'],
+  cheer: ['yes', 'cheer', 'gotit'],
+  joke1: ['lol', 'yes', 'no'],
+  joke2: ['lol', 'yes', 'sorry'],
+  ready: ['yes', 'coming', 'wait'],
+  wow: ['yes', 'wow', 'allgood'],
+  bye: ['bye', 'yes', 'thanks'],
+  lol: ['lol', 'yes', 'thanks'],
+  respect: ['thanks', 'respect', 'yes'],
+  yes: ['thanks', 'follow'],
+  no: ['sorry', 'wait'],
+  sorry: ['yes', 'allgood', 'thanks'],
+  coming: ['thanks', 'wait', 'yes'],
+  gotit: ['thanks', 'yes'],
+  withyou: ['thanks', 'lead', 'yes'],
+  lead: ['yes', 'gotit', 'follow'],
+  goahead: ['yes', 'gotit', 'thanks'],
+  nice: ['thanks', 'yes'],
+  later: ['yes', 'wait', 'gotit'],
+  stay: ['yes', 'gotit', 'follow'],
+  allgood: ['thanks', 'yes'],
 };
 
 const PAGE = 8;
@@ -59,23 +141,24 @@ const CSS = `#mpt .chatui .qcbar{display:flex;gap:4px;align-items:center}
 .qcwheel .qcflip:active{background:#ffd34a33}
 .qcwheel .qcpg{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font:600 8px system-ui;color:#cfead6cc;pointer-events:none;letter-spacing:.04em}
 .qcwheel .qctitle{position:absolute;left:50%;bottom:6px;top:auto;transform:translateX(-50%);font:650 8px system-ui;color:#cfead6cc;pointer-events:none;white-space:nowrap}
+.qcwheel .qccat{position:absolute;left:50%;top:6px;transform:translateX(-50%);font:700 8px system-ui;color:#ffe9a8;pointer-events:none;white-space:nowrap;letter-spacing:.04em}
 `;
 
-export function qcVoiceOf() {
-  try {
-    const s = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {};
-    return s.qcVoice === 'female' ? 'female' : 'male';
-  } catch (e) { return 'male'; }
+export function qcVoiceOf(look) {
+  return resolveVoice(look);
 }
 
-export function setQcVoice(v) {
-  const voice = v === 'female' ? 'female' : 'male';
-  try {
-    const s = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {};
-    s.qcVoice = voice;
-    localStorage.setItem('atq3.settings', JSON.stringify(s));
-  } catch (e) { /* ignore */ }
-  return voice;
+export function setQcVoice(v, look) {
+  return setPlayerVoice(v, look);
+}
+
+export function qcPages() {
+  const pages = [];
+  for (const cat of QC_CATS) {
+    const lines = QC_LINES.filter(l => l.cat === cat.id);
+    for (let i = 0; i < lines.length; i += PAGE) pages.push({ cat: cat.id, label: cat.label, lines: lines.slice(i, i + PAGE), part: Math.floor(i / PAGE), parts: Math.ceil(lines.length / PAGE) });
+  }
+  return pages;
 }
 
 export function lineById(id) { return QC_LINES.find(l => l.id === id) || null; }
@@ -164,15 +247,21 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
   document.body.append(wheel);
 
   let open = false, mode = 'say', page = 0, replyFrom = null, lastSend = 0, suggestId = '';
-  let pages = 1, liveId = '', ptr = null;
+  let liveId = '', ptr = null;
 
+  const pages = () => qcPages();
   const linesOf = () => {
     if (mode === 'reply' && replyFrom) {
       const ids = QC_REPLIES[replyFrom.line] || ['yes', 'no', 'thanks'];
       return ids.map(lineById).filter(Boolean);
     }
-    const start = page * PAGE;
-    return QC_LINES.slice(start, start + PAGE);
+    const ps = pages();
+    const pg = ps[Math.max(0, Math.min(page, ps.length - 1))] || ps[0];
+    return (pg && pg.lines) || [];
+  };
+  const pageMeta = () => {
+    const ps = pages();
+    return ps[Math.max(0, Math.min(page, ps.length - 1))] || ps[0] || { label: '', part: 0, parts: 1 };
   };
 
   const paintWheel = () => {
@@ -190,15 +279,17 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
       const y = 50 + lr * Math.sin(mid);
       return `<div class="qclab" style="left:${x}%;top:${y}%">${esc(l.label)}</div>`;
     }).join('');
-    const more = mode === 'say' && QC_LINES.length > PAGE;
-    pages = more ? Math.ceil(QC_LINES.length / PAGE) : 1;
-    const title = mode === 'reply' && replyFrom ? `<div class="qctitle">Reply</div>` : '';
-    const pg = mode === 'say' && more ? `<div class="qcpg">${page + 1}/${pages}</div>` : '';
+    const ps = pages();
+    const more = mode === 'say' && ps.length > 1;
+    const meta = pageMeta();
+    const title = mode === 'reply' && replyFrom ? `<div class="qctitle">Reply</div>` : (mode === 'say' ? `<div class="qctitle">${esc(meta.label || '')}${meta.parts > 1 ? ' ' + (meta.part + 1) + '/' + meta.parts : ''}</div>` : '');
+    const cat = '';
+    const pg = '';
     const flip = (mode === 'say' && more)
-      ? `<button type="button" class="qcflip" aria-label="${page + 1 < pages ? 'Next lines' : 'Previous lines'}">${page + 1 < pages ? '›' : '‹'}</button>`
+      ? `<button type="button" class="qcflip" aria-label="${page + 1 < ps.length ? 'Next lines' : 'Previous lines'}">${page + 1 < ps.length ? '›' : '‹'}</button>`
       : (mode === 'reply' ? `<button type="button" class="qcflip" aria-label="Close">✕</button>` : '');
     wheel.classList.toggle('reply', mode === 'reply');
-    wheel.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${paths}<circle class="qchub" cx="50" cy="50" r="15.5"></circle></svg>${labels}${title}${flip}${pg}`;
+    wheel.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${paths}<circle class="qchub" cx="50" cy="50" r="15.5"></circle></svg>${labels}${cat}${title}${flip}${pg}`;
   };
 
   const place = () => placeNear(wheel, btn, mode === 'reply' ? REPLY : WHEEL);
@@ -213,7 +304,7 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
 
   const flipPage = (dir) => {
     if (mode !== 'say') return;
-    const nPages = Math.max(1, Math.ceil(QC_LINES.length / PAGE));
+    const nPages = Math.max(1, pages().length);
     if (dir == null) page = (page + 1) % nPages;
     else if (dir < 0) page = (page + nPages - 1) % nPages;
     else page = (page + 1) % nPages;
@@ -249,11 +340,12 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
 
   const play = (voice, id, pos) => {
     if (!aud) return;
-    const name = 'qc/' + voice + '_' + id;
+    const name = clipName(voice, id);
     try {
       if (aud.play) {
         if (pos) aud.at && aud.at(pos);
-        aud.play(name, { bus: aud.voiceBus || undefined, jit: 0, pos: pos || null, flat: !pos, ref: 4, maxD: 52, vol: 1 });
+        const s = aud.play(name, { bus: aud.voiceBus || undefined, jit: 0, pos: pos || null, flat: !pos, ref: 4, maxD: 52, vol: 1 });
+        if (s && s.dummy && aud.load) aud.load(name);
       }
     } catch (e) { /* missing file is fine; text still shows */ }
   };
@@ -382,8 +474,9 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
 
   const suggest = (id) => {
     suggestId = id;
-    const idx = QC_LINES.findIndex(l => l.id === id);
-    if (idx >= 0) page = Math.floor(idx / PAGE);
+    const ps = pages();
+    const idx = ps.findIndex(pg => pg.lines.some(l => l.id === id));
+    if (idx >= 0) page = idx;
     mode = 'say';
     setOpen(true, 'say');
     highlight(id);
@@ -393,7 +486,7 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
   net.onEvt = (e, id) => {
     if (e && e.t === 'qc' && e.line) {
       if (id !== net.id) {
-        play(e.v === 'female' ? 'female' : 'male', e.line, { x: e.x, y: 1.2, z: e.z });
+        play(e.v || 'miles', e.line, { x: e.x, y: 1.2, z: e.z });
         try { if (T.pushChat) T.pushChat(e.name || 'Survivor', e.text || (lineById(e.line) || {}).text || e.line, false); } catch (err) { /* ignore */ }
         const d = Math.hypot((e.x || 0) - me.x, (e.z || 0) - me.z);
         if (d < 28) showReply(e.name || 'Survivor', e.line);
@@ -408,7 +501,7 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
 
   const warm = () => {
     const v = qcVoiceOf();
-    QC_LINES.forEach(l => { try { aud && aud.load && aud.load('qc/' + v + '_' + l.id); } catch (e) { /* ignore */ } });
+    QC_LINES.forEach(l => { try { aud && aud.load && aud.load(clipName(v, l.id)); } catch (e) { /* ignore */ } });
   };
   setTimeout(warm, 1800);
 

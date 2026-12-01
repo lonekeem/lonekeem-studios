@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { missionById, NO_DOWN_BONUS, FAIL_PAY } from './missions.js';
 import { mountDialogue, choiceOf } from './dialogue.js';
+import { qcVoiceOf } from '../town/quickchat.js';
 import { loadZombieModels } from '../town/zombies.js';
 import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
@@ -117,19 +118,19 @@ export async function startCoop(T, missionId) {
     else if (e.t === 'coP') P.set(id, Object.assign({ at: performance.now() }, e));
     else if (e.t === 'coW') { if (S && e.run === S.run) spawnLocal(e.x, e.z, e.n, e.inside); }
     else if (e.t === 'coE') { if (e.a === 'rev' && e.to === net.id && L.down) standUp('Revived by ' + (e.by || 'a teammate')); if (e.a === 'again' && isHost()) restart(); }
-    else if (e.t === 'coC') { if (isHost()) applyChoice(e.pick, e.by || e.nm || 'Survivor', e.run); } };
-  function applyChoice(pick, by, run) {
+    else if (e.t === 'coC') { if (isHost()) applyChoice(e.pick, e.by || e.nm || 'Survivor', e.run, e.voice); } };
+  function applyChoice(pick, by, run, voice) {
     if (!S || S.ph !== 'go') return; if (run && run !== S.run) return;
     const st = M.stages[S.st]; if (!st || st.kind !== 'talk' || !S.talk || S.talk.pick) return;
     const ch = choiceOf(st, pick); if (!ch) return;
-    S.talk.pick = ch.id; S.talk.by = by; S.talk.byName = by; S.talk.reply = ch.reply || ''; S.talk.next = ch.next || ''; S.talk.outcome = ch.outcome || ''; S.talk.t = 0;
+    S.talk.pick = ch.id; S.talk.by = by; S.talk.byName = by; S.talk.reply = ch.reply || ''; S.talk.say = ch.say || ''; S.talk.voice = voice || S.talk.voice || qcVoiceOf(); S.talk.next = ch.next || ''; S.talk.outcome = ch.outcome || ''; S.talk.t = 0;
     S.outcome = ch.outcome || S.outcome;
     if (ch.outcome === 'join' && S.sv) { S.sv.st = 'follow'; S.sv.fight = 1; }
     if (ch.outcome === 'leave' && S.sv) { S.sv.st = 'wait'; S.sv.fight = 0; }
     if (ch.pay) S.bonusPay = (S.bonusPay || 0) + ch.pay;
     sendS();
   }
-  dlg.setOnPick((id) => { if (!S) return; net.evt({ t: 'coC', run: S.run, st: S.st, pick: id, by: myName() }); if (isHost()) applyChoice(id, myName(), S.run); });
+  dlg.setOnPick((id) => { if (!S) return; const voice = qcVoiceOf(); net.evt({ t: 'coC', run: S.run, st: S.st, pick: id, by: myName(), voice }); if (isHost()) applyChoice(id, myName(), S.run, voice); });
 
 
   // ---------- waves ----------
