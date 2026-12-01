@@ -5,6 +5,7 @@
 // Zombies are simulated per client (as in free roam); a wave is a 'coW' event that every client spawns at the same spot.
 import * as THREE from 'three';
 import { missionById, NO_DOWN_BONUS, FAIL_PAY } from './missions.js';
+import { mountDialogue, choiceOf } from './dialogue.js';
 import { loadZombieModels } from '../town/zombies.js';
 import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
@@ -85,10 +86,18 @@ export async function startCoop(T, missionId) {
     g.position.set(st.p[0], 0, st.p[1]); grp.add(g); }
 
   // ---------- survivor (rescue mission) ----------
-  const svName = M.survivor || 'Marcus';
-  const svHome = (M.stages.find(s => s.survivor === 'free') || M.stages.find(s => s.kind === 'escort') || M.stages[0]).p || [SPAWN.x, SPAWN.z];
-  let sv = null; if (M.stages.some(s => s.kind === 'escort')) { try { const { lib } = await loadZombieModels(); let seed = 41; while (randomLook(seed, false).fem) seed++; const look = Object.assign(randomLook(seed, false), { rig: 'genm', fem: false, outfit: 'flannel' });
-    const c = new Char(lib, look, 1); c.root.position.set(svHome[0], 0, svHome[1]); c.root.rotation.y = -Math.PI / 2; scene.add(c.root); c.play('Crouch_Idle_Loop', { fade: 0 }); sv = { c, x: c.root.position.x, z: c.root.position.z, ry: -Math.PI / 2, anim: '', tag: tagSprite(svName, '#1d6b3acc') }; scene.add(sv.tag); } catch (e) { console.warn('[coop] survivor', e); } }
+  const npc = M.npc || {};
+  const svName = npc.name || M.survivor || 'Marcus';
+  const talkHome = (M.stages.find(s => s.kind === 'talk') || {}).p;
+  const svHome = talkHome || (M.stages.find(s => s.survivor === 'free') || M.stages.find(s => s.kind === 'escort') || M.stages[0]).p || [SPAWN.x, SPAWN.z];
+  let sv = null; const needSv = !!(M.survivor || M.stages.some(s => s.kind === 'escort' || s.kind === 'talk'));
+  if (needSv) { try { const { lib } = await loadZombieModels(); const wantFem = !!npc.fem; let seed = npc.seed || 41; let look = randomLook(seed, false);
+    for (let k = 0; k < 24 && !!look.fem !== wantFem; k++) { seed++; look = randomLook(seed, false); }
+    look = Object.assign(look, { rig: wantFem ? 'genf' : 'genm', fem: wantFem, outfit: npc.outfit || (wantFem ? 'shacket' : 'flannel') });
+    const c = new Char(lib, look, 1); c.root.position.set(svHome[0], 0, svHome[1]); c.root.rotation.y = -Math.PI / 2; scene.add(c.root); c.play('Crouch_Idle_Loop', { fade: 0 });
+    sv = { c, x: c.root.position.x, z: c.root.position.z, ry: -Math.PI / 2, anim: '', wep: npc.wep || 'pistol', tag: tagSprite(svName, '#1d6b3acc') }; scene.add(sv.tag); } catch (e) { console.warn('[coop] survivor', e); } }
+  const dlg = mountDialogue(T, { net, aud: T.aud });
+  H.companion = () => (sv && S && S.sv) ? S.sv : null;
 
   // ---------- state ----------
   let S = null, sFrom = null, sAt = 0; const P = new Map(); // P: latest coP of every other player
@@ -100,14 +109,28 @@ export async function startCoop(T, missionId) {
   const myStatus = () => ({ t: 'coP', run: L.run, down: L.down, sw: L.swT > 0, k: L.kills, zk: L.zk, pk: L.pk, u: L.used, nm: myName() });
   const sendP = () => { net.evt(myStatus()); L.pT = 0; };
   const sendS = () => { if (S) net.evt({ t: 'coS', s: S }); L.sendT = 0; };
-  const newRun = () => ({ m: M.id, run: rid(), ph: 'brief', bt: 12, el: 0, st: 0, prog: 0, hold: 0, wt: 0, taken: crates.map(() => 0), sv: sv ? { x: svHome[0], z: svHome[1], ry: -Math.PI / 2, hp: 100, st: 'wait' } : null, kills: 0, downs: 0, why: '', host: myName(), seen: {} });
+  const newRun = () => ({ m: M.id, run: rid(), ph: 'brief', bt: 12, el: 0, st: 0, prog: 0, hold: 0, wt: 0, taken: crates.map(() => 0), sv: sv ? { x: svHome[0], z: svHome[1], ry: -Math.PI / 2, hp: 100, st: 'wait', fight: 0 } : null, talk: null, bonusPay: 0, payOverride: null, outcome: '', kills: 0, downs: 0, why: '', host: myName(), seen: {} });
 
   // ---------- net ----------
   const prevEvt = net.onEvt; net.onEvt = (e, id) => { if (!e || typeof e.t !== 'string' || e.t.slice(0, 2) !== 'co') return prevEvt && prevEvt(e, id);
     if (e.t === 'coS') { const s = e.s; if (!s || s.m !== M.id) return; if (isHost() && S && net.id < id) return; /* a stale/second host: the lowest id wins */ if (sFrom && sFrom !== id && sFrom < id && performance.now() - sAt < 3000) return; sFrom = id; sAt = performance.now(); S = s; }
     else if (e.t === 'coP') P.set(id, Object.assign({ at: performance.now() }, e));
     else if (e.t === 'coW') { if (S && e.run === S.run) spawnLocal(e.x, e.z, e.n, e.inside); }
-    else if (e.t === 'coE') { if (e.a === 'rev' && e.to === net.id && L.down) standUp('Revived by ' + (e.by || 'a teammate')); if (e.a === 'again' && isHost()) restart(); } };
+    else if (e.t === 'coE') { if (e.a === 'rev' && e.to === net.id && L.down) standUp('Revived by ' + (e.by || 'a teammate')); if (e.a === 'again' && isHost()) restart(); }
+    else if (e.t === 'coC') { if (isHost()) applyChoice(e.pick, e.by || e.nm || 'Survivor', e.run); } };
+  function applyChoice(pick, by, run) {
+    if (!S || S.ph !== 'go') return; if (run && run !== S.run) return;
+    const st = M.stages[S.st]; if (!st || st.kind !== 'talk' || !S.talk || S.talk.pick) return;
+    const ch = choiceOf(st, pick); if (!ch) return;
+    S.talk.pick = ch.id; S.talk.by = by; S.talk.byName = by; S.talk.reply = ch.reply || ''; S.talk.next = ch.next || ''; S.talk.outcome = ch.outcome || ''; S.talk.t = 0;
+    S.outcome = ch.outcome || S.outcome;
+    if (ch.outcome === 'join' && S.sv) { S.sv.st = 'follow'; S.sv.fight = 1; }
+    if (ch.outcome === 'leave' && S.sv) { S.sv.st = 'wait'; S.sv.fight = 0; }
+    if (ch.pay) S.bonusPay = (S.bonusPay || 0) + ch.pay;
+    sendS();
+  }
+  dlg.setOnPick((id) => { if (!S) return; net.evt({ t: 'coC', run: S.run, st: S.st, pick: id, by: myName() }); if (isHost()) applyChoice(id, myName(), S.run); });
+
 
   // ---------- waves ----------
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tv = new THREE.Vector3();
@@ -156,19 +179,65 @@ export async function startCoop(T, missionId) {
     else if (st.kind === 'hold') { const inn = up.some(p => dist([p.x, p.z], st.p) < st.r); if (inn) S.hold += dt; S.prog = S.hold; done = S.hold >= st.dur; }
     else if (st.kind === 'kills') { S.prog = (L.zk[key] | 0) + others.reduce((a, q) => a + ((q.zk && q.zk[key]) | 0), 0); done = S.prog >= st.need; }
     else if (st.kind === 'escort' && S.sv) { done = dist([S.sv.x, S.sv.z], st.to) < st.r; }
+    else if (st.kind === 'talk') {
+      const inn = up.some(p => dist([p.x, p.z], st.p) < (st.r || 5));
+      if (inn && !(S.talk && S.talk.open && S.talk.id === (st.id || S.st))) { S.talk = { id: st.id || S.st, open: 1, pick: null, by: '', reply: '', next: '', t: 0 }; sendS(); }
+      if (S.talk && S.talk.pick) { S.talk.t = (S.talk.t || 0) + dt; if (S.talk.t > 2.4) done = true; }
+    } else if (st.kind === 'end') { if (st.pay != null) S.payOverride = st.pay; if (st.why) S.why = st.why; S.ph = st.win === false ? 'lost' : 'won'; sendS(); return; }
     if (st.waves) { S.wt -= dt; if (S.wt <= 0) { S.wt = st.waves.every; const c = st.kind === 'escort' ? [S.sv.x, S.sv.z] : (st.p || [me.x, me.z]); wave(c[0], c[1], st.waves.n + Math.max(0, ps.length - 1), false); } }
     if (S.sv) tickSurvivor(dt, up.length ? up : ps);
     if (S.ph !== 'go') return;
-    if (done) { if (st.survivor === 'free' && S.sv) S.sv.st = 'follow'; if (st.kind === 'escort' && S.sv) S.sv.st = 'safe'; if (S.st + 1 >= M.stages.length) { S.ph = 'won'; sendS(); } else enter(S.st + 1); }
+    if (done) {
+      if (st.survivor === 'free' && S.sv) S.sv.st = 'follow';
+      if (st.kind === 'escort' && S.sv) S.sv.st = 'safe';
+      const nxt = (S.talk && S.talk.next) || st.next;
+      S.talk = null;
+      if (nxt) enter(nxt);
+      else if (st.end) { S.ph = 'won'; sendS(); }
+      else if (S.st + 1 >= M.stages.length) { S.ph = 'won'; sendS(); }
+      else enter(S.st + 1);
+    }
   }
-  function enter(i) { S.st = i; S.prog = 0; S.hold = 0; const st = M.stages[i]; S.wt = st.waves ? Math.min(6, st.waves.every * .5) : 0;
+  function stageIndex(i) { if (typeof i === 'number') return i; const n = M.stages.findIndex(s => s.id === i); return n < 0 ? M.stages.length : n; }
+  function clearCrates() { for (const c of crates) { try { grp.remove(c.g); if (c.bm) grp.remove(c.bm); } catch (e) { /* ignore */ } } crates.length = 0; }
+  function buildCrates(st) {
+    if (!st || st.kind !== 'collect' || !st.items) return;
+    const sid = st.id || S.st; if (crates.length && crates[0].sid === sid) return;
+    clearCrates();
+    const wood = new THREE.MeshStandardMaterial({ color: '#b07a40', roughness: .7 }), dark = new THREE.MeshStandardMaterial({ color: '#6e4622', roughness: .8 }), crossM = new THREE.MeshStandardMaterial({ color: '#3fbf6a', roughness: .5, emissive: '#1c5a30', emissiveIntensity: .6 });
+    st.items.forEach(([x0, z0], i) => { let [x, z] = [x0, z0]; for (let k = 0; k < 24 && col.hit(x, z, .6); k++) { const a = k * 1.1, d = .8 + k * .25; x = x0 + Math.cos(a) * d; z = z0 + Math.sin(a) * d; }
+      const g = new THREE.Group(); const box = new THREE.Mesh(new THREE.BoxGeometry(.7, .55, .55), wood); box.position.y = .3; box.castShadow = true; g.add(box);
+      for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.08, .57, .57), dark); b.position.set(sx * .3, .3, 0); g.add(b); }
+      for (const sz of [-1, 1]) { const c1 = new THREE.Mesh(new THREE.BoxGeometry(.24, .07, .02), crossM), c2 = new THREE.Mesh(new THREE.BoxGeometry(.07, .24, .02), crossM); c1.position.set(0, .3, sz * .285); c2.position.copy(c1.position); g.add(c1, c2); }
+      g.position.set(x, 0, z); g.rotation.y = i * 1.3; const bm = mkBeam('#7cf29a'); bm.position.set(x, 0, z); bm.userData.s.material = new THREE.SpriteMaterial({ map: badgeTex('#7cf29a', 'crate'), depthTest: false, transparent: true, fog: false }); bm.userData.s.scale.set(.7, .7, 1); bm.userData.s.position.y = 1.6; grp.add(g); crates.push({ i, x, z, g, bm, sid }); });
+    S.taken = crates.map(() => 0);
+  }
+  function enter(i) { i = stageIndex(i); if (i >= M.stages.length) { S.ph = 'won'; sendS(); return; }
+    S.st = i; S.prog = 0; S.hold = 0; S.talk = null; const st = M.stages[i]; S.wt = st.waves ? Math.min(6, st.waves.every * .5) : 0;
+    if (st.kind === 'collect') buildCrates(st);
     if ((st.kind === 'kills' || st.kind === 'hold') && st.start) wave(st.p[0], st.p[1], st.start, st.kind === 'kills');
-    const nx = M.stages[i + 1]; if (st.kind === 'goto' && nx && (nx.kind === 'kills' || nx.kind === 'hold') && nx.start) wave(nx.p[0], nx.p[1], nx.start, nx.kind === 'kills');
+    const nx = st.next ? M.stages[stageIndex(st.next)] : M.stages[i + 1]; if (st.kind === 'goto' && nx && (nx.kind === 'kills' || nx.kind === 'hold') && nx.start) wave(nx.p[0], nx.p[1], nx.start, nx.kind === 'kills');
     sendS(); }
-  function tickSurvivor(dt, ps) { const s = S.sv; if (s.st !== 'follow') return; let tg = null, td = 1e9; for (const p of ps) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < td) { td = d; tg = p; } } if (!tg) return;
-    if (td > 2.3) { const sp = td > 7 ? 4.4 : td > 4 ? 3.2 : 1.8, dx = (tg.x - s.x) / td, dz = (tg.z - s.z) / td; const r = col.push(s.x + dx * sp * dt, s.z + dz * sp * dt, .32); if (Math.hypot(r[0] - s.x, r[1] - s.z) < sp * dt * .25) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0; s.x = r[0]; s.z = r[1]; s.ry = Math.atan2(dx, dz); }
-    if (td > 22 || (s.stuck || 0) > 2.5) { for (let k = 0; k < 8; k++) { const a = k * .8, x = tg.x + Math.cos(a) * 2, z = tg.z + Math.sin(a) * 2; if (!col.hit(x, z, .4)) { s.x = x; s.z = z; s.stuck = 0; break; } } }
-    if (Z) { let n = 0; for (const q of Z.zombies) { if (q.dead) continue; const p = q.root.position; if (Math.hypot(p.x - s.x, p.z - s.z) < 1.25) n++; } if (n) { s.hp = Math.max(0, s.hp - n * 3.5 * dt); if (s.hp <= 0) lose('survivor'); } } }
+  function tickSurvivor(dt, ps) { const s = S.sv; if (!s || s.st === 'wait' || s.st === 'safe') return;
+    let zed = null, zd = 1e9;
+    if (s.fight && Z) { const zs = (Z.list && Z.list()) || Z.zombies || []; for (const q of zs) { if (!q || q.dead) continue; const p = q.root ? q.root.position : q; const d = Math.hypot((p.x || 0) - s.x, (p.z || 0) - s.z); if (d < zd) { zd = d; zed = q; } } }
+    if (zed && zd < 16) {
+      const p = zed.root ? zed.root.position : zed; const dx = p.x - s.x, dz = p.z - s.z; s.ry = Math.atan2(dx, dz);
+      s.shotT = (s.shotT || 0) - dt;
+      if (s.shotT <= 0 && zd < 14 && zd > 1.15) {
+        s.shotT = 0.62 + Math.random() * 0.28;
+        const dir = { x: dx / (zd || 1), y: 0, z: dz / (zd || 1) };
+        try { if (Z.hurt) Z.hurt(zed, 20, dir, { npc: true }); } catch (e) { /* ignore */ }
+        try { T.aud && T.aud.at && T.aud.at({ x: s.x, y: 1.2, z: s.z }); T.aud.shot(s.wep || (sv && sv.wep) || 'pistol'); } catch (e) { /* ignore */ }
+        try { net.evt({ t: 'shot', g: (sv && sv.wep) || 'pistol', x: s.x, z: s.z, ex: p.x, ez: p.z, y: 1.2 }); } catch (e) { /* ignore */ }
+        if (sv && sv.c && sv.c.play) try { sv.c.play('Pistol_Aim_Neutral', { fade: .08 }); sv.anim = 'Pistol_Aim_Neutral'; } catch (e2) { /* ignore */ }
+      }
+    } else if (s.st === 'follow') {
+      let tg = null, td = 1e9; for (const p of ps) { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < td) { td = d; tg = p; } } if (!tg) return;
+      if (td > 2.3) { const sp = td > 7 ? 4.4 : td > 4 ? 3.2 : 1.8, dx = (tg.x - s.x) / td, dz = (tg.z - s.z) / td; const r = col.push(s.x + dx * sp * dt, s.z + dz * sp * dt, .32); if (Math.hypot(r[0] - s.x, r[1] - s.z) < sp * dt * .25) s.stuck = (s.stuck || 0) + dt; else s.stuck = 0; s.x = r[0]; s.z = r[1]; s.ry = Math.atan2(dx, dz); }
+      if (td > 22 || (s.stuck || 0) > 2.5) { for (let k = 0; k < 8; k++) { const a = k * .8, x = tg.x + Math.cos(a) * 2, z = tg.z + Math.sin(a) * 2; if (!col.hit(x, z, .4)) { s.x = x; s.z = z; s.stuck = 0; break; } } }
+    }
+    if (Z) { let n = 0; const zs = (Z.list && Z.list()) || Z.zombies || []; for (const q of zs) { if (!q || q.dead) continue; const p = q.root ? q.root.position : q; if (Math.hypot((p.x || 0) - s.x, (p.z || 0) - s.z) < 1.25) n++; } if (n) { s.hp = Math.max(0, s.hp - n * 3.5 * dt); if (s.hp <= 0) lose('survivor'); } } }
 
   // ---------- local per-frame ----------
   const holdState = { on: false }; let keyX = false;
@@ -203,7 +272,7 @@ export async function startCoop(T, missionId) {
     for (const c of crates) { const gone = !!S.taken[c.i] || L.pk.includes(c.i); c.g.visible = !gone; c.bm.visible = !gone && !!st && st.kind === 'collect'; if (!gone) { c.g.position.y = .04 + Math.sin(t * 3 + c.i) * .04; c.g.rotation.y += dt * .6; }
       if (!gone && st && st.kind === 'collect' && !L.down && me.dead <= 0 && Math.hypot(c.x - me.x, c.z - me.z) < 1.7) { L.pk.push(c.i); L.dirty = true; T.toast('📦 Supplies ' + (S.taken.reduce((a, b) => a + b, 0) + 1) + '/' + crates.length, 1.2); try { T.aud.pickup(); } catch (e) { /* ignore */ } } }
     // zone ring + beam
-    const tg = targets(); const zone = st && (st.kind === 'hold' || st.kind === 'kills' || st.kind === 'goto') ? st : null;
+    const tg = targets(); const zone = st && (st.kind === 'hold' || st.kind === 'kills' || st.kind === 'goto' || st.kind === 'talk') ? st : null;
     ring.visible = disc.visible = !!zone; if (zone) { ring.position.set(zone.p[0], .07, zone.p[1]); ring.scale.setScalar(zone.r); disc.position.set(zone.p[0], .06, zone.p[1]); disc.scale.setScalar(zone.r); const inn = dist([me.x, me.z], zone.p) < zone.r; ringMat.opacity = .45 + Math.sin(t * 4) * .15; ringMat.color.set(zone.kind === 'kills' ? '#ff7a5a' : inn ? '#7cf29a' : '#ffd34a'); fillMat.color.copy(ringMat.color); }
     const bd = tg ? Math.hypot(tg[0] - me.x, tg[1] - me.z) : 0; beam.visible = !!(tg && tg[3]) && bd > 5; if (beam.visible) { beam.children[0].material.opacity = Math.min(.28, (bd - 5) * .04); beam.position.set(tg[0], 0, tg[1]); beam.userData.s.position.y = 3.2 + Math.sin(t * 2.5) * .15; }
     if (towerLight) { towerLight.visible = (t * 2 | 0) % 2 === 0; const on = S.ph === 'won' || (st && st.kind === 'hold') || (S.ph === 'go' && S.st > 1); towerLight.userData.scr.material.color.set(on ? '#4cff7a' : '#2a3a2f'); }
@@ -222,13 +291,17 @@ export async function startCoop(T, missionId) {
       let ang = 0; if (off) { let dx = v.x, dy = -v.y; if (behind) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const ex = R.width / 2 - 46, ey = R.height / 2 - 56; const k = Math.min(ex / Math.max(1e-3, Math.abs(dx)), ey / Math.max(1e-3, Math.abs(dy))); x = R.width / 2 + dx * k; y = R.height / 2 + dy * k + 10; ang = Math.atan2(dy, dx) * 180 / Math.PI + 90; } else y -= 18;
       pin.style.display = d < 2.5 ? 'none' : 'flex'; pin.style.left = x + 'px'; pin.style.top = y + 'px'; pin.querySelector('i').style.transform = off ? `rotate(${ang}deg)` : 'rotate(180deg)'; pin.querySelector('span').textContent = `${tg[2]} · ${Math.round(d)} m`; } else pin.style.display = 'none';
     // brief / results cards
-    if (S.ph === 'brief') { const n = ps.length; const html = `<div class="ck">CO-OP MISSION · ${n} PLAYER${n > 1 ? 'S' : ''}</div><h3>${M.icon} ${esc(M.name)}</h3><p>${esc(M.brief)}</p><ol>${M.stages.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol><div class="cpl">Reward $${M.reward} each · +$${NO_DOWN_BONUS} if nobody goes down · Starting in ${Math.max(1, Math.ceil(S.bt))}…</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="start">Start now</button>' : ''}<button data-a="leave">Leave</button></div>`;
+    if (S.ph === 'brief') { const n = ps.length; const steps = M.story ? `<ol><li>Go to ${esc(M.dest || 'the marked place')}</li><li>Talk to ${esc(svName)} — your choices change the ending</li><li>Fight, search, or walk away together</li></ol>` : `<ol>${M.stages.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>`; const html = `<div class="ck">${M.story ? 'STORY MISSION' : 'CO-OP MISSION'} · ${n} PLAYER${n > 1 ? 'S' : ''}</div><h3>${M.icon} ${esc(M.name)}</h3><p>${esc(M.brief)}</p>${steps}<div class="cpl">Reward $${M.reward} each · +$${NO_DOWN_BONUS} if nobody goes down · Starting in ${Math.max(1, Math.ceil(S.bt))}…</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="start">Start now</button>' : ''}<button data-a="leave">Leave</button></div>`;
       if (!card || card.dataset.h !== html) { const c = showCard('brief', html); c.dataset.h = html; } }
-    else if (S.ph === 'won' || S.ph === 'lost') { const won = S.ph === 'won'; if (L.paid !== S.run) { L.paid = S.run; const pay = won ? M.reward + (S.downs ? 0 : NO_DOWN_BONUS) : FAIL_PAY; T.bag.add('cash', pay); L.pay = pay; try { won ? T.aud.pickup() : T.aud.hurt(); } catch (e) { /* ignore */ } }
-      const why = { time: 'Time ran out.', wipe: 'The whole team went down.', survivor: svName + ' didn\'t make it.' }[S.why] || '';
+    else if (S.ph === 'won' || S.ph === 'lost') { const won = S.ph === 'won'; if (L.paid !== S.run) { L.paid = S.run; const base = S.payOverride != null ? S.payOverride : M.reward; const bonus = (S.payOverride != null ? 0 : (S.downs ? 0 : NO_DOWN_BONUS)) + (S.bonusPay || 0); const pay = won ? base + bonus : FAIL_PAY; T.bag.add('cash', pay); L.pay = pay; try { won ? T.aud.pickup() : T.aud.hurt(); } catch (e) { /* ignore */ } }
+      const why = { time: 'Time ran out.', wipe: 'The whole team went down.', survivor: svName + ' didn\'t make it.' }[S.why] || S.why || '';
       const html = `<div class="ck">${won ? 'MISSION COMPLETE' : 'MISSION FAILED'}</div><h3>${M.icon} ${esc(M.name)}</h3>${why ? `<p>${why}</p>` : ''}<div class="cst"><div><b>${fmt(S.el)}</b><span>Time</span></div><div><b>${S.kills | 0}</b><span>Team kills</span></div><div><b>${S.downs | 0}</b><span>Downs</span></div><div><b>${ps.length}</b><span>Players</span></div></div><div class="crew">+$${L.pay} cash</div><div class="cpl">${won && !S.downs ? `Includes the $${NO_DOWN_BONUS} no-down bonus · ` : ''}Added to your wallet (shared with Story and Survival)</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="again">Play again</button>' : '<button class="pri" data-a="again">Ask host to replay</button>'}<button data-a="leave">Back to lobby</button></div>`;
       if (!card || card.dataset.h !== html) { const c = showCard(won ? 'won' : 'lost', html); c.dataset.h = html; } }
     else if (card) hideCard();
+    // story talk / choices
+    if (S.ph === 'go' && st && st.kind === 'talk' && S.talk && S.talk.open) dlg.show(st, S.talk, { npcName: svName });
+    else dlg.hide();
+    if (S.bonusPay && L.bonusPaid !== S.run + ':' + S.bonusPay) { L.bonusPaid = S.run + ':' + S.bonusPay; try { T.bag.add('cash', S.bonusPay); T.toast('+$' + S.bonusPay + ' from ' + svName, 1.6); T.aud && T.aud.pickup && T.aud.pickup(); } catch (e) { /* ignore */ } }
     // HUD objective line (top centre card, same style as the story objective)
     let line = ''; if (S.ph === 'brief') line = 'Mission briefing'; else if (S.ph === 'won') line = 'Mission complete!'; else if (S.ph === 'lost') line = 'Mission failed'; else if (st) {
       line = st.text; if (st.kind === 'collect') line += ` <b class="cv">${S.prog}/${crates.length}</b>`; else if (st.kind === 'hold') line += ` <b class="cv">${fmt(st.dur - S.hold)}</b>`; else if (st.kind === 'kills') line += ` <b class="cv">${Math.min(S.prog, st.need)}/${st.need}</b>`; else if (st.kind === 'goto' && st.all) line += ` <b class="cv">${S.prog}/${S.need || 1}</b>`;
@@ -247,8 +320,8 @@ export async function startCoop(T, missionId) {
     const tg = targets(); if (tg && tg[3]) { const [x, y] = clampPt(X(tg[0]), Zm(tg[1])); g.fillStyle = '#ffd34a'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath(); g.fill(); g.stroke(); }
     if (S.sv) { const [x, y] = clampPt(X(S.sv.x), Zm(S.sv.z)); g.fillStyle = '#3fbf6a'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
     g.fillStyle = '#ff5a4a'; for (const p of players()) if (!p.me && p.down) { const [x, y] = clampPt(X(p.x), Zm(p.z)); g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 5, y - 1.5, 10, 3); } };
-  H.exit = () => { document.body.classList.remove('coopcard'); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); net.onEvt = prevEvt; try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); } } catch (e) { /* ignore */ } clearMood(); delete window.__coop; };
+  H.exit = () => { document.body.classList.remove('coopcard'); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); net.onEvt = prevEvt; try { dlg.hide(); } catch (e) { /* ignore */ } try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); } } catch (e) { /* ignore */ } clearMood(); delete window.__coop; };
   // test hook (localhost only)
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__coop = { get S() { return S; }, L, M, isHost, players, crates, get sv() { return sv; }, restart, standUp, spawnLocal, wave };
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__coop = { get S() { return S; }, L, M, isHost, players, crates, get sv() { return sv; }, restart, standUp, spawnLocal, wave, applyChoice, dlg, enter };
   return { M };
 }

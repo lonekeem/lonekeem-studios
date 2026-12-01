@@ -9,8 +9,11 @@
 // Optional mission fields: diff, night (day-night phase, 0 = midnight), weather, survivor (escort name).
 // Map: spawn street (-6,21.5), evac (-6,24). Wilds (v1.9.126): Hunter Cabins (~-280,10), Cedar River bridge (280,24),
 // Pine Ridge trailhead (0,248) / lookout (0,300), South Woods cabins (-18,-280) (22,-305).
+import { STORY_DIFF, STORY_MISSIONS } from './storyMissions.js';
 export const EVAC = [-6, 24];
 export const DIFFS = [
+  STORY_DIFF,
+
   { id: 'easy', label: 'EASY' },
   { id: 'med', label: 'MEDIUM' },
   { id: 'hard', label: 'HARD' },
@@ -101,6 +104,6 @@ export const MISSIONS = [
       { kind: 'hold', text: 'Hold the cut-through until it is clear', pin: 'Cut-through', p: [48, 230], r: 10, dur: 30, start: 5, waves: { every: 9, n: 4 } },
       { kind: 'goto', text: 'Everyone off the ridge', p: [8, 220], r: 8, all: true, evac: true },
     ] },
-];
+    ...STORY_MISSIONS];
 export const missionById = id => MISSIONS.find(m => m.id === id) || null;
 export const NO_DOWN_BONUS = 50, FAIL_PAY = 25;

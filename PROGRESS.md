@@ -1,3 +1,21 @@
+# v1.9.143 — Voiced co-op story missions, Say wheel, minimap off the buttons (versionCode 171)
+
+Five new story-quality multiplayer missions, each with a survivor who fights zombies and talks to you, with dialogue choices that change the ending (join, supplies, or they leave). All voices are from Keem's ElevenLabs plan (48 clips: 20 mission lines and 28 male/female quick-chat lines). The Say wheel sits next to text chat and does not move the locked `#touch` controls.
+
+- The Last Harvest — Tess at Ash Farm
+- Lights On — Boone at River Gas
+- Sawdust and Blood — June at Logging Camp
+- The Deep Cut — Cal at Granite Quarry
+- Signal Fire — Mina at Ridge Lookout
+
+In co-op, the first player to tap a choice decides, and that choice is synced. Players pick a male or female voice in Settings. Text chat stays.
+
+The multiplayer `#mini` map is moved left of JUMP and the yellow ✋ hand so it no longer covers the hand, the eye/pause row, Jobs/Bag/Shop/Doors/Exit, or BRAKE/GAS, on foot or while driving. The default story `#mini` and the locked `#touch` layout are unchanged. `npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s).
+
+Playwright proofs (iPhone 14 landscape 852×393, Pixel 7 915×412, 1024×471) show Tess's three dialogue choices, Tess fighting in the farmyard, the 14-line Say wheel, and the minimap clear of every button on foot and while driving. Bounding-box overlap checks for `#mini` against all visible buttons passed on all three viewports, on foot and driving, 0 page errors. A short High then Medium soak that visited spawn, Ash Farm, River Gas, Logging Camp, Granite Quarry, and Ridge Lookout stayed on the chosen tier (High geos 1099→1086, tex 147→147, heap 683→471 MB; Medium geos 1280→1275, tex 160, heap 674→685 MB), 0 page errors, no quality drop. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
+Bag upgrades (bigger carry, colors, styles, a back accessory that fits every character including Play as Keem without changing the character's look) were started and then held for a follow-up release so this drop stays focused on the missions and the minimap fix.
+
 # v1.9.142 — See the road while driving (versionCode 170)
 
 Keem asked to "make so you can see where you're driving." In the v1.9.141 first-person car view, a solid black dashboard and hood covered about the bottom half of the phone screen, so the road ahead was hidden.

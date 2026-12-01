@@ -1,0 +1,37 @@
+{
+  "tess": {
+    "voice_id": "i1BZoJ1XC4EwiHGkyHCn",
+    "name": "Leslie - Believable Explainer & Podcast",
+    "gender": "female"
+  },
+  "june": {
+    "voice_id": "EkpXPRVw7LERkOks6f1W",
+    "name": "Lucia - Raspy & Natural",
+    "gender": "female"
+  },
+  "mina": {
+    "voice_id": "MYaUHY9dHqSH3OMyhKwN",
+    "name": "Julie - Calm Precision",
+    "gender": "female"
+  },
+  "female": {
+    "voice_id": "6M6w154nmTpnBXJmNrnz",
+    "name": "Mia - Confident, Sharp, Friendly",
+    "gender": "female"
+  },
+  "boone": {
+    "voice_id": "yc9fSCwas713712CcVPw",
+    "name": "Kevin - Midwest Storyteller",
+    "gender": "male"
+  },
+  "cal": {
+    "voice_id": "3YzGaTGef0x5PLEK9yGq",
+    "name": "Atlas - Deep, Gravelly Narrator",
+    "gender": "male"
+  },
+  "male": {
+    "voice_id": "QiMu0iefnUgwHV8iMw5W",
+    "name": "Dale Dempsey",
+    "gender": "male"
+  }
+}

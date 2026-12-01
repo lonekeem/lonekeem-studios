@@ -1,0 +1,332 @@
+{
+  "npcs": [
+    {
+      "who": "tess",
+      "gender": "female",
+      "hint": "rural American woman, mid 40s, tired but sharp, farm-worn, not breathy"
+    },
+    {
+      "who": "boone",
+      "gender": "male",
+      "hint": "dry Midwestern mechanic, 50s, wry, gravel at the edges, not cartoon"
+    },
+    {
+      "who": "june",
+      "gender": "female",
+      "hint": "tough Pacific Northwest logger, early 40s, wounded but steady, low and direct"
+    },
+    {
+      "who": "cal",
+      "gender": "male",
+      "hint": "older brother, 50s, urgent and raw, holding it together, American"
+    },
+    {
+      "who": "mina",
+      "gender": "female",
+      "hint": "young idealist, late 20s, earnest and brave, clear voice, not cutesy"
+    }
+  ],
+  "players": [
+    {
+      "who": "male",
+      "gender": "male",
+      "hint": "young adult American man, natural, clear, short combat callouts"
+    },
+    {
+      "who": "female",
+      "gender": "female",
+      "hint": "young adult American woman, natural, clear, short combat callouts"
+    }
+  ],
+  "mission_lines": [
+    {
+      "kind": "npc",
+      "who": "tess",
+      "text": "I can hold this barn. I been holdin' it. Question is, are you here to help, or just to clean out the cellar and leave me to it?",
+      "hash": "3896h1",
+      "mission": "harvest",
+      "stage": "tess_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "tess",
+      "text": "Alright. I got a rifle and one good knee. We clear the yard first — then I walk with you.",
+      "hash": "1avhqta",
+      "mission": "harvest",
+      "stage": "tess_meet",
+      "choice": "join"
+    },
+    {
+      "kind": "npc",
+      "who": "tess",
+      "text": "Take the cellar. Cans, seed potatoes, a little medicine. I'm stayin' with the farm. Don't make me regret this.",
+      "hash": "1tzlqen",
+      "mission": "harvest",
+      "stage": "tess_meet",
+      "choice": "food"
+    },
+    {
+      "kind": "npc",
+      "who": "tess",
+      "text": "Then get off my land before they hear you. I didn't ask for a funeral party.",
+      "hash": "19kofl2",
+      "mission": "harvest",
+      "stage": "tess_meet",
+      "choice": "leave"
+    },
+    {
+      "kind": "npc",
+      "who": "boone",
+      "text": "Generator's coughin' like it wants to die. I can get the pumps live, but not if I'm also the only one shootin'. What's it gonna be?",
+      "hash": "1daft9b",
+      "mission": "lights",
+      "stage": "boone_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "boone",
+      "text": "That's the first decent offer I heard all week. Stay tight. When she kicks, they'll come lookin'.",
+      "hash": "1munvah",
+      "mission": "lights",
+      "stage": "boone_meet",
+      "choice": "help"
+    },
+    {
+      "kind": "npc",
+      "who": "boone",
+      "text": "Fine. Two cans, that's the honest leftover. I ain't leavin' this station, so don't ask twice.",
+      "hash": "1iickqa",
+      "mission": "lights",
+      "stage": "boone_meet",
+      "choice": "fuel"
+    },
+    {
+      "kind": "npc",
+      "who": "boone",
+      "text": "Yeah. Luck. That's been real helpful so far. Don't slam the door on your way out.",
+      "hash": "1ocjs9v",
+      "mission": "lights",
+      "stage": "boone_meet",
+      "choice": "walk"
+    },
+    {
+      "kind": "npc",
+      "who": "june",
+      "text": "I can still shoot. I just can't outrun 'em on this leg. You here to walk me out, or you here to write me off?",
+      "hash": "b32jr9",
+      "mission": "sawdust",
+      "stage": "june_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "june",
+      "text": "Good. I got rounds left. You take the ground, I'll come down — and I will not slow you on purpose.",
+      "hash": "akdnk9",
+      "mission": "sawdust",
+      "stage": "june_meet",
+      "choice": "fight"
+    },
+    {
+      "kind": "npc",
+      "who": "june",
+      "text": "That's a hell of a bet. Alright. There's a cache by the saw — take it. If I make the road, I make it.",
+      "hash": "x1ogpj",
+      "mission": "sawdust",
+      "stage": "june_meet",
+      "choice": "cover"
+    },
+    {
+      "kind": "npc",
+      "who": "june",
+      "text": "Then go. Don't you stand there and look at me like that's mercy.",
+      "hash": "qsqpeq",
+      "mission": "sawdust",
+      "stage": "june_meet",
+      "choice": "write"
+    },
+    {
+      "kind": "npc",
+      "who": "cal",
+      "text": "My brother went into the cut yesterday. I heard a shot, then nothin'. I am goin' down there. You comin', or you gonna tell me he's already gone?",
+      "hash": "7bewao",
+      "mission": "deepcut",
+      "stage": "cal_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "cal",
+      "text": "Then stay close. If he's in there, I want him walkin' out. If he ain't… I still want to know.",
+      "hash": "1xk9w4e",
+      "mission": "deepcut",
+      "stage": "cal_meet",
+      "choice": "down"
+    },
+    {
+      "kind": "npc",
+      "who": "cal",
+      "text": "Alright. If I ain't back, don't you come in after me and get killed too. There's charges in the box — take 'em if I don't make it.",
+      "hash": "1fa42v",
+      "mission": "deepcut",
+      "stage": "cal_meet",
+      "choice": "rim"
+    },
+    {
+      "kind": "npc",
+      "who": "cal",
+      "text": "You don't get to say that. Not from up here. I'll find him myself.",
+      "hash": "1wq35rk",
+      "mission": "deepcut",
+      "stage": "cal_meet",
+      "choice": "gone"
+    },
+    {
+      "kind": "npc",
+      "who": "mina",
+      "text": "If anybody's still out there, they'll see this. I know it'll bring the dead too. I'd rather be loud and found than quiet and forgotten. You gonna help me light it, or talk me out of it?",
+      "hash": "1liodtq",
+      "mission": "signal",
+      "stage": "mina_meet"
+    },
+    {
+      "kind": "npc",
+      "who": "mina",
+      "text": "Then we hold. No second thoughts once it goes up. I can shoot, and I will not run first.",
+      "hash": "18ik6ac",
+      "mission": "signal",
+      "stage": "mina_meet",
+      "choice": "light"
+    },
+    {
+      "kind": "npc",
+      "who": "mina",
+      "text": "…Alright. I hate it. But I'd rather walk down with you than die makin' a pretty light.",
+      "hash": "1kt8jmd",
+      "mission": "signal",
+      "stage": "mina_meet",
+      "choice": "quiet"
+    },
+    {
+      "kind": "npc",
+      "who": "mina",
+      "text": "That's a stupid, brave thing. There's a pack by the fire ring — take it if you make it. I'll be on the south switchback.",
+      "hash": "1u6k79n",
+      "mission": "signal",
+      "stage": "mina_meet",
+      "choice": "split"
+    }
+  ],
+  "quickchat": [
+    {
+      "id": "behind",
+      "text": "Behind you!",
+      "files": [
+        "qc/male_behind.mp3",
+        "qc/female_behind.mp3"
+      ]
+    },
+    {
+      "id": "follow",
+      "text": "Follow me!",
+      "files": [
+        "qc/male_follow.mp3",
+        "qc/female_follow.mp3"
+      ]
+    },
+    {
+      "id": "thanks",
+      "text": "Thanks.",
+      "files": [
+        "qc/male_thanks.mp3",
+        "qc/female_thanks.mp3"
+      ]
+    },
+    {
+      "id": "help",
+      "text": "I need help!",
+      "files": [
+        "qc/male_help.mp3",
+        "qc/female_help.mp3"
+      ]
+    },
+    {
+      "id": "here",
+      "text": "Over here!",
+      "files": [
+        "qc/male_here.mp3",
+        "qc/female_here.mp3"
+      ]
+    },
+    {
+      "id": "reload",
+      "text": "Reloading!",
+      "files": [
+        "qc/male_reload.mp3",
+        "qc/female_reload.mp3"
+      ]
+    },
+    {
+      "id": "clear",
+      "text": "It's clear.",
+      "files": [
+        "qc/male_clear.mp3",
+        "qc/female_clear.mp3"
+      ]
+    },
+    {
+      "id": "wait",
+      "text": "Wait up!",
+      "files": [
+        "qc/male_wait.mp3",
+        "qc/female_wait.mp3"
+      ]
+    },
+    {
+      "id": "move",
+      "text": "Let's move!",
+      "files": [
+        "qc/male_move.mp3",
+        "qc/female_move.mp3"
+      ]
+    },
+    {
+      "id": "sorry",
+      "text": "Sorry.",
+      "files": [
+        "qc/male_sorry.mp3",
+        "qc/female_sorry.mp3"
+      ]
+    },
+    {
+      "id": "yes",
+      "text": "Yeah.",
+      "files": [
+        "qc/male_yes.mp3",
+        "qc/female_yes.mp3"
+      ]
+    },
+    {
+      "id": "no",
+      "text": "No.",
+      "files": [
+        "qc/male_no.mp3",
+        "qc/female_no.mp3"
+      ]
+    },
+    {
+      "id": "open",
+      "text": "It's open!",
+      "files": [
+        "qc/male_open.mp3",
+        "qc/female_open.mp3"
+      ]
+    },
+    {
+      "id": "look",
+      "text": "Check this out!",
+      "files": [
+        "qc/male_look.mp3",
+        "qc/female_look.mp3"
+      ]
+    }
+  ]
+}

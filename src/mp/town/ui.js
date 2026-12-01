@@ -20,9 +20,10 @@ body.driving #hudr2{display:none}#hudr2{position:absolute;top:62px;right:max(10p
 #mpt .infbar{position:absolute;left:50%;top:102px;transform:translateX(-50%);background:#000c;border:1px solid #fff4;border-radius:11px;padding:6px 16px;font-size:13px;font-weight:700;letter-spacing:.02em;pointer-events:none;text-shadow:0 1px 3px #000;width:auto;min-width:190px;max-width:min(70vw,420px);height:auto;white-space:nowrap;text-align:center;overflow:visible;z-index:30;animation:none;box-shadow:none;color:#fff;cursor:default}
 #mpt .infbar.warn{background:#5a1414e6;border-color:#e88a6a88;color:#ffd8cc}
 #mpt .infbar.ok{background:#145a2ae6;border-color:#7fe39a88;color:#d9ffe6}
-/* Town uses the story #mini canvas. Park it under the top-right town buttons so it cannot cover chat. Do not change the default story #mini (test:ctl). */
-body.mptown #mini, body:has(#mpt) #mini{left:auto!important;right:max(10px,env(safe-area-inset-right));top:114px;width:118px!important;height:118px!important;z-index:7;pointer-events:none;border-radius:50%}
-@media (max-height:420px){body.mptown #mini, body:has(#mpt) #mini{width:100px!important;height:100px!important;top:108px}}
+/* Town uses the story #mini canvas. Park it under #hudr2 and to the left of JUMP / the ✋ hand so it cannot cover chat or any right-side button (on foot or driving). Do not change the default story #mini (test:ctl). */
+body.mptown #mini, body:has(#mpt) #mini{left:auto!important;right:max(156px,calc(env(safe-area-inset-right) + 156px));top:110px;width:92px!important;height:92px!important;z-index:7;pointer-events:none;border-radius:50%}
+@media (max-height:420px){body.mptown #mini, body:has(#mpt) #mini{width:80px!important;height:80px!important;top:108px}}
+@media (max-height:420px) and (max-width:900px){body.mptown #mini, body:has(#mpt) #mini{width:72px!important;height:72px!important;right:max(148px,calc(env(safe-area-inset-right) + 148px))}}
 `;
 export const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const a in p) { if (a === 'cls') e.className = p[a]; else if (a === 'on') for (const ev in p.on) e.addEventListener(ev, p.on[ev]); else e.setAttribute(a, p[a]); } e.append(...k.filter(x => x != null && x !== false)); return e; };
 export function drawGauge(cv, frac, kmh, low, t) { const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); const cx = W / 2, cy = H - 14, r = H * .78;
