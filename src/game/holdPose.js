@@ -44,6 +44,7 @@ export function holdIdleClip(/* id */) {
 
 function skipHold(ch) {
   if (!ch || ch._deadHeld || ch.dead || ch._seatLock) return true;
+  if (ch._emote || (ch.curName && /^Emote_/.test(ch.curName))) return true;
   const n = ch.curName || '';
   if (SKIP.test(n)) {
     const a = (ch.oneShot && ch.oneShot.a) || ch.cur;
