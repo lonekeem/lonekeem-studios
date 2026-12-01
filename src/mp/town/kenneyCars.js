@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAR_KINDS, CAR_LEN } from './carKit.js';
+import { flushWheelsToFenders } from './wheelFit.js';
 
 export const KENNEY_FILE = {
   sedan: 'sedan', suv: 'suv', 'suv-luxury': 'suv-luxury', 'hatchback-sports': 'hatchback-sports',
@@ -504,6 +505,9 @@ function dressOne(kind, src, td, Q, defaultTint) {
     addMesh(root, tg, M.tail, 'tailLenses', { lt: 1 });
   }
 
+  flushWheelsToFenders(root);
+  root.updateMatrixWorld(true);
+  bb = new THREE.Box3().setFromObject(root);
   root.userData.proc = 1;
   root.userData.kenney = 1;
   root.userData.L = bb.max.z - bb.min.z;

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { CAR_KINDS } from '/src/mp/town/carKit.js';
 import { preloadKenney, buildKenneyCar } from '/src/mp/town/kenneyCars.js';
 import { buildCarModel } from '/src/mp/town/carKit.js';
+import { measureWheelFit } from '/src/mp/town/wheelFit.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -58,6 +59,7 @@ function rebuild() {
   if (SRC === 'proc') car = buildCarModel(state.kind, Q, { tint: TINT[state.kind] || '#888' });
   else car = buildKenneyCar(state.kind, Q, { tint: TINT[state.kind] || '#888' });
   if (car) { car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(car); }
+  state.car = car;
   const bb = car ? new THREE.Box3().setFromObject(car) : null;
   const info = bb ? `  L=${(bb.max.z-bb.min.z).toFixed(2)} H=${(bb.max.y-bb.min.y).toFixed(2)}` : '';
   document.getElementById('hud').textContent = (SRC + '  ' + state.kind + (state.night ? '  night' : '  day') + '  ' + Q.name + info);
@@ -104,7 +106,22 @@ window.__studio = {
   show(kind, night = false, yaw = 0.7, dist = 6.2, lookY = 0.7, pitch = 0.22, lookX = 0, lookZ = 0) {
     state.kind = kind; state.i = Math.max(0, CAR_KINDS.indexOf(kind)); state.yaw = yaw; state.dist = dist; state.lookY = lookY; state.pitch = pitch; state.lookX = lookX; state.lookZ = lookZ;
     rebuild(); applyNight(!!night); frame();
-    return car && (() => { const b = new THREE.Box3().setFromObject(car); const w = car.getObjectByName('wheel-front-right') || car.getObjectByName('wheel-front-left'); return { L: b.max.z-b.min.z, H: b.max.y-b.min.y, W: b.max.x-b.min.x, wheel: w && w.getWorldPosition(new THREE.Vector3()).toArray() }; })();
+    return car && (() => {
+      const b = new THREE.Box3().setFromObject(car);
+      const wheels = {};
+      car.traverse(o => {
+        const n = o.name || '';
+        if (!/^wheel-/.test(n) || n === 'wheel-back') return;
+        if (o.parent && /^wheel-/.test(o.parent.name || '')) return;
+        wheels[n] = o.getWorldPosition(new THREE.Vector3()).toArray();
+      });
+      const w = car.getObjectByName('wheel-front-right') || car.getObjectByName('wheel-front-left');
+      return {
+        L: b.max.z-b.min.z, H: b.max.y-b.min.y, W: b.max.x-b.min.x,
+        wheel: w && w.getWorldPosition(new THREE.Vector3()).toArray(),
+        wheels, fit: measureWheelFit(car),
+      };
+    })();
   },
   shot() { frame(); },
 };

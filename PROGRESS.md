@@ -1,3 +1,13 @@
+# v1.9.148 — Wheels sit flush in the arches on every car and truck (versionCode 176)
+
+Keem's iPhone shot showed the green pickup's wheels tucked far inside the body, under big tan fender flares. Same issue on every Kenney car and truck in story and multiplayer (carKit is only the fallback).
+
+New `src/mp/town/wheelFit.js` (`flushWheelsToFenders`) measures the fender/body outer face at each wheel arch in the car's local space, then slides the wheel on X so the outer tire face sits flush (1.2 cm of lip left in the well). Axle Y/Z, wheel size, spin, steering, suspension and collision are unchanged. Hooked at the end of `kenneyCars.js` `dressOne` (after scale, trailer and lights) and `carKit.js` `buildCarModel`.
+
+`seatLocal`, car-hit radii, `#btnLobby`, "Play as Keem", and the locked `#touch` layout were not edited. In-game, `updateTruck` still spins all four named wheels. `npm run test:ctl` layout assertions passed (a later screenshot in that harness timed out once on SwiftShader; not a layout fail).
+
+Studio before/after proofs of every vehicle (side, front 3/4, rear 3/4, wheel close-up) are in `/workspace/atq-wheels-proof/before` and `.../after`, with key copies in `docs/wheel-proof/`. After-fit inset is 0.012 m on every wheel. In-game story truck (step 4) on iPhone landscape 852×393, Pixel 7 915×412, and 1024×471: `docs/wheel-proof/ingame/`. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung.
+
 # v1.9.147 — Shop bag upgrades, compact Say wheel, and dialogue clear of the HUD (versionCode 175)
 
 Bag upgrades are in the multiplayer Shop Gear tab, paid for with shared cash and saved to the cloud save (`bags`, `bagTier`, `bagStyle`, `bagColor`). Anyone can buy them, including Play as Keem. Wearing a bag is a separate back accessory — it does not change the character's body, face, or outfit. Tiers: Daypack $400 / 40 kg, Hiking pack $950 / 64 kg, Tactical pack $1900 / 100 kg, Hauler duffel $3500 / 160 kg, Endless pack $8000 / unlimited (HUD shows ∞). Styles: Backpack, Duffel, Tactical, Hiking. Colors: Olive, Black, Tan, Navy, Rust, Forest, Gray, Maroon. Original cartoon models, no logos. Per-character attach offsets fit Play as Keem (story mesh), the guy base, and the girl base. The worn bag is merged into the look as `acc.bag` and sent on `net.hello()` so other players can see it.

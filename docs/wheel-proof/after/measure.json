@@ -1,0 +1,462 @@
+{
+  "sedan": {
+    "L": 4.550000000000001,
+    "H": 2.3802459512083383,
+    "W": 2.676470638283947,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.0334,
+        "outer": 1.3262,
+        "fender": 1.3382,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.8549,
+        "outer": 1.1478,
+        "fender": 1.1598,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.8549,
+        "outer": 1.1478,
+        "fender": 1.1598,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.0334,
+        "outer": 1.3262,
+        "fender": 1.3382,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "suv": {
+    "L": 4.780000000000001,
+    "H": 2.361645945433918,
+    "W": 2.6555556004255507,
+    "fit": [
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.8482,
+        "outer": 1.1387,
+        "fender": 1.1507,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.8482,
+        "outer": 1.1387,
+        "fender": 1.1507,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.0252,
+        "outer": 1.3158,
+        "fender": 1.3278,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.0252,
+        "outer": 1.3158,
+        "fender": 1.3278,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "suv-luxury": {
+    "L": 4.95,
+    "H": 2.3169194100069044,
+    "W": 2.6052630271277666,
+    "fit": [
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.8319,
+        "outer": 1.1169,
+        "fender": 1.1289,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.0056,
+        "outer": 1.2906,
+        "fender": 1.3026,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.0056,
+        "outer": 1.2906,
+        "fender": 1.3026,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.8319,
+        "outer": 1.1169,
+        "fender": 1.1289,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "hatchback-sports": {
+    "L": 4.18,
+    "H": 1.6631765103000586,
+    "W": 1.9066665010285042,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -0.7006,
+        "outer": 0.9413,
+        "fender": 0.9533,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 0.7006,
+        "outer": 0.9413,
+        "fender": 0.9533,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.7006,
+        "outer": 0.9413,
+        "fender": 0.9533,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.7006,
+        "outer": 0.9413,
+        "fender": 0.9533,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "van": {
+    "L": 5.15,
+    "H": 2.591824434295617,
+    "W": 2.8090906655493075,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.0852,
+        "outer": 1.3925,
+        "fender": 1.4045,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.0852,
+        "outer": 1.3925,
+        "fender": 1.4045,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.8979,
+        "outer": 1.2053,
+        "fender": 1.2173,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.8979,
+        "outer": 1.2053,
+        "fender": 1.2173,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "truck": {
+    "L": 5.35,
+    "H": 2.4192594156157727,
+    "W": 2.7203393787942405,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.0505,
+        "outer": 1.3482,
+        "fender": 1.3602,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.0505,
+        "outer": 1.3482,
+        "fender": 1.3602,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.8691,
+        "outer": 1.1668,
+        "fender": 1.1788,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.8691,
+        "outer": 1.1668,
+        "fender": 1.1788,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "police": {
+    "L": 4.620000000000001,
+    "H": 1.988066823966546,
+    "W": 2.2354841116688142,
+    "fit": [
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.7466,
+        "outer": 0.9567,
+        "fender": 0.9687,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 0.8956,
+        "outer": 1.1057,
+        "fender": 1.1177,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.7466,
+        "outer": 0.9567,
+        "fender": 0.9687,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-right",
+        "centerX": -0.8956,
+        "outer": 1.1057,
+        "fender": 1.1177,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "taxi": {
+    "L": 4.55,
+    "H": 2.538046306093936,
+    "W": 2.481818396986042,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -0.9957,
+        "outer": 1.2289,
+        "fender": 1.2409,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 0.9957,
+        "outer": 1.2289,
+        "fender": 1.2409,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.8302,
+        "outer": 1.0635,
+        "fender": 1.0755,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.8302,
+        "outer": 1.0635,
+        "fender": 1.0755,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "ambulance": {
+    "L": 5.85,
+    "H": 3.301171602188374,
+    "W": 2.7000001980708337,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.0842,
+        "outer": 1.338,
+        "fender": 1.35,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.0842,
+        "outer": 1.338,
+        "fender": 1.35,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.9042,
+        "outer": 1.158,
+        "fender": 1.17,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.9042,
+        "outer": 1.158,
+        "fender": 1.17,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "boxtruck": {
+    "L": 6.9,
+    "H": 3.575227564681682,
+    "W": 3.1846156182373946,
+    "fit": [
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.281,
+        "outer": 1.5803,
+        "fender": 1.5923,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.281,
+        "outer": 1.5803,
+        "fender": 1.5923,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -1.0687,
+        "outer": 1.368,
+        "fender": 1.38,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 1.0687,
+        "outer": 1.368,
+        "fender": 1.38,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "semi": {
+    "L": 8.435000014305114,
+    "H": 1.9375776329464276,
+    "W": 2.100000154055093,
+    "fit": [
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.7006,
+        "outer": 0.898,
+        "fender": 0.91,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 0.8406,
+        "outer": 1.038,
+        "fender": 1.05,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.7006,
+        "outer": 0.898,
+        "fender": 0.91,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-right",
+        "centerX": -0.8406,
+        "outer": 1.038,
+        "fender": 1.05,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.7056,
+        "outer": 0.8384,
+        "fender": 0.8264,
+        "inset": -0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.7056,
+        "outer": 0.8384,
+        "fender": 0.8264,
+        "inset": -0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.6936,
+        "outer": 0.8264,
+        "fender": 0.8384,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.6936,
+        "outer": 0.8264,
+        "fender": 0.8384,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  },
+  "military": {
+    "L": 6.391382170359294,
+    "H": 2.6857806643865216,
+    "W": 2.857401710507446,
+    "fit": [
+      {
+        "name": "wheel-back-left",
+        "centerX": 0.9199,
+        "outer": 1.178,
+        "fender": 1.19,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-left",
+        "centerX": 1.103,
+        "outer": 1.3611,
+        "fender": 1.3731,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-back-right",
+        "centerX": -0.9199,
+        "outer": 1.178,
+        "fender": 1.19,
+        "inset": 0.012
+      },
+      {
+        "name": "wheel-front-right",
+        "centerX": -1.103,
+        "outer": 1.3611,
+        "fender": 1.3731,
+        "inset": 0.012
+      }
+    ],
+    "maxInset": 0.012
+  }
+}

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { preloadCarTex } from './carLook.js';
+import { flushWheelsToFenders } from './wheelFit.js';
 
 function detailOf(Q) {
   const n = (Q && Q.name) || 'med';
@@ -730,6 +731,7 @@ export function buildCarModel(kind, Q = { name: 'med' }, opt = {}) {
       w.position.set(x, S.tireR, z);
       root.add(w);
     }
+    flushWheelsToFenders(root);
     return root;
   } catch (e) {
     try { console.warn('[carKit]', kind, e); } catch (err) { /* ignore */ }
