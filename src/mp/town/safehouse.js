@@ -73,15 +73,17 @@ export function attachSafehouse(o) {
   }
   function doorCollider(D) { const ax = Math.abs(Math.cos(D.ang || 0)) > .5; const hw = ((D.ww || 1.05) + .3) / 2; const r = ax ? [D.x - hw, D.x + hw, D.z - .22, D.z + .22] : [D.x - .22, D.x + .22, D.z - hw, D.z + hw]; const c = col.add(r[0], r[1], r[2], r[3], 'shdoor', false); c.active = true; return c; }
   function signMesh(names) {
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g = cv.getContext('2d');
-    g.fillStyle = '#2f5d3a'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#e8dcc0'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 116);
-    g.fillStyle = '#e8dcc0'; g.beginPath(); g.moveTo(40, 64); g.lineTo(68, 38); g.lineTo(96, 64); g.lineTo(90, 64); g.lineTo(90, 92); g.lineTo(46, 92); g.lineTo(46, 64); g.closePath(); g.fill();
-    g.fillStyle = '#2f5d3a'; g.fillRect(62, 72, 12, 20);
-    g.fillStyle = '#e8dcc0'; g.font = 'bold 24px system-ui,sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('SAFE', 108, 48); g.font = '600 17px system-ui,sans-serif';
-    const n = names.join(' & '); g.fillText(n.length > 13 ? n.slice(0, 12) + '…' : n, 108, 82);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-    const grp = new THREE.Group(); const post = new THREE.Mesh(new THREE.BoxGeometry(.08, 1.3, .08), plankDark); post.position.y = .65; grp.add(post);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(.7, .35, .04), [plankM, plankM, plankM, plankM, new THREE.MeshStandardMaterial({ map: t, roughness: .8 }), new THREE.MeshStandardMaterial({ map: t, roughness: .8 })]); board.position.y = 1.28; grp.add(board); return grp;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const g = cv.getContext('2d');
+    g.fillStyle = '#2f5d3a'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#e8dcc0'; g.lineWidth = 12; g.strokeRect(10, 10, 492, 236);
+    g.fillStyle = '#e8dcc0'; g.beginPath(); g.moveTo(40, 120); g.lineTo(100, 60); g.lineTo(160, 120); g.lineTo(146, 120); g.lineTo(146, 186); g.lineTo(54, 186); g.lineTo(54, 120); g.closePath(); g.fill();
+    g.fillStyle = '#2f5d3a'; g.fillRect(88, 140, 24, 46);
+    g.fillStyle = '#e8dcc0'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = 'bold 76px system-ui,sans-serif'; g.fillText('SAFE', 186, 92);
+    let n = names.join(' & '); if (n.length > 14) n = n.slice(0, 13) + '…'; let fs = 44; g.font = `700 ${fs}px system-ui,sans-serif`; while (fs > 22 && g.measureText(n).width > 304) { fs -= 2; g.font = `700 ${fs}px system-ui,sans-serif`; }
+    g.fillStyle = '#ffd34d'; g.fillText(n, 186, 172);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const face = new THREE.MeshStandardMaterial({ map: t, roughness: .8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35 }); // readable at night too
+    const grp = new THREE.Group(); const post = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.85, .1), plankDark); post.position.set(0, .925, -.09); // behind the board so it never hides the name grp.add(post);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.2, .6, .05), [plankM, plankM, plankM, plankM, face, face]); board.position.y = 1.6; grp.add(board); return grp;
   }
   function rebuild(hid) {
     let V = vis.get(hid); const owners = ownersOf(hid); const U = owners.length ? unionOf(hid) : null;
@@ -133,7 +135,7 @@ export function attachSafehouse(o) {
     const here = insideB(px, pz); const hb = here && here.kind === 'house' ? byId(here.cfg && here.cfg.id) : null;
     // claim at the front door (outside) or anywhere inside a house
     let cand = hb; if (!cand) for (const D of W.doors || []) { if (Math.hypot(D.x - px, D.z - pz) > 2.4) continue; const b = byId(D.bid); if (b) { cand = b; break; } }
-    if (cand && cand.cfg.id !== d.id) { const who = takenBy(cand.cfg.id); if (who) L.push({ label: `Taken · ${who}'s safehouse`, d: 2.9, alt: 1, run: () => toast(`This is ${who}'s safehouse. Pick another house.`, 2.4) }); else L.push({ label: d.id ? 'Move my safehouse here' : 'Claim as my safehouse', d: d.id ? 2.8 : .05, alt: d.id ? 1 : 0, dur: d.id ? 1.2 : .8, run: () => claim(cand) }); }
+    if (cand && cand.cfg.id !== d.id) { const who = takenBy(cand.cfg.id); if (who) L.push({ label: `Taken · ${who}'s safehouse`, d: .06, run: () => toast(`This is ${who}'s safehouse. Pick another house.`, 2.4) }); else L.push({ label: d.id ? 'Move my safehouse here' : 'Claim as my safehouse', d: d.id ? 2.8 : .05, alt: d.id ? 1 : 0, dur: d.id ? 1.2 : .8, run: () => claim(cand) }); }
     const hid = d.id; const bd = hid && byId(hid); if (!bd) return L;
     const near = Math.hypot(center(bd).x - px, center(bd).z - pz) < Math.max(bd.rect.x1 - bd.rect.x0, bd.rect.z1 - bd.rect.z0) / 2 + 4; if (!near) return L;
     const U = unionOf(hid);
@@ -236,5 +238,5 @@ export function attachSafehouse(o) {
   // ---------- init ----------
   placeInterior(); if (d.id) rebuild(d.id); dedupeWeapons();
   function dispose() { closeChest(); try { panel && panel.remove(); css.remove(); fadeEl && fadeEl.remove(); } catch (e) { /* dom */ } for (const [, V] of vis) { scene.remove(V.g); for (const c of V.cols) c.active = false; } vis.clear(); if (chest) scene.remove(chest.g); if (bedMesh) scene.remove(bedMesh); writeSafehouse(d); }
-  return { acts, update, mini, homes, drawHouse, siege, onEvt, dispose, openChest, closeChest, chestOpen, claim: (id) => { const bd = byId(id); if (bd) claim(bd); }, myId: () => d.id, ownedByAnyone, takenBy, state: () => d, houses, isSafeDoor: (D) => !!(d.id && D && D.bid === d.id), dedupeWeapons, sleepSkip, chestPos: () => chest && { x: chest.x, z: chest.z }, bed: () => bedSeat, byId, persist: () => persist(true), rebuild };
+  return { acts, update, mini, homes, drawHouse, siege, onEvt, dispose, openChest, closeChest, chestOpen, claim: (id) => { const bd = byId(id); if (bd) claim(bd); }, myId: () => d.id, ownedByAnyone, takenBy, state: () => d, houses, isSafeDoor: (D) => !!(D && ownedByAnyone(D.bid)), dedupeWeapons, sleepSkip, chestPos: () => chest && { x: chest.x, z: chest.z }, bed: () => bedSeat, byId, persist: () => persist(true), rebuild };
 }
