@@ -1,3 +1,18 @@
+# v1.9.171 — Safehouses: claim, board up, private chest, sleep through the night (versionCode 199)
+
+Second half of AQG-89. The old v1.9.66 "safe house" prompt is replaced by a full safehouse (`src/mp/town/safehouse.js`, `safehouseCore.js`):
+- **Claim** any house with the yellow hand at its door ("Claim as my safehouse"; one per player, "Move my safehouse here" moves it). Saved in localStorage `atq.town.safehouse.v1` (legacy `atq.town.safe` kept in step) and in the cloud profile save as `town.safehouse`, merged newest-`at`-wins in `savemerge.js` / `cloud.js` like Weekly Challenges.
+- **Boards** on every exterior window (window list now recorded by `building.js` as `bd.wins`) and exterior doorway: window 2 wood or $25, doorway 3 wood or $40 (shared wallet), repairs 1 wood or $10/$15. Doorway boards are colliders; doors can be barred/unbarred from inside. Zombies besiege an occupied boarded house (`Z.siege`), hammer the nearest boards (2.2 hp/s per zombie at windows, 1.8 at doors, tanks ×3) and can no longer hit you through the wall; an unboarded window lets a chasing zombie climb in after 2.4 s (host-decided). If a doorway is open they simply walk in.
+- **Storage chest** (owner only): Bag / Chest columns with Store / Take / All; weapons move too (and `seedLoadout` won't re-add a stored weapon). Cash and fists stay out.
+- **Bed**: resting in your safehouse bed at night for ~2.5 s (wall-clock, so slow phones work) fades to black, skips to 6:10 AM and heals you. In a lobby only the host's sleep moves the shared clock; others get a hint and still heal by resting.
+- **Map**: house icon on the minimap (pinned to the edge when off-screen) and the full map, a "🏠 Safehouse" GPS button and tap-to-route; a green SAFE sign with owner names by the front door.
+- **Lobbies**: each player's safehouse travels in their hello (`net.me.safe`). Someone else's house shows "Taken · Name's safehouse" and can't be claimed; if two players own the same house they share it (union of boards, repairs mirrored with `shs` events, both protected), but each keeps their own chest. Boards are visible to everyone.
+- An infested house that is also a safehouse now gathers its pack outside (they go for the boards) instead of spawning it in your living room.
+
+`npm run test:ctl` ALL OK. Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg89-proof: sh-*-claim-prompt, sh-*-boarded-day/night, sh-*-chest-ui, sh-*-map-gps, sh-*-taken, sh2-pixel7-siege, sh3-iphone-morning. Live: version.json 1.9.171, ATQ_VER 1.9.171, the town chunk contains the safehouse UI, `#btnLobby` and "Play as Keem" present.
+
+Known: multiplayer sharing/Taken tested only with local preview peers and the BroadcastChannel transport; inside-house camera views render poorly in the headless renderer so there is no in-world chest shot.
+
 # v1.9.170 — Day and night: 22-minute day synced to the lobby host, banner clock + night warning, safer campfires (versionCode 198)
 
 The open-world town already had a day/night cycle (v1.9.52); this release makes it a real survival loop (AQG-89):
