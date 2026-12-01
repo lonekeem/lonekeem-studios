@@ -1,4 +1,5 @@
-// Indoor look for enterable buildings: ceiling-aware camera, wall-occlusion cutaway (dither fade, no extra draw calls),
+// Indoor look for enterable buildings: ceiling-aware camera, wall-occlusion cutaway
+// (full discard of the wall slab between camera and player — no dither speckles),
 // and warm room lights that stay readable at night. Phone budget: 2 point lights + 1 ambient, only while you are inside.
 import * as THREE from 'three';
 
@@ -25,17 +26,17 @@ function injectCut(sh) {
   vCutW = (modelMatrix * wp).xyz; }`);
   }
   Object.assign(sh.uniforms, U);
+  // Full discard (no hash dither) so a faded wall never sprinkles black/white dots on the bed, floor or player.
+  // Skip the depth/shadow pass so cutaway cannot write noisy shadows onto the mattress.
   const fragHook = `#include <clipping_planes_fragment>
+#ifndef DEPTH_PACKING
 if (uCutOn > 0.0) {
   vec3 p = vCutW;
   float inA = step(uCutA0.x, p.x) * step(p.x, uCutA1.x) * step(uCutA0.y, p.y) * step(p.y, uCutA1.y) * step(uCutA0.z, p.z) * step(p.z, uCutA1.z);
   float inB = step(uCutB0.x, p.x) * step(p.x, uCutB1.x) * step(uCutB0.y, p.y) * step(p.y, uCutB1.y) * step(uCutB0.z, p.z) * step(p.z, uCutB1.z);
-  float fade = max(inA, inB) * uCutOn;
-  if (fade > 0.01) {
-    float dith = fract(sin(dot(gl_FragCoord.xy + p.xz * 11.0, vec2(12.9898, 78.233))) * 43758.5453);
-    if (dith < fade) discard;
-  }
+  if (max(inA, inB) * uCutOn > 0.01) discard;
 }
+#endif
 `;
   if (sh.fragmentShader.includes('#include <clipping_planes_fragment>')) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCutOn; uniform vec3 uCutA0, uCutA1, uCutB0, uCutB1; varying vec3 vCutW;')
@@ -50,7 +51,7 @@ export function patchCutaway(M) {
     const prev = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); injectCut(sh); };
     const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
-    mat.customProgramCacheKey = () => ((prevKey && prevKey()) || '') + 'atqCut1';
+    mat.customProgramCacheKey = () => ((prevKey && prevKey()) || '') + 'atqCut2';
     mat.needsUpdate = true;
   }
 }
@@ -60,28 +61,39 @@ function setBox(u0, u1, b) {
   else { u0.value.set(0, -20, 0); u1.value.set(0, -20, 0); }
 }
 
-export function setCutaway(boxes, amount = 0.92) {
+export function setCutaway(boxes, amount = 1) {
   const list = (boxes || []).filter(Boolean).slice(0, 2);
   U.uCutOn.value = list.length ? amount : 0;
   setBox(U.uCutA0, U.uCutA1, list[0]);
   setBox(U.uCutB0, U.uCutB1, list[1]);
 }
 
-/** Walls of `bd` that sit on the camera side of the player (the ones that would occlude a third-person arm). Ceiling stays solid. */
+/** 2D segment vs AABB (XZ). True if the camera sits in the wall or the arm crosses it. */
+function segHits(ax, az, bx, bz, x0, x1, z0, z1) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az;
+  const clip = (p, q) => {
+    if (Math.abs(p) < 1e-8) return q >= 0;
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+    else { if (r < t0) return false; if (r < t1) t1 = r; }
+    return true;
+  };
+  return clip(-dx, ax - x0) && clip(dx, x1 - ax) && clip(-dz, az - z0) && clip(dz, z1 - az);
+}
+
+/** Walls of `bd` that the camera-to-player arm actually crosses (or that contain the camera). Ceiling stays solid. */
 export function occludingWalls(bd, cam, px, pz) {
   if (!bd || !bd.rect) return [];
-  const r = bd.rect, T = .42, y0 = .02, y1 = (bd.Hh || 2.8) - .16; // leave the ceiling uncut
+  const r = bd.rect, T = .24, y0 = .08, y1 = (bd.Hh || 2.8) - .16; // wall thickness ~0.22; leave the ceiling uncut
   const walls = [
     { x0: r.x0 - T, x1: r.x0 + T, z0: r.z0 - T, z1: r.z1 + T, y0, y1 },
     { x0: r.x1 - T, x1: r.x1 + T, z0: r.z0 - T, z1: r.z1 + T, y0, y1 },
     { x0: r.x0 - T, x1: r.x1 + T, z0: r.z0 - T, z1: r.z0 + T, y0, y1 },
     { x0: r.x0 - T, x1: r.x1 + T, z0: r.z1 - T, z1: r.z1 + T, y0, y1 },
   ];
-  const cx = cam.x - px, cz = cam.z - pz;
-  return walls.filter(w => {
-    const mx = (w.x0 + w.x1) * .5, mz = (w.z0 + w.z1) * .5;
-    return (mx - px) * cx + (mz - pz) * cz > 0;
-  });
+  const cx = cam.x, cz = cam.z;
+  return walls.filter(w => segHits(cx, cz, px, pz, w.x0, w.x1, w.z0, w.z1));
 }
 
 export function makeRoomLights(scene) {

@@ -1046,7 +1046,7 @@ export class Game {
     this.cam.fp = false;
     if (seat.kind === 'bed') applySleep(this.player.root, seat, slot, this.player);
     else applySit(this.player.root, seat, slot, this.player);
-    this.toast(seat.kind === 'bed' ? 'Sleeping' : 'Sitting');
+    try { document.body.classList.add('atq-rest'); } catch (e) { /* hud */ }
     return true;
   }
   exitRest() {
@@ -1054,6 +1054,7 @@ export class Game {
     const { seat, slot } = this.rest;
     release(seat, 'story', slot);
     this.rest = null;
+    try { document.body.classList.remove('atq-rest'); } catch (e) { /* hud */ }
     try { clearPose(this.player.root); } catch (e) { /* pose */ }
     const col = { hit: (x, z, r) => this.inCol(x, z, r) };
     const p = besideSeat(seat, col, () => 0, null);
@@ -1337,21 +1338,19 @@ export class Game {
     else if (this.rest && this.rest.seat && !C.fp) {
       const p = P.root.position;
       const K = this.world && this.world.KH;
-      const inset = .35;
+      const inset = -.08;
       const inside = (x, z) => !K || (x > K.x0 + inset && x < K.x1 - inset && z > K.z0 + inset && z < K.z1 - inset);
       const hit = (x, z) => this.inCol(x, z, .22);
       const pull = (o, dir, far) => {
-        const rc = this._camRc || (this._camRc = new THREE.Raycaster());
-        rc.set(V3(o.x, o.y, o.z), V3(dir.x, dir.y, dir.z)); rc.near = 0; rc.far = far;
-        const h = rc.intersectObjects(this.shotWalls(), false)[0];
-        let d = h ? h.distance : far;
-        for (let t = .5; t <= d; t += .16) {
+        // Only stop leaving the house; walls between the camera and the body are faded, not used to shove the lens in.
+        for (let t = .5; t <= far + .01; t += .16) {
           const x = o.x + dir.x * t, z = o.z + dir.z * t;
-          if ((K && !inside(x, z)) || this.inCol(x, z, .18)) { d = Math.max(1.15, t - .2); break; }
+          if (K && !inside(x, z)) return Math.max(1.55, t - .2);
         }
-        return d;
+        return far;
       };
-      const t = pickRestCam(this.rest.seat, p.x, p.y, p.z, { hit, pull, inside, slot: this.rest.slot });
+      const center = K ? { x: (K.x0 + K.x1) * .5, z: (K.z0 + K.z1) * .5 } : null;
+      const t = pickRestCam(this.rest.seat, p.x, p.y, p.z, { hit, pull, inside, center, slot: this.rest.slot });
       const want = V3(t.cam.x, t.cam.y, t.cam.z);
       const look = V3(t.look.x, t.look.y, t.look.z);
       cam.position.lerp(want, Math.min(1, rdt * 5));
@@ -1400,7 +1399,7 @@ export class Game {
     $('#ammoTxt').textContent = w.type === 'gun' ? `${w.name}  ·  Ammo : ${s.mags[s.cur] || 0} / ${s.ammo[w.ammo] || 0}${this.state.reload > 0 ? '  (reloading)' : ''}` : w.name;
     $('#grenN').textContent = s.grenades; { const gn = $('#grenN2'); if (gn) gn.textContent = s.grenades; } $('#tAtk').textContent = w.type === 'gun' ? 'FIRE' : 'HIT'; $('#pages').textContent = '';
     $('#lowhp').style.opacity = this.dying ? 1 : clamp(1 - this.hp / this.maxHp * 2.2, 0, .9); const cb = $('#combo'); if (this.state.combo >= 2) { cb.textContent = `x${this.state.combo} COMBO`; cb.classList.add('on'); } else cb.classList.remove('on');
-    const n = this.nearUse(); $('#prompt').textContent = n && !this.cut ? `${useGlyph()} ${n.label}` : (this.isDriving() ? 'GAS / BRAKE + ◀ ▶ · W/S + A/D · RT/LT' : '');
+    try { document.body.classList.toggle('atq-rest', !!this.rest); } catch (e) { /* hud */ } const n = this.nearUse(); $('#prompt').textContent = n && !this.cut ? `${useGlyph()} ${n.label}` : (this.isDriving() ? 'GAS / BRAKE + ◀ ▶ · W/S + A/D · RT/LT' : '');
     if (this.boss) { $('#boss').classList.remove('hidden'); $('#bossb i').style.width = Math.max(0, this.boss.hp / (this.boss.maxHp || 1) * 100) + '%'; }
     // waypoint
     const wpE = $('#wp'); const tgt = this.wpTarget; if (tgt && !this.cut) { const v = V3(tgt[0], tgt[1] || 1.2, tgt[2]); const dist = v.distanceTo(this.player.root.position); const p = v.clone().project(this.camera); let x = (p.x * .5 + .5) * innerWidth, y = (-p.y * .5 + .5) * innerHeight; const behind = p.z > 1;

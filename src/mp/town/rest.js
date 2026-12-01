@@ -147,12 +147,15 @@ export function applySleep(root, seat, slot, motion) {
 }
 
 // Raised side / 3/4 view that frames the whole body on a bed or seat.
-// opts.hit(x,z) should test walls only (not furniture). opts.inside(x,z) keeps the camera in the room.
+// Stay 1.55–2.55 m back. If a wall is in the way, keep that distance and fade the
+// wall (see indoor cutaway) instead of pulling the camera into the player's face.
+// opts.hit(x,z) tests walls; opts.inside(x,z) keeps the camera in the building
+// (may sit in the wall shell). opts.center prefers the side toward the room.
 // opts.pull(origin, dir, far) returns the free distance along the look-to-cam ray.
 export function pickRestCam(seat, px, py, pz, opts) {
   opts = opts || {};
   const bed = !!(seat && seat.kind === 'bed');
-  const sw = seat ? slotWorld(seat, opts.slot || 0) : { x: px, z: pz };
+  const sw = seat ? slotWorld(seat, opts.slot || 0) : { x: px, z: pz };  // used by sleepYaw fallback
   let hx, hz;
   if (seat && seat.pillow && seat.pillow.x != null) {
     const L = Math.hypot(seat.pillow.x - px, seat.pillow.z - pz) || 1;
@@ -167,68 +170,72 @@ export function pickRestCam(seat, px, py, pz, opts) {
   const sx = -hz, sz = hx;
   const lookY = bed ? Math.max(.42, ((seat.lieY != null ? seat.lieY : .55) + .08)) : (py + .72);
   const lookX = px, lookZ = pz;
-  const hy = bed ? 1.58 : 1.62;
-  const side = bed ? 1.85 : 1.65;
-  const along = bed ? -.65 : .45;
+  const MIN_D = 1.55, PREF_D = 2.2, MAX_D = 2.55;
+  const hy0 = bed ? 1.62 : 1.58;
+  const along0 = bed ? -.7 : .7;
   const cands = [];
   const push = (x, y, z) => { cands.push({ x, y, z }); };
-  for (const sgn of [1, -1]) {
-    push(px + sx * side * sgn + hx * along, hy, pz + sz * side * sgn + hz * along);
-    push(px + sx * (side + .15) * sgn + hx * along * .4, hy + .18, pz + sz * (side + .15) * sgn + hz * along * .4);
-    push(px + sx * (side - .2) * sgn, hy + .08, pz + sz * (side - .2) * sgn);
+  const place = (side, along, hy) => {
+    push(px + sx * side + hx * along, hy, pz + sz * side + hz * along);
+  };
+  const sides = [1, -1];
+  if (opts.center) {
+    const toC = (sx * (opts.center.x - px) + sz * (opts.center.z - pz));
+    if (toC < 0) sides.reverse();
+  }
+  for (const sgn of sides) {
+    for (const dist of [PREF_D, 2.0, 2.4, MAX_D]) {
+      const along = along0;
+      const rest = Math.max(.8, Math.sqrt(Math.max(0, dist * dist - along * along - .55 * .55)));
+      place(rest * sgn, along, hy0);
+      place(rest * sgn * .85, along * .55, hy0 + .22);
+    }
   }
   if (bed) {
-    push(px - hx * 2.2 + sx * .4, 1.7, pz - hz * 2.2 + sz * .4);
-    push(px - hx * 2.2 - sx * .4, 1.7, pz - hz * 2.2 - sz * .4);
-  } else {
-    // In tight rooms, a shorter arm in front of the sitter stays inside the walls.
-    push(px + hx * 1.5, hy + .1, pz + hz * 1.5);
-    push(px + hx * 1.2 + sx * .6, hy + .12, pz + hz * 1.2 + sz * .6);
-    push(px + hx * 1.2 - sx * .6, hy + .12, pz + hz * 1.2 - sz * .6);
+    for (const sgn of sides) place(.45 * sgn, -2.15, 1.72);
   }
-  const blocked = (x, z) => {
-    if (opts.hit && opts.hit(x, z)) return true;
-    // Always keep the camera in the room when a room test is provided, even if
-    // the seat sits so close to a wall that the player fails the same inset.
-    if (opts.inside && !opts.inside(x, z)) return true;
-    return false;
-  };
+  const blocked = (x, z) => !!(opts.inside && !opts.inside(x, z));
+  const distOf = (x, y, z) => Math.hypot(x - lookX, y - lookY, z - lookZ);
   const pullOne = (c) => {
-    let x = c.x, y = Math.min(c.y, 2.15), z = c.z;
+    let x = c.x, y = Math.min(c.y, 2.2), z = c.z;
     const dx = x - lookX, dy = y - lookY, dz = z - lookZ;
     const far = Math.hypot(dx, dy, dz) || 1;
     const nx = dx / far, ny = dy / far, nz = dz / far;
     let use = far;
     if (opts.pull) {
       const d = opts.pull({ x: lookX, y: lookY, z: lookZ }, { x: nx, y: ny, z: nz }, far);
-      if (d != null && d < far - .04) use = Math.max(1.2, d - .18);
-    } else {
-      for (let t = .55; t <= far; t += .16) {
-        if (blocked(lookX + nx * t, lookZ + nz * t)) { use = Math.max(1.2, t - .22); break; }
-      }
+      if (d != null && d < far - .04) use = d;
     }
-    x = lookX + nx * use; y = Math.min(lookY + ny * use, 2.15); z = lookZ + nz * use;
-    if (blocked(x, z) && Math.hypot(x - lookX, z - lookZ) > .95) return null;
-    if (Math.hypot(x - lookX, y - lookY, z - lookZ) < 1.05) return null;
-    return { cam: { x, y, z }, look: { x: lookX, y: lookY, z: lookZ } };
+    // Never pull closer than MIN_D; sit in/near a wall and fade it instead.
+    use = Math.min(MAX_D, Math.max(MIN_D, use));
+    x = lookX + nx * use; y = Math.min(lookY + ny * use, 2.2); z = lookZ + nz * use;
+    if (blocked(x, z)) return null;
+    if (distOf(x, y, z) < MIN_D - .02) return null;
+    return { cam: { x, y, z }, look: { x: lookX, y: lookY, z: lookZ }, d: distOf(x, y, z) };
   };
+  const scored = [];
   for (const c of cands) {
     if (blocked(c.x, c.z)) continue;
     const got = pullOne(c);
-    if (got) return got;
+    if (got) scored.push(got);
   }
-  for (const c of cands) {
-    const got = pullOne(c);
-    if (got) return got;
-  }
-  let fx = px + sx * 1.35 + hx * along * .5, fz = pz + sz * 1.35 + hz * along * .5;
-  if (opts.inside && !opts.inside(fx, fz)) {
-    for (const k of [.8, .55, .35]) {
-      const x = lookX + (fx - lookX) * k, z = lookZ + (fz - lookZ) * k;
-      if (opts.inside(x, z)) { fx = x; fz = z; break; }
+  if (!scored.length) {
+    for (const c of cands) {
+      const got = pullOne(c);
+      if (got) scored.push(got);
     }
   }
-  return { cam: { x: fx, y: hy, z: fz }, look: { x: lookX, y: lookY, z: lookZ } };
+  if (scored.length) {
+    scored.sort((a, b) => Math.abs(a.d - PREF_D) - Math.abs(b.d - PREF_D));
+    const best = scored[0];
+    return { cam: best.cam, look: best.look };
+  }
+  const fbAlong = along0, fbSide = 1.9;
+  let fx = px + sx * fbSide + hx * fbAlong, fz = pz + sz * fbSide + hz * fbAlong;
+  const fd = Math.hypot(fx - lookX, hy0 - lookY, fz - lookZ) || 1;
+  const k = PREF_D / fd;
+  fx = lookX + (fx - lookX) * k; fz = lookZ + (fz - lookZ) * k;
+  return { cam: { x: fx, y: hy0, z: fz }, look: { x: lookX, y: lookY, z: lookZ } };
 }
 
 export function clearPose(root) {

@@ -267,13 +267,14 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (seat.kind === 'bed') applySleep(me.av.root, seat, slot, me.av.motion);
     else applySit(me.av.root, seat, slot, me.av.motion);
     me.y = me.av.root.position.y;
-    toast(seat.kind === 'bed' ? 'Sleeping' : 'Sitting');
+    try { document.body.classList.add('atq-rest'); } catch (e) { /* hud */ }
     try { net.evt({ t: 'rest', id: seat.id, slot, on: 1, kind: seat.kind }); } catch (e) { /* net */ }
     return true;
   };
   const exitRest = (silent) => {
     if (!me.rest) return;
     restLookOn = false;
+    try { document.body.classList.remove('atq-rest'); } catch (e) { /* hud */ }
     const { seat, slot, kind } = me.rest;
     release(seat, net.id || 'me', slot);
     me.rest = null;
@@ -807,16 +808,17 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     else if (me.rest && me.rest.seat && !fp) {
       const seat = me.rest.seat;
       const room = inb && inb.rect;
-      const inset = .38;
+      const inset = -.08; // stay in the building, but may sit in the wall shell so the arm stays 1.55–2.55 m
       const inside = (x, z) => !room || (x > room.x0 + inset && x < room.x1 - inset && z > room.z0 + inset && z < room.z1 - inset);
       const hit = (x, z) => camBlocked(W, cars, me.drv || rideCar, x, 1.55, z, { skipFurn: true });
       const pull = (o, dir, far) => {
         for (let d = .5; d <= far + .01; d += .18) {
-          if (camBlocked(W, cars, me.drv || rideCar, o.x + dir.x * d, o.y + dir.y * d, o.z + dir.z * d, { skipFurn: true }) || (room && !inside(o.x + dir.x * d, o.z + dir.z * d))) return Math.max(1.15, d - .2);
+          if (room && !inside(o.x + dir.x * d, o.z + dir.z * d)) return Math.max(1.55, d - .2);
         }
         return far;
       };
-      const t = pickRestCam(seat, me.x, me.y, me.z, { hit, pull, inside, slot: me.rest.slot });
+      const center = room ? { x: (room.x0 + room.x1) * .5, z: (room.z0 + room.z1) * .5 } : null;
+      const t = pickRestCam(seat, me.x, me.y, me.z, { hit, pull, inside, center, slot: me.rest.slot });
       const want = new THREE.Vector3(t.cam.x, t.cam.y, t.cam.z);
       const wantLook = new THREE.Vector3(t.look.x, t.look.y, t.look.z);
       if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 5));
@@ -854,12 +856,12 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     placeNameTag(myTag, me.x, computeTagY(me.av) + me.y - (shim.state && shim.state.crouch ? .32 : 0), me.z, false);
     // ceiling stays; only tuck the roof away if the camera has risen through it. Fade occluding walls so the arm never has to clip into the head.
     for (const b of W.buildings) if (b.roof) b.roof.visible = !(b === inb && cam.position.y > (b.Hh || 2.8) - .3);
-    try { if (inb && !fp && !c) setCutaway(occludingWalls(inb, cam.position, me.x, me.z), .92); else setCutaway(null, 0); } catch (e) { /* cutaway */ }
+    try { if (inb && !fp && !c) setCutaway(occludingWalls(inb, cam.position, me.x, me.z), 1); else setCutaway(null, 0); } catch (e) { /* cutaway */ }
     try { updateRoomLights(roomL, inb, (DN.state && DN.state.nightK) || 0); } catch (e) { /* indoor fill */ }
     sun.position.set(me.x + 36, 60, me.z + 28); sun.target.position.set(me.x, 0, me.z); sun.target.updateMatrixWorld();
     // HUD
     { try { syncWeaponBar(); } catch (e) { /* ignore */ } const hb = $q('#hpb i'); if (hb) hb.style.width = me.hp + '%'; { const ar = ARMOR[(window.__atq && window.__atq.save || {}).armor]; $q('#hpTxt').textContent = `Health : ${Math.ceil(me.hp)}  ·  $${bag.count('cash')}  ·  ${bag.weight.toFixed(0)}/${bagCapText(bag.cap)}kg` + (ar ? `  ·  ${ar.name}` : ''); } $q('#ammoTxt').textContent = c ? `${c.kind || 'Car'}  ·  ${Math.round(c.fuel)} L` : (curGun() ? `${WEAPONS[curGun()].name}  ·  Ammo : ${GS.mag[curGun()] || 0} / ${ammoCount(curGun())}${GS.rl > 0 ? '  (reloading)' : ''}` : (n => n.charAt(0).toUpperCase() + n.slice(1))(bag.best().name)); { const gc = bag.count('grenade'); const g1 = $q('#grenN'), g2 = $q('#grenN2'); if (g1) g1.textContent = gc; if (g2) g2.textContent = gc; } { const ta = $q('#tAtk'); if (ta) ta.textContent = curGun() ? 'FIRE' : 'HIT'; } const ob = $q('#obj'); ob.innerHTML = H.obj ? H.obj() : `<b>QUIET FALLS</b><span>${online ? 'Online' : (net.peers.size > 0 ? 'Local' : 'Solo')} · Players ${net.peers.size + 1}</span>`;
-      document.body.classList.toggle('driving', !!c); root.classList.toggle('fpdrive', !!(driveFp && c)); driveEl && driveEl.classList.toggle('hidden', !c); gaugeC.style.display = c ? 'block' : 'none'; if (c) drawGauge(gaugeC, c.fuelFrac, Math.abs(c.v) * 3.6, c.fuelFrac < .15, t); const tu = $q('#tUse'); if (tu && !SET.hudv2) tu.textContent = '✋'; }
+      document.body.classList.toggle('atq-rest', !!me.rest); document.body.classList.toggle('driving', !!c); root.classList.toggle('fpdrive', !!(driveFp && c)); driveEl && driveEl.classList.toggle('hidden', !c); gaugeC.style.display = c ? 'block' : 'none'; if (c) drawGauge(gaugeC, c.fuelFrac, Math.abs(c.v) * 3.6, c.fuelFrac < .15, t); const tu = $q('#tUse'); if (tu && !SET.hudv2) tu.textContent = '✋'; }
     minAcc += dt; if (minAcc > .12) { minAcc = 0; drawMini(); }
     if (GR.shake > 0) { cam.position.x += (Math.random() - .5) * .35 * GR.shake; cam.position.y += (Math.random() - .5) * .25 * GR.shake; }
     { const gw = curGun() && WEAPONS[curGun()]; const aimOn = !!(S.aim && gw && ((fp && !veh) || (rideCar && driveFp))); const tf = Math.max(CAM.minFov, Math.min(CAM.maxFov, (driveFp && c) ? CAM.cockpitFov : (driveFp && rideCar ? CAM.fpFov : (fp && !veh ? (aimOn ? Math.max(CAM.minFov, CAM.fpFov - 14) : CAM.fpFov) : (veh ? CAM.fov : (aimOn ? CAM.aimFov / (gw.zoom || CAM.defaultZoom) : CAM.fov)))))); if (Math.abs(cam.fov - tf) > .05) { cam.fov += (tf - cam.fov) * Math.min(1, dt * 12); cam.updateProjectionMatrix(); } }
