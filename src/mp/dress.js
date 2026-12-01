@@ -90,6 +90,16 @@ function earsHidden(look, hatFam) {
   const st = styleOf((look.hair && look.hair.id) || 'bald');
   return !!(st && st.ears === false);
 }
+export function wearBag(av, bag) {
+  if (!av) return;
+  const bg = bag && C.BAGS.find(e => e[0] === bag.id);
+  if (!bg) { clearAcc(av, 'bag'); if (av._shopBagFit) delete av._shopBagFit; return; }
+  const ctx = av._ctx || headCtx(av, makeCtx(av)); av._ctx = ctx;
+  const B = new Builder(); BAG[bg[2]](B, ctx, bg[3] || {});
+  if (av._shopBagFit) delete av._shopBagFit;
+  mount(av, 'bag', B, { a: { c: bag.c || '#2e3a2a', r: .85 }, b: { c: bag.c2 || '#222', r: .85 }, m: metalOf(bag) }, 'Spine02');
+}
+
 export function dress(av, look) {
   const f = look.base.startsWith('mp_f'); const T = av.tpl, L = T.lm; av.look = look;
   // ---- body + head morphs

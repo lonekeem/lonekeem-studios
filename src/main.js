@@ -14,6 +14,7 @@ import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
+import { BAG_TIERS, BAG_STYLES, BAG_COLORS, bagCapOf, bagCapText, hasShopBag, ownedBagIds, bestBagTier, buyBagTier, setBagStyle, setBagColor } from './game/bags.js';
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
@@ -488,6 +489,33 @@ function renderShop() {
     ARMOR_ORDER.forEach(id => { const a = ARMOR[id], own = (save.armors || []).includes(id) || save.armor === id, eq = save.armor === id;
       const btns = own ? [[eq ? 'Equipped' : 'Equip', () => equipStoreArmor(id), eq]] : [[`Buy $${a.price}`, () => { if (buy(a.price)) equipStoreArmor(id); }, save.cash < a.price]];
       card(`<b>${a.name}</b><div class="st arm">Reduces damage by ${Math.round(a.absorb * 100)}%</div><div class="small">${a.desc}</div>`, btns, eq); });
+    const bagNote = document.createElement('div'); bagNote.className = 'gi'; bagNote.style.gridColumn = '1 / -1';
+    bagNote.innerHTML = '<b>Bags</b><div class="st">A back accessory — they never change your character\'s look, including Play as Keem. Anyone can buy them with shared cash. Higher tiers hold more.</div>';
+    L.appendChild(bagNote);
+    const applyBag = () => { try { if (window.__mpTown && window.__mpTown.applyShopBag) window.__mpTown.applyShopBag(); } catch (e) { /* visual */ } };
+    const have = new Set(ownedBagIds(save)); const best = bestBagTier(save);
+    BAG_TIERS.forEach(t => {
+      const own = have.has(t.id) || (best && t.cap <= best.cap);
+      const cap = bagCapText(t.cap);
+      const eq = !!(best && best.id === t.id);
+      const st = own ? (eq ? `Owned · ${cap} kg · your bag` : `Owned · ${cap} kg`) : `${cap} kg capacity`;
+      const btns = own
+        ? [[eq ? 'Using' : 'Owned', () => {}, true]]
+        : [[`Buy $${t.price}`, () => { if (buy(t.price) && buyBagTier(save, t.id)) applyBag(); }, save.cash < t.price]];
+      card(`<b>${t.name}</b><div class="st">${st}</div><div class="small">${t.desc}</div>`, btns, eq);
+    });
+    if (hasShopBag(save)) {
+      const sh = document.createElement('div'); sh.className = 'gi'; sh.style.gridColumn = '1 / -1'; sh.innerHTML = '<b>Style</b><div class="st">Same bag, different shape. Fits every character.</div>'; L.appendChild(sh);
+      BAG_STYLES.forEach(s => {
+        const eq = (save.bagStyle || 'backpack') === s.id;
+        card(`<b>${s.name}</b><div class="st">${eq ? 'Wearing now' : 'Style'}</div>`, [[eq ? 'Wearing' : 'Wear', () => { if (setBagStyle(save, s.id)) applyBag(); }, eq]], eq);
+      });
+      const ch = document.createElement('div'); ch.className = 'gi'; ch.style.gridColumn = '1 / -1'; ch.innerHTML = '<b>Colour</b>'; L.appendChild(ch);
+      BAG_COLORS.forEach(c => {
+        const eq = (save.bagColor || 'olive') === c.id;
+        card(`<b>${c.name}</b><div class="st">${eq ? 'Wearing now' : 'Colour'}</div><div class="small"><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${c.c};border:1px solid ${c.c2};vertical-align:middle;margin-right:6px"></span></div>`, [[eq ? 'Wearing' : 'Wear', () => { if (setBagColor(save, c.id)) applyBag(); }, eq]], eq);
+      });
+    }
   }
   if (shopTab === 'clothes') {
     if (!_outfits) { L.innerHTML = '<p class="small">Loading clothes…</p>'; Promise.all([loadOutfits(), import('./mp/cosmetics.js')]).then(() => renderShop()); }
@@ -541,7 +569,7 @@ function renderInv() { const s = save; const need = xpFor(s.level);
   const L = $('#invList'); L.innerHTML = ''; const add = (h, btns = [], eq) => { const d = document.createElement('div'); d.className = 'gi' + (eq ? ' eq' : ''); d.innerHTML = h; btns.forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { fn(); writeSave(LS, save); renderInv(); }; d.appendChild(b); }); L.appendChild(d); };
   WEAPON_ORDER.filter(id => s.owned.includes(id)).forEach(id => { const w = WEAPONS[id]; add(`<b>${w.name}</b><div class="st">${w.type === 'gun' ? `Mag ${s.mags[id] ?? 0} · Reserve ${s.ammo[w.ammo] || 0} ${w.ammo}` : 'Melee'}</div>`, s.cur === id ? [] : [['Equip', () => { s.cur = id; if (game) game.equip(id, true); }]], s.cur === id); });
   add(`<b>Supplies</b><div class="st">Med kits ${s.meds} · Pipe grenades ${s.grenades}<br>9mm/.44 ${s.ammo.light || 0} · Shells ${s.ammo.shell || 0} · Rifle ${s.ammo.rifle || 0}</div>`, s.meds && game && back === '#pause' ? [['Use med kit (+50 HP)', () => game.heal()]] : []);
-  add(`<b>Gear</b><div class="st">${s.items.includes('backpack') ? 'Backpack ✔' : 'No backpack yet'}</div>`);
+  add(`<b>Gear</b><div class="st">${s.items.includes('backpack') ? 'Backpack ✔' : 'No backpack yet'}${hasShopBag(s) ? ` · Bag ${bagCapText(bagCapOf(s))} kg` : ''}</div>`);
   add(`<b>Perks</b><div class="st">${PERKS.map((p, i) => p ? `${s.level >= i ? '✔' : '🔒'} Lv${i} ${p.name}: ${p.desc}` : '').filter(Boolean).join('<br>')}</div>`);
   add(`<b>Collectibles</b><div class="st">${s.pages.length ? s.pages.length + ' Captain Riverside comic pages found' : 'Find the ' + TOTAL_PAGES + ' Captain Riverside comic pages hidden around the story.'}</div>`); }
 
@@ -563,7 +591,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.146 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.147 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);

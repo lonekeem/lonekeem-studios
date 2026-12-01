@@ -6,6 +6,7 @@ import { OUTFIT } from '../game/looks.js';
 import { DEFAULT_SEL, hasProfile, getProfile, saveProfile } from './profile.js';
 import { KEEM_SKIN, storyTints } from './keemStory.js';
 import { isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom } from './keemCustom.js';
+import { withShopBag } from '../game/bags.js';
 
 export const KEEM_ID = 'keem';
 export const MAX_CHARS = 8;
@@ -161,7 +162,7 @@ export function applyLookToActive(look, sel) {
  *  Play as Keem keeps the exact v1.9.70 Story Keem mesh until he customizes; then peers get the full modular look. */
 export function getPlayLook(id) {
   const cid = id || getActiveId();
-  if (cid === KEEM_ID) return keemLook();
+  if (cid === KEEM_ID) return withShopBag(keemLook());
   const s = roster().slots.find(x => x.id === cid);
   if (!s) return keemLook();
   const name = s.name || 'Survivor';
@@ -170,7 +171,7 @@ export function getPlayLook(id) {
   withStory(L, s.sel);
   if (!L.base) L.base = 'mp_m1';
   if (s.sel && s.sel.outfit) L.outfit = s.sel.outfit;
-  return L;
+  return withShopBag(L);
 }
 
 export function upsertChar({ id, name, sel, look } = {}) {

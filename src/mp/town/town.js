@@ -14,6 +14,7 @@ import { stepMove, startRoll, startJump, stepFollowCam, CAM } from '../../game/p
 import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from '../../game/viewmodel.js';
 import { setCockpitOn, updateCockpit, cockpitEyeWorld } from '../../game/cockpit.js';
 import { makeMotion, driveRemote, makeKeemChar } from '../motion.js';
+import { bagCapOf, bagCapText, withShopBag } from '../../game/bags.js';
 import { isKeemCustomLook } from '../keemCustom.js';
 import { Net } from '../net.js';
 import { buildTown, BOUNDS, TOWN, CAR_SPAWNS, BODIES, SPAWN, CFG, SPECIAL } from './map.js';
@@ -57,6 +58,7 @@ function nameTag(text, clan, role) { return nameTagSprite(THREE, text, clan, rol
 function hookMpAudUnlock() { if (window.__mpAudHooked) return; window.__mpAudHooked = 1; const ul = () => { try { const a = window.__mpAud; if (!a) return; const vis = !document.hidden && document.visibilityState !== 'hidden'; if (a._bgSuspended && vis && a.resumeAll) a.resumeAll(); if (!a._bgSuspended) a.unlock && a.unlock(true); } catch (e) { /* ignore */ } }; ['touchstart', 'touchend', 'click', 'keydown', 'pointerup'].forEach(ev => addEventListener(ev, ul, { capture: true, passive: true })); }
 function mpShim(SET) { return { settings: SET, paused: false, state: { crouch: false }, skipLine() { /* no dialogue in MP */ }, onPause: null }; }
 export async function enterTown({ look, onExit, room = 'town', solo = false, local = false, mission = null, ...opts } = {}) {
+  try { look = withShopBag(look || {}); } catch (e) { /* bag */ }
   let ACT = null; let MAP = null; // v1.9.66 free-roam jobs / dailies / safe house / horde night / tutorial (activities.js)
   const H = {}; // co-op mission hooks (src/mp/coop/coop.js fills them in; empty in free roam)
   let qcHook = null;
@@ -111,6 +113,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const AMMO_BAG = { light: 'ammo_light', shell: 'ammo_shell', rifle: 'ammo_rifle', bolt: 'ammo_bolt', fuel: 'ammo_fuel', gl: 'ammo_gl' };
   const seedLoadout = () => {
     const sv = window.__atq && window.__atq.save; if (!sv) return;
+    try { bag.cap = bagCapOf(sv); } catch (e) { /* cap */ }
     bag.items.cash = Math.max(0, sv.cash | 0); if (!bag.items.cash) delete bag.items.cash;
     for (const id of (sv.owned || [])) { try { ensureWeaponItem(id); } catch (e) {} if (id && id !== 'fists' && ITEMS[id] && (ITEMS[id].gun || ITEMS[id].melee) && !bag.count(id)) (bag.give ? bag.give(id, 1) : bag.add(id, 1)); }
     for (const [k, bid] of Object.entries(AMMO_BAG)) { const n = (sv.ammo && sv.ammo[k]) | 0, have = bag.count(bid); if (n > have) bag.add(bid, n - have); }
@@ -132,7 +135,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const openArmory = () => {
     const api = window.__atq;
     if (api && api.openTownShop) {
-      api.openTownShop(() => { seedLoadout(); try { if (bag.pref) equipWeapon(bag.pref); } catch (e) { /* bar may not be ready */ } try { syncWeaponBar(); } catch (e) {} });
+      api.openTownShop(() => { seedLoadout(); try { applyShopBag(); } catch (e) { /* bag */ } try { if (bag.pref) equipWeapon(bag.pref); } catch (e) { /* bar may not be ready */ } try { syncWeaponBar(); } catch (e) {} });
     } else togglePanel('shop');
   };
   // containers (fridges, cabinets, dumpsters): no shadow casting (4 shadow-pass draws each for nothing visible)
@@ -149,7 +152,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     for (const c of cars) { c.g.traverse(m => { if (m.isMesh) m.castShadow = false; }); const bl = new THREE.Mesh(new THREE.PlaneGeometry(c.L * .92 + .6, 2.5).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), bm); bl.position.y = .07; bl.renderOrder = 1; bl.name = 'blob'; c.g.add(bl); } }
   const carBy = id => cars.find(c => c.id === id);
   const S = { roll: 0, atk: 0, atkHit: 0, vy: 0, y: 0, crouch: false, aim: false, shotT: 0, stun: 0, combo: 0, spd: 0 }; const me = { av: null, y: 0, x: SPAWN.x, z: SPAWN.z, ry: SPAWN.ry, sp: 0, drv: null, hp: 100, swing: 0, dead: 0, hitCd: 0, prot: 0 }; const remotes = new Map();
-  const mkAvatar = async lk => { const L = lk || {}; const bare = !L.exclusive && !L.skin && !L.v; const storyDefault = L.exclusive === 'skin.keem_story' && !isKeemCustomLook(L); /* v1.9.54: a look with no dress data shows Keem instead of an undressed base body. Customized Lone Keem uses the modular Avatar. */ if (storyDefault || bare) { try { return await makeKeemChar(bare ? null : L); } catch (e) { console.warn('keem', e); } } const base = L.base || 'mp_m1'; const tpl = await loadBase(base); const av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); } if (L.exclusive === 'skin.keem_story') av.isKeem = true; return av; };
+  const mkAvatar = async lk => { const L = withShopBag(lk || {}); const bare = !L.exclusive && !L.skin && !L.v; const storyDefault = L.exclusive === 'skin.keem_story' && !isKeemCustomLook(L); /* v1.9.54: a look with no dress data shows Keem instead of an undressed base body. Customized Lone Keem uses the modular Avatar. */ let av = null; if (storyDefault || bare) { try { av = await makeKeemChar(bare ? null : L); } catch (e) { console.warn('keem', e); } } if (!av) { const base = L.base || 'mp_m1'; const tpl = await loadBase(base); av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); } if (L.exclusive === 'skin.keem_story') av.isKeem = true; } try { const { applyBackBag } = await import('../bagWear.js'); await applyBackBag(av, L); } catch (e) { console.warn('shop bag', e); } return av; };
   me.av = await mkAvatar(look); scene.add(me.av.root); try { attachClanBadge(me.av, clan, THREE); } catch (e) { console.warn('clan badge', e); } let myTag = nameTag(net.me.name, clan, net.me.role); scene.add(myTag);
   // ---- bodies (persistent corpses, drawn by the zombies module if present) ----
   // sounds: the story game's AudioSys (samples + synth fallback); fails silent if audio is blocked
@@ -336,7 +339,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   };
   // ---- panels ----
   let panelKind = null, panelCtx = null; const closePanel = () => { if (panelKind === 'loot' && panelCtx) { setLooted(panelCtx, panelCtx.items); } panel.style.display = 'none'; panelKind = null; panelCtx = null; };
-  const wtxt = () => `Bag ${bag.weight.toFixed(1)}/${bag.cap} kg`;
+  const wtxt = () => `Bag ${bag.weight.toFixed(1)}/${bagCapText(bag.cap)} kg`;
   function renderPanel() { if (!panelKind) return; panel.innerHTML = ''; const head = (t, extra) => panel.append(el('h3', {}, el('span', {}, t), extra || '', el('button', { on: { click: closePanel } }, '✕')));
     if (panelKind === 'loot') { const c = panelCtx; head(c.label + ' · ' + wtxt(), el('button', { on: { click: () => { for (const it of c.items.slice()) take(c, it); renderPanel(); } } }, 'Take all')); const rows = el('div', { cls: 'rows' }); if (!c.items.length) rows.append(el('div', { cls: 'row' }, 'Empty')); for (const it of c.items) rows.append(el('div', { cls: 'row' }, el('span', {}, `${ITEMS[it.id].ic} ${ITEMS[it.id].n} ×${it.n}`), el('button', { on: { click: () => { take(c, it); renderPanel(); } } }, 'Take'))); panel.append(rows); }
     else if (panelKind === 'bag') { head('Bag · ' + wtxt()); const rows = el('div', { cls: 'rows' }); const ids = Object.keys(bag.items); if (!ids.length) rows.append(el('div', { cls: 'row' }, 'Empty')); for (const id of ids) { const I = ITEMS[id]; const can = I.heal || id === 'food' || id === 'water'; rows.append(el('div', { cls: 'row' }, el('span', {}, `${I.ic} ${I.n} ×${bag.count(id)}`), can ? el('button', { on: { click: () => { useItem(id); renderPanel(); } } }, id === 'food' || id === 'water' ? 'Use' : 'Heal') : el('span', { style: 'opacity:.5;font-size:11px' }, I.melee ? 'equipped' : ''))); } panel.append(rows); }
@@ -672,7 +675,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       const hitDist = (origin, dir, far) => { for (let d = .5; d <= far + .01; d += .25) { if (camBlocked(W, cars, me.drv || rideCar, origin.x + dir.x * d, origin.y + dir.y * d, origin.z + dir.z * d, skip)) return Math.max(inb ? INDOOR_CAM.minDist : .35, d - .3); } return far; };
       const gw = curGun() && WEAPONS[curGun()];
       stepFollowCam({ cam, yaw: syaw, pitch: lookPitch, px: me.x, py: me.y, pz: me.z, aim: aimOn, crouch: !!(shim.state && shim.state.crouch), indoor: !!inb, dt, zoom: gw && gw.zoom, state: followSt, hitDist, minDist: inb ? INDOOR_CAM.minDist : undefined, height: inb ? INDOOR_CAM.height : undefined });
-      camPos.copy(cam.position); camInit = true; camDist = followSt.d; }
+      camPos.copy(cam.position); camInit = true; camDist = followSt.d; try { if (typeof window !== 'undefined' && window.__proofCam) window.__proofCam(cam, me); } catch (e) { /* proof cam */ } }
     // Optional close-up photo framing for proofs / inspect (window.__atqPhoto).
     // Only an explicit frame (P.dist set) may move the play camera. photoMode.js
     // also parks { FILTERS, bake } on this same global — that must not hijack the view.
@@ -699,7 +702,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     try { updateRoomLights(roomL, inb, (DN.state && DN.state.nightK) || 0); } catch (e) { /* indoor fill */ }
     sun.position.set(me.x + 36, 60, me.z + 28); sun.target.position.set(me.x, 0, me.z); sun.target.updateMatrixWorld();
     // HUD
-    { try { syncWeaponBar(); } catch (e) { /* ignore */ } const hb = $q('#hpb i'); if (hb) hb.style.width = me.hp + '%'; { const ar = ARMOR[(window.__atq && window.__atq.save || {}).armor]; $q('#hpTxt').textContent = `Health : ${Math.ceil(me.hp)}  ·  $${bag.count('cash')}  ·  ${bag.weight.toFixed(0)}/${bag.cap}kg` + (ar ? `  ·  ${ar.name}` : ''); } $q('#ammoTxt').textContent = c ? `${c.kind || 'Car'}  ·  ${Math.round(c.fuel)} L` : (curGun() ? `${WEAPONS[curGun()].name}  ·  Ammo : ${GS.mag[curGun()] || 0} / ${ammoCount(curGun())}${GS.rl > 0 ? '  (reloading)' : ''}` : (n => n.charAt(0).toUpperCase() + n.slice(1))(bag.best().name)); { const gc = bag.count('grenade'); const g1 = $q('#grenN'), g2 = $q('#grenN2'); if (g1) g1.textContent = gc; if (g2) g2.textContent = gc; } { const ta = $q('#tAtk'); if (ta) ta.textContent = curGun() ? 'FIRE' : 'HIT'; } const ob = $q('#obj'); ob.innerHTML = H.obj ? H.obj() : `<b>QUIET FALLS</b><span>${online ? 'Online' : (net.peers.size > 0 ? 'Local' : 'Solo')} · Players ${net.peers.size + 1}</span>`;
+    { try { syncWeaponBar(); } catch (e) { /* ignore */ } const hb = $q('#hpb i'); if (hb) hb.style.width = me.hp + '%'; { const ar = ARMOR[(window.__atq && window.__atq.save || {}).armor]; $q('#hpTxt').textContent = `Health : ${Math.ceil(me.hp)}  ·  $${bag.count('cash')}  ·  ${bag.weight.toFixed(0)}/${bagCapText(bag.cap)}kg` + (ar ? `  ·  ${ar.name}` : ''); } $q('#ammoTxt').textContent = c ? `${c.kind || 'Car'}  ·  ${Math.round(c.fuel)} L` : (curGun() ? `${WEAPONS[curGun()].name}  ·  Ammo : ${GS.mag[curGun()] || 0} / ${ammoCount(curGun())}${GS.rl > 0 ? '  (reloading)' : ''}` : (n => n.charAt(0).toUpperCase() + n.slice(1))(bag.best().name)); { const gc = bag.count('grenade'); const g1 = $q('#grenN'), g2 = $q('#grenN2'); if (g1) g1.textContent = gc; if (g2) g2.textContent = gc; } { const ta = $q('#tAtk'); if (ta) ta.textContent = curGun() ? 'FIRE' : 'HIT'; } const ob = $q('#obj'); ob.innerHTML = H.obj ? H.obj() : `<b>QUIET FALLS</b><span>${online ? 'Online' : (net.peers.size > 0 ? 'Local' : 'Solo')} · Players ${net.peers.size + 1}</span>`;
       document.body.classList.toggle('driving', !!c); root.classList.toggle('fpdrive', !!(driveFp && c)); driveEl && driveEl.classList.toggle('hidden', !c); gaugeC.style.display = c ? 'block' : 'none'; if (c) drawGauge(gaugeC, c.fuelFrac, Math.abs(c.v) * 3.6, c.fuelFrac < .15, t); const tu = $q('#tUse'); if (tu && !SET.hudv2) tu.textContent = '✋'; }
     minAcc += dt; if (minAcc > .12) { minAcc = 0; drawMini(); }
     if (GR.shake > 0) { cam.position.x += (Math.random() - .5) * .35 * GR.shake; cam.position.y += (Math.random() - .5) * .25 * GR.shake; }
@@ -722,6 +725,13 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       const id = window.__atq && window.__atq.save && window.__atq.save.armor;
       attachArmorVisual(me && me.av, id || null);
     } catch (e) { /* visual only */ }
+  };
+  const applyShopBag = async () => {
+    const sv = window.__atq && window.__atq.save;
+    try { bag.cap = bagCapOf(sv); } catch (e) { /* cap */ }
+    try { withShopBag(look, sv); } catch (e) { /* look */ }
+    if (net && net.me) { net.me.look = look; try { net.hello(); } catch (e) {} }
+    try { const { applyBackBag } = await import('../bagWear.js'); await applyBackBag(me && me.av, look, sv); } catch (e) { console.warn('shop bag', e); }
   };
   const wearLook = async (lk) => {
     if (!lk) return;
@@ -747,8 +757,10 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   INF = attachInfest({ W, net, me, bag, toast, scene, remotes, Z: () => Z });
   try { ZED = attachZedSync({ net, Z, onPunch: d => hurt(d) }); } catch (e) { console.warn('[zed] sync', e); }
   document.body.classList.add('mptown');
-  const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyArmor, throwGren, gather, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, reopenPause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
+  const api = { H, deadEl: dead, room, solo, online: () => online, exit: () => exit(), W, me, S, GS, AG, infest: INF, insideB, fireGun, startReload, swingHit, meleeLand, aud, CTX, net, cars, bag, seedLoadout, syncBagToSave, wearLook, applyShopBag, applyArmor, throwGren, gather, scene, cam, remotes, equipWeapon, swapWeapon, get Z() { return Z; }, inp, shim, openPause, togglePause, reopenPause, acts: () => acts.map(a => a.label), toast, hurt, die, respawn, spawnPoint,
     get ACT() { return ACT; }, WX, setWeather: (k, snap = true) => { if (k == null) { delete window.__wx; delete window.__wxSnap; } else { window.__wx = k; window.__wxSnap = snap; } }, setDay: (p) => { if (p == null) delete window.__dnP; else window.__dnP = p; try { DN.update(0); } catch (e) { /* dn */ } }, openMap: () => MAP && MAP.open(), closeMap: () => MAP && MAP.close(), isMapOpen: () => !!(MAP && MAP.isOpen()), setWaypoint: (p) => MAP && MAP.setWaypoint(p), getWaypoint: () => MAP && MAP.getWaypoint(), clearWaypoint: () => MAP && MAP.clearWaypoint(), places: () => (MAP && MAP.places()) || [], gasStations: () => (MAP && MAP.stations()) || (W.pumps || []), setPos: (x, z) => { me.x = x; me.z = z; const gy = heightAt(W, x, z) + (S.y || 0); me.y = gy; if (me.av && me.av.root) me.av.root.position.set(x, gy, z); cam.position.set(x, gy + (fp ? 1.58 : 1.5), z); camPos.copy(cam.position); camInit = false; followSt.d = null; }, key: (k, v) => { inp.keys[k] = v; }, camYaw: v => { camYaw = v; }, setCam: (yaw, pitch, dist) => { if (yaw != null) camYaw = yaw; if (pitch != null) { camPitch = pitch; lookPitch = fpPitch = pitch; } if (dist != null) { camDist = dist; followSt.d = dist; } }, setLook: (yaw, pitch) => { if (yaw != null) camYaw = yaw; if (pitch != null) lookPitch = fpPitch = pitch; }, use: () => { wantUse = true; }, useHold: (v) => { if (v) wantUse = true; }, alt: () => { wantAlt = true; }, hit: () => { wantHit = true; }, enter: car => enterCar(car), exitCar, enterPassenger, exitRide, takeWheel, setFp: (v) => { fp = !!v; }, getFp: () => fp, setDriveFp: (v) => { driveFp = !!v; if (driveFp) lookPitch = fpPitch = 0.06; }, getDriveFp: () => driveFp, getCamera: () => cam, peers: () => net.peers.size, peerNames: () => [look.name || 'Survivor', ...[...net.peers.values()].map(p => p.name)].filter(Boolean), sendChat, setDoor, openLoot, closePanel, togglePanel, take, lootOf, buyDoor, noise, brakes: v => { hitHeld = v; }, stats: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, closedShown: W.closed.shown, closedHi: W.closed.shownHi }), zedSync: () => ZED, cars: () => cars, getShake: () => GR.shake || 0, getCrashN: () => crashN, frameTimes: () => FT.samples.slice(), memSnap: () => memSnap(renderer), setDrive: (o = {}) => { if (o.gas != null) drv.gas = o.gas ? 1 : 0; if (o.brake != null) drv.brake = o.brake ? 1 : 0; if (o.l != null) drv.l = o.l ? 1 : 0; if (o.r != null) drv.r = o.r ? 1 : 0; }, renderer };
+
+
 
   try { attachTownWeaponBar({ bag, ITEMS, WEAPONS, GS, ammoCount, equipWeapon, pauseOpen: () => pausePanel.style.display === 'flex' || me.dead > 0 }); } catch (e) { console.warn('wbar', e); }
   const chat = el('div', { cls: 'chatui' }, el('div', { cls: 'chatlog' }), el('form', { cls: 'chatform', on: { submit: ev => { ev.preventDefault(); const inp = ev.target.querySelector('input'); sendChat(inp.value); inp.value = ''; } } }, el('input', { type: 'text', maxlength: '80', placeholder: 'Chat (Enter)', autocomplete: 'off' })));

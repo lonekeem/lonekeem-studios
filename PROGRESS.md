@@ -1,3 +1,13 @@
+# v1.9.147 — Shop bag upgrades, compact Say wheel, and dialogue clear of the HUD (versionCode 175)
+
+Bag upgrades are in the multiplayer Shop Gear tab, paid for with shared cash and saved to the cloud save (`bags`, `bagTier`, `bagStyle`, `bagColor`). Anyone can buy them, including Play as Keem. Wearing a bag is a separate back accessory — it does not change the character's body, face, or outfit. Tiers: Daypack $400 / 40 kg, Hiking pack $950 / 64 kg, Tactical pack $1900 / 100 kg, Hauler duffel $3500 / 160 kg, Endless pack $8000 / unlimited (HUD shows ∞). Styles: Backpack, Duffel, Tactical, Hiking. Colors: Olive, Black, Tan, Navy, Rust, Forest, Gray, Maroon. Original cartoon models, no logos. Per-character attach offsets fit Play as Keem (story mesh), the guy base, and the girl base. The worn bag is merged into the look as `acc.bag` and sent on `net.hello()` so other players can see it.
+
+After tapping Say, quick-chat is a compact semi-transparent radial wheel (~8 slices on page 1, 6 on page 2) next to the Say button, not the old 2-column list of 14 buttons. Hold or tap Say, swipe toward a line and release to say it (a tap on a slice also works). A swipe or the center arrow flips to page 2. Reply chips use the same compact wheel (3 slices). The wheel is placed so it does not cover the joystick, RUN/CRCH, or any locked `#touch` control. The minimap size is unchanged (Keem t916u).
+
+When a co-op story dialogue is open, the minimap and non-essential HUD (Jobs/Bag/Shop/Doors, JUMP, ROLL, reload, HIT, the hand, the weapon bar, chat, and the objective banner) are hidden so they cannot cover the text. Locked `#touch` positions are unchanged (visibility only). The dialogue panel is sized to the free area.
+
+`npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs (iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471): Say wheel page 1/page 2/reply with overlap checks against the joystick, RUN, CRCH, and locked `#touch` (`hits: []`); minimap size unchanged at 72 / 80 / 92 px on those three viewports; Tess's three dialogue choices with the full line "are you here to help…", overlap checks against `#mini` and visible HUD buttons passed on all three viewports, 0 page errors. Close-up back and side shots of Play as Keem in all four bag styles plus maroon, and of the guy, girl, heavier guy, and curvier girl looks. Shop Gear shots show bag tiers, styles, and colors. HUD shows bag capacity (1/40kg on the Daypack). Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-bags144/proofs/146/`.
+
 # v1.9.146 — Third-person weapon holds: hands grip the weapon, no T-pose arms (versionCode 174)
 
 Keem's iPhone screenshots showed the chainsaw floating beside his hip with no grip, and his arms stuck stiffly out to the sides (nearly a T-pose) when holding stuff — the chainsaw and other weapons. That was in multiplayer, third person, on the Keem character.
@@ -9,6 +19,7 @@ The fix attaches every held item to the hand bone with a per-weapon grip offset 
 v1.9.143 already moved the multiplayer `#mini` map so it sits right of chat and left of JUMP and the yellow ✋ hand. After rebasing onto v1.9.145, that placement still overlaps neither chat nor any button, so this release does not move it. The locked `#touch` layout is unchanged. `npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s).
 
 Playwright proofs (iPhone 14 landscape 852×393, plus Pixel 7 915×412 and 1024×471 for the minimap and MP HUD) show Keem, Nia, and Dad holding a chainsaw, bat, machete, pistol, rifle, shotgun, and grenade while idle, walking, and attacking, with up-close torso crops, a before/after of Keem's chainsaw idle, and MP town shots of Keem with a chainsaw. 0 T-pose flags, 0 page errors. `#mini` overlap checks against chat and every visible button passed on all three viewports (`hits: []`). Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-grips-proof/v144/`.
+
 
 # v1.9.145 — Bigger map with islands, bridges, full tap-to-open map, and more gas (versionCode 173)
 
@@ -29,6 +40,7 @@ Island story missions (new and reused chapter characters, ElevenLabs voices, bra
 In multiplayer, hitting a zombie with a car now uses the same impact, knockback, ragdoll, damage, and crunch/thud sounds as story mode, and other players hear and see the hit. Other players can also get in a driven car as a passenger with the existing yellow ✋ hand (Ride along / Exit car). They sit in a cabin seat, can look around and shoot from the window, and everyone sees the car and its seated riders move in real time. The driver stays authoritative; exiting puts you beside the car. Passengers keep the on-foot look/fire controls (the locked `#touch` layout is unchanged). Kenney car windows are real glass again (a tight window-band extract, without the old dark-trim rule that punched holes in some bodies) so seated riders are visible through the cabin.
 
 `npm run test:ctl` passed (ALL OK, 0 page errors, 0 404s). Playwright proofs: car-hit kills with logged `car_hit_hard` / thud / splat / zed_thud on iPhone 14 landscape 852×393, Pixel 7 915×412, and 1024×471; two local `test-` room clients (never the real lobby) with one driving and one riding, both seated bodies visible through the windows, passenger FIRE/look controls on, 0 page errors. Measured in Playwright Chrome (SwiftShader), not on Keem's real iPhone or Samsung. Proofs: `/workspace/atq-mpcarhit-proof/`.
+
 
 # v1.9.143 — Voiced co-op story missions, Say wheel, minimap off the buttons (versionCode 171)
 

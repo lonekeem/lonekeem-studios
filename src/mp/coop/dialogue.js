@@ -3,25 +3,28 @@
 // Does not touch #touch or #dlg (story box). Lives under #coopUI / #mpt.
 import { vhash } from '../../audio.js';
 
-const CSS = `#mpDlg{position:absolute;left:50%;top:18%;transform:translateX(-50%);pointer-events:auto;z-index:9;width:min(520px,86vw);max-height:min(70%,calc(100% - 120px));display:none;flex-direction:column;gap:8px;background:linear-gradient(#1d2b22f4,#121a15f4);border:1px solid #ffd34a88;border-radius:16px;padding:12px 14px 14px;box-shadow:0 8px 28px #000a;color:#fff;font-family:system-ui,sans-serif;box-sizing:border-box}
-#mpDlg.on{display:flex}#mpDlg .who{font:800 12px system-ui;letter-spacing:.16em;color:#ffd34a;text-transform:uppercase}
+const CSS = `#mpDlg{position:absolute;left:50%;top:max(52px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);pointer-events:auto;z-index:40;width:min(520px,calc(100% - 24px));max-height:calc(100% - 100px);display:none;flex-direction:column;gap:6px;background:linear-gradient(#1d2b22f4,#121a15f4);border:1px solid #ffd34a88;border-radius:16px;padding:10px 12px 12px;box-shadow:0 8px 28px #000a;color:#fff;font-family:system-ui,sans-serif;box-sizing:border-box;overflow:auto}
+#mpDlg.on{display:flex}#mpDlg .who{font:800 12px system-ui;letter-spacing:.16em;color:#ffd34a;text-transform:uppercase;flex:none}
 #mpDlg .line{font:600 15px/1.35 system-ui;margin:0}#mpDlg .hint{font:600 11px system-ui;opacity:.75;margin:0}
 #mpDlg .choices{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 #mpDlg .choices button{text-align:left;font:650 13.5px/1.3 system-ui;color:#fff;background:#ffffff14;border:1px solid #ffffff33;border-radius:12px;min-height:44px;padding:8px 12px}
 #mpDlg .choices button:active,#mpDlg .choices button:focus-visible{border-color:#ffd34a;background:#ffd34a28}
 #mpDlg .choices button[disabled]{opacity:.55}#mpDlg .choices button.picked{border-color:#ffd34a;background:#ffd34a22}
-#mpDlg .pickedby{font:600 11px system-ui;color:#cfead6;margin:0}`;
+#mpDlg .pickedby{font:600 11px system-ui;color:#cfead6;margin:0}
+@media (max-height:420px){#mpDlg{top:max(46px,calc(env(safe-area-inset-top) + 42px));max-height:calc(100% - 80px);padding:8px 10px 10px;gap:4px}#mpDlg .line{font:600 14px/1.3 system-ui}#mpDlg .choices button{min-height:40px;padding:7px 10px;font:650 12.5px/1.25 system-ui}}
+/* While a co-op dialogue is open, hide the minimap and non-essential HUD so they cannot cover the text. Locked #touch positions are unchanged (visibility only). */
+body.mpdlg #mini,body.mpdlg #hudr2,body.mpdlg #tJump,body.mpdlg #tRoll,body.mpdlg #tReload,body.mpdlg #tAtk,body.mpdlg #tUse,body.mpdlg #tAim,body.mpdlg #wbar,body.mpdlg #mpt .chatui,body.mpdlg #prompt,body.mpdlg #wp,body.mpdlg #obj{visibility:hidden!important;pointer-events:none!important}`;
 
 export function mountDialogue(T, { net, aud } = {}) {
   if (!document.getElementById('mpDlg-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'mpDlg-css', textContent: CSS }));
   let box = document.getElementById('mpDlg');
   if (!box) {
     box = document.createElement('div'); box.id = 'mpDlg'; box.setAttribute('role', 'dialog');
-    (document.getElementById('mpt') || document.getElementById('coopUI') || document.body).append(box);
+    (document.getElementById('stage') || document.getElementById('mpt') || document.getElementById('coopUI') || document.body).append(box);
   }
   let cur = null, lastHash = '', onPick = null, voiced = '';
 
-  const hide = () => { box.classList.remove('on'); box.innerHTML = ''; cur = null; voiced = ''; try { aud && aud.stopVoice && aud.stopVoice(); } catch (e) { /* ignore */ } };
+  const hide = () => { box.classList.remove('on'); box.innerHTML = ''; cur = null; voiced = ''; try { document.body.classList.remove('mpdlg'); } catch (e) { /* ignore */ } try { aud && aud.stopVoice && aud.stopVoice(); } catch (e) { /* ignore */ } };
 
   const playLine = (who, text) => {
     if (!aud || !aud.voice || !who || !text) return;
@@ -44,6 +47,7 @@ export function mountDialogue(T, { net, aud } = {}) {
     const hash = html;
     if (hash !== lastHash) { box.innerHTML = html; lastHash = hash; }
     box.classList.add('on');
+    try { document.body.classList.add('mpdlg'); } catch (e) { /* ignore */ }
     cur = st;
     if (pick && talk.reply) playLine(st.who, talk.reply);
     else playLine(st.who, st.line);

@@ -170,7 +170,7 @@ for (const [dn, d] of [['Short', .06], ['Mid', .12], ['Long', .2]]) for (const [
 NECKLACES.push(H('choker', 'Choker', 'choker'), H('chokerg', 'Gem choker', 'choker', { pend: 1 }), H('pearls', 'Pearl strand', 'pearls'), H('pearlsl', 'Long pearls', 'pearls', { drop: .18 }), H('beads', 'Bead necklace', 'beads'), H('scarf', 'Scarf', 'scarf'), H('lanyard', 'Lanyard', 'lanyard'));
 export const WRISTS = [H('band', 'Wristband', 'band'), H('bandw', 'Wide wristband', 'band', { w: .035 }), H('bangle1', 'Bangle', 'bangle', { n: 1 }), H('bangle3', 'Bangle stack', 'bangle', { n: 3 }), H('bangle5', 'Big bangle stack', 'bangle', { n: 5 }), H('watch', 'Watch', 'watch'), H('cuffs', 'Leather cuff', 'cuffs')];
 export const RINGS = [H('ring', 'Band ring', 'band'), H('ringgem', 'Gem ring', 'band', { gem: 1 })];
-export const BAGS = [H('pack', 'Backpack', 'pack'), H('packbig', 'Hiking pack', 'pack', { h: .46, w: .3, d: .14 }), H('packsmall', 'Small pack', 'small'), H('cross', 'Crossbody bag', 'cross'), H('duffel', 'Duffel', 'duffel')];
+export const BAGS = [H('pack', 'Backpack', 'pack'), H('packbig', 'Hiking pack', 'pack', { h: .46, w: .3, d: .14 }), H('packsmall', 'Small pack', 'small'), H('cross', 'Crossbody bag', 'cross'), H('duffel', 'Duffel', 'duffel'), H('tactical', 'Tactical pack', 'tactical'), H('hiking', 'Hiking pack tall', 'hiking')];
 export const BELTS = [H('belt', 'Belt', 'belt'), H('beltwide', 'Wide belt', 'belt', { rx: 1.04 })];
 export const MASKS = [['surgical', 'Face mask', 0], ['bandanam', 'Bandana mask', 1], ['gaiter', 'Neck gaiter', 3]]; // v2: balaclava / ski mask removed (could not fit the new head cleanly)
 export const SKIN_PRESETS = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1];
