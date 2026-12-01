@@ -82,8 +82,8 @@ export function attachSafehouse(o) {
     g.fillStyle = '#ffd34d'; g.fillText(n, 186, 172);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const face = new THREE.MeshStandardMaterial({ map: t, roughness: .8, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .35 }); // readable at night too
-    const grp = new THREE.Group(); const post = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.85, .1), plankDark); post.position.set(0, .925, -.09); // behind the board so it never hides the name grp.add(post);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.2, .6, .05), [plankM, plankM, plankM, plankM, face, face]); board.position.y = 1.6; grp.add(board); return grp;
+    // v1.9.172: a plaque mounted on the wall right above the front door (it used to float 1.6 m out and 1.3 m to the side, on no post — the post line was commented out by accident — and read as the neighbour's sign)
+    const grp = new THREE.Group(); const board = new THREE.Mesh(new THREE.BoxGeometry(1.2, .6, .05), [plankM, plankM, plankM, plankM, face, face]); grp.add(board); return grp;
   }
   function rebuild(hid) {
     let V = vis.get(hid); const owners = ownersOf(hid); const U = owners.length ? unionOf(hid) : null;
@@ -94,7 +94,8 @@ export function attachSafehouse(o) {
     for (const w of bd.wins || []) { const hp = U.b[w.k] || 0; if (hp > 0) boardWin(g, w, hp); }
     for (const D of doorsOf(bd)) { const v = U.d[D.id]; if (v && v[1] && v[0] > 0) { boardDoor(g, D, v[0]); cols.push(doorCollider(D)); } }
     // sign by the front door, facing the street
-    const fd = doorsOf(bd).find(D => /:front$/.test(D.id)) || doorsOf(bd)[0]; if (fd) { const c = center(bd); const ox = fd.x - c.x, oz = fd.z - c.z, L = Math.hypot(ox, oz) || 1; const s = signMesh(owners.map(o => o.name)); const sx = Math.cos(fd.ang || 0), sz = -Math.sin(fd.ang || 0); s.position.set(fd.x + ox / L * 1.6 + sx * 1.3, 0, fd.z + oz / L * 1.6 + sz * 1.3); s.rotation.y = Math.atan2(ox, oz); g.add(s); }
+    const fd = doorsOf(bd).find(D => /:front$/.test(D.id)) || doorsOf(bd)[0]; if (fd) { const c = center(bd); const th = fd.ang || 0; let nx = Math.sin(th), nz = Math.cos(th); if (nx * (fd.x - c.x) + nz * (fd.z - c.z) < 0) { nx = -nx; nz = -nz; } /* wall's outward normal */
+      const s = signMesh(owners.map(o => o.name)); s.scale.setScalar(.85); s.position.set(fd.x + nx * .17, 2.5, fd.z + nz * .17); s.rotation.y = Math.atan2(nx, nz); g.add(s); }
     scene.add(g); vis.set(hid, { g, sig, cols });
   }
   // chest + bed inside MY safehouse (a co-owner gets their own chest mesh at the same spot: each opens their own)

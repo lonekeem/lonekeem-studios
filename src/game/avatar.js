@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { applyCartoonHands, reachLeftHand } from './hands.js';
+import { applyCartoonHands, reachLeftHand, braceLongGun } from './hands.js';
 
 // source (game skeleton) -> avatar rig bone names
 const MAP = [['DEF-hips', 'Hips'], ['DEF-spine.001', 'Spine02'], ['DEF-spine.002', 'Spine01'], ['DEF-spine.003', 'Spine'], ['DEF-neck', 'neck'], ['DEF-head', 'Head'],
@@ -111,7 +111,7 @@ export function attachRig(ch, scene, opt = {}) {
     // dismemberment hooks used by the game (head / arm bones scaled to ~0)
     const hs = ch.bone('DEF-head'); if (hs) B.Head.scale.setScalar(hs.scale.x < .05 ? .001 : 1);
     ['L', 'R'].forEach(s => { const a = ch.bone('DEF-upper_arm.' + s); if (a) B[(s === 'L' ? 'Left' : 'Right') + 'Arm'].scale.setScalar(a.scale.x < .05 ? .001 : 1); });
-    if (ch._leftGrip) reachLeftHand(ch, ch._leftGrip, B);
+    if (ch._leftGrip) { braceLongGun(ch, ch._leftGrip, B); reachLeftHand(ch, ch._leftGrip, B); }
     obj.updateMatrixWorld(true);
   };
   sk.update = function () { sync(); proto.call(this); };

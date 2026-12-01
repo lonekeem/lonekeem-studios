@@ -318,6 +318,38 @@ export function mountHeld(ch, group, id, side = 'Right') {
   return !!group.parent;
 }
 
+// v1.9.172: long guns in the two-hand low-ready. The cartoon avatar's arm reaches only ~0.38 m, but the rifle forend sat ~0.64 m from the left
+// shoulder (even the grip was 0.43 m away), so the off-hand floated ~26 cm short of the gun. While NOT aiming, angle the barrel a little across
+// the body (port-arms style, pivoting on the right-hand grip) until the forend point is inside the left arm's reach, then the IK below lands
+// the hand on it. Aiming / firing / reloading clips keep their own aim orientation (skipped). The gun's own orientation is restored first
+// every frame, so nothing accumulates.
+const _bv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const _bq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+const BRACE_SKIP = /Pistol_Aim|Pistol_Shoot|Pistol_Reload|Death|Driving|Sitting|Swim|Roll|Emote_|Hit_/;
+export function braceLongGun(ch, target, bones) {
+  if (!ch || !target || !bones) return;
+  const g = target.parent; if (!g || !g.parent) return; const ud = g.userData;
+  if (ud._braceQ && ud._braceM && g.quaternion.equals(ud._braceM)) g.quaternion.copy(ud._braceQ); // undo last frame's brace
+  const hold = ch._hold || getHold(ch._holdId); if (!hold || hold.kind !== 'gun' || hold.hands !== 2) return;
+  if (typeof window !== 'undefined' && window.__noBrace) return; // A/B proof toggle
+  if (BRACE_SKIP.test(ch.curName || '') || ch._holdStyle !== 'low' || !ch._holdPosed) return;
+  const up = bones.LeftArm, mid = bones.LeftForeArm, end = bones.LeftHand, rs = bones.RightArm; if (!up || !mid || !end || !rs) return;
+  const [sh, el, hd, rsh, grip, tmp] = _bv;
+  g.updateWorldMatrix(true, false); up.getWorldPosition(sh); mid.getWorldPosition(el); end.getWorldPosition(hd); rs.getWorldPosition(rsh); g.getWorldPosition(grip);
+  const reach = (sh.distanceTo(el) + el.distanceTo(hd)) * .93; if (!(reach > .05)) return;
+  const [qw, qd, qp] = _bq; g.getWorldQuaternion(qw);
+  const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(qw); // barrel (+Z of the weapon frame)
+  const tl = target.position, ws = g.getWorldScale(tmp).x || 1; const s = Math.hypot(tl.x, tl.y, tl.z) * ws; if (s < .05) return;
+  const fx = rsh.z - sh.z, fz = -(rsh.x - sh.x), fl = Math.hypot(fx, fz) || 1; // body forward = up x (L -> R shoulder)
+  const aimPt = new THREE.Vector3(sh.x + fx / fl * .24, sh.y - .2, sh.z + fz / fl * .24); // in front of the left chest, a bit low
+  const toA = aimPt.sub(grip).normalize(); const nd = new THREE.Vector3(); let ok = false;
+  for (let t = 0; t <= 1.001; t += .1) { nd.copy(dir).multiplyScalar(1 - t).addScaledVector(toA, t).normalize(); tmp.copy(grip).addScaledVector(nd, s); if (tmp.distanceTo(sh) <= reach) { ok = true; break; } }
+  if (!ok) nd.copy(toA);
+  const ang = dir.angleTo(nd); if (ang < .01) return; if (ang > 1.1) { const k = 1.1 / ang; nd.multiplyScalar(k).addScaledVector(dir, 1 - k).normalize(); }
+  qd.setFromUnitVectors(dir, nd); qw.premultiply(qd); g.parent.getWorldQuaternion(qp); qp.invert().multiply(qw);
+  ud._braceQ = (ud._braceQ || new THREE.Quaternion()).copy(g.quaternion); g.quaternion.copy(qp); ud._braceM = (ud._braceM || new THREE.Quaternion()).copy(g.quaternion); g.updateMatrixWorld(true);
+}
+
 // Simple 2-bone IK so the off-hand can rest on a rifle forend / longsword hilt. Called after animation retarget.
 export function reachLeftHand(ch, target, bones) {
   if (!ch || !target || !bones) return;
