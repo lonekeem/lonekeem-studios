@@ -1,3 +1,18 @@
+# v1.9.179 — Car wheels roll around the axle, even while turning (versionCode 207)
+
+AQG-95 (Keem: "The wheel spin on car so weird", 13s iPhone clip of the maroon/green SUV from behind in Quiet Falls). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched, minimap size is the same.
+
+Root cause: in `src/mp/town/cars.js` each road wheel set `rotation.x` (spin) and `rotation.y` (steer) on the same object with Three.js's default Euler order **XYZ**. After a quarter-turn of roll, a small steer was applied around a tilted axis, so the axle nodded and the tire face flared toward the camera. It showed up clearly on the Kenney SUV from behind once the v1.9.172 merged silver rims made the face easy to see. Rear wheels with zero steer were fine; the spare (`wheel-back`, renamed `spare`) was already skipped.
+
+Fix:
+- `prepWheel()` in `src/mp/town/carKit.js` (used by the procedural kit, Kenney `makeSpokeWheel` / `replaceWheels`, and sports cars) sets Euler order **YXZ** so steer happens first and spin stays around the steered axle. `cars.js` also sets YXZ when collecting and updating wheels, skips `wheel-back` / spare, and does not steer rear wheels.
+- Roll speed uses each car's world-space tire radius (Kenney visuals are uniformly scaled) instead of a hardcoded 0.38 m: `angle += v * dt / r`. Reverse rolls backward; a stopped car keeps the last angle.
+- Merged rim geometry now recomputes normals and bounding boxes. Draw-call merging from v1.9.172 is unchanged.
+
+`npm run test:ctl` ALL OK (0 page errors, 0 404s). Node unit test `tools/test_wheel_spin.mjs`: axle Y stays 0 under spin+steer on kit, Kenney, SUV, and sports wheels (the old XYZ pose still tilts ~0.3 at 90°/0.3 rad). Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg95-proof: *-behind-s0/s90, *-side-s0/s90, *-close-s45/s90, *-steer-s90 / steer-behind-s90 / steer-side-s90, *-drive-0..3; wide also has the full 0/45/90/135 side sequence and crop-wide-side-spin.png (spokes turn, wheels stay vertical). Live: version.json 1.9.179, ATQ_VER 1.9.179.
+
+Known: not tested on a real phone or in the real lobby. Remote-player cars use the same `Car.update` path (their `v` and `steer` come from the net snapshot) but that was not driven with a second client.
+
 # v1.9.178 — Safehouse minimap icon stays upright and only shows when it should (versionCode 206)
 
 Follow-up to the AQG-89 safehouse (v1.9.171). Keem saw the little green house stay on the minimap at all times and often upside down.
