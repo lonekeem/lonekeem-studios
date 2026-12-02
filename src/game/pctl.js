@@ -58,12 +58,14 @@ export function stepVehicle(T, I, D, dt, hooks) {
   let gas = D.gas ? 1 : 0, brk = D.brake ? 1 : 0, st = (D.r ? 1 : 0) - (D.l ? 1 : 0);
   if (!D.gas && !D.brake) { gas = Math.max(0, -I.move.y) + (I.atk ? 1 : 0); brk = Math.max(0, I.move.y); } if (!st) st = clamp(I.move.x, -1, 1);
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(x => x) : null; if (gp) { const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0; if (rt > .05) gas = rt; if (lt > .05) brk = lt; if (Math.abs(gp.axes[0]) > .15) st = gp.axes[0]; }
-  gas = clamp(gas, 0, 1); brk = clamp(brk, 0, 1); T.st = T.st || 0; T.st += (st - T.st) * Math.min(1, dt * (st ? 5 : 8));
+  const tu = hooks.tune || null; // hooks.tune (v1.9.163 AQG-83): per-vehicle numbers, used by the sports cars (faster, still controllable). Defaults = every other car.
+  // AQG-99 heavy trucks: sr = steering response (slower wheel), lag = air-brake pressure build-up, drag = coast-down, rev = reverse top speed, rmin = tightest turning radius (m)
+  gas = clamp(gas, 0, 1); brk = clamp(brk, 0, 1); T.st = T.st || 0; T.st += (st - T.st) * Math.min(1, dt * (tu && tu.sr ? (st ? tu.sr : tu.sr * 1.6) : (st ? 5 : 8)));
+  if (tu && tu.lag) { T.bp = T.bp || 0; T.bp += (brk - T.bp) * Math.min(1, dt * (brk > T.bp ? tu.lag : tu.lag * 1.8)); brk = T.bp; }
   if (hooks.noGas) gas = 0;
-  // hooks.tune (v1.9.163 AQG-83): per-vehicle numbers, used by the sports cars (faster, still controllable). Defaults = every other car.
-  const tu = hooks.tune || null, ACC = tu ? tu.acc : 9, VMAX = tu ? tu.max : 17, BRK = tu ? tu.brake : 18, DIV = tu ? tu.div : 12, TURN = tu ? tu.turn : 1.9;
-  if (gas) T.v += gas * ACC * dt * (T.v < 0 ? 2 : 1) * (tu && T.v > VMAX * .7 ? .6 : 1); if (brk) T.v -= brk * (T.v > 0.2 ? BRK : 6) * dt; if (!gas && !brk) T.v *= (1 - dt * .7); if (Math.abs(T.v) < .05 && !gas && !brk) T.v = 0;
-  T.v = clamp(T.v, -6, VMAX); const sp = Math.abs(T.v); T.head -= T.st * dt * TURN * Math.min(1, sp / 3) / (1 + sp / DIV) * Math.sign(T.v || 1);
+  const ACC = tu ? tu.acc : 9, VMAX = tu ? tu.max : 17, BRK = tu ? tu.brake : 18, DIV = tu ? tu.div : 12, TURN = tu ? tu.turn : 1.9;
+  if (gas) T.v += gas * ACC * dt * (T.v < 0 ? 2 : 1) * (tu && T.v > VMAX * .7 ? .6 : 1); if (brk) T.v -= brk * (T.v > 0.2 ? BRK : 6) * dt; if (!gas && !brk) T.v *= (1 - dt * (tu && tu.drag != null ? tu.drag : .7)); if (Math.abs(T.v) < .05 && !gas && !brk) T.v = 0;
+  T.v = clamp(T.v, tu && tu.rev != null ? tu.rev : -6, VMAX); const sp = Math.abs(T.v); let yaw = T.st * TURN * Math.min(1, sp / 3) / (1 + sp / DIV); if (tu && tu.rmin) { const ym = sp / tu.rmin; yaw = clamp(yaw, -ym, ym); } T.head -= yaw * dt * Math.sign(T.v || 1);
   // fast cars move in small steps so they cannot jump through a wall in one frame
   const nStep = tu ? Math.min(4, Math.max(1, Math.ceil(sp * dt / .6))) : 1; let hit = false;
   for (let k = 0; k < nStep && !hit; k++) { const fx = Math.sin(T.head) * T.v * dt / nStep, fz = Math.cos(T.head) * T.v * dt / nStep; hit = hooks.move(fx, fz); }

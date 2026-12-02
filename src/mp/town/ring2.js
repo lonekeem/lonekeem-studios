@@ -35,7 +35,7 @@ export const RING2_CARS = [
   { id: 'c29', m: 'boxtruck', x: 118, z: -98, ry: Math.PI / 2, fuel: .8, lock: 0, tint: '#3d5a73' },
   { id: 'c30', m: 'truck', x: 150, z: -93, ry: -Math.PI / 2 + .1, fuel: .2, lock: 1, tint: '#7a2f28' },
   { id: 'c31', m: 'van', x: 140, z: -132.6, ry: -Math.PI / 2, fuel: .55, lock: 1, tint: '#e0ddd2' },
-  { id: 'c32', m: 'semi', x: 172.6, z: 4, ry: 0, fuel: .6, lock: 0, tint: '#5d6b3a' },
+  { id: 'c32', m: 'semi', cab: 'conv', trailer: 'box', ttint: '#46603f', x: 172.6, z: 4, ry: 0, fuel: .6, lock: 0, tint: '#b02a24' },
   { id: 'c33', m: 'sedan', x: -120, z: 139.4, ry: Math.PI / 2, fuel: .4, lock: 1, tint: '#2f4f6f' },
   { id: 'c34', m: 'suv', x: 120, z: 132.6, ry: -Math.PI / 2, fuel: .65, lock: 0, tint: '#556052' },
   { id: 'c35', m: 'hatchback-sports', x: -171.4, z: 50, ry: Math.PI, fuel: .9, lock: 1, tint: '#d0d3d6' },
