@@ -606,7 +606,7 @@ export function addIslands(W, ctx) {
     box(g, 2.4, 1.0, 8, -172, 0.35, -1104, '#7a7e82');
     // AQG-92: Cinder Light on the south-east rocky point
     lighthouse(g, col, 270, -1150, first, W, { h: 13.2, r0: 2.0, r1: 1.2, tag: 'cinderlight', face: Math.atan2(270 - 270, -1080 - (-1150)), spin: 0.46, phase: 0.7, rocks: true });
-    poleSign(g, 256, -1136, Math.PI, ['CINDER LIGHT', 'Cinder Key'], '#1a3a48', heightAt(W, 256, -1136));
+    poleSign(g, 256, -1136, 0, ['CINDER LIGHT', 'Cinder Key'], '#1a3a48', heightAt(W, 256, -1136));
     if (first) {
       addCabin(g, col, -148, -1090, 0.2, 7.5, 6.5, '#5a4630', null, W, true);
       col.add(-166, -154, -1115, -1109, 'dock', true);
