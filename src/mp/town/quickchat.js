@@ -403,18 +403,27 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
     wheel.querySelectorAll('.qcslice').forEach(p => p.classList.toggle('hi', p.getAttribute('data-q') === liveId));
   };
 
+  // v1.9.187: other players' lines were silent. aud.play() returns null when the clip is not decoded yet (only YOUR voice is pre-warmed), and the old
+  // code then just started a load and never played it. Now a missing clip is loaded and played as soon as it arrives (if still fresh), and the
+  // other player's whole voice set is warmed the first time we hear them.
+  const warmed = new Set();
+  const warmVoice = v => { if (!v || warmed.has(v) || !aud || !aud.load) return; warmed.add(v); QC_LINES.forEach(l => { try { aud.load(clipName(v, l.id)); } catch (e) { /* ignore */ } }); };
   const play = (voice, id, pos) => {
     if (!aud) return;
     const name = clipName(voice, id);
+    const opts = { bus: aud.voiceBus || undefined, jit: 0, pos: pos || null, flat: !pos, ref: 5, maxD: 60, vol: 1 };
+    try { aud.unlock && aud.unlock(); } catch (e) { /* ignore */ }
     try {
-      if (aud.play) {
-        if (pos) aud.at && aud.at(pos);
-        const s = aud.play(name, { bus: aud.voiceBus || undefined, jit: 0, pos: pos || null, flat: !pos, ref: 4, maxD: 52, vol: 1 });
-        if (s && s.dummy && aud.load) aud.load(name);
+      if (!aud.play) return;
+      if (pos) aud.at && aud.at(pos);
+      const s = aud.play(name, opts);
+      if ((!s || (s.dummy && !(aud.bufs && aud.bufs[name]))) && aud.load) {
+        const t0 = performance.now();
+        Promise.resolve(aud.load(name)).then(b => { if (b && performance.now() - t0 < 4000) { try { if (pos) aud.at && aud.at(pos); aud.play(name, opts); } catch (e) { /* ignore */ } } }).catch(() => {});
       }
+      if (window.__qcLog) window.__qcLog.push({ name, pos: !!pos, ok: !!(s && !s.dummy), t: Math.round(performance.now()) });
     } catch (e) { /* missing file is fine; text still shows */ }
   };
-
   const send = (id, reason) => {
     const l = lineById(id); if (!l) return;
     const now = performance.now(); if (now - lastSend < 700) return; lastSend = now;
@@ -553,7 +562,10 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
   net.onEvt = (e, id) => {
     if (e && e.t === 'qc' && e.line) {
       if (id !== net.id) {
-        play(e.v || 'miles', e.line, { x: e.x, y: 1.2, z: e.z });
+        warmVoice(e.v || 'miles');
+        let px = e.x, pz = e.z; try { const R = T.remotes && T.remotes.get && T.remotes.get(id); if (R && Number.isFinite(R.x) && (R.x || R.z)) { px = R.x; pz = R.z; } } catch (err) { /* ignore */ }
+        play(e.v || 'miles', e.line, { x: px, y: 1.5, z: pz });
+        try { if (T.showBubble) T.showBubble(id, e.text || (lineById(e.line) || {}).text || ''); } catch (err) { /* bubble */ }
         try { if (T.pushChat) T.pushChat(e.name || 'Survivor', e.text || (lineById(e.line) || {}).text || e.line, false); } catch (err) { /* ignore */ }
         const d = Math.hypot((e.x || 0) - me.x, (e.z || 0) - me.z);
         if (d < 28) showReply(e.name || 'Survivor', e.line);

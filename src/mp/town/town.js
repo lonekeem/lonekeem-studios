@@ -1040,6 +1040,23 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const chat = el('div', { cls: 'chatui' }, el('div', { cls: 'chatlog' }), el('form', { cls: 'chatform', on: { submit: ev => { ev.preventDefault(); const inp = ev.target.querySelector('input'); sendChat(inp.value); inp.value = ''; } } }, el('input', { type: 'text', maxlength: '80', placeholder: 'Chat (Enter)', autocomplete: 'off' })));
   root.append(chat);
   api.pushChat = pushChat;
+  // v1.9.187: speech bubble over another player's head when they use the voice wheel (subtitle for the voiced line), gone after 3.5 s
+  api.showBubble = (fromId, text) => {
+    const R = remotes.get(fromId); if (!R || !R.av || !R.av.root || !text) return false;
+    try {
+      if (R.bub) { R.av.root.remove(R.bub); R.bub.material.map.dispose(); R.bub.material.dispose(); R.bub = null; }
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = 'rgba(255,255,255,.94)'; g.beginPath(); if (g.roundRect) g.roundRect(6, 6, 500, 92, 28); else g.rect(6, 6, 500, 92); g.fill();
+      g.beginPath(); g.moveTo(236, 96); g.lineTo(256, 122); g.lineTo(276, 96); g.fill();
+      g.fillStyle = '#15181d'; g.font = '600 36px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let tx = String(text); const full = tx; while (g.measureText(tx).width > 466 && tx.length > 4) tx = tx.slice(0, -1); if (tx !== full) tx = tx.slice(0, -1) + '…'; g.fillText(tx, 256, 53);
+      const tex = new THREE.CanvasTexture(c); try { tex.colorSpace = THREE.SRGBColorSpace; } catch (e) { /* old three */ }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, fog: false })); sp.renderOrder = 20; sp.scale.set(2.1, .52, 1); sp.position.set(0, 2.55, 0); sp.name = 'qcBubble';
+      R.av.root.add(sp); R.bub = sp; const mine = sp;
+      setTimeout(() => { if (R.bub !== mine) return; try { mine.parent && mine.parent.remove(mine); tex.dispose(); mine.material.dispose(); } catch (e) { /* ignore */ } R.bub = null; }, 3500);
+      return true;
+    } catch (e) { return false; }
+  };
   api.getRenderer = () => renderer; api.HD = HD; api.DN = DN; api.clockHtml = dnClockHTML; // v1.9.164 Weekly Challenges reads the night state (read-only)
   try { qcHook = attachQuickChat(api, { net, me, aud, root, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor' }); } catch (e) { console.warn('[qc]', e); }
   try { danceHook = attachDanceWheel(api, { net, me, aud, root }); } catch (e) { console.warn('[dance]', e); }
