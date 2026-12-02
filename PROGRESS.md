@@ -1,3 +1,21 @@
+# v1.9.182 — Story missions in Survival free roam (versionCode 210)
+
+AQG-97 (Keem: "Where do I find the missions I can do that talks", "Did you mark them on the map", "I thought you put them in free roam also"). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched, minimap size is the same. No Fal or Meshy credits spent. Story characters keep their v1.9.70 base look. Game audio is still ElevenLabs only.
+
+What it does:
+- The nine voiced STORY co-op missions now have a giver standing in Survival free roam (online lobby and Practice solo): Tess at Ash Farm (The Last Harvest), Boone at River Gas (Lights On), June at Logging Camp (Sawdust and Blood), Cal at Granite Quarry (The Deep Cut), Mina at Ridge Lookout (Signal Fire), Reyes at Salt Market (The Open Door), Wren at Fish Camp (Low Tide), Dube at Beacon Tower (Keep the Light), Sable at Cinder Works (The Heat Left On).
+- Distinct blue speech-bubble markers with a name label on the minimap and the full map (legend: "Story mission (✓ = done)"). Tapping a marker on the full map sets the GPS route.
+- Hand prompt: "Talk to Tess · The Last Harvest". Opens a short brief card (Start / Not now). Start runs the existing `coop.js` story mission in place inside the current free-roam session (missions and voices are not rewritten). The Create Game / Practice picker still starts a mission the old way (non-in-place).
+- Other lobby players get a Join / ✕ invite (45 s). They can also walk to the giver and "Join Tess · …". A far joiner gets a GPS waypoint; the talk dialog only shows within 16 m. Only one story mission per lobby; the other givers show "busy" (grey marker). When it ends or fails, everyone returns to free roam and keeps their cash (`H.noCashLoss` only during the run; pay is synced with `syncBagToSave`). The result card is "Back to free roam" only (auto-closes after 40 s).
+- Completed missions get a green check on the map, saved per profile (`atq.story.done.v1`, merged into the cloud profile by union) and stay replayable.
+- Host model: the starter owns mission state (`S.hostId`). If the host leaves, the lowest present member id takes over. Membership is `coJ` / `coL` / `S.mem`. A non-member zombie authority still spawns mission waves via `coW`.
+- Horde: you cannot start a story mission during WARN / WAVES / CLEAR ("Tess · not during a horde night"). While a mission runs, the horde host skips that dusk's arming and does not use up the night counter; the horde comes at the next dusk, or immediately if the mission ends while still inside the dusk window.
+- Givers are cheap: a shared-material bubble within 160 m, the Char is built only within 80 m and dropped beyond 120 m (custom drop, no shared-texture dispose). Idle_Loop, faces the player within 9 m.
+
+Proof: /workspace/atq-aqg97-proof (Playwright iPhone 852×393, Pixel 7 915×412, 1024×471; two local tabs over BroadcastChannel only, never the real lobby). test:ctl ALL OK (0 page errors, 0 404s).
+
+Not verified: real phones, real lobby, FPS, ElevenLabs voices during a free-roam start (voices were off in the harness), joining the real lobby.
+
 # v1.9.180 — Horde nights (versionCode 208)
 
 AQG-96 (Keem: "Hordes on some nights with lots more"). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched, minimap size is the same. No Fal or Meshy credits spent; the siren is procedural WebAudio (no files).
