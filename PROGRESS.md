@@ -1,3 +1,15 @@
+# v1.9.176 — Enter every closed building; climbable lighthouses (versionCode 204)
+
+AQG-93 (Keem: "You should make it so anyone can go in any of the other buildings including the lighthouse"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, Kemy untouched.
+
+- `src/mp/town/shells.js`: 257 closed buildings become "shells" (185 closed houses, Main Street shops, hospital, town hall, fire station, freight warehouse, 2 barns, 7 outpost kiosks, roadside stores/shacks, quarry shed, Cinder Works hall + office, North Point hut). The old solid block collider is switched off, perimeter wall colliders with a doorway gap and a hinged door (`<id>:front`, existing Doors hand + net sync) are added, plus furniture colliders, seats, beds and loot containers. Furnished interiors are built lazily within ~26 m, disposed past ~70 m, and only drawn when you are inside or at the door (nearest 3). Doorway holes in the outside walls come from new `uHole*` uniforms in `indoor.js`. House shells are claimable safehouses. Zombies line up on the doorway (`shellSteer` in zombies.js). Grass skips shell floors.
+- `src/mp/town/stairs.js` + `lighthouse.js`: all 4 towers (wider: r0 >= 3.0, r1 >= 2.3) get an archway, a hollow shaft, a spiral stair with an open core and handrail, and a gallery deck with a hatch around the lantern. Movement is analytic (`levelAt` / `towerMove`, headroom check, radial clamps, smooth drops). A ring of wall colliders has a door gap. The player camera sits in the open core while climbing. Zombies climb with `towerSteer` and can only hit you on the same level. Net state carries `gy` so remotes show at the right height.
+- Perf (1024x471 med, median of 12 frames, base v1.9.175 -> new): house street 312 -> 350 calls, 392k -> 394k tris; wide street 365 -> 316 calls, 555k -> 443k tris; Main St 139 -> 154 calls, 157k -> 158k tris; inside a closed house 274 calls, 278k tris.
+
+`npm run test:ctl` ALL OK. Proofs in /workspace/atq-aqg93-proof (iphone-, pixel7-, wide471-): 01 house door open, 02 house inside, 03 house at night, 04 diner inside, 05 gas kiosk inside, 06 lighthouse archway, 07/07b stairs, 08/08b gallery top. In-browser tests: a zombie followed the player from outside up East Head Light to the gallery, and into closed house L2 through the door. All 7 L2 containers can be searched, sitting works, "Claim as my safehouse" is offered. Live: version.json 1.9.176, ATQ_VER 1.9.176.
+
+Known: not tested on a real phone or in the real lobby. Lighthouses have open archways (no door leaf). Climbing was driven by setPos/zombie AI, not a thumb on the joystick. Town hall steps are walkable but you sink ~0.4 m into them. A door event for a streamed-in building that hasn't loaded yet on a guest's side isn't replayed. Zombies outside on the hills around the towers are still at y 0 (pre-existing).
+
 # v1.9.175 — Two more lighthouses (East Head + Cinder Light) with night beams (versionCode 203)
 
 AQG-92 (Keem: "You can add some more light house maybe 2 more" and "And even one on a island"). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched.
