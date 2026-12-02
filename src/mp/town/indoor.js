@@ -9,6 +9,10 @@ const U = {
   uCutA1: { value: new THREE.Vector3(0, -20, 0) },
   uCutB0: { value: new THREE.Vector3(0, -20, 0) },
   uCutB1: { value: new THREE.Vector3(0, -20, 0) },
+  // AQG-93: up to 3 oriented doorway holes (centre.xyz + yaw, half sizes) so closed shells show an open doorway when you are near
+  uHoleN: { value: 0 },
+  uHoleC: { value: [new THREE.Vector4(0, -50, 0, 0), new THREE.Vector4(0, -50, 0, 0), new THREE.Vector4(0, -50, 0, 0)] },
+  uHoleS: { value: [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0)] },
 };
 
 function injectCut(sh) {
@@ -36,24 +40,45 @@ if (uCutOn > 0.0) {
   float inB = step(uCutB0.x, p.x) * step(p.x, uCutB1.x) * step(uCutB0.y, p.y) * step(p.y, uCutB1.y) * step(uCutB0.z, p.z) * step(p.z, uCutB1.z);
   if (max(inA, inB) * uCutOn > 0.01) discard;
 }
+if (uHoleN > 0.5) {
+  for (int i = 0; i < 3; i++) {
+    if (float(i) >= uHoleN) break;
+    vec3 d = vCutW - uHoleC[i].xyz; float cs = cos(uHoleC[i].w), sn = sin(uHoleC[i].w);
+    float lx = d.x * cs - d.z * sn, lz = d.x * sn + d.z * cs;
+    if (abs(lx) < uHoleS[i].x && abs(d.y) < uHoleS[i].y && abs(lz) < uHoleS[i].z) discard;
+  }
+}
 #endif
 `;
   if (sh.fragmentShader.includes('#include <clipping_planes_fragment>')) {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCutOn; uniform vec3 uCutA0, uCutA1, uCutB0, uCutB1; varying vec3 vCutW;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCutOn; uniform vec3 uCutA0, uCutA1, uCutB0, uCutB1; uniform float uHoleN; uniform vec4 uHoleC[3]; uniform vec3 uHoleS[3]; varying vec3 vCutW;')
       .replace('#include <clipping_planes_fragment>', fragHook);
   }
 }
 
+/** AQG-93: patch one material (idempotent) so cutaway walls and doorway holes discard it. */
+export function patchMat(mat) {
+  if (!mat || !mat.isMaterial || mat.userData.atqCut) return mat;
+  mat.userData.atqCut = 1;
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); injectCut(sh); };
+  const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
+  mat.customProgramCacheKey = () => ((prevKey && prevKey()) || '') + 'atqCut3';
+  mat.needsUpdate = true;
+  return mat;
+}
+/** Patch every material on an object tree (exteriors built with their own materials). */
+export function patchTree(obj) { if (obj) obj.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; if (Array.isArray(o.material)) o.material.forEach(patchMat); else patchMat(o.material); }); }
+
 export function patchCutaway(M) {
   if (!M) return;
-  for (const k of ['siding', 'plaster', 'trim', 'brick', 'glass', 'roofmat', 'concrete']) {
-    const mat = M[k]; if (!mat) continue;
-    const prev = mat.onBeforeCompile;
-    mat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); injectCut(sh); };
-    const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
-    mat.customProgramCacheKey = () => ((prevKey && prevKey()) || '') + 'atqCut2';
-    mat.needsUpdate = true;
-  }
+  // AQG-93: every static material, so doorway holes also clear painted doors, metal knobs and trims on closed facades
+  for (const k of ['siding', 'plaster', 'trim', 'brick', 'glass', 'roofmat', 'concrete', 'paint', 'metal', 'dark', 'plank', 'rust', 'fabric']) patchMat(M[k]);
+}
+/** holes: [{ x, y, z, th, hx, hy, hz }] (max 3) */
+export function setHoles(list) {
+  const L = (list || []).slice(0, 3); U.uHoleN.value = L.length;
+  L.forEach((h, i) => { U.uHoleC.value[i].set(h.x, h.y, h.z, h.th || 0); U.uHoleS.value[i].set(h.hx, h.hy, h.hz); });
 }
 
 function setBox(u0, u1, b) {

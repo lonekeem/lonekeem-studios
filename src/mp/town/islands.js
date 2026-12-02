@@ -9,6 +9,8 @@ import { addHill, heightAt } from './ring3.js';
 import { addOutpostGas, stationsForZone } from './gas.js';
 import { waterMaterial, markWater, waterPlane, setWaterShores } from '../../game/water.js';
 import { lighthouse, LIGHT_PLACES } from './lighthouse.js';
+import { registerShell } from './shells.js';
+import { patchMat, patchTree } from './indoor.js';
 
 export const MAINLAND = { x: 800, z: 760 };
 export const OUTER_SEA = { x: 1400, z: 1220 }; // matches map.js BOUNDS after the island expansion
@@ -353,7 +355,7 @@ function fishCampDress(group, col, first) {
   if (first) col.add(-1173.1, -1170.9, 80.9, 83.1, 'smokehouse', true);
 }
 
-function cinderWorks(group, col, first) {
+function cinderWorks(group, col, first, W_) {
   const x = 80, z = -1080;
   const brick = std('#8a4e3a');
   const dark = std('#3a2e28');
@@ -362,7 +364,7 @@ function cinderWorks(group, col, first) {
   const metal = std('#7a8084', { metalness: .3, roughness: .5 });
   // main hall
   const hall = new THREE.Mesh(new THREE.BoxGeometry(10, 4.4, 8), brick);
-  hall.position.set(x, 2.2, z); group.add(hall);
+  hall.position.set(x, 2.2, z); group.add(hall); patchMat(brick); patchMat(dark); patchMat(glass); /* AQG-93 doorway holes */
   // slightly peaked roof
   const roof = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.22, 8.5), roofM);
   roof.position.set(x, 4.5, z); group.add(roof);
@@ -387,7 +389,8 @@ function cinderWorks(group, col, first) {
     w.position.set(x + lx, ly, z + lz); group.add(w);
   }
   // office bump
-  const office = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.6, 2.4), std('#7a4632'));
+  const office = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.6, 2.4), patchMat(std('#7a4632')));
+  { const od = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.9, .06), dark); od.position.set(x - 6.4, .95, z + 2.63); group.add(od); }
   office.position.set(x - 6.4, 1.3, z + 1.4); group.add(office);
   const orf = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 2.6), roofM);
   orf.position.set(x - 6.4, 2.7, z + 1.4); group.add(orf);
@@ -410,6 +413,8 @@ function cinderWorks(group, col, first) {
   if (first) {
     col.add(75, 85, -1084, -1076, 'works', true);
     col.add(x - 8.2, x - 4.6, z + 0.1, z + 2.7, 'office', true);
+    registerShell(W_, { id: 'sh-cinder-works', kind: 'works', cx: x, cz: z, w: 8, d: 10, th: -Math.PI / 2, h: 4.0, door: { x: -1.2, w: .9 }, solid: [75, 85, -1084, -1076], wall: '#b88a72' });
+    registerShell(W_, { id: 'sh-cinder-office', kind: 'shed', cx: x - 6.4, cz: z + 1.4, w: 3.4, d: 2.4, th: 0, h: 2.4, door: { x: 0, w: .9 }, solid: [x - 8.2, x - 4.6, z + 0.1, z + 2.7], wall: '#c9a58a' });
     col.add(87.2, 88.8, -1072.8, -1071.2, 'stack', true);
     col.add(71.2, 72.8, -1072.8, -1071.2, 'stack', true);
   }
@@ -572,11 +577,12 @@ export function addIslands(W, ctx) {
     beaconTower(g, col, 80, 1080, first, W);
     const yb = heightAt(W, 80, 1068);
     poleSign(g, 68, 1066, Math.PI, ['BEACON TOWER', 'Gull Rock'], '#2a3a28', yb);
-    box(g, 5, 2.2, 5, -8, 1.1, 1140, '#6a5a42');
+    patchMat(box(g, 5, 2.7, 5, -8, 1.35, 1140, '#6a5a42').material); box(g, 5.4, .18, 5.4, -8, 2.78, 1140, '#4a3a2a'); box(g, .06, 2.1, .95, -5.47, 1.05, 1140, '#3a2a1c'); /* AQG-93: the North Point hut is enterable */
     poleSign(g, 8, 1128, Math.PI, ['NORTH POINT', 'End of the road'], '#1d3b26');
     if (first) {
       col.add(6, 14, 928, 944, 'dock', true);
       col.add(-10.5, -5.5, 1137.5, 1142.5, 'hut', true);
+      registerShell(W, { id: 'sh-gull-hut', kind: 'shed', cx: -8, cz: 1140, w: 5, d: 5, th: Math.PI / 2, h: 2.5, door: { x: 0, w: .95 }, solid: [-10.5, -5.5, 1137.5, 1142.5], wall: '#a89270' });
       (W.wildMarks || (W.wildMarks = [])).push(
         { kind: 'bridge', x: 0, z: 840, label: 'Gull Bridge' },
         { kind: 'dock', x: 0, z: 940, label: 'Gull Dock' },
@@ -599,7 +605,7 @@ export function addIslands(W, ctx) {
     box(g, 8, 0.2, 16, -10, 0.12, -952, '#6a6e72');
     box(g, 14, 0.16, 4, 12, 0.1, -968, '#7a7e82');
     // works
-    cinderWorks(g, col, first);
+    cinderWorks(g, col, first, W);
     poleSign(g, 92, -1068, 0, ['CINDER WORKS', 'Keep clear'], '#3a3a32');
     // marina
     box(g, 12, 0.2, 6, -160, 0.12, -1112, '#6a6e72');

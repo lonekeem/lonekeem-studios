@@ -99,6 +99,7 @@ vGC = mix(vGC, vec3(.84, .87, .9), uGSnow * .9);`);
     if (!(onMainland(x, z, 0) || onIslandLand(x, z, 0))) return false; if (onBridge(x, z, 1.5)) return false;
     if (Math.abs(x - 280) < 19 && Math.abs(z) < 400) return false; // Cedar River corridor
     if (W.col.hit(x, z, .45)) return false;
+    if (W.shellAt && W.shellAt(x, z, .3)) return false; // AQG-93: no grass on enterable shell floors
     for (const r of roadList) if (x >= r.x0 - .9 && x <= r.x1 + .9 && z >= r.z0 - .9 && z <= r.z1 + .9) return false;
     if (blocked(x, z)) return false;
     if (heightAt(W, x, z) > .03) return false;

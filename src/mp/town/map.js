@@ -9,6 +9,7 @@ import { makeBuilding, gableGeo, plain, hash, COLORS, FACE_ROT, H } from './buil
 import { placeOuterHouses, addDistricts } from './districts.js';
 import { addRing2, ring2Fence, RING2_CARS } from './ring2.js';
 import { addWilds, WILDS_CARS } from './wilds.js';
+import { registerClosedHouse } from './shells.js';
 
 // CORE is the original 2x2 town used by genLots (do not add roads here — that would move existing houses).
 export const CORE = { ZR: [-24, 24], XR: [-24, 24], EXT: 80, HOUSES: 25, ENTERABLE: 7 };
@@ -158,7 +159,7 @@ export function buildTown(scene, opts = {}) {
   const entIdx = new Set(); { const stride = Math.max(1, Math.floor(free.length / nEnt)); for (let i = 2; entIdx.size < nEnt && i < free.length * 3; i += stride) entIdx.add(i % free.length); }
   W.closed = new Closed(W, scene); const rr = mulberry(77);
   free.forEach((l, i) => { l.enterable = entIdx.has(i); l.ci = Math.floor(rr() * COLORS.length); if (l.enterable) { const kind = 'house'; const bd = makeBuilding(W, { id: l.id, kind, cx: l.cx, cz: l.cz, w: l.w, d: l.d, face: l.face, ci: l.ci, locked: rr() < .6 ? 1 : 0, back: rr() < .5 ? 1 : 0 }); l.bd = bd; W.enterable.push(bd); }
-    else { const v = Math.floor(rr() * 4); const dims = [[9, 8], [8.6, 8], [11, 7], [9, 8]][v]; l.v = v; const tint = new THREE.Color(COLORS[l.ci]).multiplyScalar(.55 + rr() * .3); W.closed.add(l, v, tint, new THREE.Color(['#d0c0b0', '#a8a8a2', '#c8a08c', '#9aa296'][Math.floor(rr() * 4)]).multiplyScalar(1)); const fw = (Math.abs(Math.sin(l.face === 'E' || l.face === 'W' ? 1 : 0)) ? dims[1] : dims[0]); const swap = l.face === 'E' || l.face === 'W'; const hx = (swap ? dims[1] : dims[0]) / 2, hz = (swap ? dims[0] : dims[1]) / 2; col.add(l.cx - hx, l.cx + hx, l.cz - hz, l.cz + hz, 'wall', true); } });
+    else { const v = Math.floor(rr() * 4); const dims = [[9, 8], [8.6, 8], [11, 7], [9, 8]][v]; l.v = v; const tint = new THREE.Color(COLORS[l.ci]).multiplyScalar(.55 + rr() * .3); W.closed.add(l, v, tint, new THREE.Color(['#d0c0b0', '#a8a8a2', '#c8a08c', '#9aa296'][Math.floor(rr() * 4)]).multiplyScalar(1)); const fw = (Math.abs(Math.sin(l.face === 'E' || l.face === 'W' ? 1 : 0)) ? dims[1] : dims[0]); const swap = l.face === 'E' || l.face === 'W'; const hx = (swap ? dims[1] : dims[0]) / 2, hz = (swap ? dims[0] : dims[1]) / 2; col.add(l.cx - hx, l.cx + hx, l.cz - hz, l.cz + hz, 'wall', true); registerClosedHouse(W, l, v, dims); } });
   placeOuterHouses(W);
   for (const s of SPECIAL) { const bd = makeBuilding(W, s); W.enterable.push(bd); }
   // new districts (park, school, plaza) before gas/loot hooks so their colliders exist when loot is placed.

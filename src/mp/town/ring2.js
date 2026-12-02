@@ -9,6 +9,7 @@ import { townGrassMat } from '../../game/grassTex.js';
 import { makeBuilding, COLORS, gableGeo, FACE_ROT } from './building.js';
 import { bench } from './outdoorSeats.js';
 import { addSeat } from './rest.js';
+import { registerShell, registerClosedHouse, shopKind } from './shells.js';
 
 const RH = 5, SWK = 2.2, EDGE = RH + SWK; // road half width + sidewalk (must match map.js ROAD_HALF)
 const ZR = [-136, -72, -24, 24, 72, 136], XR = [-168, -104, -24, 24, 104, 168]; const BX = 212, BZ = 176;
@@ -69,7 +70,8 @@ function shopfront(W, o, w, d, name, c) { const hw = w / 2, hd = d / 2, Hh = c.h
   if (c.awning !== false) { const aw = c.awn || '#a8322d'; for (let k = 0; k < 7; k++) { const z0 = hd + .1 + k * .2; lbox(W, o, 'paint', -hw + .3, hw - .3, 2.95 - k * .09, 3.03 - k * .09, z0, z0 + .2, k % 2 ? '#f0ece2' : aw, 1); } }
   for (let x = -hw + 1.4; x < hw - 1; x += 2.4) lbox(W, o, 'dark', x - .55, x + .55, Hh - 1.25, Hh - .35, hd, hd + .04, '#26313a'); // upper windows
   sign(W, o, 0, 3.55, hd + .1, Math.min(w - .6, 9.5), 1.0, name, c.sign || '#2a2a2a', c.fg || '#f6efdf');
-  lcol(W, o, -hw, hw, -hd, hd); }
+  const sr = lcol(W, o, -hw, hw, -hd, hd);
+  registerShell(W, { id: 'sh-' + name.join('-') + '-' + Math.round(o.cx), kind: shopKind(name), cx: o.cx, cz: o.cz, w, d, th: FACE_ROT[o.face] || 0, h: Math.min(Hh - .5, 3.4), door: { x: dx, w: 1.0 }, winSpots: dx - 1.1 > -hw + .6 ? [{ f: 'f', u: (-hw + .6 + dx - 1.1) / 2, w: dx - 1.1 + hw - .6, y0: .7, y1: 2.6 }] : [], solid: sr, wall: c.mat === 'plaster' ? '#e2ddd0' : '#d8cfb8' }); }
 
 // ---------- landmarks ----------
 function waterTower(W, x, z) { const { B, col } = W; const legH = 16, s = 3.4, mat = new THREE.Matrix4();
@@ -111,7 +113,8 @@ function hospital(W) { const o = { cx: -136, cz: -45, face: 'S' }; const bd = ma
     for (const y of [3.5, 7.0]) lbox(W, m, 'concrete', -hw - .06, hw + .06, y - .12, y + .12, -hd - .06, hd + .06, '#c9c6bf');
     for (const y of [1.9, 5.3, 8.8]) { for (let x = -hw + 1.6; x < hw - 1; x += 2.5) { lbox(W, m, 'paint', x - .7, x + .7, y - .65, y + .65, hd, hd + .05, '#4f6f80', 1); lbox(W, m, 'concrete', x - .8, x + .8, y - .78, y - .66, hd, hd + .14, '#d4d1ca', 1); }
       for (let z = -hd + 1.6; z < hd - 1; z += 2.5) for (const sx of [-1, 1]) lbox(W, m, 'paint', sx * hw - (sx > 0 ? 0 : .05), sx * hw + (sx > 0 ? .05 : 0), y - .65, y + .65, z - .7, z + .7, '#4f6f80', 1); }
-    lcol(W, m, -hw, hw, -hd, hd);
+    const hr = lcol(W, m, -hw, hw, -hd, hd);
+    registerShell(W, { id: 'sh-hospital-main', kind: 'hospital', cx: m.cx, cz: m.cz, w: d, d: w, th: Math.PI / 2, h: 3.2, door: { x: .65, w: 1.1 }, solid: hr, wall: '#e8ebe8', floor: '#c4c8c2' });
     sign(W, m, 0, Hh + 1.25, hd - .3, 17, 1.5, ['QUIET FALLS GENERAL'], '#f6f5f1', '#b3261e', 1024);
     lbox(W, m, 'concrete', -6, 6, Hh + .5, Hh + .6, hd - .5, hd - .1, '#9a9890'); for (const lx of [-7.5, 7.5]) lbox(W, m, 'metal', lx - .06, lx + .06, Hh + .5, Hh + 2.1, hd - .4, hd - .28, '#8d969c', 1); }
   // ER canopy + bay
@@ -139,7 +142,9 @@ function townHall(W) { const o = { cx: 0, cz: 151, face: 'N' }; const w = 26, d 
     for (const [lx, lz, ry] of [[0, 2.23, 0], [0, -2.23, Math.PI], [2.23, 0, Math.PI / 2], [-2.23, 0, -Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(1.3, 24), mm); const [rx, rz] = rot(o.face, lx, lz); m.position.set(o.cx + rx, 9.6, o.cz + rz); m.rotation.y = FACE_ROT[o.face] + ry; W.root.add(m); } }
   sign(W, o, 0, 5.2, hd + 2.25, 9, .7, ['TOWN HALL'], '#2b3b52', '#f3ecd8');
   for (const lx of [-12, 12]) { const g = new THREE.CylinderGeometry(.06, .08, 8, 6); lgeo(W, o, 'metal', g, lx, 4, hd + 3.4, 0, '#d0d4d6'); lcol(W, o, lx - .15, lx + .15, hd + 3.25, hd + 3.55, 'pole'); }
-  lcol(W, o, -hw, hw, -hd, hd + 2.2); }
+  const tr = lcol(W, o, -hw, hw, -hd, hd + 2.2);
+  registerShell(W, { id: 'sh-townhall', kind: 'hall', cx: o.cx, cz: o.cz, w, d, th: FACE_ROT[o.face], h: 3.4, door: { x: 0, w: 1.5 }, winSpots: [-10, -6.5, 6.5, 10].map(u => ({ f: 'f', u, w: 1.2, y0: .8, y1: 2.4 })), solid: tr, wall: '#e3d8c4' });
+  for (let k = -3; k <= 3; k++) lcol(W, o, k * 2.2 - .38, k * 2.2 + .38, hd + 1.02, hd + 1.78, 'pole'); }
 
 function mainStreet(W) { const cz = 136 + EDGE + 1 + 5.5; const shops = [
   [-92, 11, ['FALLS', 'DINER'], { sign: '#8c2f25', awn: '#8c2f25' }], [-79, 11, ['QUIET BEANS', 'COFFEE'], { sign: '#4a3528', awn: '#3f6a4a' }], [-66, 11, ['MAIN ST', 'PHARMACY'], { sign: '#2f6a4a', awn: '#2f6a4a', wall: '#d9d3c3', mat: 'plaster' }],
@@ -165,7 +170,10 @@ function freightYard(W) { const bd = makeBuilding(W, { id: 'freight', kind: 'sto
   lbox(W, o, 'concrete', -hw, hw, 0, 1.2, hd, hd + 2.4, '#b4b0a6'); // dock
   for (const lx of [-9, 0, 9]) { lbox(W, o, 'metal', lx - 2, lx + 2, 1.2, 5, hd, hd + .08, '#c9b64a', .5); for (let y = 1.4; y < 5; y += .35) lbox(W, o, 'dark', lx - 2, lx + 2, y, y + .04, hd + .08, hd + .1, '#6a6232', 1); lbox(W, o, 'dark', lx - 2.2, lx + 2.2, 1.2, 1.5, hd + 2.4, hd + 2.5, '#222', 1); }
   sign(W, o, 0, 6.2, hd + .1, 11, .9, ['QUIET FALLS DISTRIBUTION'], '#2c3e2c', '#efe8d0', 1024);
-  lcol(W, o, -hw, hw, -hd, hd + 2.4);
+  const wr = lcol(W, o, -hw, hw, -hd, hd + 2.4);
+  W.B.bounds('paint', o.cx + hw, o.cx + hw + .07, .05, 2.2, o.cz - .55, o.cz + .55, '#5a6268', 1); // person door on the east side
+  registerShell(W, { id: 'sh-warehouse', kind: 'warehouse', cx: o.cx, cz: o.cz, w: d, d: w, th: Math.PI / 2, h: 4.6, door: { x: 0, w: 1.05 }, solid: wr, wall: '#b9bcb4' });
+  W.col.add(o.cx - hw, o.cx + hw, o.cz - hd - 2.4, o.cz - hd, 'wall', true); // the loading dock stays solid
   // shipping containers (some stacked), pallets, a parked semi trailer
   const C = ['#9c3a2c', '#2c5a8a', '#3f7a46', '#c8782a', '#6a6f74', '#8a2c4a'], rr = mulberry(611); let ci = 0;
   for (const [x, z, st] of [[116, -104, 2], [123, -104, 1], [116, -110, 1], [148, -100, 2], [148, -106, 1], [155, -100, 1]]) for (let k = 0; k < st; k++) container(W, x, k * 2.6, z, 'z', C[(ci++) % C.length]);
@@ -194,7 +202,7 @@ function civic(W) { // police + fire station facing the east road x = 104 (front
   const fire = { cx: 104 + EDGE + 1.5 + 10, cz: 56, face: 'W' }; const w = 14, d = 14, hw = w / 2, hd = d / 2;
   lbox(W, fire, 'brick', -hw, hw, 0, 5.6, -hd, hd, '#a8553f'); lbox(W, fire, 'concrete', -hw - .2, hw + .2, 5.6, 6.1, -hd - .2, hd + .2, '#d8d2c4');
   for (const lx of [-3.4, 3.4]) { lbox(W, fire, 'paint', lx - 2.6, lx + 2.6, 0, 4.2, hd, hd + .08, '#b52a22', .5); for (let y = .3; y < 4.2; y += .45) lbox(W, fire, 'dark', lx - 2.6, lx + 2.6, y, y + .05, hd + .08, hd + .1, '#6a1a14', 1); for (const x of [lx - 1.6, lx, lx + 1.6]) lbox(W, fire, 'dark', x - .45, x + .45, 2.6, 3.4, hd + .08, hd + .11, '#26313a', 1); }
-  sign(W, fire, 0, 4.9, hd + .1, 8.5, .7, ['FIRE STATION 1'], '#f2ede2', '#b52a22'); lcol(W, fire, -hw, hw, -hd, hd);
+  sign(W, fire, 0, 4.9, hd + .1, 8.5, .7, ['FIRE STATION 1'], '#f2ede2', '#b52a22'); { const fr = lcol(W, fire, -hw, hw, -hd, hd); lbox(W, fire, 'paint', -.5, .5, .05, 2.2, hd, hd + .08, '#5a2a22', 1); registerShell(W, { id: 'sh-firestation', kind: 'fire', cx: fire.cx, cz: fire.cz, w, d, th: FACE_ROT[fire.face], h: 4.0, door: { x: 0, w: 1.0 }, solid: fr, wall: '#d9c8b4', floor: '#8a8780' }); }
   // driveway slabs to the road
   W.B.bounds('concrete', 104 + EDGE, fire.cx - hd, .03, .09, 49.5, 62.5, '#c5c1b6', 2);
   fireTruck(W, 113.6, 58); schoolBus(W, -11, -68.4); boxTruck(W, 12, 139.7); }
@@ -245,7 +253,7 @@ function farm(W) { const o = { cx: 194, cz: 0, face: 'W' }; const w = 14, d = 12
   lbox(W, o, 'plank', -2.6, 2.6, 0, 4.0, hd, hd + .08, '#8a2a1f', 1); for (const s of [-1, 1]) lbox(W, o, 'paint', s * 2.6 - .12, s * 2.6 + .12, 0, 4.0, hd + .08, hd + .14, '#f0ece2', 1); lbox(W, o, 'paint', -2.6, 2.6, 3.9, 4.1, hd + .08, hd + .14, '#f0ece2', 1); lbox(W, o, 'paint', -.08, .08, 0, 4.0, hd + .08, hd + .14, '#f0ece2', 1);
   for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(.18, 4.6, .06); g.rotateZ(s * .6); lgeo(W, o, 'paint', g, s * 1.3, 2.0, hd + .13, 0, '#f0ece2'); } // X braces
   lbox(W, o, 'paint', -1.2, 1.2, 6.2, 7.4, hd, hd + .08, '#f0ece2'); lbox(W, o, 'dark', -.9, .9, 6.35, 7.25, hd + .08, hd + .1, '#2a1a14');
-  lcol(W, o, -hw, hw, -hd, hd);
+  { const br = lcol(W, o, -hw, hw, -hd, hd); registerShell(W, { id: 'sh-hollis-barn', kind: 'barn', cx: o.cx, cz: o.cz, w, d, th: FACE_ROT[o.face], h: 4.2, door: { x: 0, w: 1.8 }, solid: br, wall: '#a8604a', floor: '#7a6448', ceil: '#8a6a4a' }); }
   { const x = 206, z = 12; const g = new THREE.CylinderGeometry(2.6, 2.6, 13, 20); g.translate(x, 6.5, z); W.B.addGeo('metal', g, null, '#b9c0c0'); const dm = new THREE.SphereGeometry(2.7, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); dm.translate(x, 13, z); W.B.addGeo('metal', dm, null, '#8f9a9c'); for (let y = 1; y < 13; y += 2.2) { const r = new THREE.CylinderGeometry(2.64, 2.64, .12, 20, 1, true); r.translate(x, y, z); W.B.addGeo('dark', r, null, '#6d7576'); } W.col.add(x - 2.6, x + 2.6, z - 2.6, z + 2.6, 'wall', true); }
   for (const [x, z, r] of [[184, 12, .3], [186.5, 13, 1.2], [185, -13, .1], [187.5, -12.5, 1.6]]) { const g = new THREE.CylinderGeometry(.75, .75, 1.3, 14); g.rotateZ(Math.PI / 2); g.rotateY(r); g.translate(x, .75, z); W.B.addGeo('fabric', g, null, '#d8b25a'); W.col.add(x - .8, x + .8, z - .8, z + .8, 'prop', true); }
   // crop rows + scarecrow + rail fence (north-east block)
@@ -271,7 +279,7 @@ function houseRows(W, reserve) { const rr = mulberry(1312), col = W.col, lots = 
   lots.forEach((l, i) => { l.id = 'R' + i; l.ci = Math.floor(rr() * COLORS.length); l.enterable = ent.has(i);
     if (l.enterable) { const bd = makeBuilding(W, { id: l.id, kind: 'house', cx: l.cx, cz: l.cz, w: 9, d: 9, face: l.face, ci: l.ci, locked: rr() < .5 ? 1 : 0, back: rr() < .5 ? 1 : 0 }); l.bd = bd; W.enterable.push(bd); }
     else { const v = Math.floor(rr() * 4); const dims = VDIMS[v]; l.v = v; const tint = new THREE.Color(COLORS[l.ci]).multiplyScalar(.6 + rr() * .3); W.closed.add(l, v, tint, new THREE.Color(['#d0c0b0', '#a8a8a2', '#c8a08c', '#9aa296', '#8f9aa8'][Math.floor(rr() * 5)]));
-      const swap = l.face === 'E' || l.face === 'W'; const hx = (swap ? dims[1] : dims[0]) / 2, hz = (swap ? dims[0] : dims[1]) / 2; col.add(l.cx - hx, l.cx + hx, l.cz - hz, l.cz + hz, 'wall', true); }
+      const swap = l.face === 'E' || l.face === 'W'; const hx = (swap ? dims[1] : dims[0]) / 2, hz = (swap ? dims[0] : dims[1]) / 2; col.add(l.cx - hx, l.cx + hx, l.cz - hz, l.cz + hz, 'wall', true); registerClosedHouse(W, l, v, dims); }
     yard(W, l, rr); W.lots.push(l); });
   return lots; }
 

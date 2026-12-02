@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { signTex, klTex } from './kit.js';
 import { makeBuilding } from './building.js';
 import { addStorefront } from './storefront.js';
+import { registerShell } from './shells.js';
+import { patchMat } from './indoor.js';
 
 
 export const PRICE = 0;        // $ per litre: 0 = free fill-ups for now (pass `pay(cost)->bool` / set PRICE to charge)
@@ -156,10 +158,10 @@ export function addOutpostGas(group, col, W, st, first = true) {
     if (first) W.pumps.push({ id: 'pump' + W.pumps.length, x: wx(lx, 0), z: wz(lx, 0), station: st.id, fuel: 240, max: 240, reach: 3.2 });
   }
   // kiosk behind the pumps
-  box(6.2, 3.1, 4.4, 0, 1.55, -5.6, '#c4b89a');
+  { const kb = box(6.2, 3.1, 4.4, 0, 1.55, -5.6, '#c4b89a'); patchMat(kb.material); patchMat(box(1.2, 1.8, 0.08, 0, 1.1, -3.38, '#5b4632').material); } /* AQG-93: enterable kiosk (doorway hole) */
   box(6.6, 0.28, 4.8, 0, 3.2, -5.6, '#5a2a1c');
-  box(1.2, 1.8, 0.08, 0, 1.1, -3.38, '#5b4632');
   addCol(-3.2, 3.2, -7.9, -3.3, 'kiosk');
+  if (first && W) registerShell(W, { id: 'sh-kiosk-' + st.id, kind: 'kiosk', cx: wx(0, -5.6), cz: wz(0, -5.6), w: 6.2, d: 4.4, th: -ry, h: 2.8, door: { x: 0, w: 1.1 }, solid: (() => { const pts = [[-3.2, -7.9], [3.2, -7.9], [3.2, -3.3], [-3.2, -3.3]].map(([a, b]) => [wx(a, b), wz(a, b)]); const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; })(), wall: '#e0d6bf', winSpots: [] });
   // pole sign toward the road
   box(0.16, 5.6, 0.16, -7.2, 2.8, 4.6, '#8d9296');
   addCol(-7.4, -7.0, 4.4, 4.8, 'prop');

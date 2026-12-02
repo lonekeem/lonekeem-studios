@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry, signTex } from './kit.js';
 import { addOutpostGas, stationsForZone } from './gas.js';
 import { lighthouse } from './lighthouse.js';
+import { registerShell } from './shells.js';
+import { patchMat } from './indoor.js';
 
 export const OUTER = { x: 700, z: 620 };
 export const RH = 5;
@@ -174,13 +176,15 @@ export function addRing3(W, ctx) {
     paintRoadsFor('ne', g, first);
     const rr = seed('ne');
     poleSign(g, 470, 404, 0, ['ASH FARM', 'Quiet Falls loop'], '#3a2a18');
-    box(g, 14, 7, 10, 496, 3.5, 430, '#8a3a2a');
+    patchMat(box(g, 14, 7, 10, 496, 3.5, 430, '#8a3a2a').material); /* AQG-93: enterable barn (doorway hole) */
+    box(g, 1.9, 2.2, .06, 496, 1.1, 424.97, '#5a3a28');
     box(g, 15, 1.2, 11, 496, 7.6, 430, '#5a2a1c');
     box(g, 3.2, 9, 3.2, 508, 4.5, 418, '#c4c0b4');
     box(g, 3.2, 9, 3.2, 508, 4.5, 442, '#c4c0b4');
     box(g, 18, .12, 14, 490, 0.07, 424, '#6a5a42');
     if (first) {
       col.add(489, 503, 425, 435, 'barn', true);
+      registerShell(W, { id: 'sh-ash-barn', kind: 'barn', cx: 496, cz: 430, w: 14, d: 10, th: Math.PI, h: 4.4, door: { x: 0, w: 1.8 }, solid: [489, 503, 425, 435], wall: '#a8604a', floor: '#7a6448', ceil: '#8a6a4a' });
       col.add(506.4, 509.6, 416.4, 419.6, 'silo', true);
       col.add(506.4, 509.6, 440.4, 443.6, 'silo', true);
       (W.wildMarks || (W.wildMarks = [])).push({ kind: 'farm', x: 496, z: 430, label: 'Ash Farm' });
@@ -240,10 +244,11 @@ export function addRing3(W, ctx) {
     poleSign(g, -470, -404, Math.PI, ['GRANITE QUARRY', 'Watch your step'], '#3a3a32');
     const pit = new THREE.Mesh(new THREE.CylinderGeometry(14, 18, 2.2, 12), std('#6a6558'));
     pit.position.set(-520, -0.4, -450); g.add(pit);
-    box(g, 8, 3.2, 5, -500, 1.6, -430, '#7a6a50');
+    patchMat(box(g, 8, 3.2, 5, -500, 1.6, -430, '#7a6a50').material); box(g, .06, 2.1, 1.0, -495.97, 1.05, -430, '#4a3a28');
     if (first) {
       col.add(-528, -512, -458, -442, 'quarry', true);
       col.add(-504, -496, -432.5, -427.5, 'shed', true);
+      registerShell(W, { id: 'sh-quarry-shed', kind: 'shed', cx: -500, cz: -430, w: 5, d: 8, th: Math.PI / 2, h: 2.8, door: { x: 0, w: 1.0 }, solid: [-504, -496, -432.5, -427.5], wall: '#b8a88a' });
       (W.wildMarks || (W.wildMarks = [])).push({ kind: 'quarry', x: -520, z: -450, label: 'Granite Quarry' });
     }
     const spine = hills.filter(p => p.z < -300);

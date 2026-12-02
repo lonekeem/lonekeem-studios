@@ -11,6 +11,8 @@ import { mulberry } from './kit.js';
 import { GAS_STATIONS } from './gas.js';
 import { onIslandLand } from './islands.js';
 import { addSeat, byId } from './rest.js';
+import { registerShell } from './shells.js';
+import { patchMat } from './indoor.js';
 
 const TOWN = { x: 212, z: 176 };
 const CHUNK = 200;
@@ -21,7 +23,7 @@ let MAT = null, SIGN_MAT = null, ATLAS = null, MILE_MAT = null;
 function mats() {
   if (MAT) return;
   MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 });
-  MAT.userData.shared = true;
+  MAT.userData.shared = true; patchMat(MAT); /* AQG-93: shack / store doorway holes */
   ATLAS = signAtlas();
   SIGN_MAT = new THREE.MeshStandardMaterial({ map: ATLAS, roughness: .7, metalness: 0, alphaTest: .5, side: THREE.DoubleSide });
   SIGN_MAT.userData.shared = true;
@@ -323,6 +325,8 @@ export function addRoadside(W, group, zone, first, h) {
   if (first && !plan.colDone) {
     plan.colDone = true;
     for (const c of plan.cols) W.col.add(c[0], c[1], c[2], c[3], c[4] || 'prop', true);
+    for (const it of plan.items) { if (it.k !== 'shack' && it.k !== 'store') continue; const st = it.k === 'store'; const w = st ? 9 : 4.2, d = st ? 7 : 3.4, c = Math.cos(it.ry), s = Math.sin(it.ry); const ex = (w * Math.abs(c) + d * Math.abs(s)) / 2, ez = (w * Math.abs(s) + d * Math.abs(c)) / 2;
+      registerShell(W, { id: 'sh-rs-' + it.k + '-' + Math.round(it.x) + '_' + Math.round(it.z), kind: st ? 'store' : 'shed', cx: it.x, cz: it.z, w, d, th: it.ry, y: it.y, h: st ? 3.4 : 2.4, door: { x: st ? 0 : -.9, w: st ? 1.1 : .9 }, winSpots: st ? [{ f: 'f', u: -2.8, w: 1.8, y0: 1.15, y1: 2.45 }, { f: 'f', u: 2.8, w: 1.8, y0: 1.15, y1: 2.45 }] : [{ f: 'f', u: .9, w: .9, y0: 1.15, y1: 1.85 }], solid: [it.x - ex, it.x + ex, it.z - ez, it.z + ez], wall: st ? '#e6dccb' : '#cdbfa6' }); }
   }
   if (!plan.seatsDone) {
     plan.seatsDone = true;
