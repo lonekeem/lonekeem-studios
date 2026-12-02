@@ -239,14 +239,17 @@ export function attachSafehouse(o) {
     // it just because you own it — that kept a green house on the minimap at all times
     // and, because the minimap is heading-up, the icon often looked upside down.
     // Off-map it appears only as a small upright edge marker while GPS is routing to it.
-    const R = g.canvas.width / 2 - 8, cx = g.canvas.width / 2;
+    // X/Z2 are in the already-translated heading-up frame, so the clipped
+    // minimap centre is (0,0), not (canvas.width/2, canvas.width/2). Using the
+    // canvas midpoint here was why a claimed house was always edge-pinned.
+    const R = g.canvas.width / 2 - 8;
     const wp = (o.getWp && o.getWp()) || null;
     for (const h of homes()) {
       if (!h.mine) continue;
       let px = X(h.x), pz = Z2(h.z);
-      const dx = px - cx, dz = pz - cx, dd = Math.hypot(dx, dz);
+      const dd = Math.hypot(px, pz);
       const routing = !!(wp && Math.hypot((wp.x || 0) - h.x, (wp.z || 0) - h.z) < 16);
-      if (dd > R) { if (!routing) continue; px = cx + dx / dd * R; pz = cx + dz / dd * R; }
+      if (dd > R) { if (!routing) continue; px = px / dd * R; pz = pz / dd * R; }
       g.save(); g.translate(px, pz);
       try { const t = g.getTransform(); g.rotate(-Math.atan2(t.b, t.a)); } catch (e) { /* transform */ }
       drawHouse(g, 0, 0, (dd > R ? 5 : 6.5), '#59e07a');
