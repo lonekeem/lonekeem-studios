@@ -223,7 +223,7 @@ export function attachSafehouse(o) {
     const R = getRest && getRest(); const p = DN.phase(); const night = p > .72 || p < .23;
     if (R && R.kind === 'bed' && d.id && insideB(me.x, me.z) && (insideB(me.x, me.z).cfg || {}).id === d.id) {
       { const nw = performance.now(); if (sleepT >= 0) sleepT += Math.min(.5, Math.max(dt, ((nw - (sleepAt || nw)) / 1000))); sleepAt = nw; } // wall-clock so slow phones still fall asleep
-      if (sleepT > 2.5 && night) { const host = isHost(); if (host) { sleepT = -999; sleepSkip(); } else if (!sleptMsg) { sleptMsg = 1; toast('Only the lobby host can sleep through the night. Resting here heals you.', 3); } }
+      if (sleepT > 2.5 && night) { const host = isHost(); if (DN.hordeLock && DN.hordeLock()) { if (!sleptMsg) { sleptMsg = 1; toast('You can\'t sleep through a horde night. Hold the house until the last wave is down.', 3.2); } } else if (host) { sleepT = -999; sleepSkip(); } else if (!sleptMsg) { sleptMsg = 1; toast('Only the lobby host can sleep through the night. Resting here heals you.', 3); } }
     } else { if (sleepT >= 0) sleepT = 0; sleptMsg = 0; sleepAt = 0; }
   }
   function sleepSkip() {

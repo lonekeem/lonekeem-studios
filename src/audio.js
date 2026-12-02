@@ -282,6 +282,16 @@ export class AudioSys {
     for (let i = 0; i < dur; i++) { o.frequency.setValueAtTime(650, t + i); o.frequency.linearRampToValueAtTime(950, t + i + 0.5); o.frequency.linearRampToValueAtTime(650, t + i + 1); }
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 2); g.gain.linearRampToValueAtTime(0, t + dur);
     o.connect(f); f.connect(g); g.connect(this.sfx); g.connect(this.verb); o.start(); o.stop(t + dur); }
+  /** AQG-96 horde night: a far-off air-raid wail (two rising/falling sweeps through a low-pass + the room reverb so it sounds distant), then a low horn blast. Pure WebAudio, no sample files. kind: 'warn' | 'start' */
+  hordeSiren(kind = 'warn', vol = 0.16) { if (!this.ctx || this._bgSuspended) return; try { const ctx = this.ctx, t = ctx.currentTime, dur = kind === 'start' ? 7 : 9;
+      const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 760; f.Q.value = .7;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 1.6); g.gain.setValueAtTime(vol, t + dur - 2.2); g.gain.linearRampToValueAtTime(0, t + dur);
+      f.connect(g); g.connect(this.sfx); if (this.verb) g.connect(this.verb);
+      for (const [type, mul, det] of [['sawtooth', 1, 0], ['triangle', 2.005, 0]]) { const o = ctx.createOscillator(); o.type = type; const og = ctx.createGain(); og.gain.value = mul > 1 ? .35 : 1; o.detune.value = det;
+        const cyc = kind === 'start' ? 3.4 : 4.4; for (let k = 0; k * cyc < dur; k++) { const a = t + k * cyc; o.frequency.setValueAtTime(330 * mul, a); o.frequency.linearRampToValueAtTime(560 * mul, a + cyc * .5); o.frequency.linearRampToValueAtTime(330 * mul, a + cyc); }
+        o.connect(og); og.connect(f); o.start(t); o.stop(t + dur + .1); }
+      if (kind === 'start') { const h = ctx.createOscillator(), hg = ctx.createGain(), hf = ctx.createBiquadFilter(); h.type = 'sawtooth'; h.frequency.value = 82; hf.type = 'lowpass'; hf.frequency.value = 420; const t2 = t + dur - .4; hg.gain.setValueAtTime(0, t2); hg.gain.linearRampToValueAtTime(.2, t2 + .15); hg.gain.setValueAtTime(.2, t2 + 1.8); hg.gain.linearRampToValueAtTime(0, t2 + 2.6); h.connect(hf); hf.connect(hg); hg.connect(this.sfx); if (this.verb) hg.connect(this.verb); h.start(t2); h.stop(t2 + 2.7); }
+    } catch (e) { /* audio */ } }
   dog() { if (!this.ctx) return; for (let i = 0; i < 3; i++) setTimeout(() => this.noise(0.15, 500, 0.02, 'bandpass'), i * 350); }
   noise(dur, freq, vol, type = 'lowpass', q = 1) { if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = this.white; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);

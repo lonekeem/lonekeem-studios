@@ -256,6 +256,7 @@ export function initWeekly() {
   const st = document.createElement('style'); st.id = 'wk-css'; st.textContent = CSS; document.head.appendChild(st);
   load(); injectButtons(); render();
   addEventListener('atq:mission', ev => { const d = (ev && ev.detail) || {}; bump('missions', 1); if (d.island) bump('islandMissions', 1); });
+  addEventListener('atq:horde', () => { bump('nights', 1); }); // AQG-96: surviving a horde night counts as an extra night (the normal dusk-to-sunrise tracker already gave one)
   watchTown();
   setInterval(() => { const wk = weekKey(); if (!state || state.week !== wk) { load(); render(); } else if (weeklyOpen()) render(); }, 15000);
   if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {

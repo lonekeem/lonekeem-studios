@@ -55,6 +55,7 @@ function shellSteer(W, pp, near) {
   const gx = px + nx * k, gz = pz + nz * k; const dx = gx - pp.x, dz = gz - pp.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d];
 }
 export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer, onNoise, models, bodies = [], fogFar = 105, target = 14, seed = 7, deadVisible = 120, onEvent, deferSeed = false }) {
+  let hordeOn = false; /* AQG-96 horde night: safe spots no longer cut spawns, the normal ring spawner pauses */
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
   const lib = models.lib, col = W.col, nav = W.nav, rnd = mulberry(seed * 7919 + 1), graph = roadGraph();
@@ -95,15 +96,15 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   function seedScatter() { let n = 0, tries = 0; while (n < target && tries++ < 200) { const e = graph[Math.floor(rnd() * graph.length)]; const f = rnd(); const nb = graph[e.n[Math.floor(rnd() * e.n.length)]]; const x = e.x + (nb.x - e.x) * f + R(-2, 2), z = e.z + (nb.z - e.z) * f + R(-2, 2); if (Math.abs(x) > 100 || Math.abs(z) > 70 || !farFromPlayers(x, z, 30) || col.hit(x, z, .4)) continue; const c = make(x, z); c.node = -1; pickNode(c); n++; } }
   // v1.9.64 big map: spawn on road nodes 62-120 m from a player (out of sight), not only at the far map edge; far wanderers get moved back in
   const minPD = (x, z) => { let m = 1e9; for (const p of getPlayers()) m = Math.min(m, Math.hypot(p.x - x, p.z - z)); return m; };
-  function ringNode() { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > 62 && d < 120) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; if (out.safeNear && rnd() < .8 && out.safeNear(x, z)) { S.safeSkip = (S.safeSkip || 0) + 1; continue; } /* AQG-89: fewer spawns around a player at a lit campfire or in their safehouse */ return [x, z]; } return null; }
+  function ringNode() { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > 62 && d < 120) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) { S.safeSkip = (S.safeSkip || 0) + 1; continue; } /* AQG-89: fewer spawns around a player at a lit campfire or in their safehouse */ return [x, z]; } return null; }
   function ringSpawn() { const p = ringNode(); if (!p) return edgeSpawn(); const c = make(p[0], p[1]); c.node = -1; pickNode(c); return c; }
-  let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
+  let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || z.horde || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
   out.ringSpawn = ringSpawn; out._relocate = relocate;
-  function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; if (out.safeNear && rnd() < .8 && out.safeNear(x, z)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
+  function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
   if (!deferSeed) seedScatter();
 
   // -------- damage / death --------
-  function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++;
+  function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++; if (z.horde) S.hordeKilled = (S.hordeKilled || 0) + 1;
     const boom = !!(o && (o.boom || o.car));
     if (boom) { try { z.play('Death01', { once: true, force: true, speed: 1.6, fade: .12 }); } catch (e) { /* pose */ } if (dir) { z.vel.set(dir.x * 9, 0, dir.z * 9); z.air = true; z.vy = 6; z.spinX = (Math.random() - .5) * 8; z.spinZ = (Math.random() - .5) * 8; } }
     else if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
@@ -198,14 +199,14 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const p = z.root.position;
       rows.push([z.sid, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(z.root.rotation.y * 100), animOf(z), Math.max(0, Math.round(z.hp)), (z.dead ? 1 : 0) | (z.air ? 2 : 0) | (z.st === 'chase' ? 4 : 0), KIND_N[z.kind] || 0, z.lseed | 0, z.bid || 0, z.packI == null ? -1 : z.packI]);
     }
-    if (rows.length > 36) {
+    const snapCap = out.snapCap || 36; if (rows.length > snapCap) {
       const ps = (getPlayers && getPlayers()) || [];
       rows.sort((a, b) => {
         const da = ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - a[1] / 10, p.z - a[2] / 10)), 1e9);
         const db = ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - b[1] / 10, p.z - b[2] / 10)), 1e9);
         return da - db;
       });
-      rows.length = 36;
+      rows.length = snapCap;
     }
     return rows;
   }
@@ -219,6 +220,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const dead = !!(flags & 1);
       seen.add(sid);
       let q = zs.find(w => w.sid === sid);
+      if (!q && out.localCap && !dead) { let live = 0; for (const w of zs) if (w.sid && !w.dead && !w._keepBody && !w.victim) live++; if (live >= out.localCap()) continue; /* AQG-96: this phone's own zombie cap */ }
       if (!q) {
         q = make(x, z, { sid, kind, lseed, hp, chase: !!(flags & 4), home: false });
         if (!q) continue;
@@ -291,7 +293,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.deadT > 1.4) dropZ(z);
       } else {
         alive++;
-        if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } z.mixer.update(dt); zBones(z); if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
+        if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
       }
     }
     S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;
@@ -322,15 +324,15 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   out.hurtSid = (sid, dmg, dir, o) => { const z = zs.find(q => q.sid === (sid | 0)); if (!z) return false; return hurt(z, dmg, dir, o); };
 
   // -------- per-frame AI --------
-  function update(dt) {
-    dt = Math.min(dt, .1); t += dt;
+  function update(dtIn) {
+    const dtAll = Math.min(dtIn, .1); let dt = dtAll; t += dt; /* AQG-96: dt is per zombie (far horde zombies tick at 1/3 rate with the time they skipped) */
     if (!authority) { updateClient(dt); return; }
     const P = getPlayers(); if (!P.length) return; const p0 = P[0];
     if ((navT -= dt) <= 0) { navT = .5; nav && nav.field(p0.x, p0.z); }
     const aud = (typeof window !== 'undefined' && window.__atq && window.__atq.audio) || null;
     tickKindFx(scene, dt, { x: p0.x, y: 0, z: p0.z }, (n, from) => { onHitPlayer && onHitPlayer(n, { x: from.x, z: from.z, id: 'me' }); }, aud, !!p0.drv);
     let alive = 0, dead = 0;
-    for (let i = 0; i < zs.length; i++) { const z = zs[i], pp = z.root.position; if (z.hp < z.hp0) { { const vl = Math.hypot(z.vel.x, z.vel.z); if (vl > .05) wound(z, { x: z.vel.x / vl, z: z.vel.z / vl }, false); } z.hp0 = z.hp; if (z.hp > 0) z.mat.userData.u.uBlood.value = Math.min(1.3, z.mat.userData.u.uBlood.value + .15); }
+    for (let i = 0; i < zs.length; i++) { dt = dtAll; const z = zs[i], pp = z.root.position; if (z.hp < z.hp0) { { const vl = Math.hypot(z.vel.x, z.vel.z); if (vl > .05) wound(z, { x: z.vel.x / vl, z: z.vel.z / vl }, false); } z.hp0 = z.hp; if (z.hp > 0) z.mat.userData.u.uBlood.value = Math.min(1.3, z.mat.userData.u.uBlood.value + .15); }
       if (z.air) { stepAir(z, dt); if (z.dead) dead++; else alive++; continue; }
       if (z.dead) { dead++; z.deadT += dt;
         if (!z._deadHeld) {
@@ -348,6 +350,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const far = nd > fogFar * .7; // far from everyone: cheap AI (no neighbor push / LOS cars)
       const vis = z.root.visible; // still tick walk clips while on-screen, or mid-fog zombies stay in the bind T-pose
       const appeared = vis && !wasVis;
+      if (hordeOn && z.horde && far && !vis) { /* AQG-96: beyond the fog nobody can see them: cheap AI, one real step every 3rd frame */ z._ad = (z._ad || 0) + dtAll; z._fk = ((z._fk | 0) + 1) % 3; if (z._fk) continue; dt = z._ad; z._ad = 0; }
       if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.85); if (vis) { z.mixer.update(dt); zBones(z); } continue; } }
       // state: notice / lose
       if (!near) continue; const det = near.crouch ? 7 : 14;
@@ -357,7 +360,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       else if (PY && !z.mission && !z.boss && !z.home && !z.bid && (z.st === 'wander' || z.st === 'look') && ((z.preyT = (z.preyT || 0) - dt) <= 0)) { z.preyT = .5 + rnd() * .4; if (!(nd < det)) { const o = PY.find(pp.x, pp.z, 18, z); if (o) { z.st = 'prey'; z.prey = o; z._preyHp = z.hp; } } }
       if (z.st === 'look') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
       if (z.st === 'wander') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
-      else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : 2.2)) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
+      else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : 2.2) && !z.horde) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
       let dx, dz, sp = z.speed * (z.boss ? 1 : 1 + (nightMul - 1) * .45), move = true; /* AQG-89: night speed applies live (also to zombies that spawned by day) */
       if (z.st === 'chase' && (z.tank || z.spitter)) {
         const toP = new THREE.Vector3(near.x - pp.x, 0, near.z - pp.z);
@@ -396,11 +399,11 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         const want = Math.atan2(dx, dz); z.root.rotation.y += angDiff(z.root.rotation.y, want) * Math.min(1, dt * 6);
         { const hunt = z.st === 'chase' || z.st === 'prey'; z.play(hunt ? (z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') : 'Walk_Loop', { speed: hunt ? (z.runner ? 1.2 : (z.tank ? .48 : .62)) : (z.runner ? .5 : (z.tank ? .4 : .45)), fade: appeared ? 0 : 0.18 }); }
       }
-      if (vis) { if (appeared) { try { z.mixer.update(0); } catch (e) { /* seed */ } } z.mixer.update(dt); zBones(z); if (z.st === 'feed' && PY) PY.feedPose(z, dt); }
+      if (vis) { if (appeared) { try { z.mixer.update(0); } catch (e) { /* seed */ } } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; /* AQG-96: animate beyond 45 m at half rate */ } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.st === 'feed' && PY) PY.feedPose(z, dt); }
     }
-    S.alive = alive; S.dead = dead;
+    dt = dtAll; S.alive = alive; S.dead = dead;
     // keep the count up: spawn at a road end when nobody can see it
-    if (alive < Math.round(target * nightMul) && (spawnT -= dt) <= 0) { spawnT = 3; ringSpawn(); } relocate(dt);
+    if (!hordeOn && alive < Math.round(target * nightMul) && (spawnT -= dt) <= 0) { spawnT = 3; ringSpawn(); } relocate(dt);
     // bodies stay a little while, then the farthest are disposed so long sessions cannot fill iPhone memory
     if ((deadT -= dt) <= 0) { deadT = 1; const ds = zs.filter(z => z.dead);
       ds.forEach(z => { z._d = Math.hypot(z.root.position.x - p0.x, z.root.position.z - p0.z); });
@@ -429,6 +432,16 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   // co-op missions: spawn a zombie at a spot (already chasing) and change how many roam the town
   out.spawnAt = (x, z, o = {}) => { if (!authority && !(o && o.force)) return null; if (col.hit(x, z, .4) && !o.home) return null; const c = make(x, z, o); c.node = -1; pickNode(c); if (o.home) c.home = o.home; if (o.bid) c.bid = o.bid; if (o.packI != null) c.packI = o.packI; if (o.chase !== false) { c.st = 'chase'; c.lose = 0; } else { c.st = 'wander'; c.lose = 0; } c.mission = o.mission || null; return c; };
   out.setNight = k => { nightMul = k; };
+  // ---------- AQG-96 horde night ----------
+  out.setHorde = (on) => { on = !!on; if (hordeOn === on) return; hordeOn = on; out.hordeOn = on; if (!on) { for (const q of zs) if (q.horde) { q.horde = false; } } out.snapCap = on ? 40 : 36; };
+  out.hordeOn = false;
+  out.hordeAlive = () => { let n = 0; for (const q of zs) if (q.horde && !q.dead) n++; return n; };
+  function hordeNode(tp) { const c = []; for (const n of graph) { const d = Math.hypot(n.x - tp.x, n.z - tp.z); if (d > 58 && d < 112) c.push(n); }
+    for (let k = 0; k < 10 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); const m = minPD(x, z); if (m < 50) continue; if (inView(x, z) && m < 98) continue; if (col.hit(x, z, .4)) continue; return [x, z]; } return null; }
+  /** one horde zombie out of sight 58-112 m from a random player, already hunting. Recycles a lost straggler (>125 m from everyone) before making a new one. */
+  out.hordeSpawn = (kind) => { if (!authority) return null; const P = getPlayers(); if (!P.length) return null; const tp = P[Math.floor(rnd() * P.length)]; const p = hordeNode(tp) || ringNode(); if (!p) return null;
+    for (const q of zs) { if (q.horde && !q.dead && !q.air && !q.oneShot && minPD(q.root.position.x, q.root.position.z) > 125) { q.root.position.set(p[0], 0, p[1]); q.hp = q.maxHp; q.hp0 = q.hp; q.st = 'chase'; q.lose = 0; q.node = -1; q.ly = null; pickNode(q); q.recycled = (q.recycled || 0) + 1; S.recycled = (S.recycled || 0) + 1; return q; } }
+    const c = make(p[0], p[1], { kind }); c.node = -1; pickNode(c); c.horde = true; c.st = 'chase'; c.lose = 0; return c; };
   out.setTarget = n => { target = n; out.target = n; };
   out.update = update; return out;
 }
