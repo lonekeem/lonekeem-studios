@@ -54,7 +54,7 @@ export function createFamily(ctx) {
   const root = new THREE.Group(); root.name = 'farm-family'; scene.add(root);
   let ready = false, biscuit = null, bis = { x: 0, z: 0, ry: 0, hop: 0, t: 0 }, time = 0, lastNight = null, lastHorde = false, wasIn = null, frame = 0, chatCd = 0;
   const say = (m, text, opts = {}) => {
-    if (!m || !text) return; m.barkT = opts.cd != null ? opts.cd : 5; showBubble(m, text);
+    if (!m || !text) return; m.lastSay = text; m.barkT = opts.cd != null ? opts.cd : 5; showBubble(m, text);
     const me = getMe(); const d = me ? Math.hypot(me.x - m.x, me.z - m.z) : 99;
     if (opts.chat || d < 22) try { pushChat(m.name, text, false, { farm: true }); } catch (e) { /* chat */ }
     if (d < 20 && VOICED.has(m.who + '|' + text)) try { aud && aud.voice && aud.voice(m.who, text); } catch (e) { /* voice */ }
