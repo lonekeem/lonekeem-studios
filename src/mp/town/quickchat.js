@@ -419,7 +419,7 @@ export function attachQuickChat(T, { net, me, aud, root, myName }) {
       const s = aud.play(name, opts);
       if ((!s || (s.dummy && !(aud.bufs && aud.bufs[name]))) && aud.load) {
         const t0 = performance.now();
-        Promise.resolve(aud.load(name)).then(b => { if (b && performance.now() - t0 < 4000) { try { if (pos) aud.at && aud.at(pos); aud.play(name, opts); } catch (e) { /* ignore */ } } }).catch(() => {});
+        Promise.resolve(aud.load(name)).then(b => { if (b && performance.now() - t0 < 4000) { try { if (pos) aud.at && aud.at(pos); const s2 = aud.play(name, opts); if (window.__qcLog) window.__qcLog.push({ name, deferred: true, ok: !!(s2 && !s2.dummy) }); } catch (e) { /* ignore */ } } }).catch(() => {});
       }
       if (window.__qcLog) window.__qcLog.push({ name, pos: !!pos, ok: !!(s && !s.dummy), t: Math.round(performance.now()) });
     } catch (e) { /* missing file is fine; text still shows */ }
