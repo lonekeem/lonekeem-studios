@@ -5,18 +5,28 @@ import { googleAllowed } from '../ui/gate.js';
 export const SB_URL = 'https://wwdwbnhswynjcxeerdgz.supabase.co';
 export const SB_KEY = 'sb_publishable_Lr8VClcrLGY57mypsUP09A_Y5YRhOag';
 let clientP = null;
+const rtLS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+function rtOpts() {
+  const o = { params: { eventsPerSecond: 40 }, heartbeatIntervalMs: 25000 };
+  const canWorker = typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && !!URL.createObjectURL;
+  if (canWorker && rtLS('atq.rtworker') !== '0') o.worker = true;
+  // localhost-only transport log for the two-client tests (window.__rtLog)
+  if (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && rtLS('atq.rtlog')) { window.__rtLog = []; o.logger = (kind, msg) => { if (kind === 'receive' || kind === 'push') return; window.__rtLog.push(Math.round(performance.now() / 100) / 10 + ' ' + kind + ' ' + String(msg).slice(0, 140)); if (window.__rtLog.length > 200) window.__rtLog.shift(); }; }
+  return o;
+}
 export function sb() {
   if (!clientP) clientP = import('@supabase/supabase-js').then(({ createClient }) => createClient(SB_URL, SB_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
     // v1.9.187: heartbeats tick in a small Web Worker, so a laggy / hot phone (slow main thread, throttled timers) no longer misses them and gets its socket torn down
-    realtime: Object.assign({ params: { eventsPerSecond: 40 }, heartbeatIntervalMs: 20000 }, (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) ? { worker: true } : {}),
+    realtime: rtOpts(),
   }));
   return clientP;
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
 
 export class SupabaseTransport {
-  constructor(client, room) { this.client = client; this.room = room; this.ok = false; this.onstatus = null; this.onmessage = null; this.reason = ''; this.lostAt = 0; this.tries = 0; this.closed = false; this._wd = null; }
+  constructor(client, room) { this.client = client; this.room = room; this.ok = false; this.onstatus = null; this.onmessage = null; this.reason = ''; this.lostAt = 0; this.tries = 0; this.closed = false; this._wd = null; this.hb = { n: 0, last: 0, max: 0, timeouts: 0 };
+    try { client.realtime.onHeartbeat((st, lat) => { const h = this.hb; if (st === 'ok' && lat != null) { h.n++; h.last = lat; h.max = Math.max(h.max, lat); } else if (st === 'timeout') { h.timeouts++; this.reason = 'heartbeat timeout'; } }); } catch (e) { /* older client */ } }
   _make() {
     const ch = this.client.channel('atq-mp-' + this.room, { config: { broadcast: { self: false, ack: false } } });
     ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (ch === this.ch) this.onmessage && this.onmessage(payload); });
