@@ -14,6 +14,7 @@ import { raiderLook } from '../../game/looks.js';
 import { loadMoreRigs } from '../../game/avatar.js';
 import { mountHeld } from '../../game/hands.js';
 import { BASE } from './kit.js';
+import { fmtDist } from '../../game/units.js';
 
 export const TRUCK_HOME = { x: 579, z: -454, ry: 0 };
 export const PILE = { x: 573.2, z: -451.2 };
@@ -66,7 +67,7 @@ export function createDelivery(o) {
   const ensureGraph = () => { const n = W.wildRoads ? W.wildRoads.length : 0; if (!graph || n !== gKey) { graph = buildRoadGraph(allRoads(W)); gKey = n; } return graph; };
   const destInfo = id => { const d = DESTS.find(q => q.id === id); if (!d) return null; const p = d.pid ? placeOf(d.pid) : null; return { id: d.id, name: d.name, x: p ? p.x : d.x, z: p ? p.z : d.z, sub: d.sub }; };
   const routeFor = (d) => { const R = routeOnRoads(ensureGraph(), { x: TRUCK_HOME.x + 11, z: TRUCK_HOME.z + 14 }, { x: d.x, z: d.z }); return R; };
-  function dests() { return DESTS.map(q => { const d = destInfo(q.id); const R = routeFor(d); const len = Math.round(R.len); return { id: q.id, name: q.name, sub: q.sub, len, pay: Math.round((90 + len * .38) / 10) * 10, onRoad: R.onRoad }; }); }
+  function dests() { return DESTS.map(q => { const d = destInfo(q.id); const R = routeFor(d); const len = Math.round(R.len); return { id: q.id, name: q.name, sub: q.sub, len, dist: fmtDist(len), pay: Math.round((90 + len * .38) / 10) * 10, onRoad: R.onRoad }; }); }
   const pointAt = (rt, d) => { const Q = rt.pts, C = rt.cum; d = Math.max(0, Math.min(C[C.length - 1], d)); let i = 1; while (i < Q.length - 1 && C[i] < d) i++; const a = Q[i - 1], b = Q[i], L = C[i] - C[i - 1] || 1, t = Math.max(0, Math.min(1, (d - C[i - 1]) / L)); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) }; };
   const alongOf = (rt, x, z) => { const Q = rt.pts, C = rt.cum; let best = 1e9, al = 0, off = 0; for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], b = Q[i], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)); const px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; al = C[i - 1] + Math.sqrt(L2) * t; off = d; } } return { al, off }; };
   function planBlocks(rt) { const len = rt.cum[rt.cum.length - 1], fr = len > 850 ? [.28, .52, .78] : [.36, .68]; const out = []; for (const f of fr) { const d = Math.max(70, Math.min(len - 70, len * f)); const p = pointAt(rt, d); out.push([r2(p.x), r2(p.z), r2(p.yaw), r2(d)]); } return out; }
@@ -258,7 +259,7 @@ export function createDelivery(o) {
   function hudDraw() {
     if (!mine()) { hud.classList.remove('on'); return; } const car = tru(); let left = 0; if (S.dest) left = car ? Math.hypot(car.x - S.dest.x, car.z - S.dest.z) : 0; if (S.route && car && S.ph === 'drive') { const a = alongOf(S.route, car.x, car.z); if (a.off < 40) left = S.route.cum[S.route.cum.length - 1] - a.al; }
     const k = [S.ph, S.ld, Math.round(S.cg), Math.round(S.th), Math.round(left / 5), S.mem.length].join('|'); if (k === hudKey && hud.classList.contains('on')) return; hudKey = k;
-    const head = S.ph === 'load' ? `Load the crates <b>${S.ld}/${NCR}</b> · then drive to <b>${esc(S.dest.name)}</b>` : `Delivery to <b>${esc(S.dest.name)}</b> · ${left > 1000 ? (left / 1000).toFixed(1) + ' km' : Math.round(left) + ' m'}${S.mem.length > 1 ? ' · co-op ' + S.mem.length : ''}`;
+    const head = S.ph === 'load' ? `Load the crates <b>${S.ld}/${NCR}</b> · then drive to <b>${esc(S.dest.name)}</b>` : `Delivery to <b>${esc(S.dest.name)}</b> · ${fmtDist(left)}${S.mem.length > 1 ? ' · co-op ' + S.mem.length : ''}`;
     hud.innerHTML = `<div class="tx">🚚 ${head}<div class="bars"><div class="bar c"><i style="width:${Math.max(0, S.cg)}%"></i><span>CARGO ${Math.round(S.cg)}%</span></div><div class="bar t"><i style="width:${Math.max(0, S.th)}%"></i><span>TRUCK ${Math.round(S.th)}%</span></div></div></div><button title="Abandon delivery" aria-label="Abandon delivery">✕</button>`; hud.classList.add('on'); const ab = hud.querySelector('button'); ab.onclick = () => { if (ab.dataset.arm && now() - +ab.dataset.arm < 3500) { abandon(); return; } ab.dataset.arm = String(now()); ab.textContent = '?'; ab.title = 'Tap again to abandon'; setTimeout(() => { try { ab.textContent = '✕'; delete ab.dataset.arm; } catch (e) { /* gone */ } }, 3500); };
   }
   function acts(px, pz) {

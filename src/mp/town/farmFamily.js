@@ -124,7 +124,7 @@ export function createFamily(ctx) {
   function deliveryMenu(m) {
     const D = farm.delivery; if (!D) return { line: 'Not today.', choices: [bye(m)] };
     if (hordeNow()) return { line: 'Not tonight. It\'s a horde night. Nobody leaves the fence.', choices: [{ say: 'Okay, Dad.', end: true, reply: 'Good. Stay close.' }] };
-    const L = D.dests(); const C = L.map(d => ({ say: `${d.name} · ${d.len >= 1000 ? (d.len / 1000).toFixed(1) + ' km' : d.len + ' m'} · $${d.pay}`, run: () => D.offer(d.id), end: true }));
+    const L = D.dests(); const C = L.map(d => ({ say: `${d.name} · ${d.dist} · $${d.pay}`, run: () => D.offer(d.id), end: true }));
     C.push({ say: 'Not right now.', end: true, reply: 'No rush. The crates will keep.' });
     return { line: 'I\'ve got six crates of apples, corn, pumpkins and syrup that need to get to town. Bandits are working the roads and the dead are out. You in?', choices: C };
   }
