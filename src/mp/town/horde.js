@@ -108,7 +108,8 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
     if (!Array.isArray(h) || h[0] !== 1) return;
     lastHzAt = performance.now();
     const [, n, mode, tier, wave, rem, killed, tot, timer] = h;
-    ST.n = n | 0; ST.tier = tier | 0; ST.wave = wave | 0; ST.rem = rem | 0; ST.killed = killed | 0; ST.total = tot | 0; if (typeof timer === 'number') ST.timer = timer;
+    const pw = ST.wave; ST.n = n | 0; ST.tier = tier | 0; ST.wave = wave | 0; ST.rem = rem | 0; ST.killed = killed | 0; ST.total = tot | 0; if (typeof timer === 'number') ST.timer = timer;
+    if (mode === MODE.WAVES && ST.mode === MODE.WAVES && ST.wave > pw && ST.wave > 1) banner('WAVE ' + ST.wave + ' OF ' + T().waves.length, 'More are coming in.', 4); // guests see the host's wave calls too
     if (mode !== ST.mode) { if (mode === MODE.WAVES && ST.mode !== MODE.CLEAR) { inHorde = true; } setMode(mode | 0, ST.mode === MODE.NONE && mode === MODE.WAVES); }
   }
   const snap = () => [1, ST.n | 0, ST.mode, ST.tier, ST.wave, Math.max(0, ST.rem | 0), Math.max(0, ((Z && Z.stats && Z.stats().hordeKilled) || 0) - kills0), ST.total | 0, Math.round(ST.timer)];
