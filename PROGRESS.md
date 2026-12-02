@@ -1,3 +1,15 @@
+# v1.9.175 — Two more lighthouses (East Head + Cinder Light) with night beams (versionCode 203)
+
+AQG-92 (Keem: "You can add some more light house maybe 2 more" and "And even one on a island"). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched.
+
+- Shared cartoon builder in `src/mp/town/lighthouse.js` (same red/white bands, lantern, gallery as Heron Light; no logos). New **East Head Light** at (750, -720) on the mainland south-east coastal point in East Flats, and **Cinder Light** at (270, -1150) on the rocky south-east point of Cinder Key. Dirt spurs from the existing roads, rocky mounds with real hill meshes, approach signs, tree/grass keep-off, and solid colliders.
+- Both are in `PLACES` (GPS destinations) and `wildMarks` (`kind: "light"`) so they show on the minimap and the full map. The older Heron Light and Gull Rock Beacon Tower now get the same night beam.
+- Night: a cheap rotating cone mesh + glow (no extra shadow-casting lights), faded with `lampK`, plus one non-shadow PointLight on the nearest tower when the player is close. Ticked from `townNight.js`.
+
+`npm run test:ctl` ALL OK (0 page errors, 0 404s). Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg92-proof: *-01-easthead-day, *-03-easthead-night-sea, *-04-cinder-day, *-05-cinder-night, *-06-cinder-night-sea, *-07-map. Live: version.json 1.9.175, ATQ_VER 1.9.175, town chunk has "East Head Light", "Cinder Light", "EAST HEAD LIGHT", "CINDER LIGHT", `#btnLobby` and "Play as Keem" present.
+
+Known: not tested on a real phone or in the real lobby. GPS routing to the new lights was not driven end-to-end (places are listed and tappable). Beams were not photographed on the older Heron Light or Beacon Tower, only the two new ones. The dirt spur up each mound looks wide when you walk straight up it. Collision was checked with `col.hit`, not by walking a zombie or the player into the shaft in the proofs. Island stream-in was only tested by teleport, not by driving the Cinder Bridge.
+
 # v1.9.174 — Sit on outdoor seats: campfire logs, benches, picnic tables, porches (versionCode 202)
 
 AQG-91 (Keem: "make it so people can sit on seats", with a screenshot of the Riverside campfire logs). Extends the existing AQG-75 chair/bed rest system; `#touch` is unchanged.
