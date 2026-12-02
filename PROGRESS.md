@@ -287,6 +287,13 @@ Done (src/game/gore.js + hooks in game.js):
 Proof: docs/gore-proof/*.png (844x390, phone size). Tools: tools/proof_gore.mjs, tools/proof_wounds.mjs.
 Flaws: victim is often partly hidden by feeders; feeding legs/feet clip slightly into ground; falling blood droplet particles still look like big red balls; player wounds are not saved across checkpoint reload; mannequin-only (no-rig) NPCs get no wound marks; prone/side victim poses not done (all supine).
 
+## v1.9.172 (versionCode 200) — AQG-90 bug & lag sweep 2
+- Perf: zombie + map-corpse heads use feature-sized spheres/beads (Parts lo mode, looks.js) and are frustum culled; procedural car wheels merged by material (carKit mergeWheelParts). Box (SwiftShader, med, 852x393) night horde 1.56M -> 0.82M tris, drive 1.37M -> 0.62M tris / 624 -> 522 calls, programs ~153 -> ~111. FPS on the box is fill-bound noise (4-6 fps both), not phone-representative.
+- Long-gun off hand: braceLongGun (hands.js) angles the barrel across the body in low-ready so the left hand reaches (err 26 cm -> 3-4 cm). Aim/fire poses unchanged (still ~28 cm short while aiming).
+- Melee one-shot fade .18 -> .07 s (town). Katana while sprinting measured pointing forward-down (not back) on this build.
+- Safehouse: SAFE plaque on the wall above the front door; no "Barricade doorway ($30)" on house doors when safehouses exist; banner "Dark at 6:00 PM (N real min)". Sports car rims neutral silver.
+- Swept: 4 islands (0 NaN / 0 in-wall zombies, no errors), story steps 95-129 boot with 0 page errors. Open: possible long dark pole near Dad's hand in ch24 boss intro (step 129), not identified.
+
 ## Round 2 fixes (base is now main v1.9.15, branch feat/gore-main)
 - Base check: the gore does NOT depend on feat/realism-anim-v2 (only textual merge conflicts in game.js; resolved, builds clean on main). actions.js is untouched.
 - Blood droplets are now small streaks stretched along flight, ~half as many, shorter-lived, more landing splats; flesh gibs are small chunks, not cubes.
