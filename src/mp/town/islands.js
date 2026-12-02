@@ -8,6 +8,7 @@ import { signTex } from './kit.js';
 import { addHill, heightAt } from './ring3.js';
 import { addOutpostGas, stationsForZone } from './gas.js';
 import { waterMaterial, markWater, waterPlane, setWaterShores } from '../../game/water.js';
+import { lighthouse, LIGHT_PLACES } from './lighthouse.js';
 
 export const MAINLAND = { x: 800, z: 760 };
 export const OUTER_SEA = { x: 1400, z: 1220 }; // matches map.js BOUNDS after the island expansion
@@ -68,6 +69,7 @@ export const PLACES = [
   { id: 'ottergas', name: 'Otter Gas', x: -1100, z: 40, group: 'gas' },
   { id: 'gullgas', name: 'Gull Gas', x: 24, z: 980, group: 'gas' },
   { id: 'cindergas', name: 'Cinder Gas', x: 24, z: -1000, group: 'gas' },
+  ...LIGHT_PLACES,
 ];
 
 export const ISLAND_CARS = [
@@ -124,6 +126,9 @@ export const ISLAND_ROADS = [
     // Cinder marina / works dirt
     [-160 - 4, -160 + 4, -1140, -1080],
     [80 - 4, 80 + 4, -1140, -1080],
+    // Cinder Light rocky-point spur (AQG-92)
+    [200, 270, -1080 - 4, -1080 + 4],
+    [270 - 4, 270 + 4, -1154, -1080],
   ] },
 ];
 
@@ -260,92 +265,8 @@ function buildBridge(group, col, b, first, mat) {
   }
 }
 
-// Horizontal red / white bands for a cartoon lighthouse shaft. Shared so zone rebuilds reuse the texture.
-let _lhStripe;
-function lighthouseStripeTex() {
-  if (_lhStripe) return _lhStripe;
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
-  const g = c.getContext('2d');
-  const bands = 7, h = c.height / bands;
-  for (let i = 0; i < bands; i++) {
-    g.fillStyle = i % 2 ? '#c43b2e' : '#f3efe6';
-    g.fillRect(0, Math.floor(i * h), c.width, Math.ceil(h) + 1);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.ClampToEdgeWrapping;
-  t.wrapT = THREE.ClampToEdgeWrapping;
-  t.needsUpdate = true;
-  _lhStripe = t;
-  return t;
-}
-
-// Smooth cartoon lighthouse: tapered striped shaft, door, lantern room with glass + lamp, railing gallery.
-// face is a yaw (door sits on the +z side of the unrotated tower).
-function lighthouse(group, col, x, z, first, W, look = {}) {
-  const y = heightAt(W, x, z);
-  const h = look.h || 11.4;
-  const r0 = look.r0 || 1.85;
-  const r1 = look.r1 || 1.12;
-  const face = look.face || 0;
-  const tag = look.tag || 'lighthouse';
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = face; group.add(g);
-  const white = std(look.white || '#efe8dc');
-  const red = std(look.red || '#c43b2e');
-  const dark = std('#3a2a22');
-  const metal = std('#c5cdd2', { metalness: .35, roughness: .4 });
-  const glass = new THREE.MeshStandardMaterial({ color: '#9ad6ea', roughness: .18, metalness: .15, transparent: true, opacity: .42, side: THREE.DoubleSide });
-  // plinth
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.4, r0 + 0.52, 0.42, 14), white);
-  plinth.position.y = 0.21; g.add(plinth);
-  // tapered striped shaft
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 16), new THREE.MeshStandardMaterial({ map: lighthouseStripeTex(), roughness: .86, metalness: 0 }));
-  shaft.position.y = 0.42 + h / 2; g.add(shaft);
-  // door + frame on the +z face
-  const doorZ = r0 - 0.08;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.72, 0.1), dark);
-  frame.position.set(0, 0.95, doorZ); g.add(frame);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.48, 0.08), std('#5a3a28'));
-  door.position.set(0, 0.88, doorZ + 0.05); g.add(door);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), metal);
-  knob.position.set(0.2, 0.85, doorZ + 0.1); g.add(knob);
-  // gallery deck
-  const deckY = 0.42 + h;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.62, r1 + 0.62, 0.12, 16), white);
-  deck.position.y = deckY; g.add(deck);
-  const lip = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.66, r1 + 0.58, 0.08, 16), red);
-  lip.position.y = deckY + 0.08; g.add(lip);
-  // railing: posts + hoop
-  const railR = r1 + 0.55;
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(railR, 0.045, 6, 18), metal);
-  hoop.rotation.x = Math.PI / 2; hoop.position.y = deckY + 0.72; g.add(hoop);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 5), metal);
-    post.position.set(Math.cos(a) * railR, deckY + 0.4, Math.sin(a) * railR);
-    g.add(post);
-  }
-  // lantern room
-  const lanH = 1.35, lanY = deckY + 0.12 + lanH / 2, lanR = r1 * 0.72;
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(lanR, lanR, lanH, 12, 1, true), glass);
-  lantern.position.y = lanY; g.add(lantern);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, lanH, 0.06), white);
-    bar.position.set(Math.cos(a) * lanR, lanY, Math.sin(a) * lanR);
-    g.add(bar);
-  }
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe6a0' }));
-  lamp.position.y = lanY; g.add(lamp);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(lanR + 0.18, 0.85, 12), red);
-  cap.position.y = deckY + 0.12 + lanH + 0.42; g.add(cap);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), std('#f4e08a', { metalness: .45, roughness: .35 }));
-  ball.position.y = deckY + 0.12 + lanH + 0.9; g.add(ball);
-  if (first) col.add(x - r0, x + r0, z - r0, z + r0, tag, true);
-}
-
 function beaconTower(group, col, x, z, first, W) {
-  lighthouse(group, col, x, z, first, W, { h: 10.6, r0: 1.7, r1: 1.05, tag: 'beacon', face: Math.atan2(68 - x, 1066 - z) });
+  lighthouse(group, col, x, z, first, W, { h: 10.6, r0: 1.7, r1: 1.05, tag: 'beacon', face: Math.atan2(68 - x, 1066 - z), spin: 0.48, phase: 1.1 });
 }
 
 function marketStall(group, col, x, z, ry, cloth, wood, first) {
@@ -535,6 +456,9 @@ export function addIslands(W, ctx) {
     { x: 80, z: 1080, r: 50, h: 14, smooth: true, moss: '#3f4a38', rock: '#6a6560', dirt: '#5a5340', pale: '#8a8680' },
     { x: 140, z: 1120, r: 24, h: 18, moss: '#3a4234', rock: '#5a554c', dirt: '#5a5340', pale: '#8a8680' },
     { x: -1260, z: 120, r: 36, h: 12, smooth: true, moss: '#3f4a38', rock: '#6a6560', dirt: '#5a5340', pale: '#8a8680' },
+    // AQG-92 Cinder Light rocky point (a little of the mound steps into the sea)
+    { x: 270, z: -1150, r: 40, h: 15, smooth: true, moss: '#3f4a38', rock: '#6a6560', dirt: '#5a5340', pale: '#8a8680' },
+    { x: 300, z: -1168, r: 20, h: 12, moss: '#3a4234', rock: '#5a554c', dirt: '#5a5340', pale: '#8a8680' },
   ];
   if (!W._islandHillsRec) { W._islandHillsRec = 1; for (const p of hills) addHill(W, p); }
 
@@ -591,7 +515,7 @@ export function addIslands(W, ctx) {
     // salt market stalls
     saltMarket(g, col, first);
     poleSign(g, 1180, 32, 0, ['SALT MARKET', 'Heron Isle'], '#3a2a18');
-    lighthouse(g, col, 1280, 180, first, W, { face: Math.atan2(1268 - 1280, 168 - 180) });
+    lighthouse(g, col, 1280, 180, first, W, { face: Math.atan2(1268 - 1280, 168 - 180), spin: 0.42, phase: 0, tag: 'heronlight' });
     poleSign(g, 1268, 168, Math.PI, ['HERON LIGHT', 'Watch the shoals'], '#1a3a48', heightAt(W, 1268, 168));
     if (first) {
       col.add(1003, 1021, 4, 12, 'dock', true);
@@ -680,6 +604,9 @@ export function addIslands(W, ctx) {
     // marina
     box(g, 12, 0.2, 6, -160, 0.12, -1112, '#6a6e72');
     box(g, 2.4, 1.0, 8, -172, 0.35, -1104, '#7a7e82');
+    // AQG-92: Cinder Light on the south-east rocky point
+    lighthouse(g, col, 270, -1150, first, W, { h: 13.2, r0: 2.0, r1: 1.2, tag: 'cinderlight', face: Math.atan2(270 - 270, -1080 - (-1150)), spin: 0.46, phase: 0.7, rocks: true });
+    poleSign(g, 256, -1136, Math.PI, ['CINDER LIGHT', 'Cinder Key'], '#1a3a48', heightAt(W, 256, -1136));
     if (first) {
       addCabin(g, col, -148, -1090, 0.2, 7.5, 6.5, '#5a4630', null, W, true);
       col.add(-166, -154, -1115, -1109, 'dock', true);
@@ -688,12 +615,13 @@ export function addIslands(W, ctx) {
         { kind: 'dock', x: 0, z: -960, label: 'Ferry Landing' },
         { kind: 'quarry', x: 80, z: -1080, label: 'Cinder Works' },
         { kind: 'dock', x: -160, z: -1100, label: 'South Marina' },
+        { kind: 'light', x: 270, z: -1150, label: 'Cinder Light' },
       );
     } else {
       addCabin(g, col, -148, -1090, 0.2, 7.5, 6.5, '#5a4630', null, null, false);
     }
     poleSign(g, -150, -1096, Math.PI, ['SOUTH MARINA', 'Cinder Key'], '#1a3a48');
-    treesOn(g, land, rr, first, (x, z) => Math.hypot(x, z + 960) < 22 || Math.hypot(x - 80, z + 1080) < 20 || Math.hypot(x + 160, z + 1100) < 20 || Math.hypot(x - 24, z + 1000) < 22);
+    treesOn(g, land, rr, first, (x, z) => Math.hypot(x, z + 960) < 22 || Math.hypot(x - 80, z + 1080) < 20 || Math.hypot(x + 160, z + 1100) < 20 || Math.hypot(x - 24, z + 1000) < 22 || Math.hypot(x - 270, z + 1150) < 24);
   }
 
   const builders = { heron: buildHeron, otter: buildOtter, gull: buildGull, cinder: buildCinder };

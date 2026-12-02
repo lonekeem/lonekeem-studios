@@ -3,6 +3,7 @@
 // Phone budget: 2 real point lights (nearest streetlights) + 1 flashlight, all created up front; everything else is emissive.
 import * as THREE from 'three';
 import { dnState, dnClockPhase, makeSkyDome, applySky, dnWatcher, CYCLE } from '../../game/daynight.js';
+import { tickLighthouses } from './lighthouse.js';
 import { resolveQuality } from '../../game/quality.js';
 export const TOWN_CYCLE = 22 * 60; // AQG-89: one town day = 22 real minutes (about 15 of day, 7 of dusk + night)
 /** 0 = midnight, .25 = 6 AM, .5 = noon. Returns e.g. '9:40 PM'. */
@@ -74,6 +75,7 @@ export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fog
     if ((acc += dt) > .5) { acc = 0; const me = getMe && getMe(); if (me && lamps.length && S.lampK > .01) { const near = lamps.map(l => [l, (l[0] - me.x) ** 2 + (l[1] - me.z) ** 2]).sort((a, b) => a[1] - b[1]); pl.forEach((L, i) => { const l = near[i] && near[i][0]; if (l) L.position.set(l[0], 5.6, l[1] - (l[2] || 0) * 1.2); }); } }
     pl.forEach(L => { L.intensity = 12 * S.lampK; /* v1.9.66 brighter lamp pools */ });
     if (Z && Z.setNight) Z.setNight(1 + .5 * S.nightK); warn(S); /* AQG-89: up to 1.5x as many zombies at night, and faster (zombies.js) */
+    try { const me = getMe && getMe(); tickLighthouses(W, dt, S.lampK || 0, me); } catch (e) { /* lh */ }
   };
   update(0);
   return { update, state: S, sky,

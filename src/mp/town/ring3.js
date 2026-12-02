@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, signTex } from './kit.js';
 import { addOutpostGas, stationsForZone } from './gas.js';
+import { lighthouse } from './lighthouse.js';
 
 export const OUTER = { x: 700, z: 620 };
 export const RH = 5;
@@ -129,6 +130,9 @@ export function addRing3(W, ctx) {
       [-55 - 4, -55 + 4, 430, 490],
       [-55, 55, 490 - 4, 490 + 4],
       [-RH, RH, 490, 560],
+      // AQG-92 East Head Light spur from the SE loop corner
+      [700, 750, -620 - 4, -620 + 4],
+      [750 - 4, 750 + 4, -724, -616],
     ] },
   ];
 
@@ -160,6 +164,9 @@ export function addRing3(W, ctx) {
     { x: 150, z: 650, r: 42, h: 34, moss: '#3a4234', rock: '#6a6560', dirt: '#5a5340', pale: '#8a8680' },
     { x: -520, z: -480, r: 48, h: 22, moss: '#4a4a38', rock: '#6a6558', dirt: '#5a5340', pale: '#8a8680' },
     { x: -560, z: -400, r: 30, h: 20, moss: '#4a4a38', rock: '#5a554c', dirt: '#5a5340', pale: '#8a8680' },
+    // AQG-92 East Head Light coastal mound (stays on the mainland)
+    { x: 750, z: -720, r: 36, h: 14, smooth: true, moss: '#3f4a38', rock: '#6a6560', dirt: '#5a5340', pale: '#8a8680' },
+    { x: 775, z: -738, r: 18, h: 10, moss: '#3a4234', rock: '#5a554c', dirt: '#5a5340', pale: '#8a8680' },
   ];
   if (!W._ring3HillsRec) { W._ring3HillsRec = 1; for (const p of hills) addHill(W, p); }
 
@@ -205,10 +212,22 @@ export function addRing3(W, ctx) {
     paintRoadsFor('se', g, first);
     const rr = seed('se');
     poleSign(g, 470, -404, 0, ['EAST FLATS', 'River loop'], '#1a3a48');
+    // AQG-92: East Head Light on the south-east coastal point
+    const spine = hills.filter(p => p.x > 600 && p.z < -600);
+    if (spine.length) mountainRidge(g, col, spine, '#4a5c44', rr);
+    lighthouse(g, col, 750, -720, first, W, { h: 13.2, r0: 2.0, r1: 1.2, tag: 'easthead', face: Math.atan2(700 - 750, -620 - (-720)), spin: 0.38, phase: 2.2, rocks: true });
+    poleSign(g, 738, -704, -0.5, ['EAST HEAD LIGHT', 'Riverside, Maine'], '#1a3a48', heightAt(W, 738, -704));
+    if (first) {
+      for (const p of spine) {
+        if (p.h / p.r > 0.55) col.add(p.x - p.r * 0.22, p.x + p.r * 0.22, p.z - p.r * 0.22, p.z + p.r * 0.22, 'peak', true);
+      }
+      (W.wildMarks || (W.wildMarks = [])).push({ kind: 'light', x: 750, z: -720, label: 'East Head Light' });
+    }
     const spots = [];
     for (let i = 0; i < 36; i++) {
       const x = 300 + rr() * 450, z = -700 + rr() * 450;
       if (W.noTree && W.noTree(x, z)) continue;
+      if (Math.hypot(x - 750, z + 720) < 24) continue;
       spots.push([x, z]);
     }
     if (spots.length) scatterTrees(g, col, spots, rr, first, W);
