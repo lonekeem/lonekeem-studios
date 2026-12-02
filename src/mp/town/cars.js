@@ -96,7 +96,13 @@ export class Car {
       o.rotation.order = 'YXZ';
       this.wheels.push(o);
     });
-    { const rs = this.wheels.map(w => w.userData && w.userData.tireR).filter(r => r > 0); if (rs.length) this._tireR = rs.reduce((a, b) => a + b, 0) / rs.length; }
+    { const _s = new THREE.Vector3(); try { this.m.updateMatrixWorld(true); } catch (e) { /* scale */ }
+      const rs = this.wheels.map(w => {
+        const loc = w.userData && w.userData.tireR;
+        if (!(loc > 0)) return 0;
+        try { w.getWorldScale(_s); return loc * (Math.max(_s.y, _s.z) || 1); } catch (e) { return loc; }
+      }).filter(r => r > 0);
+      if (rs.length) this._tireR = rs.reduce((a, b) => a + b, 0) / rs.length; }
     // state
     const r = mulberry((spec.id.length * 977 + spec.x * 13 + spec.z * 7) | 0);
     this.x = spec.x; this.z = spec.z; this.ry = spec.ry; this.v = 0; this.steer = 0; this.fuel = spec.fuel * CAP; this.engine = false; this.driver = null; this.pax = []; this.lock = spec.lock; this.hp = 100; this.spin = 0; this.crashed = false; this.net = null;
