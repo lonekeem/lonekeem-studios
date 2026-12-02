@@ -10,6 +10,7 @@ import { makeBuilding, COLORS, gableGeo, FACE_ROT } from './building.js';
 import { bench } from './outdoorSeats.js';
 import { addSeat } from './rest.js';
 import { registerShell, registerClosedHouse, shopKind } from './shells.js';
+const tcase = (n) => (Array.isArray(n) ? n.join(' ') : String(n)).toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
 
 const RH = 5, SWK = 2.2, EDGE = RH + SWK; // road half width + sidewalk (must match map.js ROAD_HALF)
 const ZR = [-136, -72, -24, 24, 72, 136], XR = [-168, -104, -24, 24, 104, 168]; const BX = 212, BZ = 176;
@@ -71,7 +72,7 @@ function shopfront(W, o, w, d, name, c) { const hw = w / 2, hd = d / 2, Hh = c.h
   for (let x = -hw + 1.4; x < hw - 1; x += 2.4) lbox(W, o, 'dark', x - .55, x + .55, Hh - 1.25, Hh - .35, hd, hd + .04, '#26313a'); // upper windows
   sign(W, o, 0, 3.55, hd + .1, Math.min(w - .6, 9.5), 1.0, name, c.sign || '#2a2a2a', c.fg || '#f6efdf');
   const sr = lcol(W, o, -hw, hw, -hd, hd);
-  registerShell(W, { id: 'sh-' + name.join('-') + '-' + Math.round(o.cx), kind: shopKind(name), cx: o.cx, cz: o.cz, w, d, th: FACE_ROT[o.face] || 0, h: Math.min(Hh - .5, 3.4), door: { x: dx, w: 1.0 }, winSpots: dx - 1.1 > -hw + .6 ? [{ f: 'f', u: (-hw + .6 + dx - 1.1) / 2, w: dx - 1.1 + hw - .6, y0: .7, y1: 2.6 }] : [], solid: sr, wall: c.mat === 'plaster' ? '#e2ddd0' : '#d8cfb8' }); }
+  registerShell(W, { id: 'sh-' + name.join('-') + '-' + Math.round(o.cx), kind: shopKind(name), label: tcase(name), cx: o.cx, cz: o.cz, w, d, th: FACE_ROT[o.face] || 0, h: Math.min(Hh - .5, 3.4), door: { x: dx, w: 1.0 }, winSpots: dx - 1.1 > -hw + .6 ? [{ f: 'f', u: (-hw + .6 + dx - 1.1) / 2, w: dx - 1.1 + hw - .6, y0: .7, y1: 2.6 }] : [], solid: sr, wall: c.mat === 'plaster' ? '#e2ddd0' : '#d8cfb8' }); }
 
 // ---------- landmarks ----------
 function waterTower(W, x, z) { const { B, col } = W; const legH = 16, s = 3.4, mat = new THREE.Matrix4();

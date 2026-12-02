@@ -187,7 +187,7 @@ function closedShop(W, cx, cz, w, d, name, bg) {
   B.bounds('paint', x1, x1 + .06, 0, 2.15, cz + hw * .12, cz + hw * .42, '#4a3a32', 1);
   B.bounds('metal', x1 + .06, x1 + .1, .9, 1.1, cz + hw * .24, cz + hw * .32, '#c8cdd0', 1);
   col.add(x0, x1, z0, z1, 'wall', true);
-  registerShell(W, { id: 'sh-' + name.join('-'), kind: shopKind(name), cx, cz, w, d, th: Math.PI / 2, h: 3.0, door: { x: -hw * .27, w: 1.2 }, winSpots: [{ f: 'f', u: hw * .35, w: hw * .5, y0: .8, y1: 2.3 }], solid: [x0, x1, z0, z1] });
+  registerShell(W, { id: 'sh-' + name.join('-'), kind: shopKind(name), label: (Array.isArray(name) ? name.join(' ') : String(name)).toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()), cx, cz, w, d, th: Math.PI / 2, h: 3.0, door: { x: -hw * .27, w: 1.2 }, winSpots: [{ f: 'f', u: hw * .35, w: hw * .5, y0: .8, y1: 2.3 }], solid: [x0, x1, z0, z1] });
   const t = signTex(name, bg, '#f4efe4', 512, 128);
   const side = new THREE.MeshStandardMaterial({ color: bg, roughness: .8 });
   const band = new THREE.Mesh(new THREE.BoxGeometry(w - .3, .7, .12), [side, side, side, side, new THREE.MeshStandardMaterial({ map: t, roughness: .7 }), side]);

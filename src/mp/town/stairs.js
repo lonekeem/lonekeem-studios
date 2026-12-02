@@ -20,7 +20,7 @@ export function makeTower(o) {
   T.openAng = Math.min(TAU * .85, TAU * (HEAD + T.rise + .15) / T.pitch); // deck hatch over the last ~2.1 m of rise (headroom all the way up)
   T.lanR = .85; T.deckR = T.R1 + .9; T.railR = T.R1 + .85;
   T.rect = { x0: T.x - T.R0 - .5, x1: T.x + T.R0 + .5, z0: T.z - T.R0 - .5, z1: T.z + T.R0 + .5 };
-  T.kind = 'tower'; T.tower = true; T.Hh = 2.8; T.lampPos = [[T.x, T.y0 + 2.3, T.z]];
+  T.kind = 'tower'; T.tower = true; T.id = 'lh-' + T.tag; T.label = ({ easthead: 'East Head Light', cinderlight: 'Cinder Light', heronlight: 'Heron Light', beacon: 'Gull Rock Beacon Tower' })[T.tag] || 'Lighthouse'; T.Hh = 2.8; T.lampPos = [[T.x, T.y0 + 2.3, T.z]];
   return T;
 }
 export const wallR = (T, hy) => T.R0 + (T.R1 - T.R0) * Math.max(0, Math.min(1, hy / T.h));

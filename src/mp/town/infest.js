@@ -19,6 +19,7 @@ const CASH_BASE = { shed: 22, house: 38, kiosk: 44, store: 58 };
 
 export function prettyName(bd) {
   if (!bd) return 'Building';
+  if (bd.label) return bd.label; // AQG-93 shells + lighthouses
   const id = bd.id || '';
   if (id === 'school') return 'Quiet Falls School';
   if (id === 'mall1') return "Ott's Hardware";

@@ -48,7 +48,7 @@ function beamAssets() {
   return { geo: _beamGeo, mat: _beamMat, glowGeo: _glowGeo, glowMat: _glowMat };
 }
 
-function scatterRocks(g, r0) {
+function scatterRocks(g, r0, gy) {
   const dark = std('#5a554c', { roughness: .96 });
   const mid = std('#6a6560', { roughness: .95 });
   const n = 6;
@@ -57,7 +57,8 @@ function scatterRocks(g, r0) {
     const dist = r0 + 1.15 + (i % 3) * 0.7;
     const s = 0.55 + (i % 3) * 0.28;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), i % 2 ? dark : mid);
-    rock.position.set(Math.cos(a) * dist, s * 0.35, Math.sin(a) * dist);
+    const lx = Math.cos(a) * dist, lz = Math.sin(a) * dist;
+    rock.position.set(lx, (gy ? gy(lx, lz) : 0) + s * 0.35, lz);
     rock.rotation.set(a * .4, a, a * .2);
     rock.userData.noGrass = 1;
     rock.castShadow = false;
@@ -84,6 +85,7 @@ export function lighthouse(group, col, x, z, first, W, look = {}) {
   // plinth
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.4, r0 + 0.52, 0.42, 20), white);
   plinth.position.y = 0.21; g.add(plinth);
+  { const sk = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.52, r0 + 0.75, 3.0, 20, 1, true), std('#cfc6b6')); sk.position.y = -1.5; g.add(sk); } // footing skirt where the hill falls away
   const T = makeTower({ x, z, y, face, h, R0: r0, R1: r1, tag });
   const M = towerMats(white, metal);
   buildTowerMeshes(g, T, M);
@@ -105,7 +107,7 @@ export function lighthouse(group, col, x, z, first, W, look = {}) {
   cap.position.y = deckY + lanH + 0.42; g.add(cap);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), std('#f4e08a', { metalness: .45, roughness: .35 }));
   ball.position.y = deckY + lanH + 0.9; g.add(ball);
-  if (look.rocks) scatterRocks(g, r0);
+  if (look.rocks) scatterRocks(g, r0, (lx, lz) => heightAt(W, x + lx * Math.cos(face) + lz * Math.sin(face), z - lx * Math.sin(face) + lz * Math.cos(face)) - y);
 
   // Night beam + halo: cheap meshes, no extra shadow lights. Hidden in daylight by tickLighthouses.
   const { geo, mat, glowGeo, glowMat } = beamAssets();
@@ -130,10 +132,10 @@ function towerMats(white, metal) {
   if (_tm) return _tm;
   _tm = {
     shaft: new THREE.MeshStandardMaterial({ map: lighthouseStripeTex(), roughness: .86, metalness: 0 }),
-    inner: new THREE.MeshStandardMaterial({ color: '#e8e0d0', roughness: .95, side: THREE.BackSide }),
+    inner: new THREE.MeshStandardMaterial({ color: '#d9ccb6', roughness: .95, side: THREE.BackSide }),
     frame: new THREE.MeshStandardMaterial({ color: '#4a3326', roughness: .9 }),
     floor: new THREE.MeshStandardMaterial({ color: '#8f7658', roughness: .92 }),
-    tread: new THREE.MeshStandardMaterial({ color: '#9a8064', roughness: .9 }),
+    tread: new THREE.MeshStandardMaterial({ color: '#7d634a', roughness: .9 }),
     deck: new THREE.MeshStandardMaterial({ color: '#d9d4c8', roughness: .9, side: THREE.DoubleSide }),
     metal: new THREE.MeshStandardMaterial({ color: '#3d4448', metalness: .3, roughness: .5 }),
     lamp: new THREE.MeshStandardMaterial({ color: '#fff2cc', emissive: '#ffd890', emissiveIntensity: 1.6, roughness: .5 }),

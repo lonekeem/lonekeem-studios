@@ -67,6 +67,7 @@ export function registerShell(W, o) {
   const r = wrect(s, -s.hw, s.hw, -s.hd, s.hd); s.rect = { x0: r[0], x1: r[1], z0: r[2], z1: r[3] };
   s.cols = []; s.doors = []; s.containers = []; s.Hh = s.h; s.built = false; s.grp = null; s.shell = true;
   s.cfg = { id: s.id, cx: s.cx, cz: s.cz, w: s.w, d: s.d };
+  if (!s.label) s.label = ({ house: 'House', shop: 'Shop', store: 'General Store', diner: 'Diner', laundry: 'Laundromat', barber: 'Barber Shop', office: 'Office', police: 'Police Station', hall: 'Town Hall', hospital: 'Quiet Falls General', warehouse: 'Freight Warehouse', works: 'Cinder Works', fire: 'Fire Station 1', barn: 'Barn', kiosk: 'Gas Kiosk', shed: 'Shed' })[s.kind] || 'Building';
   W.shells.push(s);
   if (W._shellsReady) finalizeOne(W, s); else (W._shellQ || (W._shellQ = [])).push(s);
   return s;

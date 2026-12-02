@@ -42,6 +42,18 @@ function settleCorpse(z) { try { z.root.updateMatrixWorld(true); const ys = []; 
 const nd0 = z => { const g = window.__mpTown; return g && g.me ? Math.hypot(z.root.position.x - g.me.x, z.root.position.z - g.me.z) : 0; };
 /** AQG-93: zombies on lighthouse stairs ride their level (z.ly); _by keeps the spawn foot offset */
 function lyApply(z) { const pp = z.root.position; if (z.ly != null) { if (z._by == null) z._by = pp.y; pp.y = z.ly + z._by; } else if (z._by != null) { pp.y = z._by; z._by = null; } }
+/** AQG-93: a target inside an enterable shell (or a zombie inside one chasing someone out): use its doorway */
+function shellSteer(W, pp, near) {
+  const sT = W.shellAt(near.x, near.z), sZ = W.shellAt(pp.x, pp.z); const S = sZ && sZ !== sT ? sZ : sT;
+  if (!S || !S.doorP || Math.hypot(S.doorP[0] - pp.x, S.doorP[1] - pp.z) > 16) return null;
+  const nx = S.doorN[0], nz = S.doorN[1], px = S.doorP[0], pz = S.doorP[1], tIn = sT === S;
+  const along = (pp.x - px) * nx + (pp.z - pz) * nz, lat = Math.abs((pp.x - px) * nz - (pp.z - pz) * nx);
+  let k;
+  if (lat < .55 && along > -1.4 && along < 1.3) k = tIn ? -1.7 : 1.7; // in the doorway: carry on through
+  else if (sZ === S && tIn) return null; // both inside: straight at them
+  else k = sZ === S ? -.9 : 1.1; // line up with the door first
+  const gx = px + nx * k, gz = pz + nz * k; const dx = gx - pp.x, dz = gz - pp.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d];
+}
 export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer, onNoise, models, bodies = [], fogFar = 105, target = 14, seed = 7, deadVisible = 120, onEvent, deferSeed = false }) {
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
@@ -363,7 +375,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (d < 1.05 && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
         else { const sg = out.siege ? out.siege(z, near, pp.x, pp.z) : null; /* AQG-89: the target is hiding in a safehouse: go for a doorway, or the boards */
           if (sg) { const ex = sg[0] - pp.x, ez = sg[1] - pp.z, dd = Math.hypot(ex, ez) || 1e-3; if (sg[2] && dd < .8) { move = false; z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 6); if ((z.cd -= dt) <= 0) { z.cd = R(1.1, 1.7); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); } if (!z.oneShot) z.play('Idle_Loop'); } else { dx = ex / dd; dz = ez / dd; } }
-          else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); } if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } } }
+          else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); } if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } else if (W.shellAt) { const st = shellSteer(W, pp, near); if (st) { dx = st[0]; dz = st[1]; } } } }
       } else if (z.st === 'look') { const ex = z.look[0] - pp.x, ez = z.look[1] - pp.z, d = Math.hypot(ex, ez) || 1; dx = ex / d; dz = ez / d; sp *= .8;
       } else if (z.home) { // stay inside an infested building until they notice a player
         const r = z.home;
