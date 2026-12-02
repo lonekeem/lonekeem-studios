@@ -42,7 +42,7 @@ const CSS = `#hzBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area
 #obj .dnclk.hz{color:#ff9a7a;font-weight:700}
 @media (max-height:430px){#hzBanner{top:calc(max(4px,env(safe-area-inset-top)) + 92px)}#hzBanner .hzt{font-size:15px;padding:4px 12px}#hzBanner .hzs{font-size:11px}}`;
 
-export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCash, resolve = resolveQuality }) {
+export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCash, blocked, resolve = resolveQuality }) {
   const ST = { n: 0, mode: MODE.NONE, tier: 0, wave: 0, rem: 0, killed: 0, total: 0, timer: 0 };
   try { const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (d && d.n >= 0) ST.n = d.n | 0; } catch (e) { /* private mode */ }
   let armed = false, spawnAcc = 0, tanksLeft = 0, banT = 0, dawnT = 0, died = false, inHorde = false, paid = 0, capScale = 1, sirenT = 0, lastHzAt = 0, kills0 = 0;
@@ -86,7 +86,7 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
   function hostTick(dt, p) {
     if (ST.mode === MODE.NONE) {
       if (p > .3 && p < .6) armed = true;
-      if (armed && p >= WARN_P && p < START_P) { armed = false; ST.n++; lsWrite(); let h = hordeNightFor(ST.n); try { const q = new URLSearchParams(location.search).get('horde'); if (!h && q != null) h = { block: 0, tier: Math.max(0, Math.min(2, parseInt(q, 10) || 0)) }; /* ?horde=0|1|2 makes every dusk a horde night (testing) */ } catch (e) { /* no url */ } if (h) { ST.tier = h.tier; ST.wave = 0; ST.rem = 0; ST.total = tierTotal(h.tier, players()); ST.killed = 0; setMode(MODE.WARN); } }
+      if (armed && p >= WARN_P && p < START_P && !(blocked && blocked())) { /* AQG-97: a story mission is running in the lobby: skip this dusk (the night counter is NOT used up, the horde comes on the next dusk) */ armed = false; ST.n++; lsWrite(); let h = hordeNightFor(ST.n); try { const q = new URLSearchParams(location.search).get('horde'); if (!h && q != null) h = { block: 0, tier: Math.max(0, Math.min(2, parseInt(q, 10) || 0)) }; /* ?horde=0|1|2 makes every dusk a horde night (testing) */ } catch (e) { /* no url */ } if (h) { ST.tier = h.tier; ST.wave = 0; ST.rem = 0; ST.total = tierTotal(h.tier, players()); ST.killed = 0; setMode(MODE.WARN); } }
     } else if (ST.mode === MODE.WARN) {
       if (p >= START_P) { ST.total = tierTotal(ST.tier, players()); ST.wave = 0; ST.rem = 0; ST.timer = 0; spawnAcc = 0; setMode(MODE.WAVES); }
       else if (p < .6) setMode(MODE.NONE);
