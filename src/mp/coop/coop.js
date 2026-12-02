@@ -11,6 +11,7 @@ import { loadZombieModels } from '../town/zombies.js';
 import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
 import { SPAWN, BOUNDS } from '../town/map.js';
+import { heightAt } from '../town/wilds.js';
 import { resolveQuality } from '../../game/quality.js';
 import { clampHudMarker } from '../../game/layout.js';
 import { fmtDist } from '../../game/units.js';
@@ -43,8 +44,12 @@ function badgeTex(color = '#ffd34a', kind = 'pin') { const c = document.createEl
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function tagSprite(text, bg = '#000a') { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = bg; g.roundRect ? g.roundRect(8, 10, 240, 44, 14) : g.rect(8, 10, 240, 44); g.fill(); g.fillStyle = '#fff'; g.font = '700 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text.slice(0, 18), 128, 33); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(.62, .155, 1); s.renderOrder = 21; return s; }
 
-export async function startCoop(T, missionId) {
+/** startCoop(T, id)                 : the lobby was created with this mission (picker, v1.9.126).
+ *  startCoop(T, id, { inPlace:true }): AQG-97 story mission run inside a free-roam session. opts: run (shared run id), starter (I pressed Start),
+ *  hostId (the starter's net id when joining), onResult({won,pay}), onEnd(why). Returns { M, stop, info, abandon }. */
+export async function startCoop(T, missionId, opts = {}) {
   const M = missionById(missionId); if (!M) throw new Error('Unknown mission ' + missionId);
+  const IP = !!opts.inPlace; const RUN = opts.run || null; let ended = false;
   const { H, me, net, scene, W, cam } = T; const Z = T.Z; const col = W.col;
   if (!document.getElementById('coop-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'coop-css', textContent: CSS }));
   const host$ = document.getElementById('mpt') || document.body; const ui = document.createElement('div'); ui.id = 'coopUI'; host$.append(ui);
@@ -53,7 +58,7 @@ export async function startCoop(T, missionId) {
   let card = null; const showCard = (cls, html) => { if (!card) { card = document.createElement('div'); ui.append(card); } card.className = 'ccard ' + cls; card.innerHTML = html; document.body.classList.add('coopcard'); return card; };
   const hideCard = () => { document.body.classList.remove('coopcard'); if (card) { card.remove(); card = null; } };
   const myName = () => net.me.name || 'Survivor';
-  if (Z && Z.setTarget) Z.setTarget(M.diff === 'scary' ? 16 : M.diff === 'hard' ? 14 : 10); // a few roamers; the mission brings its own waves
+  if (!IP && Z && Z.setTarget) Z.setTarget(M.diff === 'scary' ? 16 : M.diff === 'hard' ? 14 : 10); // a few roamers; the mission brings its own waves
   const applyMood = () => { try { if (M.night != null) T.setDay(M.night); if (M.weather) T.setWeather(M.weather, true); } catch (e) { /* mood */ } };
   const clearMood = () => { try { if (M.night != null) T.setDay(null); if (M.weather) T.setWeather(null); } catch (e) { /* mood */ } };
   applyMood();
@@ -88,6 +93,7 @@ export async function startCoop(T, missionId) {
     towerLight = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff4030', fog: false })); towerLight.position.y = H2 + .2; g.add(towerLight); towerLight.userData.scr = scr;
     g.position.set(st.p[0], 0, st.p[1]); grp.add(g); }
 
+  const groundY = (x, z) => { try { return heightAt(W, x, z) || 0; } catch (e) { return 0; } };
   // ---------- survivor (rescue mission) ----------
   const npc = M.npc || {};
   const svName = npc.name || M.survivor || 'Marcus';
@@ -97,7 +103,7 @@ export async function startCoop(T, missionId) {
   if (needSv) { try { const { lib } = await loadZombieModels(); const wantFem = !!npc.fem; let seed = npc.seed || 41; let look = randomLook(seed, false);
     for (let k = 0; k < 24 && !!look.fem !== wantFem; k++) { seed++; look = randomLook(seed, false); }
     look = Object.assign(look, { rig: wantFem ? 'genf' : 'genm', fem: wantFem, outfit: npc.outfit || (wantFem ? 'shacket' : 'flannel') });
-    const c = new Char(lib, look, 1); c.root.position.set(svHome[0], 0, svHome[1]); c.root.rotation.y = -Math.PI / 2; scene.add(c.root); c.play('Crouch_Idle_Loop', { fade: 0 });
+    const c = new Char(lib, look, 1); c.root.position.set(svHome[0], groundY(svHome[0], svHome[1]), svHome[1]); c.root.rotation.y = -Math.PI / 2; scene.add(c.root); c.play('Crouch_Idle_Loop', { fade: 0 });
     sv = { c, x: c.root.position.x, z: c.root.position.z, ry: -Math.PI / 2, anim: '', wep: npc.wep || 'pistol', tag: tagSprite(svName, '#1d6b3acc') }; scene.add(sv.tag); } catch (e) { console.warn('[coop] survivor', e); } }
   const dlg = mountDialogue(T, { net, aud: T.aud });
   H.companion = () => (sv && S && S.sv) ? S.sv : null;
@@ -105,21 +111,32 @@ export async function startCoop(T, missionId) {
   // ---------- state ----------
   let S = null, sFrom = null, sAt = 0; const P = new Map(); // P: latest coP of every other player
   const L = { run: null, go: null, paid: null, down: false, bleed: 0, sw: 1, swT: 0, kills: 0, zk: {}, pk: [], used: {}, hold: 0, holdKey: '', joined: performance.now(), sendT: 0, pT: 0, dirty: true, revT: 0 };
-  const isHost = () => { let m = net.id; for (const id of net.peers.keys()) if (id < m) m = id; return m === net.id; };
+  // AQG-97: in free roam only the people who joined the mission are 'the team' (mem); the starter owns the state, the lowest member id takes over if they leave.
+  const mem = new Set([net.id]); if (IP && opts.hostId) mem.add(opts.hostId);
+  const present = id => id === net.id || net.peers.has(id);
+  const hostId = () => { if (!IP) { let m = net.id; for (const id of net.peers.keys()) if (id < m) m = id; return m; }
+    const pick = id => id && mem.has(id) && present(id) ? id : null;
+    const h = pick(S && S.hostId) || pick(opts.hostId); if (h) return h; let m = null; for (const id of mem) if (present(id) && (m === null || id < m)) m = id; return m || net.id; };
+  const isHost = () => hostId() === net.id;
   const stage = () => (S && S.ph === 'go') ? M.stages[S.st] : null;
   const players = () => { const out = [{ id: net.id, name: myName(), x: me.x, z: me.z, down: L.down || me.dead > 0, sw: L.swT > 0, me: true }];
-    for (const [id, p] of net.peers) { if (!p.s) continue; const q = P.get(id) || {}; out.push({ id, name: p.name || 'Survivor', x: p.s.x, z: p.s.z, down: !!(q.down || ((p.s.f | 0) & 64)), sw: !!q.sw, me: false }); } return out; };
+    for (const [id, p] of net.peers) { if (!p.s) continue; if (IP && !mem.has(id)) continue; const q = P.get(id) || {}; out.push({ id, name: p.name || 'Survivor', x: p.s.x, z: p.s.z, down: !!(q.down || ((p.s.f | 0) & 64)), sw: !!q.sw, me: false }); } return out; };
   const myStatus = () => ({ t: 'coP', run: L.run, down: L.down, sw: L.swT > 0, k: L.kills, zk: L.zk, pk: L.pk, u: L.used, nm: myName() });
   const sendP = () => { net.evt(myStatus()); L.pT = 0; };
-  const sendS = () => { if (S) net.evt({ t: 'coS', s: S }); L.sendT = 0; };
-  const newRun = () => ({ m: M.id, run: rid(), ph: 'brief', bt: 12, el: 0, st: 0, prog: 0, hold: 0, wt: 0, taken: crates.map(() => 0), sv: sv ? { x: svHome[0], z: svHome[1], ry: -Math.PI / 2, hp: 100, st: 'wait', fight: 0 } : null, talk: null, bonusPay: 0, payOverride: null, outcome: '', kills: 0, downs: 0, why: '', host: myName(), seen: {} });
+  const sendS = () => { if (S) { if (IP && isHost()) { S.hostId = net.id; S.mem = [...mem].filter(present); } net.evt({ t: 'coS', s: S }); } L.sendT = 0; };
+  const newRun = () => ({ m: M.id, run: RUN || rid(), ph: IP ? 'go' : 'brief', bt: IP ? 0 : 12, hostId: net.id, mem: [net.id], el: 0, st: 0, prog: 0, hold: 0, wt: 0, taken: crates.map(() => 0), sv: sv ? { x: svHome[0], z: svHome[1], ry: -Math.PI / 2, hp: 100, st: 'wait', fight: 0 } : null, talk: null, bonusPay: 0, payOverride: null, outcome: '', kills: 0, downs: 0, why: '', host: myName(), seen: {} });
 
   // ---------- net ----------
-  const prevEvt = net.onEvt; net.onEvt = (e, id) => { if (!e || typeof e.t !== 'string' || e.t.slice(0, 2) !== 'co') return prevEvt && prevEvt(e, id);
-    if (e.t === 'coS') { const s = e.s; if (!s || s.m !== M.id) return; if (isHost() && S && net.id < id) return; /* a stale/second host: the lowest id wins */ if (sFrom && sFrom !== id && sFrom < id && performance.now() - sAt < 3000) return; sFrom = id; sAt = performance.now(); S = s; }
-    else if (e.t === 'coP') P.set(id, Object.assign({ at: performance.now() }, e));
+  const prevEvt = net.onEvt; const myEvt = net.onEvt = (e, id) => { if (ended || !e || typeof e.t !== 'string' || e.t.slice(0, 2) !== 'co') return prevEvt && prevEvt(e, id);
+    if (e.t === 'coS') { const s = e.s; if (!s || s.m !== M.id) return;
+      if (IP) { if (s.run !== RUN || !(mem.has(id) || id === s.hostId)) return; const h = hostId(); if (h === net.id) return; /* I own the state */ if (S && id !== h && present(h)) return; /* only the current owner's copy */
+        sFrom = id; sAt = performance.now(); S = s; if (Array.isArray(s.mem)) { mem.clear(); for (const k of s.mem) mem.add(k); mem.add(net.id); } return; }
+      if (isHost() && S && net.id < id) return; /* a stale/second host: the lowest id wins */ if (sFrom && sFrom !== id && sFrom < id && performance.now() - sAt < 3000) return; sFrom = id; sAt = performance.now(); S = s; }
+    else if (e.t === 'coJ') { if (IP && e.run === RUN) { mem.add(id); if (isHost() && S) { S.mem = [...mem].filter(present); sendS(); } } }
+    else if (e.t === 'coL') { if (IP && e.run === RUN) { mem.delete(id); P.delete(id); if (isHost() && S) { S.mem = [...mem].filter(present); sendS(); } } }
+    else if (e.t === 'coP') { if (IP && !mem.has(id)) return; P.set(id, Object.assign({ at: performance.now() }, e)); }
     else if (e.t === 'coW') { if (S && e.run === S.run) spawnLocal(e.x, e.z, e.n, e.inside); }
-    else if (e.t === 'coE') { if (e.a === 'rev' && e.to === net.id && L.down) standUp('Revived by ' + (e.by || 'a teammate')); if (e.a === 'again' && isHost()) restart(); }
+    else if (e.t === 'coE') { if (e.a === 'rev' && e.to === net.id && L.down) standUp('Revived by ' + (e.by || 'a teammate')); if (e.a === 'again' && isHost() && !IP) restart(); }
     else if (e.t === 'coC') { if (isHost()) applyChoice(e.pick, e.by || e.nm || 'Survivor', e.run, e.voice); } };
   function applyChoice(pick, by, run, voice) {
     if (!S || S.ph !== 'go') return; if (run && run !== S.run) return;
@@ -165,7 +182,7 @@ export async function startCoop(T, missionId) {
   function standUp(msg) { const x = me.x, z = me.z; L.down = false; L.swT = 0; restoreDeadUI(); T.respawn(); T.setPos(x, z); me.hp = msg ? 50 : 100; if (msg) T.toast(msg, 1.8); sendP(); }
 
   // ---------- host logic ----------
-  function restart() { S = newRun(); sFrom = net.id; sendS(); }
+  function restart() { S = newRun(); sFrom = net.id; if (IP) { S.mem = [...mem].filter(present); const ti = M.stages.findIndex(x => x.kind === 'talk'); sendS(); enter(ti >= 0 ? ti : 0); return; } sendS(); }
   function lose(why) { S.ph = 'lost'; S.why = why; sendS(); }
   function hostTick(dt) {
     const ps = players(); const others = [...P.entries()].filter(([id]) => net.peers.has(id)).map(([, q]) => q).filter(q => q.run === S.run);
@@ -251,7 +268,7 @@ export async function startCoop(T, missionId) {
   const downTags = new Map();
   function onRun() { // a new run (first state, or Play again)
     L.run = S.run; L.go = null; L.kills = 0; L.zk = {}; L.pk = []; L.used = {}; L.sw = 1; L.hold = 0; if (L.down) standUp(''); hideCard(); sendP(); }
-  function onGo() { L.go = S.run; const ids = players().map(p => p.id).sort(); const i = Math.max(0, ids.indexOf(net.id)); const x = SPAWN.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.6, z = SPAWN.z; T.setPos(col.hit(x, z, .4) ? SPAWN.x : x, z); me.hp = 100; applyMood(); T.toast(M.icon + ' ' + M.name + ' — go!', 1.8); hideCard(); }
+  function onGo() { L.go = S.run; if (IP) { applyMood(); T.toast(M.icon + ' ' + M.name, 1.8); hideCard(); return; } const ids = players().map(p => p.id).sort(); const i = Math.max(0, ids.indexOf(net.id)); const x = SPAWN.x + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.6, z = SPAWN.z; T.setPos(col.hit(x, z, .4) ? SPAWN.x : x, z); me.hp = 100; applyMood(); T.toast(M.icon + ' ' + M.name + ' — go!', 1.8); hideCard(); }
   function holdAction() { // what the hold button does right now (revive beats everything)
     if (L.down || me.dead > 0 || !S || S.ph !== 'go') return null;
     for (const p of players()) if (!p.me && p.down && Math.hypot(p.x - me.x, p.z - me.z) < 2.4) return { key: 'rev:' + p.id, label: 'Revive ' + p.name, dur: 3, done: () => { for (let k = 0; k < 3; k++) setTimeout(() => net.evt({ t: 'coE', a: 'rev', to: p.id, by: myName() }), k * 250); T.toast('You revived ' + p.name, 1.6); } };
@@ -266,7 +283,8 @@ export async function startCoop(T, missionId) {
 
   H.frame = (dt, t) => {
     // become host when nobody else is running this mission (after a short wait so a joiner adopts the running game first)
-    if (isHost()) { if (!S && performance.now() - L.joined > 2500) restart(); if (S) { if (sFrom !== net.id && performance.now() - sAt > 1500) sFrom = net.id; if (sFrom === net.id) { hostTick(dt); L.sendT += dt; if (L.sendT > .25) sendS(); } } }
+    if (IP) { L.jT = (L.jT || 0) + dt; if (L.jT > 1 && !opts.starter && !isHost() && !(S && S.mem && S.mem.includes(net.id))) { L.jT = 0; net.evt({ t: 'coJ', run: RUN, nm: myName() }); } if (!S && !opts.starter && performance.now() - L.joined > 9000) { endMission('That mission already ended.'); return; } }
+    if (isHost()) { if (!S && !(IP && !opts.starter) && performance.now() - L.joined > 2500) restart(); if (S) { if (sFrom !== net.id && performance.now() - sAt > 1500) sFrom = net.id; if (sFrom === net.id) { hostTick(dt); L.sendT += dt; if (L.sendT > .25) sendS(); } } }
     if (!S) { H.objHtml = `<b>CO-OP · ${esc(M.name.toUpperCase())}</b><span>Connecting to your team…</span>`; return; }
     if (S.run !== L.run) onRun(); if (S.ph === 'go' && L.go !== S.run) onGo();
     L.pT += dt; if (L.pT > .5 || L.dirty) { L.dirty = false; sendP(); }
@@ -281,8 +299,8 @@ export async function startCoop(T, missionId) {
     if (towerLight) { towerLight.visible = (t * 2 | 0) % 2 === 0; const on = S.ph === 'won' || (st && st.kind === 'hold') || (S.ph === 'go' && S.st > 1); towerLight.userData.scr.material.color.set(on ? '#4cff7a' : '#2a3a2f'); }
     // survivor
     if (sv && S.sv) { const s = S.sv, c = sv.c; const ox = sv.x, oz = sv.z; sv.x += (s.x - sv.x) * Math.min(1, dt * 8); sv.z += (s.z - sv.z) * Math.min(1, dt * 8); if (Math.hypot(s.x - sv.x, s.z - sv.z) > 6) { sv.x = s.x; sv.z = s.z; }
-      const spd = Math.hypot(sv.x - ox, sv.z - oz) / Math.max(dt, 1e-3); c.root.position.set(sv.x, 0, sv.z); sv.ry += Math.atan2(Math.sin(s.ry - sv.ry), Math.cos(s.ry - sv.ry)) * Math.min(1, dt * 8); c.root.rotation.y = sv.ry;
-      const want = s.st === 'wait' ? 'Crouch_Idle_Loop' : spd > 3.4 ? 'Jog_Fwd_Loop' : spd > .5 ? 'Walk_Loop' : 'Idle_Loop'; if (sv.anim !== want) { sv.anim = want; c.play(want, { speed: want === 'Walk_Loop' ? .9 : 1 }); } c.mixer.update(dt); sv.tag.position.set(sv.x, 2.05, sv.z); }
+      const spd = Math.hypot(sv.x - ox, sv.z - oz) / Math.max(dt, 1e-3); const gy = groundY(sv.x, sv.z); c.root.position.set(sv.x, gy, sv.z); sv.ry += Math.atan2(Math.sin(s.ry - sv.ry), Math.cos(s.ry - sv.ry)) * Math.min(1, dt * 8); c.root.rotation.y = sv.ry;
+      const want = s.st === 'wait' ? 'Crouch_Idle_Loop' : spd > 3.4 ? 'Jog_Fwd_Loop' : spd > .5 ? 'Walk_Loop' : 'Idle_Loop'; if (sv.anim !== want) { sv.anim = want; c.play(want, { speed: want === 'Walk_Loop' ? .9 : 1 }); } c.mixer.update(dt); sv.tag.position.set(sv.x, gy + 2.05, sv.z); }
     // downed teammates: red cross badge over them
     const ps = players(); for (const p of ps) { if (p.me) continue; let s = downTags.get(p.id); if (p.down && !s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTex('#e0443a', 'cross'), depthTest: false, transparent: true, fog: false })); s.scale.set(.55, .55, 1); s.renderOrder = 23; grp.add(s); downTags.set(p.id, s); } if (s) { s.visible = p.down; s.position.set(p.x, 1.2 + Math.sin(t * 4) * .08, p.z); } }
     for (const [id, s] of downTags) if (!net.peers.has(id)) { grp.remove(s); downTags.delete(id); }
@@ -297,11 +315,12 @@ export async function startCoop(T, missionId) {
     // brief / results cards
     if (S.ph === 'brief') { const n = ps.length; const steps = M.story ? `<ol><li>Go to ${esc(M.dest || 'the marked place')}</li><li>Talk to ${esc(svName)} — your choices change the ending</li><li>Fight, search, or walk away together</li></ol>` : `<ol>${M.stages.map(s => `<li>${esc(s.text)}</li>`).join('')}</ol>`; const html = `<div class="ck">${M.story ? 'STORY MISSION' : 'CO-OP MISSION'} · ${n} PLAYER${n > 1 ? 'S' : ''}</div><h3>${M.icon} ${esc(M.name)}</h3><p>${esc(M.brief)}</p>${steps}<div class="cpl">Reward $${M.reward} each · +$${NO_DOWN_BONUS} if nobody goes down · Starting in ${Math.max(1, Math.ceil(S.bt))}…</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="start">Start now</button>' : ''}<button data-a="leave">Leave</button></div>`;
       if (!card || card.dataset.h !== html) { const c = showCard('brief', html); c.dataset.h = html; } }
-    else if (S.ph === 'won' || S.ph === 'lost') { const won = S.ph === 'won'; if (L.paid !== S.run) { L.paid = S.run; if (won) try { dispatchEvent(new CustomEvent('atq:mission', { detail: { id: M.id, island: M.island || null, story: !!M.story } })); } catch (e) { /* weekly */ } const base = S.payOverride != null ? S.payOverride : M.reward; const bonus = (S.payOverride != null ? 0 : (S.downs ? 0 : NO_DOWN_BONUS)) + (S.bonusPay || 0); const pay = won ? base + bonus : FAIL_PAY; T.bag.add('cash', pay); L.pay = pay; try { won ? T.aud.pickup() : T.aud.hurt(); } catch (e) { /* ignore */ } }
+    else if (S.ph === 'won' || S.ph === 'lost') { const won = S.ph === 'won'; if (L.paid !== S.run) { L.paid = S.run; if (won) try { dispatchEvent(new CustomEvent('atq:mission', { detail: { id: M.id, island: M.island || null, story: !!M.story } })); } catch (e) { /* weekly */ } const base = S.payOverride != null ? S.payOverride : M.reward; const bonus = (S.payOverride != null ? 0 : (S.downs ? 0 : NO_DOWN_BONUS)) + (S.bonusPay || 0); const pay = won ? base + bonus : FAIL_PAY; T.bag.add('cash', pay); L.pay = pay; if (IP) { try { T.syncBagToSave && T.syncBagToSave(); } catch (e) { /* wallet */ } try { opts.onResult && opts.onResult({ won, pay, run: S.run }); } catch (e) { /* story log */ } L.endAt = performance.now(); } try { won ? T.aud.pickup() : T.aud.hurt(); } catch (e) { /* ignore */ } }
       const why = { time: 'Time ran out.', wipe: 'The whole team went down.', survivor: svName + ' didn\'t make it.' }[S.why] || S.why || '';
-      const html = `<div class="ck">${won ? 'MISSION COMPLETE' : 'MISSION FAILED'}</div><h3>${M.icon} ${esc(M.name)}</h3>${why ? `<p>${why}</p>` : ''}<div class="cst"><div><b>${fmt(S.el)}</b><span>Time</span></div><div><b>${S.kills | 0}</b><span>Team kills</span></div><div><b>${S.downs | 0}</b><span>Downs</span></div><div><b>${ps.length}</b><span>Players</span></div></div><div class="crew">+$${L.pay} cash</div><div class="cpl">${won && !S.downs ? `Includes the $${NO_DOWN_BONUS} no-down bonus · ` : ''}Added to your wallet (shared with Story and Survival)</div><div class="cbtns">${isHost() ? '<button class="pri" data-a="again">Play again</button>' : '<button class="pri" data-a="again">Ask host to replay</button>'}<button data-a="leave">Back to lobby</button></div>`;
+      const html = `<div class="ck">${won ? 'MISSION COMPLETE' : 'MISSION FAILED'}</div><h3>${M.icon} ${esc(M.name)}</h3>${why ? `<p>${why}</p>` : ''}<div class="cst"><div><b>${fmt(S.el)}</b><span>Time</span></div><div><b>${S.kills | 0}</b><span>Team kills</span></div><div><b>${S.downs | 0}</b><span>Downs</span></div><div><b>${ps.length}</b><span>Players</span></div></div><div class="crew">+$${L.pay} cash</div><div class="cpl">${won && !S.downs ? `Includes the $${NO_DOWN_BONUS} no-down bonus · ` : ''}Added to your wallet (shared with Story and Survival)</div><div class="cbtns">${IP ? '<button class="pri" data-a="leave">Back to free roam</button>' : (isHost() ? '<button class="pri" data-a="again">Play again</button>' : '<button class="pri" data-a="again">Ask host to replay</button>') + '<button data-a="leave">Back to lobby</button>'}</div>`;
       if (!card || card.dataset.h !== html) { const c = showCard(won ? 'won' : 'lost', html); c.dataset.h = html; } }
     else if (card) hideCard();
+    if (IP && L.endAt && performance.now() - L.endAt > 40000 && (S.ph === 'won' || S.ph === 'lost')) { endMission(''); return; } // the result card closes itself
     // story talk / choices
     if (S.ph === 'go' && st && st.kind === 'talk' && S.talk && S.talk.open) dlg.show(st, S.talk, { npcName: svName });
     else dlg.hide();
@@ -316,16 +335,31 @@ export async function startCoop(T, missionId) {
   ui.addEventListener('click', e => { const a = e.target && e.target.dataset && e.target.dataset.a; if (!a) return; e.stopPropagation();
     if (a === 'start' && isHost() && S && S.ph === 'brief') { S.bt = 0; }
     else if (a === 'again') { if (isHost()) restart(); else { net.evt({ t: 'coE', a: 'again' }); T.toast('Asked the host for a replay', 1.4); } }
-    else if (a === 'leave') T.exit(); });
+    else if (a === 'leave') { if (IP) endMission(''); else T.exit(); } });
   ui.addEventListener('touchstart', e => { if (e.target.closest('.ccard')) e.stopPropagation(); }, { passive: true });
   // minimap: objective (clamped to the rim), crates, Marcus, downed teammates
-  H.mini = (g, X, Zm) => { if (!S) return; const st = stage(); const C = g.canvas.width / 2, R = C - 7; const clampPt = (x, y) => { const dx = x - C, dy = y - C, l = Math.hypot(dx, dy); return l > R ? [C + dx / l * R, C + dy / l * R] : [x, y]; };
+  H.mini = (g, X, Zm) => { if (!S) return; const st = stage(); const C = 0, R = g.canvas.width / 2 - 7; /* X/Zm are relative to the minimap centre (v1.9.181: the rim clamp used the canvas corner as centre) */ const clampPt = (x, y) => { const dx = x - C, dy = y - C, l = Math.hypot(dx, dy); return l > R ? [C + dx / l * R, C + dy / l * R] : [x, y]; };
     if (st && st.kind === 'collect') { g.fillStyle = '#7cf29a'; for (const c of crates) if (!S.taken[c.i] && !L.pk.includes(c.i)) { const [x, y] = clampPt(X(c.x), Zm(c.z)); g.fillRect(x - 3, y - 3, 6, 6); } }
     const tg = targets(); if (tg && tg[3]) { const [x, y] = clampPt(X(tg[0]), Zm(tg[1])); g.fillStyle = '#ffd34a'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath(); g.fill(); g.stroke(); }
     if (S.sv) { const [x, y] = clampPt(X(S.sv.x), Zm(S.sv.z)); g.fillStyle = '#3fbf6a'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
     g.fillStyle = '#ff5a4a'; for (const p of players()) if (!p.me && p.down) { const [x, y] = clampPt(X(p.x), Zm(p.z)); g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 5, y - 1.5, 10, 3); } };
-  H.exit = () => { document.body.classList.remove('coopcard'); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); net.onEvt = prevEvt; try { dlg.hide(); } catch (e) { /* ignore */ } try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); } } catch (e) { /* ignore */ } clearMood(); delete window.__coop; };
+  function disposeObj(o) { try { o.traverse(n => { if (n.geometry && n.geometry.dispose) n.geometry.dispose(); const ms = n.material ? (Array.isArray(n.material) ? n.material : [n.material]) : []; for (const m of ms) { if (m.map && m.map.dispose) m.map.dispose(); m.dispose && m.dispose(); } }); } catch (e) { /* ignore */ } } // everything in grp / tags is created per run
+  const teardown = () => { if (ended) return; ended = true;
+    document.body.classList.remove('coopcard'); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey);
+    if (net.onEvt === myEvt) net.onEvt = prevEvt; // (a later handler chained over us keeps passing events through: 'ended' makes ours transparent)
+    try { dlg.hide(); } catch (e) { /* ignore */ } try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); disposeObj(sv.tag); } disposeObj(grp); } catch (e) { /* ignore */ } clearMood();
+    if (IP) { // hand everything back to normal free roam
+      if (L.down) { L.down = false; restoreDeadUI(); me.dead = me.dead > 0 ? me.dead : .01; }
+      for (const k of ['frame', 'obj', 'objHtml', 'mini', 'zev', 'onDie', 'holdDead', 'companion', 'exit', 'keepClock']) delete H[k]; H.noCashLoss = false;
+      try { ui.remove(); } catch (e) { /* ignore */ } try { for (const [, sp] of downTags) disposeObj(sp); } catch (e) { /* ignore */ } try { dlg.hide(); document.body.classList.remove('mpdlg'); } catch (e) { /* ignore */ } try { if (T.aud && T.aud.stopVoice) T.aud.stopVoice(); } catch (e) { /* ignore */ }
+    }
+    delete window.__coop; };
+  function endMission(why) { if (ended) return; try { if (why) T.toast(why, 2.4); } catch (e) { /* ignore */ } teardown(); try { opts.onEnd && opts.onEnd(why || ''); } catch (e) { /* ignore */ } }
+  function abandon() { if (ended) return; try { net.evt({ t: 'coL', run: RUN, nm: myName() }); } catch (e) { /* ignore */ } endMission('You left the mission.'); }
+  H.exit = teardown;
+  if (IP) { H.keepClock = true; if (!opts.starter) { try { net.evt({ t: 'coJ', run: RUN, nm: myName() }); } catch (e) { /* ignore */ } } }
   // test hook (localhost only)
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__coop = { get S() { return S; }, L, M, isHost, players, crates, get sv() { return sv; }, restart, standUp, spawnLocal, wave, applyChoice, dlg, enter };
-  return { M };
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__coop = { get S() { return S; }, L, M, isHost, players, crates, get sv() { return sv; }, restart, standUp, spawnLocal, wave, applyChoice, dlg, enter, endMission };
+  if (IP && opts.starter) restart();
+  return { M, stop: () => endMission(''), abandon, info: () => ({ run: RUN, ph: S ? S.ph : 'conn', host: hostId(), mem: [...mem].filter(present), st: S ? S.st : -1, hostMe: isHost() }) };
 }

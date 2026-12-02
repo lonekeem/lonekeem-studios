@@ -4,6 +4,7 @@
 // The server applies the same floor (supabase/migrations/20261123_cloud_save_guard.sql), so progress can never go backwards.
 import { mergeWeekly } from '../ui/weeklyCore.js';
 import { mergeSafehouse } from './town/safehouseCore.js';
+import { mergeDone } from './coop/storyCore.js';
 const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags'];
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
@@ -44,6 +45,7 @@ export function mergePayload(local, cloud) {
   m.settings = N.settings || O.settings || null; m.sel = N.sel || O.sel || null; m.at = Math.max(num(local.at), num(cloud.at));
   for (const k of ['keemLook', 'look', 'rewards', 'dailies', 'town', 'chars']) if (m[k] == null && O[k] != null) m[k] = clone(O[k]);
   { const a = local.town && local.town.safehouse, b = cloud.town && cloud.town.safehouse; if (a || b) { m.town = Object.assign({}, m.town || {}); m.town.safehouse = mergeSafehouse(a, b); if (m.town.safehouse && m.town.safehouse.id) m.town.safe = m.town.safehouse.id; } } // AQG-89: the safehouse changed most recently wins (own 'at' stamp), never the chest twice
+  { const a = local.town && local.town.storyDone, b = cloud.town && cloud.town.storyDone; if (a || b) { m.town = Object.assign({}, m.town || {}); m.town.storyDone = mergeDone(a, b); } } // AQG-97: finished story missions only ever add up
   if (local.weekly || cloud.weekly) m.weekly = mergeWeekly(local.weekly, cloud.weekly); // v1.9.164: a claimed weekly challenge stays claimed on every device
   return m;
 }
