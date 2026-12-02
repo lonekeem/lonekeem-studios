@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mulberry, signTex } from './kit.js';
 import { townGrassMat } from '../../game/grassTex.js';
 import { makeBuilding, COLORS } from './building.js';
+import { bench, picnicTable } from './outdoorSeats.js';
 
 // Keep a clear pad around the Radio Tower mission (only spawned during that mission).
 export const RADIO_KEEP = { x: 70, z: -31, r: 12 };
@@ -82,19 +83,6 @@ function poleSign(W, x, z, ry, lines, bg = '#1d3b26') {
   return g;
 }
 
-function bench(W, x, z, ry) {
-  const { B, col } = W; const cs = Math.cos(ry), sn = Math.sin(ry);
-  const box = (lx, ly0, ly1, lz, w, d, mat, c) => {
-    const wx = x + lx * cs + lz * sn, wz = z - lx * sn + lz * cs;
-    B.bounds(mat, wx - w / 2, wx + w / 2, ly0, ly1, wz - d / 2, wz + d / 2, c, 1);
-  };
-  box(0, .42, .52, 0, 1.6, .42, 'plank', '#7a6248');
-  box(-.7, 0, .72, 0, .12, .42, 'plank', '#6a543c');
-  box(.7, 0, .72, 0, .12, .42, 'plank', '#6a543c');
-  box(0, .62, 1.02, -.16, 1.6, .1, 'plank', '#7a6248');
-  col.add(x - .9, x + .9, z - .4, z + .4, 'prop', true);
-}
-
 function addPark(W) {
   const { B, col, root, M } = W; const rr = mulberry(202);
   // slightly greener lawn (one cheap plane, shared grass look)
@@ -132,6 +120,8 @@ function addPark(W) {
   col.add(17.7, 18.1, 53.6, 54.0, 'prop', true);
   // benches along the path
   for (const [x, z, ry] of [[-6, 49.5, 0], [6, 49.5, 0], [-6, 60.5, Math.PI], [6, 60.5, Math.PI], [-17.6, 57.6, Math.PI / 2], [17.6, 57.6, -Math.PI / 2]]) bench(W, x, z, ry);
+  picnicTable(W, -10.5, 51.2, 0, 'picnic:park-sw');
+  picnicTable(W, 10.5, 61.5, 0, 'picnic:park-ne');
   // a few park trees (instanced with the town set later is hard; cheap unique cones, merged)
   for (let i = 0; i < 10; i++) {
     const a = rr() * 6.28, r = 18 + rr() * 8; const x = Math.cos(a) * r, z = 55 + Math.sin(a) * (8 + rr() * 4);

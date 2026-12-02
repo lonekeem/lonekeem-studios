@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { mulberry, signTex } from './kit.js';
 import { townGrassMat } from '../../game/grassTex.js';
 import { makeBuilding, COLORS, gableGeo, FACE_ROT } from './building.js';
+import { bench } from './outdoorSeats.js';
+import { addSeat } from './rest.js';
 
 const RH = 5, SWK = 2.2, EDGE = RH + SWK; // road half width + sidewalk (must match map.js ROAD_HALF)
 const ZR = [-136, -72, -24, 24, 72, 136], XR = [-168, -104, -24, 24, 104, 168]; const BX = 212, BZ = 176;
@@ -119,7 +121,8 @@ function hospital(W) { const o = { cx: -136, cz: -45, face: 'S' }; const bd = ma
   sign(W, o, 7, 3.8, 13.5, 4.6, .36, ['EMERGENCY'], '#b3261e', '#ffffff');
   // red cross pole sign + benches by the door
   { const [x, z] = rot('S', -9, 13.2); const px = o.cx + x, pz = o.cz + z; W.B.bounds('dark', px - .08, px + .08, 0, 2.6, pz - .08, pz + .08, '#2a2d33', 1); const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f4f3ef'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#c0261e'; g.fillRect(48, 18, 32, 92); g.fillRect(18, 48, 92, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, .1), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(px, 3.1, pz); W.root.add(m); W.col.add(px - .2, px + .2, pz - .2, pz + .2, 'sign', true); } }
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, .1), new THREE.MeshStandardMaterial({ map: t, roughness: .7 })); m.position.set(px, 3.1, pz); W.root.add(m); W.col.add(px - .2, px + .2, pz - .2, pz + .2, 'sign', true); }
+    for (const lx of [-5.2, 2.2]) { const [rx, rz] = rot('S', lx, 13.2); bench(W, o.cx + rx, o.cz + rz, FACE_ROT.S, 'bench:hosp:' + lx); } }
 
 function townHall(W) { const o = { cx: 0, cz: 151, face: 'N' }; const w = 26, d = 12, hw = w / 2, hd = d / 2;
   lbox(W, o, 'brick', -hw, hw, 0, 6.6, -hd, hd, '#c7b39a'); lbox(W, o, 'concrete', -hw - .2, hw + .2, 6.6, 7.2, -hd - .2, hd + .2, '#d8d2c4');
@@ -146,7 +149,8 @@ function mainStreet(W) { const cz = 136 + EDGE + 1 + 5.5; const shops = [
   for (const [x, w, name, c] of shops) shopfront(W, { cx: x, cz, face: 'N' }, w - .6, 11, name, c);
   townHall(W);
   // planters + benches on the sidewalk in front of the shops
-  for (let x = -96; x <= 96; x += 13) { if (Math.abs(x) < 30) continue; const z = 136 + RH + 1.1; W.B.bounds('concrete', x - .5, x + .5, 0, .55, z - .5, z + .5, '#a8a294', 1); const b = new THREE.SphereGeometry(.55, 8, 6); b.scale(1, .7, 1); b.translate(x, .85, z); W.B.addGeo('siding', b, null, '#4d7a3a'); W.col.add(x - .5, x + .5, z - .5, z + .5, 'prop', true); } }
+  for (let x = -96; x <= 96; x += 13) { if (Math.abs(x) < 30) continue; const z = 136 + RH + 1.1; W.B.bounds('concrete', x - .5, x + .5, 0, .55, z - .5, z + .5, '#a8a294', 1); const b = new THREE.SphereGeometry(.55, 8, 6); b.scale(1, .7, 1); b.translate(x, .85, z); W.B.addGeo('siding', b, null, '#4d7a3a'); W.col.add(x - .5, x + .5, z - .5, z + .5, 'prop', true);
+    if (x + 6.5 < 96 && Math.abs(x + 6.5) >= 30) bench(W, x + 6.5, z, Math.PI, 'bench:main:' + x); } }
 
 function container(W, x, y, z, along, color) { const L = 6.1, w = 2.44, h = 2.6; const [x0, x1, z0, z1] = along === 'x' ? [x - L / 2, x + L / 2, z - w / 2, z + w / 2] : [x - w / 2, x + w / 2, z - L / 2, z + L / 2];
   W.B.bounds('metal', x0, x1, y, y + h, z0, z1, color, .6); W.B.bounds('dark', x0 - .03, x1 + .03, y, y + .12, z0 - .03, z1 + .03, '#2a2a2a', 1); W.B.bounds('dark', x0 - .03, x1 + .03, y + h - .1, y + h, z0 - .03, z1 + .03, '#2a2a2a', 1);
@@ -178,7 +182,8 @@ function field(W) { const cx = -136, cz = -104, fw = 26, fl = 42; // american fo
   for (let k = 1; k < 10; k++) { const z = cz - fl / 2 + k * fl / 10; line(cx - fw / 2, cx + fw / 2, z - .06, z + .06); }
   for (const s of [-1, 1]) { const z = cz + s * (fl / 2 + 1.2); W.B.bounds('paint', cx - .1, cx + .1, 0, 3, z - .1, z + .1, '#e8c33a', 1); W.B.bounds('paint', cx - 2.8, cx + 2.8, 3, 3.15, z - .08, z + .08, '#e8c33a', 1); for (const sx of [-2.8, 2.8]) W.B.bounds('paint', cx + sx - .07, cx + sx + .07, 3, 6.2, z - .07, z + .07, '#e8c33a', 1); W.col.add(cx - .2, cx + .2, z - .2, z + .2, 'pole', true); }
   // bleachers (stepped aluminium) east of the field
-  const bx = cx + fw / 2 + 4; for (let r = 0; r < 5; r++) { W.B.bounds('metal', bx + r * .75, bx + r * .75 + .75, r * .45, r * .45 + .1, cz - 12, cz + 12, '#b9c0c4', .6); W.B.bounds('metal', bx + r * .75, bx + r * .75 + .05, 0, r * .45 + .1, cz - 12, cz + 12, '#8d969c', .6); }
+  const bx = cx + fw / 2 + 4; for (let r = 0; r < 5; r++) { W.B.bounds('metal', bx + r * .75, bx + r * .75 + .75, r * .45, r * .45 + .1, cz - 12, cz + 12, '#b9c0c4', .6); W.B.bounds('metal', bx + r * .75, bx + r * .75 + .05, 0, r * .45 + .1, cz - 12, cz + 12, '#8d969c', .6);
+    for (let i = 0; i < 8; i++) addSeat(W, { id: 'bleacher:' + r + ':' + i, kind: 'bench', x: bx + r * .75 + .38, z: cz - 8.4 + i * 2.4, ry: -Math.PI / 2, slots: 2, slotGap: .9, back: 0, sitY: 0, hipY: r * .45 + .14, reach: 1.5 }); }
   W.col.add(bx, bx + 3.8, cz - 12, cz + 12, 'wall', true);
   chainFence(W, [[cx - fw / 2 - 3, cz - fl / 2 - 4], [cx + fw / 2 + 3, cz - fl / 2 - 4]], 1.4); chainFence(W, [[cx - fw / 2 - 3, cz + fl / 2 + 4], [cx + fw / 2 + 3, cz + fl / 2 + 4]], 1.4);
   poleSign(W, cx - fw / 2 - 1.5, cz + fl / 2 + 5.5, 0, ['FALLS FIELD', 'HOME OF THE OTTERS'], '#2a4a2a'); }

@@ -13,6 +13,7 @@ import { mulberry, bloodTex, angDiff } from './kit.js';
 import { CFG, TOWN } from './map.js';
 import { heightAt, inSea, inRiver, onAnyRoad } from './wilds.js';
 import { bloodyMouth } from '../../game/gore.js';
+import { addSeat, byId } from './rest.js';
 
 const PHONE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const WAKE = PHONE ? 150 : 175, SLEEP = 245, MAX = 34, MAX_CARC = 6;
@@ -24,6 +25,7 @@ const SITES = [
 ];
 // Campfires: hunter camps, trailheads, cabins, and a safe spot near town spawn. Exact spot is nudged to clear ground on first approach.
 const FIRES = [[-14, 46], [-268, -22], [12, 256], [16, -300], [-560, 60], [470, 392], [640, -40], [96, -440], [-470, -410], [-500, 408], [140, 452], [1080, 70], [-1100, 20], [40, 960], [-20, -1000]];
+const FIRE_LOGS = [[1.7, .3, 1.4], [-1.5, .9, .4], [.2, -1.8, 0]]; // [x, z, yaw] of the three sit-logs around each fire, facing inward
 const SPECIES = {
   deer: { sc: 1, legK: 1, tint: '#ffffff', hp: 55, run: 7.2, stam: 5, meat: 2, r: .45 },
   moose: { sc: 1.5, legK: 1.22, tint: '#8a6a58', hp: 170, run: 6.0, stam: 4, meat: 4, r: .75 },
@@ -165,8 +167,8 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
   const fireGeo = (() => { const parts = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; const s = paint(new THREE.IcosahedronGeometry(.17, 0).scale(1.2, .7, 1), i % 2 ? '#7d7a72' : '#8e8a80'); parts.push(at(s, Math.cos(a) * .62, .1, Math.sin(a) * .62)); }
     for (let i = 0; i < 4; i++) { const l = paint(new THREE.CylinderGeometry(.07, .08, .9, 7), i % 2 ? '#5e4128' : '#6b4a2e'); l.rotateZ(Math.PI / 2 - .35); l.rotateY(i * Math.PI / 4 * 2 + .3); parts.push(at(l, 0, .2, 0)); }
     parts.push(at(paint(new THREE.CylinderGeometry(.42, .45, .03, 12), '#2a2622'), 0, .02, 0));
-    // log seats
-    for (const [x, z, r] of [[1.7, .3, 1.4], [-1.5, .9, .4], [.2, -1.8, 0]]) { const s = paint(new THREE.CylinderGeometry(.2, .22, 1.3, 9), '#6b4a2e'); s.rotateZ(Math.PI / 2); s.rotateY(r); parts.push(at(s, x, .2, z)); }
+    // log seats (offsets shared with placeFire seat registration)
+    for (const [x, z, r] of FIRE_LOGS) { const s = paint(new THREE.CylinderGeometry(.2, .22, 1.3, 9), '#6b4a2e'); s.rotateZ(Math.PI / 2); s.rotateY(r); parts.push(at(s, x, .2, z)); }
     return mergeGeometries(parts); })();
   const fireMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
   function townRoad(x, z, pad) { if (Math.abs(x) > TOWN.x + 6 || Math.abs(z) > TOWN.z + 6) return false; for (const zz of CFG.ZR) if (Math.abs(z - zz) < 5 + pad) return true; for (const xx of CFG.XR) if (Math.abs(x - xx) < 5 + pad) return true; return false; }
@@ -179,10 +181,16 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
     f.fl = []; for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireSpriteTex(), color: i ? '#ffb060' : '#ffe2a0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true })); s.position.set((i - 1) * .12, .45, (i - 1) * .06); s.scale.set(.55, .8, 1); g.add(s); f.fl.push(s); }
     const glow = new THREE.Mesh(new THREE.CircleGeometry(1.6, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff9a40', transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.y = .05; g.add(glow); f.glow = glow;
     scene.add(g); f.g = g; f.placed = true;
-    for (const [sx, sz] of [[1.7, .3], [-1.5, .9], [.2, -1.8]]) col.add(x + sx - .35, x + sx + .35, z + sz - .35, z + sz + .35, 'seat', true);
+    FIRE_LOGS.forEach(([sx, sz], i) => {
+      col.add(x + sx - .35, x + sx + .35, z + sz - .35, z + sz + .35, 'seat', true);
+      const id = 'fire:' + Math.round(x * 10) + ':' + Math.round(z * 10) + ':log:' + i;
+      if (!byId(W, id)) addSeat(W, { id, kind: 'log', x: x + sx, z: z + sz, ry: Math.atan2(-sx, -sz), slots: 2, slotGap: .5, back: 0, sitY: f.y, hipY: f.y + .46, reach: 1.55 });
+    });
     col.add(x - .55, x + .55, z - .55, z + .55, 'fire', true);
   }
   for (const [x, z] of FIRES) fires.push({ x0: x, z0: z, x, z, placed: false, bad: false });
+  // Town campfire is next to Willow Park — place it now so the log seats are ready at spawn.
+  for (const f of fires) if (!f.placed && !f.bad && Math.hypot(f.x0, f.z0) < 90) placeFire(f);
   function tickFires(dt, P) {
     if ((fireT -= dt) <= 0) { fireT = .5; for (const f of fires) { if (f.bad) continue; const d = minPD(f.x, f.z, P); if (!f.placed && d < 140) placeFire(f); if (f.g) f.g.visible = d < 160; } }
     for (const f of fires) { if (!f.g || !f.g.visible) continue; f.fl.forEach((s, i) => { const k = Math.sin(t * (9 + i * 2.3) + i * 1.7) * .5 + .5; s.scale.set(.45 + k * .2, .7 + k * .35 - i * .1, 1); s.position.y = .42 + k * .06; s.material.opacity = .75 + k * .25; }); f.glow.material.opacity = .14 + Math.sin(t * 11) * .03; }

@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry } from './kit.js';
 import { GAS_STATIONS } from './gas.js';
 import { onIslandLand } from './islands.js';
+import { addSeat, byId } from './rest.js';
 
 const TOWN = { x: 212, z: 176 };
 const CHUNK = 200;
@@ -268,6 +269,16 @@ function welcomeSign(group, x, z, ry, y = 0) {
 }
 
 // ---------- placement ----------
+
+// General-store porch bench: local (-3, D/2+1.6) with D=7, facing the road (local +z).
+function addStorePorchSeat(W, it) {
+  const D = 7, lx = -3, lz = D / 2 + 1.6, c = Math.cos(it.ry), s = Math.sin(it.ry);
+  const x = it.x + lx * c + lz * s, z = it.z - lx * s + lz * c;
+  const id = 'porch:store:' + it.x.toFixed(1) + ',' + it.z.toFixed(1);
+  if (byId(W, id)) return;
+  addSeat(W, { id, kind: 'bench', x, z, ry: it.ry, slots: 2, slotGap: .55, back: 0, sitY: it.y || 0, hipY: (it.y || 0) + .75, reach: 1.5 });
+}
+
 export function addRoadsideWelcome(W) {
   // Town entrances on the main east road (z = 24) and the north road (x = 0). Facing drivers heading into town.
   if (!W || W._welcome) return; W._welcome = [];
@@ -312,6 +323,10 @@ export function addRoadside(W, group, zone, first, h) {
   if (first && !plan.colDone) {
     plan.colDone = true;
     for (const c of plan.cols) W.col.add(c[0], c[1], c[2], c[3], c[4] || 'prop', true);
+  }
+  if (!plan.seatsDone) {
+    plan.seatsDone = true;
+    for (const it of plan.items) if (it.k === 'store') addStorePorchSeat(W, it);
   }
   plan.calls = calls;
   (W._roadsideStats || (W._roadsideStats = {}))[zone.id] = { items: plan.items.length, pines: plan.pines.length, birches: plan.birches.length, bushes: plan.bushes.length, calls };

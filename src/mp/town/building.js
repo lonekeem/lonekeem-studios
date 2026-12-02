@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boxGeo, mulberry } from './kit.js';
 import { addSeat } from './rest.js';
+import { porchChair } from './outdoorSeats.js';
 
 export const H = 2.8, T = .22;
 export const FACE_ROT = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.PI / 2 };
@@ -105,5 +106,9 @@ export function makeBuilding(W, cfg) {
   const rg = new THREE.Group(); grp.add(rg); bd.roof = rg; const rm = plain(M, 'roofmat', kind === 'house' ? ['#b7a89a', '#a3a39c', '#b08c78', '#97a090'][cfg.ci % 4] : '#8f8e8a');
   if (kind === 'house') { const len = Math.max(w, d) + .8, span = Math.min(w, d) + 1.0; const m = new THREE.Mesh(gableGeo(len, span, span * .3), rm); m.position.y = Hh; if (d > w) m.rotation.y = Math.PI / 2; m.castShadow = true; rg.add(m); }
   else { const m = new THREE.Mesh(boxGeo(w + .5, .3, d + .5, 2), plain(M, 'concrete', '#6e6c66')); m.position.y = Hh + .15; m.castShadow = true; rg.add(m); const par = new THREE.Mesh(boxGeo(w + .5, .5, d + .5, 2), plain(M, 'concrete', '#7a7872')); par.visible = false; rg.add(m); }
+  if (kind === 'house') {
+    const [px, pz] = toW(hw / 2 + .1 - 1.25, hd + 1.05);
+    porchChair(W, px, pz, th, cfg.id + ':porch');
+  }
   W.buildings.push(bd); return bd;
 }

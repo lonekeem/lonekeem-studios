@@ -148,6 +148,12 @@ function addCabin(group, col, x, z, ry, w, d, color, roof, W, placeCol = true) {
   }
   const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.3, .12, .55), std('#6a5a48'));
   stoop.position.set(0, 0.06, d / 2 + .32); g.add(stoop);
+  // porch chair beside the stoop, facing out
+  const pch = new THREE.Group(); pch.position.set(.95, 0, d / 2 + .55);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(.46, .06, .42), std('#6a543c')); seat.position.y = .45; pch.add(seat);
+  for (const [a, b] of [[-.18, -.16], [.18, -.16], [-.18, .16], [.18, .16]]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(.05, .42, .05), std('#5a4632')); lg.position.set(a, .21, b); pch.add(lg); }
+  const bk = new THREE.Mesh(new THREE.BoxGeometry(.46, .47, .06), std('#6a543c')); bk.position.set(0, .715, -.18); pch.add(bk);
+  g.add(pch);
   const rf = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 1.35, 4), std(roof || '#5a3a2a'));
   rf.position.y = 3.05; rf.rotation.y = Math.PI / 4; g.add(rf);
   const chim = new THREE.Mesh(new THREE.BoxGeometry(.32, 1.1, .32), std('#8a7a6a'));
@@ -183,6 +189,10 @@ function addCabin(group, col, x, z, ry, w, d, color, roof, W, placeCol = true) {
     const plx = lx + .52, plz = lz;
     const px = x + plx * c - plz * s, pz = z + plx * s + plz * c;
     if (!byId(W, sid)) addSeat(W, { id: sid, kind: 'bed', x: bx, z: bz, ry: face, sleepRy: Math.atan2(-c, -s), pillow: { x: px, z: pz }, slots: 1, lieY: .50, reach: 1.7, b: bd.id });
+    const clx = .95, clz = d / 2 + .55;
+    const cx = x + clx * c + clz * s, cz = z - clx * s + clz * c;
+    const cid = bd.id + ':porch';
+    if (!byId(W, cid)) addSeat(W, { id: cid, kind: 'chair', x: cx, z: cz, ry: face, slots: 1, back: -.08, sitY: 0, hipY: .50, reach: 1.35, b: bd.id });
   }
 }
 

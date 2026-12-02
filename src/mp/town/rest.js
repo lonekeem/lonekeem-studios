@@ -26,11 +26,14 @@ export function nearestSeat(W, x, z, r = 1.7) {
   let best = null, bd = r, bestSlot = 0;
   for (const s of (W && W.seats) || []) {
     const reach = s.reach || 1.35;
-    const d = Math.hypot(s.x - x, s.z - z);
-    if (d > reach || d >= bd) continue;
-    const slot = freeSlot(s);
-    if (slot < 0) continue;
-    bd = d; best = s; bestSlot = slot;
+    const n = s.slots || 1;
+    for (let i = 0; i < n; i++) {
+      if (s.occ && s.occ[i]) continue;
+      const sw = slotWorld(s, i);
+      const d = Math.hypot(sw.x - x, sw.z - z);
+      if (d > reach || d >= bd) continue;
+      bd = d; best = s; bestSlot = i;
+    }
   }
   return best ? { seat: best, slot: bestSlot, d: bd } : null;
 }
