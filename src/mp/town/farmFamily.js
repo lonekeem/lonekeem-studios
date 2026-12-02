@@ -101,7 +101,10 @@ export function createFamily(ctx) {
       C.push({ say: 'What is this place?', reply: 'Keem\'s family farm. Our safe haven. No biters inside, ever. My fence, my rules.' });
       C.push({ say: 'Where can I rest?', run: () => { farm.routeTo('guest'); return 'You can rest in the guest house. Beds are free, fire\'s out front. I marked it on your map.'; } });
       C.push({ say: 'Any zombies around?', reply: horde ? 'A whole horde. Then nobody gets past us.' : 'A few test the fence every night. I\'ve got them. You just enjoy the farm.' });
-      C.push({ say: 'Need any help?', reply: 'Farm deliveries to town are coming soon. For now, keep an eye on the fence line with me.' });
+      { const D = farm.delivery, st = D && D.status && D.status();
+        if (st && st.mine) C.push({ say: `How's the run? (${st.dest})`, reply: st.ph === 'load' ? `You've loaded ${st.ld} of 6. Load the rest by the barn, then go.` : `Cargo ${st.cg}%, truck ${st.th}%. Keep it moving.` }), C.push({ say: 'Abandon the delivery', run: () => { D.abandon(); return 'Alright. Nobody blames you. Come back when you\'re ready.'; }, end: true });
+        else if (st) C.push({ say: 'Need any help?', reply: 'The pickup\'s already out on a delivery. Look for the invite and ride along!' });
+        else C.push({ say: 'Need any help? (farm delivery)', next: () => deliveryMenu(m) }); }
       C.push(bye(m)); return { line, choices: C };
     }
     if (m.id === 'mom') {
@@ -118,6 +121,13 @@ export function createFamily(ctx) {
     C.push({ say: 'Can I pet the animals?', reply: 'Yes! Be gentle. The lambs and piglets love it.' });
     C.push(bye(m)); return { line, choices: C };
   };
+  function deliveryMenu(m) {
+    const D = farm.delivery; if (!D) return { line: 'Not today.', choices: [bye(m)] };
+    if (hordeNow()) return { line: 'Not tonight. It\'s a horde night. Nobody leaves the fence.', choices: [{ say: 'Okay, Dad.', end: true, reply: 'Good. Stay close.' }] };
+    const L = D.dests(); const C = L.map(d => ({ say: `${d.name} · ${d.len >= 1000 ? (d.len / 1000).toFixed(1) + ' km' : d.len + ' m'} · $${d.pay}`, run: () => D.offer(d.id), end: true }));
+    C.push({ say: 'Not right now.', end: true, reply: 'No rush. The crates will keep.' });
+    return { line: 'I\'ve got six crates of apples, corn, pumpkins and syrup that need to get to town. Bandits are working the roads and the dead are out. You in?', choices: C };
+  }
   function talk(m) { const mm = menu(m); openDlg(m, mm.line, mm.choices); }
   function petBiscuit() { try { animals && animals.heart(bis.x, heightAt(W, bis.x, bis.z) + .7, bis.z); animals && animals.heart(bis.x + .2, heightAt(W, bis.x, bis.z) + 1.0, bis.z); } catch (e) { /* heart */ } bis.hop = 1; }
 
@@ -187,6 +197,10 @@ export function createFamily(ctx) {
         const p = m.tgt.root.position; const err = turnTo(m, p.x, p.z, ddt, 7); m.cd -= ddt; play(m, 'Pistol_Aim_Neutral');
         if (err < .3 && m.cd <= 0) { m.cd = m.rate * (.85 + Math.random() * .3); shoot(m, m.tgt); }
         const dd = Math.hypot(p.x - m.x, p.z - m.z); if (dd > m.range * .8 && farm.inside(m.x + Math.sin(m.ry) * 2, m.z + Math.cos(m.ry) * 2, 3)) { m.x += Math.sin(m.ry) * ddt * 2.2; m.z += Math.cos(m.ry) * ddt * 2.2; }
+      } else if (m.aid && time < m.aid.until && m.id === 'mom' && !(dlg && dlg.m === m)) { // run to the hurt player (or the nearest spot inside the fence)
+        let gx = px, gz = pz; if (!inFarm) { gx = Math.max(farm.rect.x0 + 3, Math.min(farm.rect.x1 - 3, px)); gz = Math.max(farm.rect.z0 + 3, Math.min(farm.rect.z1 - 3, pz)); }
+        const dd = Math.hypot(gx - m.x, gz - m.z); if (dd > 1.8) { turnTo(m, gx, gz, ddt, 6); const st = Math.min(dd, 3.6 * ddt); m.x += Math.sin(m.ry) * st; m.z += Math.cos(m.ry) * st; moving = true; play(m, 'Jog_Fwd_Loop'); }
+        else { turnTo(m, px, pz, ddt, 6); play(m, 'Idle_Talking_Loop'); if (inFarm && !m.aid.done && me && me.hp < 100) { m.aid.done = true; farm.heal(); say(m, 'I\'ve got you, baby. Both of you.', { cd: 6 }); m.aid = null; } else if (!inFarm && m.barkT <= 0) say(m, 'Come inside the fence, sweetheart!', { cd: 9 }); }
       } else if (dlg && dlg.m === m || m.talkT > 0) { const fx = dlg && dlg.m === m ? px : (m.faceX != null ? m.faceX : px), fz = dlg && dlg.m === m ? pz : (m.faceZ != null ? m.faceZ : pz); turnTo(m, fx, fz, ddt, 5); play(m, 'Idle_Talking_Loop'); }
       else if (dMe < 3.2 && me && !me.drv) { turnTo(m, px, pz, ddt, 4); play(m, 'Idle_Loop'); if (time - m.greetAt > 90 && m.barkT <= 0) { m.greetAt = time; say(m, GREET[m.id][Math.random() * GREET[m.id].length | 0]); } if (me.hp < 50 && m.id === 'mom' && m.barkT <= 0) say(m, 'You\'re hurt! Talk to me, I\'ll patch you up.', { cd: 20 }); }
       else { // patrol
@@ -214,7 +228,15 @@ export function createFamily(ctx) {
     if (biscuit && Math.hypot(bis.x - px, bis.z - pz) < 2.0) L.push({ label: 'Pet Biscuit (Nia\'s bunny)', d: Math.hypot(bis.x - px, bis.z - pz) - .5, run: () => { petBiscuit(); try { animals.sound('chick'); } catch (e) { /* s */ } const n = members[2]; if (n.c) say(n, Math.random() < .5 ? 'Biscuit wants a turn.' : 'He\'s a very good bunny.', { cd: 6 }); ctx.petAnim && ctx.petAnim(true); } });
     return L;
   }
+  // the player took damage (outside the fence): Mom reacts. Near the farm she runs to the fence to patch you up; far away she calls on the radio.
+  let hurtAt = -99, radioAt = -99;
+  function onHurt(dmg) {
+    const me = getMe(); const mom = members[1]; if (!me || !ready || !mom.c) return; const hp = me.hp; if (hp > 60 && dmg < 14) return;
+    const dm = Math.hypot(mom.x - me.x, mom.z - me.z); hurtAt = time;
+    if (dm < 75) { mom.aid = { until: time + 22, done: false }; if (mom.barkT <= 0) say(mom, hp < 35 ? 'Keem! Get to the fence, baby!' : 'Are you hurt? Come to the gate, sweetheart!', { cd: 8, chat: true }); }
+    else if (hp < 45 && time - radioAt > 45) { radioAt = time; try { toast('Mom (radio): Are you hurt, baby? Come home. I\'ll patch you up.', 3.4); pushChat('Mom', 'Are you hurt, baby? Come home. I\'ll patch you up.', false, { farm: true }); } catch (e) { /* radio */ } }
+  }
   function onPet(kind) { const n = members[2]; if (n.c && n.barkT <= 0 && Math.random() < .4) { const me = getMe(); if (me && Math.hypot(n.x - me.x, n.z - me.z) < 18) say(n, kind === 'baby' ? 'Awww! The babies are my favorite!' : 'They like you!', { cd: 12 }); } }
   function dispose() { closeDlg(); try { box.remove(); } catch (e) { /* dom */ } scene.remove(root); for (const m of members) if (m.bubble) { m.bubble.material.map.dispose(); m.bubble.material.dispose(); } }
-  return { members, update, acts, talk, onChat, say, dispose, ready: () => ready, dlgOpen: () => !!dlg, closeDlg, biscuit: () => bis, root };
+  return { members, update, acts, talk, onChat, say, dispose, ready: () => ready, dlgOpen: () => !!dlg, closeDlg, onHurt, biscuit: () => bis, root };
 }

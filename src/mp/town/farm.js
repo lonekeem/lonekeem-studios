@@ -16,6 +16,7 @@ import { makeFarmhouse } from './farmHouse.js';
 import { createFarmAnimals } from './farmAnimals.js';
 import { createFamily } from './farmFamily.js';
 import { cullTreesRect } from './treeclear.js';
+import { createDelivery } from './farmDelivery.js';
 
 export const FARM_RECT = { x0: 505, x1: 675, z0: -600, z1: -440 };
 const F = FARM_RECT, CX = (F.x0 + F.x1) / 2, CZ = (F.z0 + F.z1) / 2;
@@ -224,9 +225,7 @@ export function attachFarm(o) {
       for (const k in kinds) { const L = kinds[k]; if (!L.length) continue; const im = new THREE.InstancedMesh(G[k], tmat, L.length); L.forEach(([x, z], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rr() * 6); v.set(x, gy(x, z), z); const sc = .85 + rr() * .4; s.set(sc, sc * (.9 + rr() * .2), sc); m4.compose(v, q, s); im.setMatrixAt(i, m4); colB(x - .3, x + .3, z - .3, z + .3, 'tree'); }); im.castShadow = false; im.computeBoundingSphere(); root.add(im); FX.trees += L.length; }
     }
     // ---------- yard props: pickup truck, tractor, mailbox, hay wagon, well, dinner bell, clothesline, porch lights ----------
-    { const x = 579, z = -454, b = gy(x, z); box('stat', x - .95, x + .95, b + .45, b + 1.2, z - 2.6, z + 2.6, '#2f5f8a'); box('stat', x - .9, x + .9, b + 1.2, b + 1.95, z + .1, z + 1.7, '#2f5f8a'); box('stat', x - .86, x + .86, b + 1.25, b + 1.85, z + 1.68, z + 1.72, '#bfe0f2'); box('stat', x - .95, x + .95, b + 1.2, b + 1.55, z - 2.6, z - .05, '#264d70'); box('stat', x - .8, x + .8, b + 1.21, b + 1.3, z - 2.5, z - .2, '#3a3a3a');
-      for (const sx of [-1, 1]) for (const sz of [-1.7, 1.75]) cyl('stat', x + sx * .9, b + .02, b + .82, z + sz, .4, .4, '#1e1e1e', 12, 0, Math.PI / 2); box('stat', x - .7, x + .7, b + .75, b + .95, z + 2.6, z + 2.66, '#d8d8d8'); for (const sx of [-1, 1]) box('glow', x + sx * .6 - .15, x + sx * .6 + .15, b + .95, b + 1.1, z + 2.6, z + 2.66, '#fff2c0');
-      for (let k = 0; k < 3; k++) box('stat', x - .6 + k * .45, x - .25 + k * .45, b + 1.3, b + 1.65, z - 2.3, z - 1.5, '#b8946a'); colB(x - 1.05, x + 1.05, z - 2.7, z + 2.7, 'truck'); }
+    // the family pickup is a real drivable car now (farmDelivery.js) — parked at (579, -454)
     { const x = 604, z = -451, b = gy(x, z); box('stat', x - .6, x + .6, b + .7, b + 1.4, z - 1.2, z + .9, '#2f8a3a'); box('stat', x - .55, x + .55, b + 1.4, b + 2.4, z - 1.2, z - .1, '#2f8a3a'); box('stat', x - .5, x + .5, b + 1.45, b + 2.3, z - .12, z - .08, '#bfe0f2'); box('stat', x - .65, x + .65, b + 2.4, b + 2.5, z - 1.3, z, '#e8c84a'); cyl('stat', x + .3, b + 1.4, b + 2.3, z + .6, .06, .07, '#333', 6);
       for (const sx of [-1, 1]) { cyl('stat', x + sx * .85, b, b + 1.5, z - .9, .75, .75, '#222', 14, 0, Math.PI / 2); cyl('stat', x + sx * .86, b + .5, b + 1.0, z - .9, .35, .35, '#e8c84a', 10, 0, Math.PI / 2); cyl('stat', x + sx * .7, b + .05, b + .85, z + .7, .4, .4, '#222', 12, 0, Math.PI / 2); } colB(x - 1.2, x + 1.2, z - 1.8, z + 1.2, 'tractor'); }
     { const x = 597.5, z = F.z1 + 4, b = gy(x, z); cyl('stat', x, b, b + 1.1, z, .05, .05, '#6a4a2c', 6); box('stat', x - .2, x + .2, b + 1.1, b + 1.4, z - .3, z + .3, '#3a5a8a'); cyl('stat', x, b + 1.25, b + 1.4, z, .2, .2, '#3a5a8a', 10, Math.PI / 2); box('stat', x + .2, x + .24, b + 1.3, b + 1.6, z - .05, z + .05, '#d03028'); }
@@ -238,13 +237,16 @@ export function attachFarm(o) {
     // ---------- animals + family ----------
     FX.animals = createFarmAnimals({ scene, aud, heightAt, W, pens: PENS, herd: HERD });
     FX.family = createFamily({ scene, W, Z, aud, heightAt, getMe: () => o.me, toast, pushChat: o.pushChat, isAuthority: () => !!(Z && Z.authority), DN, HD: o.HD, animals: FX.animals, petAnim: petAnim,
-      farm: { rect: F, routes: ROUTES, stats, safeAt, inside: (x, z, m = 0) => inside(x, z, -m), routeTo, heal, food } });
+      farm: { rect: F, routes: ROUTES, stats, safeAt, inside: (x, z, m = 0) => inside(x, z, -m), routeTo, heal, food, delivery: DLV } });
     // trees from other systems that were already standing inside the yard
     try { cullTreesRect(W, { x0: F.x0 - 2, x1: F.x1 + 2, z0: F.z0 - 2, z1: F.z1 + 2 }); } catch (e) { /* trees */ }
     FX.buildMs = Math.round(performance.now() - t0);
     let tris = 0, calls = 0; root.traverse(q => { if (q.isMesh && q.geometry && q.geometry.attributes.position) { calls++; tris += (q.geometry.index ? q.geometry.index.count : q.geometry.attributes.position.count) / 3 * (q.isInstancedMesh ? q.count : 1); } });
     FX.info = { buildMs: FX.buildMs, staticTris: Math.round(tris), staticCalls: calls, house: house.info, animals: FX.animals.info(), trees: FX.trees, orchard: FX.orchardPts.length };
   }
+
+  // ---------- farm delivery (works from anywhere on the map, not only near the farm) ----------
+  const DLV = createDelivery({ scene, W, col, Z, aud, net, DN, HD: o.HD, MAP: o.MAP, me: o.me, bag: o.bag, toast, heightAt, cars: o.cars, hurtMe: o.hurtMe, save: o.save, places: o.places, family: () => FX.family, farm: { safeAt }, farmPlace: PLACE_FARM, myName: o.myName });
 
   // ---------- actions / services ----------
   function routeTo(which) { try { const p = which === 'guest' ? PLACE_GUEST : PLACE_FARM; o.MAP && o.MAP.setWaypoint && o.MAP.setWaypoint({ x: p.x, z: p.z, name: p.name }); } catch (e) { /* gps */ } }
@@ -270,7 +272,7 @@ export function attachFarm(o) {
     panel.onclick = (ev) => { const b = ev.target.closest('button[data-a]'); if (!b) return; ev.stopPropagation(); const a = b.getAttribute('data-a'), id = b.getAttribute('data-id'); if (a === 'x') { panel.style.display = 'none'; return; } const S2 = readStash(); if (a === 'put') { if (o.bag.remove(id, 1)) S2[id] = (S2[id] || 0) + 1; } else if (a === 'take') { if ((S2[id] || 0) > 0 && o.bag.add(id, 1)) { S2[id]--; if (!S2[id]) delete S2[id]; } else toast('Bag is full'); } try { localStorage.setItem(stashKey, JSON.stringify(S2)); } catch (e) { /* ls */ } try { o.save && o.save(); } catch (e) { /* save */ } openStash(); };
   }
   function acts(px, pz) {
-    const L = []; if (!FX.built || !inside(px, pz, 30)) return L; const me = o.me; const ly = me.ly != null ? me.ly : null;
+    const L = []; try { L.push(...DLV.acts(px, pz)); } catch (e) { /* delivery */ } if (!FX.built || !inside(px, pz, 30)) return L; const me = o.me; const ly = me.ly != null ? me.ly : null;
     try { if (FX.family && (!FX.house || !FX.house.inside(px, pz))) L.push(...FX.family.acts(px, pz)); } catch (e) { /* family */ }
     try { if (FX.animals && ly == null) { const h = FX.animals.nearest(px, pz, 2.3); if (h) L.push({ label: FX.animals.label(h.a), d: h.d - .3, run: () => { FX.animals.pet(h.a, me.x, me.z); petAnim(h.a.sc < .7 || /chick|duck|cat|chicken|piglet|lamb|kid/.test(h.a.k)); stats.pets = (stats.pets || 0) + 1; try { FX.family && FX.family.say && Math.random() < .3 && 0; } catch (e) { /* family */ } } }); } } catch (e) { /* animals */ }
     if (FX.house) for (const s of FX.house.searches) { const d = Math.hypot(s.x - px, s.z - pz); if (d > 1.5) continue; if (ly == null ? s.y > FX.house.yG + .5 : Math.abs(s.y - ly) > 1.2) continue; L.push({ label: s.label, d: d - .2, dur: .9, run: () => doSearch(s) }); }
@@ -281,7 +283,7 @@ export function attachFarm(o) {
   // ---------- per frame ----------
   let tick = 0, spawnT = 20, breachT = 25, nightPrev = false, sleepT = 0, sleptMsg = 0, sleepAt = 0, glowK = -1, porchL = null;
   function update(dt) {
-    const me = o.me; if (!me) return; const dC = Math.hypot(me.x - CX, me.z - CZ);
+    const me = o.me; if (!me) return; try { DLV.update(dt); } catch (e) { if (!DLV._w) { DLV._w = 1; console.warn('[delivery]', e); } } const dC = Math.hypot(me.x - CX, me.z - CZ);
     if (!FX.built) { if (dC < 420) build(); else return; }
     const near = dC < 260; if (FX.root) FX.root.visible = dC < 520 && !FX.hide;
     const p = (() => { try { return DN.phase(); } catch (e) { return .5; } })(); const night = p > .72 || p < .23; const horde = (() => { try { return !!(o.HD && o.HD.active()); } catch (e) { return false; } })();
@@ -319,6 +321,7 @@ export function attachFarm(o) {
   // ---------- minimap: palisade outline + upright farm icon ----------
   function drawIcon(g, s) { g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(-s, s * .2); g.lineTo(0, -s * .85); g.lineTo(s, s * .2); g.closePath(); g.fill(); g.fillRect(-s * .8, s * .15, s * 1.6, s * .85); g.fillStyle = '#ffffff'; g.fillRect(-s * .25, s * .45, s * .5, s * .55); g.strokeStyle = '#2a1a10'; g.lineWidth = 1.2; g.strokeRect(-s * .8, s * .15, s * 1.6, s * .85); g.fillStyle = '#59e07a'; g.beginPath(); g.arc(s * .95, -s * .6, s * .38, 0, 7); g.fill(); }
   function mini(g, X, Z2) {
+    try { DLV.mini(g, X, Z2); } catch (e) { /* delivery marks */ }
     try { const a = [X(F.x0), Z2(F.z0)], b = [X(F.x1), Z2(F.z0)], c = [X(F.x1), Z2(F.z1)], d = [X(F.x0), Z2(F.z1)]; g.save(); g.strokeStyle = '#d8a860'; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); g.stroke(); g.restore();
       const R = g.canvas.width / 2 - 8; let px = X(CX), pz = Z2(CZ); const dd = Math.hypot(px, pz); const wp = o.MAP && o.MAP.getWaypoint && o.MAP.getWaypoint(); const routing = !!(wp && Math.hypot(wp.x - CX, wp.z - CZ) < 120);
       if (dd > R) { if (!routing) return; px = px / dd * R; pz = pz / dd * R; }
@@ -337,6 +340,7 @@ export function attachFarm(o) {
   function onChat(line, extra) {
     if (!FX.family) return; let x = o.me.x, z = o.me.z; if (!line.self) { const r = o.remotes && extra && extra.id && o.remotes.get(extra.id); if (!r) return; x = r.x; z = r.z; } if (!inside(x, z, 40)) return; FX.family.onChat(line, x, z);
   }
-  function dispose() { try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
-  return { update, acts, mini, cam, safeAt, inside, onChat, dispose, routeTo, spawnTesters, climb, stats, FX, F, PLACE_FARM, PLACE_GUEST, info: () => Object.assign({ built: FX.built, inHouse: !!FX.inHouse, room: FX.house && o.me ? FX.house.roomAt(o.me.x, o.me.z, o.me.ly != null ? o.me.ly : 0) : null }, FX.info, { stats }), build, ROUTES, HOUSE, GUEST, BARN, SHACK, POND };
+  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
+  function onHurt(dmg) { try { FX.family && FX.family.onHurt && FX.family.onHurt(dmg); } catch (e) { /* mom */ } }
+  return { delivery: DLV, onEvt: DLV.onEvt, deliveryBusy: DLV.busy, deliveryActive: DLV.active, abandonDelivery: DLV.abandon, onHurt, update, acts, mini, cam, safeAt, inside, onChat, dispose, routeTo, spawnTesters, climb, stats, FX, F, PLACE_FARM, PLACE_GUEST, info: () => Object.assign({ built: FX.built, inHouse: !!FX.inHouse, room: FX.house && o.me ? FX.house.roomAt(o.me.x, o.me.z, o.me.ly != null ? o.me.ly : 0) : null }, FX.info, { stats }), build, ROUTES, HOUSE, GUEST, BARN, SHACK, POND };
 }
