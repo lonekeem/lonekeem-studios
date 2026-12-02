@@ -126,11 +126,15 @@ export function attachFarm(o) {
     // ---------- farmhouse (two floors, attic, root cellar) ----------
     const house = makeFarmhouse(W, { x: HOUSE.x, z: HOUSE.z, y: gy(HOUSE.x, HOUSE.z) }); FX.house = house; root.add(house.root); W.mlvs.push(house.rec);
     for (const s of house.seats) addSeat(W, Object.assign({ id: 'farm:seat:' + s.x.toFixed(1) + ',' + s.z.toFixed(1) + ':' + (s.lvY != null ? s.lvY.toFixed(1) : 'p'), b: 'farmhouse', farm: true }, s));
+    // hollow exterior cladding just outside a shell footprint (the shell provides the interior); front (+z) door gap
+    const clad = (bx, x, z, w, d, b, h, c, door, stripe, sc) => { const t = .07, o = .015, X0 = x - w / 2 - o, X1 = x + w / 2 + o, Z0 = z - d / 2 - o, Z1 = z + d / 2 + o; const dx0 = x + door.x - door.w / 2, dx1 = x + door.x + door.w / 2, dh = door.h || 2.25;
+      const runZ = (x0, x1, zz0, zz1, yA, yB) => { bx(x0, dx0, yA, yB, zz0, zz1, c); bx(dx1, x1, yA, yB, zz0, zz1, c); bx(dx0, dx1, Math.max(yA, b + dh), yB, zz0, zz1, c); };
+      runZ(X0 - t, X1 + t, Z1, Z1 + t, b, b + h); bx(X0 - t, X1 + t, b, b + h, Z0 - t, Z0, c); bx(X0 - t, X0, b, b + h, Z0, Z1, c); bx(X1, X1 + t, b, b + h, Z0, Z1, c);
+      if (stripe) for (let y = b + stripe; y < b + h - .05; y += stripe) { runZ(X0 - t - .02, X1 + t + .02, Z1 + t, Z1 + t + .02, y, y + .03); bx(X0 - t - .02, X1 + t + .02, y, y + .03, Z0 - t - .02, Z0 - t, sc); bx(X0 - t - .02, X0 - t, y, y + .03, Z0 - t, Z1 + t, sc); bx(X1 + t, X1 + t + .02, y, y + .03, Z0 - t, Z1 + t, sc); } };
     // ---------- barn (enterable shell) + silo ----------
     { const { x, z, w, d } = BARN, b = gy(x, z); const wallM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }); patchMat(wallM);
       const P = []; const bx = (x0, x1, yA, yB, z0, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, yB - yA, z1 - z0); g.translate((x0 + x1) / 2, (yA + yB) / 2, (z0 + z1) / 2); P.push(paint(g, c)); };
-      bx(x - w / 2, x + w / 2, b, b + 5, z - d / 2, z + d / 2, '#b0342c'); // walls
-      for (let k = 0; k < 6; k++) bx(x - w / 2 - .02, x + w / 2 + .02, b + .4 + k * .8, b + .43 + k * .8, z - d / 2 - .02, z + d / 2 + .02, '#9a2a24');
+      clad(bx, x, z, w, d, b, 5, '#b0342c', { x: 0, w: 2.4, h: 2.3 }, .8, '#9a2a24'); // hollow walls (the shell is the inside)
       for (const sx of [-1, 1]) bx(x + sx * w / 2 - .15, x + sx * w / 2 + .15, b, b + 5, z + d / 2 - .1, z + d / 2 + .06, '#ffffff');
       // big X doors (frame around the doorway) + hayloft door
       bx(x - 1.9, x + 1.9, b + 2.3, b + 2.45, z + d / 2, z + d / 2 + .08, '#ffffff'); bx(x - 1.95, x - 1.8, b, b + 2.45, z + d / 2, z + d / 2 + .08, '#ffffff'); bx(x + 1.8, x + 1.95, b, b + 2.45, z + d / 2, z + d / 2 + .08, '#ffffff');
@@ -152,7 +156,7 @@ export function attachFarm(o) {
     // ---------- guest house (enterable, free beds, stash, campfire, lit porch) ----------
     { const { x, z, w, d } = GUEST, b = gy(x, z); const wallM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }); patchMat(wallM); const P = [];
       const bx = (x0, x1, yA, yB, z0, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, yB - yA, z1 - z0); g.translate((x0 + x1) / 2, (yA + yB) / 2, (z0 + z1) / 2); P.push(paint(g, c)); };
-      bx(x - w / 2, x + w / 2, b, b + 3.1, z - d / 2, z + d / 2, '#a9c1d6'); for (let k = 1; k < 10; k++) bx(x - w / 2 - .02, x + w / 2 + .02, b + k * .3, b + k * .3 + .03, z - d / 2 - .02, z + d / 2 + .02, '#93abc0');
+      clad(bx, x, z, w, d, b, 3.1, '#a9c1d6', { x: 0, w: 1.1, h: 2.2 }, .3, '#93abc0');
       for (const sx of [-1, 1]) bx(x + sx * w / 2 - .1, x + sx * w / 2 + .1, b, b + 3.1, z + d / 2 - .1, z + d / 2 + .05, '#ffffff');
       bx(x - .62, x + .62, b + 2.2, b + 2.32, z + d / 2, z + d / 2 + .06, '#ffffff'); for (const ox of [-2.8, 2.8]) { bx(x + ox - .5, x + ox + .5, b + 1.0, b + 2.1, z + d / 2, z + d / 2 + .04, '#ffe8a8'); bx(x + ox - .6, x + ox + .6, b + .92, b + 1.0, z + d / 2, z + d / 2 + .08, '#ffffff'); }
       const walls = new THREE.Mesh(mergeGeometries(P), wallM); walls.castShadow = true; walls.userData.noGrass = 1; root.add(walls);
@@ -173,7 +177,7 @@ export function attachFarm(o) {
     // ---------- sugar shack ----------
     { const { x, z, w, d } = SHACK, b = gy(x, z); const wallM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }); patchMat(wallM); const P = [];
       const bx = (x0, x1, yA, yB, z0, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, yB - yA, z1 - z0); g.translate((x0 + x1) / 2, (yA + yB) / 2, (z0 + z1) / 2); P.push(paint(g, c)); };
-      bx(x - w / 2, x + w / 2, b, b + 2.8, z - d / 2, z + d / 2, '#7a5634'); for (let xx = x - w / 2 + .3; xx < x + w / 2; xx += .3) bx(xx, xx + .04, b, b + 2.8, z + d / 2, z + d / 2 + .02, '#5e4129');
+      clad(bx, x, z, w, d, b, 2.8, '#7a5634', { x: -1.6, w: 1.0, h: 2.1 }, 0); for (let xx = x - w / 2 + .3; xx < x + w / 2; xx += .3) { if (xx > x - 1.6 - .55 && xx < x - 1.6 + .5) continue; bx(xx, xx + .04, b, b + 2.8, z + d / 2 + .085, z + d / 2 + .105, '#5e4129'); }
       const walls = new THREE.Mesh(mergeGeometries(P), wallM); walls.castShadow = true; root.add(walls);
       const R = []; for (const s of [1, -1]) { const g = new THREE.BoxGeometry(w + .6, .12, d / 2 / Math.cos(.6) + .4); g.rotateX(s * .6); g.translate(x, b + 2.8 + Math.tan(.6) * d / 4, z + s * d / 4); R.push(paint(g, '#5a5a5e')); }
       R.push(paint(new THREE.BoxGeometry(1.6, .9, 1.2).translate(x, b + 2.8 + Math.tan(.6) * d / 2 + .3, z), '#7a5634')); R.push(paint(new THREE.BoxGeometry(2.0, .1, 1.6).translate(x, b + 2.8 + Math.tan(.6) * d / 2 + .8, z), '#5a5a5e'));
@@ -293,7 +297,7 @@ export function attachFarm(o) {
     if (near && night && !porchL) { porchL = new THREE.PointLight('#ffd59a', 6, 16, 1.6); porchL.position.set(HOUSE.x, gy(HOUSE.x, HOUSE.z) + 2.6, HOUSE.z + 7.2); scene.add(porchL); } else if ((!near || !night) && porchL) { scene.remove(porchL); porchL.dispose && porchL.dispose(); porchL = null; }
     // guest / farmhouse beds: sleep through the night (not during an active horde), like the safehouse bed
     { const R = me.rest; if (R && R.kind === 'bed' && R.seat && (R.seat.farm || /^sh-farm-/.test(R.seat.b || ''))) { const nw = performance.now(); if (sleepT >= 0) sleepT += Math.min(.5, Math.max(dt, (nw - (sleepAt || nw)) / 1000)); sleepAt = nw;
-      if (sleepT > 2.5 && night) { const host = o.isHost ? o.isHost() : true; if (DN.hordeLock && DN.hordeLock()) { if (!sleptMsg) { sleptMsg = 1; toast('You can\'t sleep through a horde night. The family is holding the fence until the last wave is down.', 3.2); } } else if (host) { sleepT = -999; try { if (o.SH && o.SH.sleepSkip) o.SH.sleepSkip(); else { DN.setPhase(.26); me.hp = 100; } } catch (e) { /* sleep */ } setTimeout(() => { sleepT = 0; }, 4000); stats.slept = (stats.slept || 0) + 1; } else if (!sleptMsg) { sleptMsg = 1; toast('Only the lobby host can sleep through the night. Resting here heals you.', 3); } } }
+      if (sleepT > 2.5 && night) { const host = o.isHost ? o.isHost() : true; if ((DN.hordeLock && DN.hordeLock()) || horde) { if (!sleptMsg) { sleptMsg = 1; toast('You can\'t sleep through a horde night. The family is holding the fence until the last wave is down.', 3.2); } } else if (host) { sleepT = -999; try { if (o.SH && o.SH.sleepSkip) o.SH.sleepSkip(); else { DN.setPhase(.26); me.hp = 100; } } catch (e) { /* sleep */ } setTimeout(() => { sleepT = 0; }, 4000); stats.slept = (stats.slept || 0) + 1; } else if (!sleptMsg) { sleptMsg = 1; toast('Only the lobby host can sleep through the night. Resting here heals you.', 3); } } }
       else { sleepT = Math.max(0, sleepT); if (sleepT > 0) sleepT = 0; sleptMsg = 0; sleepAt = 0; } }
     // fence testers + rare climbers (host / solo only)
     if (Z && Z.authority && dC < 170) {
@@ -323,7 +327,7 @@ export function attachFarm(o) {
   // ---------- camera: dollhouse view inside the farmhouse ----------
   const camT = new THREE.Vector3(), camL = new THREE.Vector3();
   function cam(camera, me, fp) {
-    const ov = typeof window !== 'undefined' && window.__farmCamOv; if (ov) { camera.position.set(ov.p[0], ov.p[1], ov.p[2]); camera.lookAt(ov.l[0], ov.l[1], ov.l[2]); FX.camOn = true; return true; } // proof/debug camera only
+    const ov = typeof window !== 'undefined' && window.__farmCamOv; if (ov) { camera.position.set(ov.p[0], ov.p[1], ov.p[2]); camera.lookAt(ov.l[0], ov.l[1], ov.l[2]); FX.camOn = true; return 1; } // proof/debug camera only (1: keep the normal roof cutaway)
     if (!FX.house || !FX.inHouse || fp || me.drv) { FX.camOn = false; return false; }
     const H = FX.house; const ly = me.ly; const lv = H.levelOf(ly); const yaw = me.ry || 0;
     if (lv === -1) { camT.set(me.x - Math.sin(yaw) * 2.4, ly + 2.0, me.z - Math.cos(yaw) * 2.4); const r = H.rect; camT.x = Math.max(H.cx + 2.5, Math.min(H.cx + 7.6, camT.x)); camT.z = Math.max(H.cz - 4.6, Math.min(H.cz - .4, camT.z)); camL.set(me.x, ly + 1.0, me.z); }

@@ -165,8 +165,8 @@ function planFurniture(s) {
     for (let x = -hw + 1.3; x < hw - 1; x += 2.3) add('shelf', x, -hd + .55, 0, rr() < .3 ? 'stockroom' : null, 'Shelves');
     add('crate', -side * (hw - .8), hd - 1.0, 0, 'stockroom');
   } else if (k === 'guest') { // AQG-98 farm guest house: four free beds along the back, couch, table (no loot: the farm shares, it is not looted)
-    for (const x of [-hw + 1.15, -hw + 3.05, hw - 3.05, hw - 1.15]) add('bed', x, -hd + 1.2, 0);
-    add('couch', side * (hw - 1.5), hd - .8, 2); add('table', -side * (hw - 1.6), .55, 0); add('chair', -side * (hw - 1.6) - .95, .55, 1); add('chair', -side * (hw - 1.6) + .95, .55, 3); add('nightstand', 0, -hd + .5, 0);
+    for (const x of [-hw + 1.15, -hw + 3.05, hw - 3.05, hw - 1.15]) add('bed', x, -hd + 1.36, 0);
+    add('couch', side * (hw - 1.5), hd - .8, 2); add('table', -side * (hw - 1.6), .55, 0); add('chair', -side * (hw - 1.6) - .95, .55, 1); add('chair', -side * (hw - 1.6) + .95, .55, 3); add('nightstand', 0, -hd + .6, 0);
   } else if (k === 'shack') { // AQG-98 maple sugar shack: evaporator (counter), syrup shelves, wood crate, bench
     add('counter', 0, -hd + 1.1, 0, null, 'Evaporator'); add('shelf', -hw + .6, 0, 1, null, 'Syrup shelves'); add('crate', hw - .8, -hd + .8, 0, null, 'Firewood'); add('bench', hw - .55, hd * .2, 3);
   } else { // shed / shack / hut / office bump
