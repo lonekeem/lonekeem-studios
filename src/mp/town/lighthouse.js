@@ -3,6 +3,7 @@
 // sits on the nearest tower when the player is close. Used by the island and mainland coastal lights.
 import * as THREE from 'three';
 import { heightAt } from './ring3.js';
+import { makeTower, buildTowerMeshes } from './stairs.js';
 
 function std(c, extra = {}) {
   return new THREE.MeshStandardMaterial({ color: c, roughness: extra.roughness ?? .92, metalness: extra.metalness ?? 0, ...extra });
@@ -70,48 +71,26 @@ function scatterRocks(g, r0) {
 export function lighthouse(group, col, x, z, first, W, look = {}) {
   const y = look.y != null ? look.y : heightAt(W, x, z);
   const h = look.h || 11.4;
-  const r0 = look.r0 || 1.85;
-  const r1 = look.r1 || 1.12;
+  // AQG-93: towers are walk-in now (archway, spiral stair, gallery), so they are a little wider
+  const r0 = Math.max(3.0, look.r0 || 1.85);
+  const r1 = Math.max(2.3, look.r1 || 1.12);
   const face = look.face || 0;
   const tag = look.tag || 'lighthouse';
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = face; g.name = 'lh-' + tag; group.add(g);
   const white = std(look.white || '#efe8dc');
   const red = std(look.red || '#c43b2e');
-  const dark = std('#3a2a22');
   const metal = std('#c5cdd2', { metalness: .35, roughness: .4 });
   const glass = new THREE.MeshStandardMaterial({ color: '#9ad6ea', emissive: '#000000', emissiveIntensity: 0, roughness: .18, metalness: .15, transparent: true, opacity: .42, side: THREE.DoubleSide });
   // plinth
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.4, r0 + 0.52, 0.42, 14), white);
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.4, r0 + 0.52, 0.42, 20), white);
   plinth.position.y = 0.21; g.add(plinth);
-  // tapered striped shaft
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 16), new THREE.MeshStandardMaterial({ map: lighthouseStripeTex(), roughness: .86, metalness: 0 }));
-  shaft.position.y = 0.42 + h / 2; g.add(shaft);
-  // door + frame on the +z face
-  const doorZ = r0 - 0.08;
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.72, 0.1), dark);
-  frame.position.set(0, 0.95, doorZ); g.add(frame);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.48, 0.08), std('#5a3a28'));
-  door.position.set(0, 0.88, doorZ + 0.05); g.add(door);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), metal);
-  knob.position.set(0.2, 0.85, doorZ + 0.1); g.add(knob);
-  // gallery deck
+  const T = makeTower({ x, z, y, face, h, R0: r0, R1: r1, tag });
+  const M = towerMats(white, metal);
+  buildTowerMeshes(g, T, M);
   const deckY = 0.42 + h;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.62, r1 + 0.62, 0.12, 16), white);
-  deck.position.y = deckY; g.add(deck);
-  const lip = new THREE.Mesh(new THREE.CylinderGeometry(r1 + 0.66, r1 + 0.58, 0.08, 16), red);
-  lip.position.y = deckY + 0.08; g.add(lip);
-  // railing: posts + hoop
-  const railR = r1 + 0.55;
-  const hoop = new THREE.Mesh(new THREE.TorusGeometry(railR, 0.045, 6, 18), metal);
-  hoop.rotation.x = Math.PI / 2; hoop.position.y = deckY + 0.72; g.add(hoop);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 5), metal);
-    post.position.set(Math.cos(a) * railR, deckY + 0.4, Math.sin(a) * railR);
-    g.add(post);
-  }
+  { const lip = new THREE.Mesh(new THREE.CylinderGeometry(T.deckR + 0.05, T.deckR + 0.02, 0.16, 32, 1, true), red); lip.position.y = deckY - 0.06; g.add(lip); }
   // lantern room
-  const lanH = 1.35, lanY = deckY + 0.12 + lanH / 2, lanR = r1 * 0.72;
+  const lanH = 1.35, lanY = deckY + lanH / 2, lanR = T.lanR;
   const lantern = new THREE.Mesh(new THREE.CylinderGeometry(lanR, lanR, lanH, 12, 1, true), glass);
   lantern.position.y = lanY; g.add(lantern);
   for (let i = 0; i < 6; i++) {
@@ -123,9 +102,9 @@ export function lighthouse(group, col, x, z, first, W, look = {}) {
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe6a0', toneMapped: false }));
   lamp.position.y = lanY; g.add(lamp);
   const cap = new THREE.Mesh(new THREE.ConeGeometry(lanR + 0.18, 0.85, 12), red);
-  cap.position.y = deckY + 0.12 + lanH + 0.42; g.add(cap);
+  cap.position.y = deckY + lanH + 0.42; g.add(cap);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), std('#f4e08a', { metalness: .45, roughness: .35 }));
-  ball.position.y = deckY + 0.12 + lanH + 0.9; g.add(ball);
+  ball.position.y = deckY + lanH + 0.9; g.add(ball);
   if (look.rocks) scatterRocks(g, r0);
 
   // Night beam + halo: cheap meshes, no extra shadow lights. Hidden in daylight by tickLighthouses.
@@ -135,14 +114,41 @@ export function lighthouse(group, col, x, z, first, W, look = {}) {
   piv.add(beam); g.add(piv);
   const glow = new THREE.Mesh(glowGeo, glowMat); glow.position.y = lanY; glow.visible = false; glow.userData.noGrass = 1; glow.renderOrder = 3; g.add(glow);
 
-  const pad = r0 + 0.6;
-  if (first) col.add(x - pad, x + pad, z - pad, z + pad, tag, true);
+  // wall colliders: a ring of small boxes with a gap at the archway (the inside is analytic, see stairs.js)
+  if (first) { const n = 30, rc = r0 - 0.1, hs = 0.3; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < (T.doorW / 2 + hs + 0.05) / r0) continue; const lx = rc * Math.sin(a), lz = rc * Math.cos(a); const wx = x + lx * Math.cos(face) + lz * Math.sin(face), wz = z - lx * Math.sin(face) + lz * Math.cos(face); col.add(wx - hs, wx + hs, wz - hs, wz + hs, 'wall', true); } }
+  registerTower(W, T);
 
-  const rec = { group: g, piv, lamp, glow, glass, x, z, y, lanY: y + lanY, tag, spin: look.spin || 0.42 };
+  const rec = { group: g, piv, lamp, glow, glass, x, z, y, lanY: y + lanY, tag, spin: look.spin || 0.42, tower: T };
   const list = (W.lighthouses || (W.lighthouses = []));
   const idx = list.findIndex(L => Math.hypot(L.x - x, L.z - z) < 1);
   if (idx >= 0) list[idx] = rec; else list.push(rec);
   return rec;
+}
+
+let _tm = null;
+function towerMats(white, metal) {
+  if (_tm) return _tm;
+  _tm = {
+    shaft: new THREE.MeshStandardMaterial({ map: lighthouseStripeTex(), roughness: .86, metalness: 0 }),
+    inner: new THREE.MeshStandardMaterial({ color: '#e8e0d0', roughness: .95, side: THREE.BackSide }),
+    frame: new THREE.MeshStandardMaterial({ color: '#4a3326', roughness: .9 }),
+    floor: new THREE.MeshStandardMaterial({ color: '#8f7658', roughness: .92 }),
+    tread: new THREE.MeshStandardMaterial({ color: '#9a8064', roughness: .9 }),
+    deck: new THREE.MeshStandardMaterial({ color: '#d9d4c8', roughness: .9, side: THREE.DoubleSide }),
+    metal: new THREE.MeshStandardMaterial({ color: '#3d4448', metalness: .3, roughness: .5 }),
+    lamp: new THREE.MeshStandardMaterial({ color: '#fff2cc', emissive: '#ffd890', emissiveIntensity: 1.6, roughness: .5 }),
+  };
+  for (const k in _tm) _tm[k].userData.shared = true;
+  return _tm;
+}
+/** Towers are a pseudo-building: insideB() finds them (indoor light + audio), towerAt() finds them for movement. */
+function registerTower(W, T) {
+  if (!W) return;
+  const L = W.towers || (W.towers = []);
+  const i = L.findIndex(q => Math.hypot(q.x - T.x, q.z - T.z) < 1);
+  if (i >= 0) { const old = L[i]; L[i] = T; const bi = W.buildings ? W.buildings.indexOf(old) : -1; if (bi >= 0) W.buildings[bi] = T; else W.buildings && W.buildings.push(T); }
+  else { L.push(T); W.buildings && W.buildings.push(T); }
+  if (!W.towerAt) W.towerAt = (px, pz, pad = 0.7) => { for (const q of W.towers) { const dx = px - q.x, dz = pz - q.z; if (dx * dx + dz * dz < (q.R0 + pad) * (q.R0 + pad)) return q; } return null; };
 }
 
 // Rotate beams and fade them with the town night clock (lampK). One non-shadow PointLight on the nearest tower.

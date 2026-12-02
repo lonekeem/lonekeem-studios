@@ -11,6 +11,7 @@ import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickK
 import { addWound, bloodyMouth, setHandBlood } from '../../game/gore.js'; // the story's wound / blood shader marks (rigged zombies)
 import { BASE, mulberry, bloodTex, angDiff } from './kit.js';
 import { CFG, BOUNDS, TOWN } from './map.js';
+import { towerMove, towerSteer, insideTower, levelAt } from './stairs.js';
 
 let _models = null;
 export function loadZombieModels(base = BASE) { return _models || (_models = (async () => { const gltf = await new GLTFLoader().loadAsync(base + 'models/AnimationLibrary_Godot_Standard.gltf');
@@ -39,6 +40,8 @@ function settleCorpse(z) { try { z.root.updateMatrixWorld(true); const ys = []; 
   ys.sort((a, b) => a - b); const minY = ys.length ? ys[Math.floor(ys.length * .015)] : 1e9; // 4th percentile: ignore a stray toe / finger
   if (minY < 1e8) { z.root.position.y = Math.max(-.05, Math.min(.35, z.root.position.y + (.02 - minY))); z.root.updateMatrixWorld(true); } } catch (e) { /* ignore */ } }
 const nd0 = z => { const g = window.__mpTown; return g && g.me ? Math.hypot(z.root.position.x - g.me.x, z.root.position.z - g.me.z) : 0; };
+/** AQG-93: zombies on lighthouse stairs ride their level (z.ly); _by keeps the spawn foot offset */
+function lyApply(z) { const pp = z.root.position; if (z.ly != null) { if (z._by == null) z._by = pp.y; pp.y = z.ly + z._by; } else if (z._by != null) { pp.y = z._by; z._by = null; } }
 export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer, onNoise, models, bodies = [], fogFar = 105, target = 14, seed = 7, deadVisible = 120, onEvent, deferSeed = false }) {
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
@@ -265,6 +268,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         const u = Math.max(0, Math.min(1, (now - z._to.t) / span));
         pp.x = z._from.x + (z._to.x - z._from.x) * u;
         pp.z = z._from.z + (z._to.z - z._from.z) * u;
+        { const tw = W.towerAt && W.towerAt(pp.x, pp.z); const s = tw ? levelAt(tw, pp.x, pp.z, z.ly != null ? z.ly : tw.y0) : null; z.ly = s ? s.y : null; lyApply(z); } /* AQG-93: guests see zombies on the lighthouse stairs */
         z.root.rotation.y += angDiff(z.root.rotation.y, z._from.ry + angDiff(z._from.ry, z._to.ry) * u) * Math.min(1, dt * 14);
       }
       const nd = P.length ? Math.min(...P.map(p => Math.hypot(p.x - pp.x, p.z - pp.z))) : 0;
@@ -332,7 +336,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const far = nd > fogFar * .7; // far from everyone: cheap AI (no neighbor push / LOS cars)
       const vis = z.root.visible; // still tick walk clips while on-screen, or mid-fog zombies stay in the bind T-pose
       const appeared = vis && !wasVis;
-      if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.85); if (vis) { z.mixer.update(dt); zBones(z); } continue; } }
+      if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.85); if (vis) { z.mixer.update(dt); zBones(z); } continue; } }
       // state: notice / lose
       if (!near) continue; const det = near.crouch ? 7 : 14;
       // AQG-84 wildlife (Z.prey from wildlife.js): a nearby player always wins over a deer; getting hurt also breaks off the hunt
@@ -354,10 +358,12 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (z.st === 'prey' || z.st === 'feed') { const r = PY ? PY.step(z, dt) : null; if (!r) { z.st = 'wander'; z.node = -1; z._preyHp = null; move = false; } else if (r.feed) { move = false; } else { dx = r.dx; dz = r.dz; sp *= r.sp || 1; } }
       else if (z.st === 'chase') {
         const tx = near.x - pp.x, tz = near.z - pp.z; let d = nd;
+        const twz = W.towerAt ? (W.towerAt(pp.x, pp.z) || W.towerAt(near.x, near.z)) : null; const twk = twz && Math.hypot(twz.x - pp.x, twz.z - pp.z) < twz.R0 + 14 ? twz : null; /* AQG-93: lighthouse stairs */
+        if (twk && Math.abs((z.ly != null ? z.ly : twk.y0) - (near.ly != null ? near.ly : twk.y0)) > 1.1) d = 99;
         if (d < 1.05 && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
         else { const sg = out.siege ? out.siege(z, near, pp.x, pp.z) : null; /* AQG-89: the target is hiding in a safehouse: go for a doorway, or the boards */
           if (sg) { const ex = sg[0] - pp.x, ez = sg[1] - pp.z, dd = Math.hypot(ex, ez) || 1e-3; if (sg[2] && dd < .8) { move = false; z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 6); if ((z.cd -= dt) <= 0) { z.cd = R(1.1, 1.7); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); } if (!z.oneShot) z.play('Idle_Loop'); } else { dx = ex / dd; dz = ez / dd; } }
-          else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / d; dz = tz / d; } } }
+          else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); } if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } } }
       } else if (z.st === 'look') { const ex = z.look[0] - pp.x, ez = z.look[1] - pp.z, d = Math.hypot(ex, ez) || 1; dx = ex / d; dz = ez / d; sp *= .8;
       } else if (z.home) { // stay inside an infested building until they notice a player
         const r = z.home;
@@ -370,11 +376,11 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       } else { // wander along the road graph
         if (z.node < 0) pickNode(z); const n = graph[z.node]; const wx = n.x + z.off[0], wz = n.z + z.off[1]; const ex = wx - pp.x, ez = wz - pp.z, d = Math.hypot(ex, ez); if (d < 2) { pickNode(z); } dx = ex / (d || 1); dz = ez / (d || 1); sp *= z.tank ? .85 : .7; if (z.runner) sp *= .4;
       }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < 1.5 && !near.drv) { onHitPlayer && onHitPlayer(11, { x: pp.x, z: pp.z, idx: ni, id: near.id }); } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < 1.5 && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(11, { x: pp.x, z: pp.z, idx: ni, id: near.id }); } }
       if (move && !z.oneShot) {
         // separate from neighbours
         let sx = dx * sp * dt, sz = dz * sp * dt; if (!far) for (let j = 0; j < zs.length; j++) { if (j === i) continue; const o = zs[j]; if (o.dead) continue; const q = o.root.position; const ex = pp.x - q.x, ez = pp.z - q.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
-        let nx = pp.x + sx, nz = pp.z + sz; { const r = col.push(nx, nz, .3); nx = r[0]; nz = r[1]; } /* walls always (a far zombie still shows inside the fog and used to walk straight through houses); cars only near */ if (!far) { if (W.cars) for (const k of W.cars) { if (Math.abs(k.x - nx) > 4 || Math.abs(k.z - nz) > 4) continue; for (const [cx, cz] of k.circles()) { const ddx = nx - cx, ddz = nz - cz, rr = k.rad + .35, d2 = ddx * ddx + ddz * ddz; if (d2 < rr * rr) { const d = Math.sqrt(d2) || .01; nx = cx + ddx / d * rr; nz = cz + ddz / d * rr; } } } } pp.x = nx; pp.z = nz;
+        let nx = pp.x + sx, nz = pp.z + sz; { const tw = W.towerAt && W.towerAt(pp.x, pp.z); if (!(tw && insideTower(tw, pp.x, pp.z))) { const r = col.push(nx, nz, .3); nx = r[0]; nz = r[1]; } const tw2 = tw || (W.towerAt && W.towerAt(nx, nz)); const tm = tw2 ? towerMove(tw2, pp.x, pp.z, nx, nz, z.ly, dt) : null; if (tm) { nx = tm.x; nz = tm.z; z.ly = tm.ly; } else z.ly = null; lyApply(z); } /* walls always (a far zombie still shows inside the fog and used to walk straight through houses); cars only near */ if (!far) { if (W.cars) for (const k of W.cars) { if (Math.abs(k.x - nx) > 4 || Math.abs(k.z - nz) > 4) continue; for (const [cx, cz] of k.circles()) { const ddx = nx - cx, ddz = nz - cz, rr = k.rad + .35, d2 = ddx * ddx + ddz * ddz; if (d2 < rr * rr) { const d = Math.sqrt(d2) || .01; nx = cx + ddx / d * rr; nz = cz + ddz / d * rr; } } } } pp.x = nx; pp.z = nz;
         const want = Math.atan2(dx, dz); z.root.rotation.y += angDiff(z.root.rotation.y, want) * Math.min(1, dt * 6);
         { const hunt = z.st === 'chase' || z.st === 'prey'; z.play(hunt ? (z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') : 'Walk_Loop', { speed: hunt ? (z.runner ? 1.2 : (z.tank ? .48 : .62)) : (z.runner ? .5 : (z.tank ? .4 : .45)), fade: appeared ? 0 : 0.18 }); }
       }

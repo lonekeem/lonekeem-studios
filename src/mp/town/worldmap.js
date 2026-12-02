@@ -192,7 +192,7 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, getH
     const minPx = Math.max(1.6, 2 * dpr);
     g.fillStyle = '#1a1d21'; for (const r of roads) { const e = 1.2 / V.s; wr(g, r.x0 - e, r.z0 - e, r.x1 + e, r.z1 + e, minPx + 2); }
     for (const r of roads) { g.fillStyle = r.bridge ? '#9aa0a6' : r.dirt ? '#8a7656' : '#5c626b'; wr(g, r.x0, r.z0, r.x1, r.z1, minPx); }
-    if (V.s > .9 && W && W.buildings) { g.fillStyle = '#c9b48f'; for (const b of W.buildings) wr(g, b.rect.x0, b.rect.z0, b.rect.x1, b.rect.z1, 1); }
+    if (V.s > .9 && W && W.buildings) { g.fillStyle = '#c9b48f'; for (const b of W.buildings) if (!b.tower) wr(g, b.rect.x0, b.rect.z0, b.rect.x1, b.rect.z1, 1); }
     // GPS route (Kemy style: dark casing + cyan line), remaining part only
     if (wp && wp.pts && wp.pts.length > 1) {
       const pts = remainingPts();
