@@ -1,3 +1,20 @@
+# v1.9.178 — Safehouse minimap icon stays upright and only shows when it should (versionCode 206)
+
+Follow-up to the AQG-89 safehouse (v1.9.171). Keem saw the little green house stay on the minimap at all times and often upside down.
+
+Root cause, in `src/mp/town/safehouse.js` `mini()`:
+- The minimap is heading-up (`g.rotate(MINI.h + Math.PI)` in `town.js`), but the house icon was drawn in that rotated frame, so its peak turned with your heading and looked upside down whenever you were not facing north.
+- Range was measured from `(canvas.width/2, canvas.width/2)` even though, after the translate, the clipped centre is `(0, 0)`. That made a claimed house look "off the map" even when it was next to you, so the icon was always edge-pinned and never left the circle.
+
+Behavior now:
+- The icon is counter-rotated with `getTransform()` so it stays peak-up on the screen at every heading.
+- It only appears for your own claimed house (a house you share with a friend still counts as yours). Unclaimed houses have no green icon on the minimap or the full map.
+- On the minimap it draws at its real position when it is inside the 140 m window. When it is farther away it is hidden, except while GPS is routing to it, in which case a smaller upright marker sits on the edge. The minimap size is unchanged. Other players' houses in the lobby still show as blue houses on the full map only.
+
+`npm run test:ctl` ALL OK (0 page errors, 0 404s). Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg89-proof2: icon-*-unclaimed, icon-*-unclaimed-map, icon-*-near-south/north/east/west (+ -mini crops), icon-*-far, icon-*-fargps, icon-*-map. Live: version.json 1.9.178, ATQ_VER 1.9.178, the town chunk contains the new mini() logic, `#btnLobby` and "Play as Keem" present.
+
+Known: not tested on a real phone or in the real lobby. The full-map house is a bit small at the default zoom and its label can sit on the player arrow.
+
 # v1.9.177 — Pin the Quiet Falls chat box so messages cannot push it off-screen (versionCode 205)
 
 AQG-94 (Keem: the Chat (Enter) bar dropped as he typed more lines, until it sat over RUN / CRCH and could not be tapped). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched.
