@@ -6,10 +6,10 @@ export const BOOT_KEY = 'atq_boot_pending';
 const DOWN = { ultra: 'high', high: 'med', med: 'low', low: 'low' };
 
 export const PRESETS = {
-  low:   { name: 'low',   pr: 0.75, prCap: 1,    aa: false, shadows: false, shadowMap: 512,  trees: 160, grass: 1800,  rain: 900,  lamps: 3,  maxZ: 9,  post: false, ao: false, samples: 0, normals: false, aniso: 1,  fog: 0.042, camFar: 200, grassR: 17, motes: 70,  fogFarTown: 80 },
-  med:   { name: 'med',   pr: 1.0,  prCap: 1.5,  aa: true,  shadows: true,  shadowMap: 1024, trees: 300, grass: 6000,  rain: 2200, lamps: 5,  maxZ: 14, post: false, ao: false, samples: 0, normals: true,  aniso: 4,  fog: 0.036, camFar: 260, grassR: 24, motes: 140, fogFarTown: 105 },
-  high:  { name: 'high',  pr: 1.5,  prCap: 2,    aa: true,  shadows: true,  shadowMap: 2048, trees: 520, grass: 16000, rain: 4000, lamps: 7,  maxZ: 22, post: true,  ao: true,  samples: 4, normals: true,  aniso: 8,  fog: 0.032, camFar: 320, grassR: 30, motes: 220, fogFarTown: 130 },
-  ultra: { name: 'ultra', pr: 0,    prCap: 3,    aa: true,  shadows: true,  shadowMap: 4096, trees: 720, grass: 24000, rain: 6000, lamps: 10, maxZ: 28, post: true,  ao: true,  samples: 8, normals: true,  aniso: 16, fog: 0.024, camFar: 420, grassR: 38, motes: 320, fogFarTown: 160 },
+  low:   { name: 'low',   pr: 0.75, prCap: 1,    aa: false, shadows: false, shadowMap: 512,  trees: 160, grass: 1800,  rain: 900,  lamps: 3,  maxZ: 9,  post: false, ao: false, samples: 0, normals: false, aniso: 1,  fog: 0.042, camFar: 200, grassR: 17, blades: 900, bladeR: 9, motes: 70,  fogFarTown: 80 },
+  med:   { name: 'med',   pr: 1.0,  prCap: 1.5,  aa: true,  shadows: true,  shadowMap: 1024, trees: 300, grass: 6000,  rain: 2200, lamps: 5,  maxZ: 14, post: false, ao: false, samples: 0, normals: true,  aniso: 4,  fog: 0.036, camFar: 260, grassR: 24, blades: 3400, bladeR: 15, motes: 140, fogFarTown: 105 },
+  high:  { name: 'high',  pr: 1.5,  prCap: 2,    aa: true,  shadows: true,  shadowMap: 2048, trees: 520, grass: 16000, rain: 4000, lamps: 7,  maxZ: 22, post: true,  ao: true,  samples: 4, normals: true,  aniso: 8,  fog: 0.032, camFar: 320, grassR: 30, blades: 6200, bladeR: 21, motes: 220, fogFarTown: 130 },
+  ultra: { name: 'ultra', pr: 0,    prCap: 3,    aa: true,  shadows: true,  shadowMap: 4096, trees: 720, grass: 24000, rain: 6000, lamps: 10, maxZ: 28, post: true,  ao: true,  samples: 8, normals: true,  aniso: 16, fog: 0.024, camFar: 420, grassR: 38, blades: 8800, bladeR: 27, motes: 320, fogFarTown: 160 },
 };
 
 export function parseQualParam(raw) {
@@ -98,6 +98,7 @@ export function budgetQuality(Q, caps) {
   if (out.name === 'ultra' || out.name === 'high') {
     out.trees = Math.min(out.trees || 0, tight ? 300 : 400);
     out.grass = Math.min(out.grass || 0, tight ? 6000 : 8000);
+    out.blades = Math.min(out.blades || 0, 4200); out.bladeR = Math.min(out.bladeR || 0, 17); // AQG-90: phones keep the blade field small (one draw call, ~90k triangles at most)
     out.rain = Math.min(out.rain || 0, tight ? 1800 : 2200);
     out.motes = Math.min(out.motes || 0, 140);
     out.lamps = Math.min(out.lamps || 0, 5);

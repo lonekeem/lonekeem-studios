@@ -3,6 +3,7 @@
 // (genLots still uses CORE roads). This module only adds new lots and props in the ring.
 import * as THREE from 'three';
 import { mulberry, signTex } from './kit.js';
+import { townGrassMat } from '../../game/grassTex.js';
 import { makeBuilding, COLORS } from './building.js';
 
 // Keep a clear pad around the Radio Tower mission (only spawned during that mission).
@@ -98,8 +99,8 @@ function addPark(W) {
   const { B, col, root, M } = W; const rr = mulberry(202);
   // slightly greener lawn (one cheap plane, shared grass look)
   // v1.9.88: the lawn stops at the sidewalks (roads x = +-24 run through the park block since v1.9.62; the old 56 m sheet covered both roads)
-  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(33.6, 19.8), new THREE.MeshStandardMaterial({ color: '#6f9a4e', roughness: 1 }));
-  lawn.rotation.x = -Math.PI / 2; lawn.position.set(0, .03, 54.9); lawn.receiveShadow = true; root.add(lawn);
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(33.6, 19.8), townGrassMat(W, '#e6ffd6')); // v1.9.173 (AQG-90): same procedural grass, a touch lusher for the park
+  lawn.rotation.x = -Math.PI / 2; lawn.position.set(0, .03, 54.9); lawn.receiveShadow = true; lawn.userData.grassSurface = true; root.add(lawn);
   // gravel paths (merged)
   const path = (x0, x1, z0, z1) => B.bounds('concrete', x0, x1, .04, .1, z0, z1, '#c2b79a', 2);
   path(-1.1, 1.1, 45.2, 64.6);

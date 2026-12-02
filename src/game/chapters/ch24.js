@@ -2,6 +2,7 @@
 // the cliff path, break Hale's three strain tanks on the fog mast, beat Commodore Hale — who opens the last cage — and put down
 // the Gray, the first carrier, with Vance's Biscuit-dose darts and Dad's hammer. Sunrise at the lighthouse. THE END.
 // World band z -7900..-8200.
+import { grassGroundMaterial } from '../grassTex.js';
 import * as THREE from 'three';
 import { waterMaterial, markWater, waterPlane } from '../water.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, boss, pg, rnd, $q, ensureAllyGun, allyShotFx } from './helpers.js';
@@ -21,7 +22,7 @@ let A = null;
 
 export function buildZone(ctx) {
   const K = mats(ctx), T = ctx.THREE; A = { tanks: [] };
-  const water = waterMaterial('ocean'), sand = new T.MeshStandardMaterial({ color: '#b8a888', roughness: 1 }), grass = new T.MeshStandardMaterial({ color: '#4a6a3e', roughness: 1 });
+  const water = waterMaterial('ocean'), sand = new T.MeshStandardMaterial({ color: '#b8a888', roughness: 1 }), grass = grassGroundMaterial('#d4e4c8', { aniso: 4 }); // v1.9.173 (AQG-90)
   const rockM = new T.MeshStandardMaterial({ color: '#6a6660', roughness: 1 }), rockD = new T.MeshStandardMaterial({ color: '#4e4a46', roughness: 1 });
   // the sea: north of the beach and both sides of the headland
   [[0, -7884, 140, 40], [-62, -8050, 60, 320], [62, -8050, 60, 320]].forEach(([x, z, w, d]) => { const m = waterPlane(w, d, 'ocean'); m.rotation.x = -PI / 2; m.position.set(x, .032, z); ctx.scene.add(m); });

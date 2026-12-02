@@ -542,10 +542,12 @@ export function addWilds(W) {
     w.built = true;
     w.colReady = true;
     if (g) g.visible = true;
+    try { if (W.grassScan && g) W.grassScan(g); } catch (e) { /* grass */ }
   }
 
   function disposeZone(w) {
     if (!w || !w.built || !w.group) return;
+    try { if (W.grassUnscan) W.grassUnscan(w.group); } catch (e) { /* grass */ }
     clearGroup(w.group, sharedSet);
     w.built = false;
     w.group.visible = false;

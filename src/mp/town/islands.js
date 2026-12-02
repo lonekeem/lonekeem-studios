@@ -2,6 +2,7 @@
 // Four islands sit across open water and are reached by drivable two-lane bridges.
 // Each island is its own streamed zone (phone radius 180 m, desktop 280 m).
 // Water colliders and the sea mesh stay loaded; island props stream in and out.
+import { townGrassMat } from '../../game/grassTex.js';
 import * as THREE from 'three';
 import { signTex } from './kit.js';
 import { addHill, heightAt } from './ring3.js';
@@ -218,7 +219,7 @@ function landPlane(group, land, mat) {
   const m = new THREE.Mesh(g, mat);
   m.rotation.x = -Math.PI / 2;
   m.position.set((land.x0 + land.x1) / 2, 0.01, (land.z0 + land.z1) / 2);
-  m.receiveShadow = true;
+  m.receiveShadow = true; m.userData.grassSurface = true;
   group.add(m);
 }
 
@@ -496,9 +497,7 @@ function cinderWorks(group, col, first) {
 export function addIslands(W, ctx) {
   const { groups, addRoad, firstOf, seed, scatterTrees, addCabin, asphalt, mountainRidge } = ctx;
   const col = W.col;
-  const grass = new THREE.MeshStandardMaterial({ color: '#5b7d47', roughness: 1 });
-  grass.userData.shared = true;
-  if (W._wildShared) W._wildShared.add(grass);
+  const grass = townGrassMat(W, '#f4fbe8'); // v1.9.173 (AQG-90): procedural world-space grass (shared, shadows / fog / night as before)
 
   // Sea mesh + water colliders are permanent (not streamed) so the channel is solid before a zone builds.
   if (!W._seaReady) {

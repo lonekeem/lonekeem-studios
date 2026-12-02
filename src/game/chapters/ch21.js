@@ -3,6 +3,7 @@
 // Director's unfinished strain, carried by whatever she let out of the bridge cages. The cure doesn't touch them.
 // Restart the floodlights, hold the gym, put down Miss Gladys the crossing guard, and Vance comes on the radio. World band z -6700..-7000.
 import * as THREE from 'three';
+import { grassGroundMaterial } from '../grassTex.js';
 import { PI, V, dist2, goto, afterBoss, clearThen, pg, rnd, $q } from './helpers.js';
 import { walk, tickMv, cam, snap, cast, followAll, place, face, act, allyTick, holdTick, keepUp, ring, tickRings, dawn } from './ch15_kit.js';
 import { mats, floor, prop, lamp, wallX, wallZ, table, crate } from './kit/common.js';
@@ -19,7 +20,7 @@ let A = null;
 
 export function buildZone(ctx) {
   const K = mats(ctx), T = ctx.THREE; A = { gens: [], bulbs: null };
-  const grass = new T.MeshStandardMaterial({ color: '#3d5a36', roughness: 1 });
+  const grass = grassGroundMaterial('#c4d6bc', { aniso: 4 }); // v1.9.173 (AQG-90): procedural patchy grass (world-space, same lighting as before)
   // Main Street in from the north, houses with their porch lights on
   street(ctx, 0, -6698, -6772, 10);
   house(ctx, -19, -6716, { facing: 'e', col: '#c9b9a0', seed: 41, lit: .8, light: true }); house(ctx, -19, -6740, { facing: 'e', col: '#9fb2b8', seed: 42, lit: .7 });

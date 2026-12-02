@@ -5,6 +5,7 @@
 // Phone budget: no new lights, signs are small canvas textures, colliders are simple rects.
 import * as THREE from 'three';
 import { mulberry, signTex } from './kit.js';
+import { townGrassMat } from '../../game/grassTex.js';
 import { makeBuilding, COLORS, gableGeo, FACE_ROT } from './building.js';
 
 const RH = 5, SWK = 2.2, EDGE = RH + SWK; // road half width + sidewalk (must match map.js ROAD_HALF)
@@ -171,7 +172,7 @@ function freightYard(W) { const bd = makeBuilding(W, { id: 'freight', kind: 'sto
   chainFence(W, [[111.5, -79.8], [121, -79.8]], 2.2); chainFence(W, [[135, -79.8], [160.5, -79.8], [160.5, -128.5], [156, -128.5]], 2.2); chainFence(W, [[124, -128.5], [111.5, -128.5], [111.5, -79.8]], 2.2); }
 
 function field(W) { const cx = -136, cz = -104, fw = 26, fl = 42; // american football field (goal posts at the short ends), bleachers on the east side
-  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(fw + 4, fl + 6), new THREE.MeshStandardMaterial({ color: '#5f9446', roughness: 1 })); lawn.rotation.x = -Math.PI / 2; lawn.position.set(cx, .03, cz); lawn.receiveShadow = true; W.root.add(lawn);
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(fw + 4, fl + 6), townGrassMat(W, '#d8f2c4')); /* AQG-90: mown field: same grass ground, no blades (the scan treats this flat mesh as a floor) */ lawn.rotation.x = -Math.PI / 2; lawn.position.set(cx, .03, cz); lawn.receiveShadow = true; W.root.add(lawn);
   const line = (x0, x1, z0, z1) => W.B.bounds('paint', x0, x1, .035, .05, z0, z1, '#eef0ea', 1);
   line(cx - fw / 2, cx + fw / 2, cz - fl / 2 - .1, cz - fl / 2 + .1); line(cx - fw / 2, cx + fw / 2, cz + fl / 2 - .1, cz + fl / 2 + .1); line(cx - fw / 2 - .1, cx - fw / 2 + .1, cz - fl / 2, cz + fl / 2); line(cx + fw / 2 - .1, cx + fw / 2 + .1, cz - fl / 2, cz + fl / 2);
   for (let k = 1; k < 10; k++) { const z = cz - fl / 2 + k * fl / 10; line(cx - fw / 2, cx + fw / 2, z - .06, z + .06); }

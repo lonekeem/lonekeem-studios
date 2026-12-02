@@ -3,6 +3,7 @@
 // co-op mission spots (crates, Marcus shed, store, radio tower, evac) do not move. New roads live on CFG.ZR/XR.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { grassGroundMaterial } from '../../game/grassTex.js';
 import { Builder, boxGeo, mulberry, makeMats, bloodTex, crackTex, weedTex, signTex, groundTex, klTex } from './kit.js';
 import { makeBuilding, gableGeo, plain, hash, COLORS, FACE_ROT, H } from './building.js';
 import { placeOuterHouses, addDistricts } from './districts.js';
@@ -133,10 +134,11 @@ class Closed { // all closed houses = 4 instanced variants; LOD swaps hi/lo body
 export function buildTown(scene, opts = {}) {
   const phone = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); const M = makeMats(); const B = new Builder(); const col = new Colliders(); const nav = new Nav(col, 3); const rnd = mulberry(4242);
   const root = new THREE.Group(); scene.add(root);
-  const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], seats: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash };
+  const W = { M, B, col, nav, root, doors: [], containers: [], buildings: [], seats: [], lots: [], decals: { blood: [], crack: [] }, closed: null, bounds: BOUNDS, enterable: [], rnd, hash , TQ: opts.TQ || null };
   const R = ROAD_HALF, MX = TOWN.x + 30, MZ = TOWN.z + 30;
   // ground
-  const gm = new THREE.MeshStandardMaterial({ map: groundTex(), roughness: 1 }); gm.map.repeat.set(440, 400); const ground = new THREE.Mesh(new THREE.PlaneGeometry(MAINLAND.x * 2 + 80, MAINLAND.z * 2 + 80), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; root.add(ground); W.ground = ground;
+  // v1.9.173 (AQG-90): procedural world-space grass ground (grassTex.js) instead of the repeating 3.6 m tile; the same plane, so roads / sidewalks / floors above it are untouched
+  const gm = grassGroundMaterial('#ffffff', opts.TQ ? { low: opts.TQ.name === 'low', aniso: opts.TQ.aniso } : {}); const ground = new THREE.Mesh(new THREE.PlaneGeometry(MAINLAND.x * 2 + 80, MAINLAND.z * 2 + 80), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.grassSurface = true; root.add(ground); W.ground = ground;
   // roads: east-west full strips, north-south strips between east-west roads (no overlap at intersections)
   const roadMesh = (x0, x1, z0, z1) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / 6, uv.getY(i) * (z1 - z0) / 6); const m = new THREE.Mesh(g, M.asphalt); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, .02, (z0 + z1) / 2); m.receiveShadow = true; root.add(m); };
   const zs = [...CFG.ZR].sort((a, b) => a - b), xsr = [...CFG.XR].sort((a, b) => a - b);
