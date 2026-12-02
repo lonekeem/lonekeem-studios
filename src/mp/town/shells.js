@@ -33,7 +33,9 @@ function sharedMats() {
     win: new THREE.MeshStandardMaterial({ color: '#a9c8d8', emissive: '#bcdcf0', emissiveIntensity: .55, roughness: .2, metalness: .1 }),
     lid: new THREE.MeshStandardMaterial({ color: '#6a5640', roughness: .9 }),
     lidM: new THREE.MeshStandardMaterial({ color: '#bfc1ba', roughness: .5, metalness: .4 }),
+    wall: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .96, metalness: 0 }), // smooth painted plaster (no streaky dirt map indoors)
   };
+  for (const k in SM) SM[k].userData.shared = true;
   return SM;
 }
 const _gc = new Map();
@@ -223,7 +225,7 @@ function buildInterior(W, s) {
   // furniture
   for (const it of s.plan) furnMesh(lbox, B, it);
   const grp = new THREE.Group(); grp.name = 'shell-' + s.id; grp.userData.noGrass = 1;
-  B.build(grp, W.M, 1e6); const SMM = sharedMats(); BU.build(grp, { trim: SMM.trim, win: SMM.win, shade: SMM.shade, lamp: SMM.lamp }, 1e6);
+  const SMM = sharedMats(); B.build(grp, Object.assign({}, W.M, { plaster: SMM.wall }), 1e6); BU.build(grp, { trim: SMM.trim, win: SMM.win, shade: SMM.shade, lamp: SMM.lamp }, 1e6);
   grp.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.noGrass = 1; } });
   grp.add(s.dyn); s.grp = grp; s.built = true; grp.visible = false; W.root.add(grp);
 }
@@ -272,7 +274,7 @@ export function updateShells(W, me, dt, o = {}) {
   for (const s of ST.near) if (s.grp) { s.grp.visible = !!s._show; if (s._show) shown++; }
   ST.shown = shown;
   setHoles(holes);
-  const SMM = sharedMats(); const nk = Math.max(0, Math.min(1, o.nightK || 0)); SMM.win.emissiveIntensity = .55 * (1 - nk) + .02; SMM.win.color.setRGB(.66 - .5 * nk, .78 - .58 * nk, .85 - .55 * nk); SMM.lamp.emissiveIntensity = 1.4 + 1.6 * nk;
+  const SMM = sharedMats(); const nk = Math.max(0, Math.min(1, o.nightK || 0)); SMM.win.emissiveIntensity = .55 * (1 - nk) + .02; SMM.win.color.setRGB(.66 - .58 * nk, .78 - .68 * nk, .85 - .7 * nk); SMM.win.roughness = .2 + .6 * nk; SMM.lamp.emissiveIntensity = 1.4 + 1.6 * nk;
 }
 /** Window spots for the instanced closed house variants (map.js variantGeos), in the shell's local frame. */
 export function houseVariantWins(v, w, d) { const hw = w / 2, hd = d / 2; const L = [];

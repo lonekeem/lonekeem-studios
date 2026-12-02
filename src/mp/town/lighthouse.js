@@ -58,7 +58,9 @@ function scatterRocks(g, r0, gy) {
     const s = 0.55 + (i % 3) * 0.28;
     const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), i % 2 ? dark : mid);
     const lx = Math.cos(a) * dist, lz = Math.sin(a) * dist;
-    rock.position.set(lx, (gy ? gy(lx, lz) : 0) + s * 0.35, lz);
+    if (Math.abs(a - Math.PI / 2) < 0.75) { rock.geometry.dispose(); continue; } // keep the archway path clear
+    rock.scale.setScalar(0.7);
+    rock.position.set(lx, (gy ? gy(lx, lz) : 0) - s * 0.1, lz);
     rock.rotation.set(a * .4, a, a * .2);
     rock.userData.noGrass = 1;
     rock.castShadow = false;
@@ -132,7 +134,7 @@ function towerMats(white, metal) {
   if (_tm) return _tm;
   _tm = {
     shaft: new THREE.MeshStandardMaterial({ map: lighthouseStripeTex(), roughness: .86, metalness: 0 }),
-    inner: new THREE.MeshStandardMaterial({ color: '#d9ccb6', roughness: .95, side: THREE.BackSide }),
+    inner: new THREE.MeshStandardMaterial({ color: '#cdbb9e', roughness: .95, side: THREE.BackSide }),
     frame: new THREE.MeshStandardMaterial({ color: '#4a3326', roughness: .9 }),
     floor: new THREE.MeshStandardMaterial({ color: '#8f7658', roughness: .92 }),
     tread: new THREE.MeshStandardMaterial({ color: '#7d634a', roughness: .9 }),

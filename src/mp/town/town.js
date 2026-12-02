@@ -881,8 +881,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       stepFollowCam({ cam, yaw: syaw, pitch: lookPitch, px: me.x, py: me.y, pz: me.z, aim: aimOn, crouch: !!(shim.state && shim.state.crouch), indoor: !!inb, dt, zoom: gw && gw.zoom, state: followSt, hitDist, minDist: inb ? INDOOR_CAM.minDist : undefined, height: inb ? INDOOR_CAM.height : undefined });
       { const tw = me.tower; if (tw && me.ly != null && me.ly < tw.deckY - .3 && insideTower(tw, me.x, me.z) && !fp) { /* AQG-93: spiral stair camera */
           const L = toLocal(tw, me.x, me.z); const ux = L.r > .3 ? (me.x - tw.x) / L.r : Math.sin(me.ry), uz = L.r > .3 ? (me.z - tw.z) / L.r : Math.cos(me.ry);
-          const up = me.lyMode === 's' || me.ly > tw.y0 + .3; const back = up ? .45 : Math.min(.6, Math.max(0, 2.2 - L.r));
-          const want = new THREE.Vector3(tw.x - ux * back, me.ly + (up ? 2.1 : 2.3), tw.z - uz * back);
+          const up = me.lyMode === 's' || me.ly > tw.y0 + .3; const back = up ? .7 : Math.min(.6, Math.max(0, 2.2 - L.r));
+          const want = new THREE.Vector3(tw.x - ux * back, me.ly + (up ? 1.75 : 2.2), tw.z - uz * back);
           if (!followSt.tw) { towerCam.copy(want); followSt.tw = 1; } else towerCam.lerp(want, Math.min(1, dt * 6));
           cam.position.copy(towerCam); cam.lookAt(me.x, me.ly + 1.05, me.z); followSt.d = cam.position.distanceTo(new THREE.Vector3(me.x, me.ly + 1.3, me.z));
           tw.lampPos = [[tw.x + ux * .2, me.ly + 2.2, tw.z + uz * .2], [tw.x - ux * .6, me.ly - .6, tw.z - uz * .6]]; }
