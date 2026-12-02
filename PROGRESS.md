@@ -1,3 +1,13 @@
+# v1.9.177 — Pin the Quiet Falls chat box so messages cannot push it off-screen (versionCode 205)
+
+AQG-94 (Keem: the Chat (Enter) bar dropped as he typed more lines, until it sat over RUN / CRCH and could not be tapped). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched.
+
+- Cause: `#mpt .chatui` was a column with the log above the form. Each new line (especially with staff Remove buttons) pushed the input down from `top:72px` into the left controls, and on iPhone under the keyboard.
+- `src/mp/town/ui.js`: the form is pinned at the original empty-state spot (`top:72px`, `left: max(106px, safe-area + 66px)`). Messages sit in a fixed 72px scrollable log under it; an empty log collapses so it does not steal taps. Older lines fade after 8s. The log never covers the Quiet Falls banner, RUN, CRCH, the joystick, the minimap, or the top buttons.
+- `src/mp/town/town.js`: each line stores a timestamp for the fade; a timer adds the fade class without moving the form. Enter focuses the box on desktop (skipped while already typing or when paused), then Enter still sends.
+
+`npm run test:ctl` ALL OK. Proofs in /workspace/atq-aqg94-proof: iPhone 852×393, Pixel 7 915×412, and 1024×471 at 0 / 4 / ~10 messages (form top stayed 72px); iPhone with a 59px camera-cutout inset (form left 125px, still clear of RUN/CRCH); desktop Enter focuses and sends. Local/solo town only — did not join the real lobby. Not tested on a real phone.
+
 # v1.9.176 — Enter every closed building; climbable lighthouses (versionCode 204)
 
 AQG-93 (Keem: "You should make it so anyone can go in any of the other buildings including the lighthouse"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, Kemy untouched.
