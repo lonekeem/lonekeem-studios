@@ -1,3 +1,17 @@
+# v1.9.185 — Keem Family Farm (Safe Haven) + map-wide tree fix (versionCode 213)
+
+AQG-98 (Keem: "a safe heaven runs by keems family ... protected with fences ... lots of animals ... the family can walk around and shoot zombies ... talk back ... guest safe house ... explore every part of keems family house ... I don't want trees to be inside the farm"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, minimap size unchanged, Kemy untouched, no Fal/Meshy credits. Delivery mission NOT in this release (follow-up).
+
+- Farm: `src/mp/town/farm.js` (attachFarm, built lazily within 420 m, hidden beyond 520 m), rect x 505..675, z -600..-440, centre ~(590,-520); gates N/S at x 590. PLACES `keemfarm` "Keem Family Farm (Safe Haven)" + `keemfarm-guest` "Guest House" (world map icon, GPS routable); minimap outline + barn icon.
+- Palisade (instanced logs + colliders), swinging gates, 6 guard towers. Zombies: `Z.noSpawn` relocates spawns out of the farm, `Z.keepOut` holds them at the fence (horde nights too), rare climbers (`climb`) are shot by the family. `safeAt` blocks player damage inside; farm counts as "Safer here".
+- Buildings: two-story farmhouse (`farmHouse.js`, analytic multi-level movement through `stairs.js` T.mlv; main stair, cellar stair, attic stair; 13 rooms; sit/sleep/search; dollhouse camera inside), barn + silo, guest house, sugar shack (shells kinds 'guest'/'shack'; cladding is hollow so interiors render). Guest beds sleep-skip the night (blocked during a horde), per-player stash (localStorage), porch light, campfire + benches.
+- Animals (`farmAnimals.js`): 50 animals / 15 species incl. babies, one InstancedMesh per species, wander/graze/pet (heart + synth sound).
+- Family (`farmFamily.js`): Dad (marcus look, lever), Mom (dana look, shotgun), Nia (.62 scale, pistol) + Biscuit (rabbit). Patrol, fight (host only, Z.hurt npc:true so no player kill credit), greet/look-at, night/horde lines, dialogue `#farmDlg` with choices (Mom heals/feeds, Dad/Mom GPS to Guest House), chat keyword replies (hi/help/food/zombies/thanks/bye/animals/rest + fallback, 3 s cooldown) in speech bubbles; voiced only when an existing recorded story line matches (ElevenLabs connector was unavailable to this worker; no new lines generated, no Fal).
+- Tree fix (`treeclear.js`): every instanced tree/bush set is tracked; instances within ~1.5 m + canopy of any building/shell footprint, on/next to wild roads, on gas forecourts and the AQG-99 truck lots, or in the farm are zero-scaled and their trunk colliders disabled. `?treefix=0` disables for before/after. Before: 70 trees inside buildings map-wide (Hollis barn 8, Ridge Gas truck lot 3); after: 0.
+- Perf (swiftshader, iPhone 852x393 wide aerial): farm adds ~54 draw calls and ~307k visible tris (643k vs 336k). Farm geometry total ~499k tris: family 191k (story models), palisade 78k, corn 64k, animals 54k, orchard 33k, statics 33k, farmhouse 12.6k in 14 calls.
+
+Proof: /workspace/atq-aqg98-proof/ (852x393, 915x412, 1024x471; desk extras). Not tested on real phones or with a second player; voices not heard.
+
 # v1.9.184 — Semi trucks: real hitched trailers, heavy handling, 22 new rigs (versionCode 212)
 
 AQG-99 (Keem: "make the physics on semis better too and even add more semi like those big trucks with trailers"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, minimap size unchanged, Kemy untouched, no Fal or Meshy credits spent. Free roam only; the Story-mode Kenney semi is unchanged.
