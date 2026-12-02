@@ -234,7 +234,25 @@ export function attachSafehouse(o) {
   // ---------- map ----------
   function homes() { const out = []; const seen = new Set(); if (d.id) { const bd = byId(d.id); if (bd) { const c = center(bd); out.push({ x: c.x, z: c.z, name: 'My safehouse', mine: true, id: d.id }); seen.add(d.id); } } for (const q of peerSafes()) { if (seen.has(q.s.id)) continue; const bd = byId(q.s.id); if (!bd) continue; seen.add(q.s.id); const c = center(bd); out.push({ x: c.x, z: c.z, name: q.name + "'s safehouse", mine: false, id: q.s.id }); } return out; }
   function drawHouse(g, x, y, s, fill) { g.save(); g.translate(x, y); g.fillStyle = fill; g.strokeStyle = '#0b1a10'; g.lineWidth = Math.max(1, s * .18); g.beginPath(); g.moveTo(0, -s); g.lineTo(s, -s * .1); g.lineTo(s * .72, -s * .1); g.lineTo(s * .72, s * .8); g.lineTo(-s * .72, s * .8); g.lineTo(-s * .72, -s * .1); g.lineTo(-s, -s * .1); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#0b1a10'; g.fillRect(-s * .18, s * .25, s * .36, s * .55); g.restore(); }
-  function mini(g, X, Z2, MS2) { const R = g.canvas.width / 2 - 8, cx = g.canvas.width / 2; for (const h of homes()) { let px = X(h.x), pz = Z2(h.z); const dx = px - cx, dz = pz - cx, dd = Math.hypot(dx, dz); if (dd > R) { if (!h.mine) continue; px = cx + dx / dd * R; pz = cx + dz / dd * R; } drawHouse(g, px, pz, h.mine ? 6.5 : 5, h.mine ? '#59e07a' : '#8fb4d8'); } }
+  function mini(g, X, Z2, MS2) {
+    // Only your own claimed house (a shared house you also own counts). Never edge-pin
+    // it just because you own it — that kept a green house on the minimap at all times
+    // and, because the minimap is heading-up, the icon often looked upside down.
+    // Off-map it appears only as a small upright edge marker while GPS is routing to it.
+    const R = g.canvas.width / 2 - 8, cx = g.canvas.width / 2;
+    const wp = (o.getWp && o.getWp()) || null;
+    for (const h of homes()) {
+      if (!h.mine) continue;
+      let px = X(h.x), pz = Z2(h.z);
+      const dx = px - cx, dz = pz - cx, dd = Math.hypot(dx, dz);
+      const routing = !!(wp && Math.hypot((wp.x || 0) - h.x, (wp.z || 0) - h.z) < 16);
+      if (dd > R) { if (!routing) continue; px = cx + dx / dd * R; pz = cx + dz / dd * R; }
+      g.save(); g.translate(px, pz);
+      try { const t = g.getTransform(); g.rotate(-Math.atan2(t.b, t.a)); } catch (e) { /* transform */ }
+      drawHouse(g, 0, 0, (dd > R ? 5 : 6.5), '#59e07a');
+      g.restore();
+    }
+  }
 
   // ---------- init ----------
   placeInterior(); if (d.id) rebuild(d.id); dedupeWeapons();
