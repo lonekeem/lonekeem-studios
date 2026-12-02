@@ -1,3 +1,22 @@
+# v1.9.184 — Semi trucks: real hitched trailers, heavy handling, 22 new rigs (versionCode 212)
+
+AQG-99 (Keem: "make the physics on semis better too and even add more semi like those big trucks with trailers"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, minimap size unchanged, Kemy untouched, no Fal or Meshy credits spent. Free roam only; the Story-mode Kenney semi is unchanged.
+
+Why the trailer was detached: the old semi was one baked model, a cab plus a rigid trailer box with a gap and no kingpin. It had no articulation, no collision of its own, and only the cab's pose went over the network.
+
+What changed:
+- New `src/mp/town/semi.js`: procedural cab variants (conventional, sleeper, cab-over) and trailer kinds (box, reefer, flatbed with crates, log trailer, tanker). Smooth vertex-coloured merged meshes, no logos.
+- The trailer is derived every frame from the fifth wheel (hitch point), tandem axle follows the kingpin (axle cannot slide sideways), so it can never detach. Jackknife limit 75 deg; reversing pushes the trailer correctly and bleeds speed at the limit. Trailer follows terrain/bridge height, has its own collision circles (zombies, cars, walls).
+- Heavy handling (`SEMI_TUNE`, new `sr/lag/drag/rev/rmin` hooks in `pctl.stepVehicle`, defaults unchanged): slower acceleration, air-brake lag, longer braking, wider turn radius, lower top speed, body roll/pitch and idle sway. Mass-based shoving between cars. Semis plough through zombies (wider sweep, trailer included, bigger launch, barely slowed).
+- Hand acts: "Unhitch trailer" near the hitch; "Hitch trailer" (back the cab under it). Landing gear shows when unhitched.
+- Audio (synth, no Fal): deeper engine, air-brake hiss, hitch clunk, rumble.
+- Chase camera pulls back and up when a trailer is attached; first-person cockpit raised for the cab.
+- Multiplayer: net state carries trailer yaw (`ty`) and hitch/unhitch events; remote rigs derive the trailer from the cab and blend toward `ty`.
+- 22 parked rigs (`semiSpawns.js`): River/Pine/Ridge Gas truck-stop lots (3 each, new asphalt pad and "TRUCK PARKING" signs), South/Quarry/Woods Gas, logging camp yard, warehouse yard and street, roadside, plus 3 crashed/jackknifed wrecks. 4 free trailers. The old static FALLS FREIGHT trailer is now a real trailer.
+- Perf: each rig is about 6.5-7.5k tris and about 25 meshes; wheels only within 60 m, whole rig only within 130 m.
+
+Proof: /workspace/atq-aqg99-proof/ (turn, reverse, parked variety, hitched parked, at 852x393, 915x412, 1024x471). Not tested on real phones or in the real lobby.
+
 # v1.9.183 — All-modes lifetime kills board (versionCode 211)
 
 AQG-100 follow-up (Keem: "Yes you can" to an all-modes kills board after v1.9.181). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept. No Fal or Meshy credits spent. Did not invent or insert scores.
