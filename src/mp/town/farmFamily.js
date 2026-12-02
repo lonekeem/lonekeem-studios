@@ -92,7 +92,7 @@ export function createFamily(ctx) {
   box.addEventListener('click', ev => { const b = ev.target.closest('button[data-i]'); if (!b || !dlg) return; ev.preventDefault(); ev.stopPropagation(); const c = dlg.choices[+b.getAttribute('data-i')]; if (!c) return; const m = dlg.m; const r = c.run ? c.run() : null; if (c.end) { closeDlg(); if (r || c.reply) say(m, r || c.reply, { cd: 3 }); return; } const next = c.next ? c.next() : null; if (next) openDlg(m, next.line, next.choices); else { closeDlg(); if (r || c.reply) say(m, r || c.reply, { cd: 3 }); } });
 
   const nightNow = () => { try { const p = DN.phase(); return p > .72 || p < .23; } catch (e) { return false; } };
-  const hordeNow = () => { try { return !!(HD && HD.active && HD.active()); } catch (e) { return false; } };
+  const hordeNow = () => { try { return !!(HD && HD.active && HD.active()) || !!(DN && DN.hordeLock && DN.hordeLock()); } catch (e) { return false; } };
   const bye = (m) => ({ say: 'Bye!', end: true, reply: BYE[m.id][Math.random() * BYE[m.id].length | 0] });
   const menu = (m) => {
     const me = getMe(); const hurt = me && me.hp < 80; const night = nightNow(), horde = hordeNow(); const C = [];
