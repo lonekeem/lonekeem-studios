@@ -11,7 +11,7 @@ export function camBlocked(W, cars, ignore, x, y, z, opt) {
       for (const c of L) { if (!c.active) continue; if (x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue;
         const tag = c.tag || '';
         if (skip && (tag === 'wall' || tag.startsWith('door') || (skipFurn && tag === 'furn'))) { if (c.x0 > skip.x0 - .35 && c.x1 < skip.x1 + .35 && c.z0 > skip.z0 - .35 && c.z1 < skip.z1 + .35) continue; }
-        const tall = (c.x1 - c.x0 < .75 && c.z1 - c.z0 < .75) ? POLE_H : tag === 'wall' ? WALL_H : tag.startsWith('door') ? 2.4 : LOW_H; // thin posts/pillars are tall, furniture and pumps are low
+        const tall = tag === 'fdblock' ? 1.1 : (c.x1 - c.x0 < .75 && c.z1 - c.z0 < .75) ? POLE_H : tag === 'wall' ? WALL_H : tag.startsWith('door') ? 2.4 : LOW_H; // (fdblock = low roadblock cover: shots and the camera clear it) thin posts/pillars are tall, furniture and pumps are low
         if (y < tall + .2) return true; } } }
   else if (y < POLE_H) { const i = Math.floor(x / C), j = Math.floor(z / C); const L = col.g.get(col.key(i, j)); if (L) for (const c of L) if (c.active && c.x1 - c.x0 < .75 && c.z1 - c.z0 < .75 && x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true; }
   if (y < CAR_H + M && cars) for (const k of cars) { if (k === ignore || (k.g && !k.g.visible)) continue; const dx = x - k.x, dz = z - k.z; if (dx * dx + dz * dz > 20) continue; const s = Math.sin(k.ry), c = Math.cos(k.ry); const lz = dx * s + dz * c, lx = dx * c - dz * s; // local forward / side

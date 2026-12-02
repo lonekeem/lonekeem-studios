@@ -16,8 +16,8 @@ import { mountHeld } from '../../game/hands.js';
 import { BASE } from './kit.js';
 import { fmtDist } from '../../game/units.js';
 
-export const TRUCK_HOME = { x: 579, z: -454, ry: 0 };
-export const PILE = { x: 573.2, z: -451.2 };
+export const TRUCK_HOME = { x: 590, z: -454, ry: 0 };
+export const PILE = { x: 585.6, z: -459.2 };
 // the family pickup is a real drivable car (same model + physics as every other pickup), parked in the yard
 if (!CAR_SPAWNS.some(c => c.id === 'farmtruck')) CAR_SPAWNS.push({ id: 'farmtruck', m: 'truck', x: TRUCK_HOME.x, z: TRUCK_HOME.z, ry: TRUCK_HOME.ry, fuel: 1, lock: 0, tint: '#2f6fb0' });
 
@@ -66,7 +66,7 @@ export function createDelivery(o) {
   let graph = null, gKey = -1;
   const ensureGraph = () => { const n = W.wildRoads ? W.wildRoads.length : 0; if (!graph || n !== gKey) { graph = buildRoadGraph(allRoads(W)); gKey = n; } return graph; };
   const destInfo = id => { const d = DESTS.find(q => q.id === id); if (!d) return null; const p = d.pid ? placeOf(d.pid) : null; return { id: d.id, name: d.name, x: p ? p.x : d.x, z: p ? p.z : d.z, sub: d.sub }; };
-  const routeFor = (d) => { const R = routeOnRoads(ensureGraph(), { x: TRUCK_HOME.x + 11, z: TRUCK_HOME.z + 14 }, { x: d.x, z: d.z }); return R; };
+  const routeFor = (d) => { const R = routeOnRoads(ensureGraph(), { x: 590, z: -439 }, { x: d.x, z: d.z }); return R; };
   function dests() { return DESTS.map(q => { const d = destInfo(q.id); const R = routeFor(d); const len = Math.round(R.len); return { id: q.id, name: q.name, sub: q.sub, len, dist: fmtDist(len), pay: Math.round((90 + len * .38) / 10) * 10, onRoad: R.onRoad }; }); }
   const pointAt = (rt, d) => { const Q = rt.pts, C = rt.cum; d = Math.max(0, Math.min(C[C.length - 1], d)); let i = 1; while (i < Q.length - 1 && C[i] < d) i++; const a = Q[i - 1], b = Q[i], L = C[i] - C[i - 1] || 1, t = Math.max(0, Math.min(1, (d - C[i - 1]) / L)); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw: Math.atan2(b.x - a.x, b.z - a.z) }; };
   const alongOf = (rt, x, z) => { const Q = rt.pts, C = rt.cum; let best = 1e9, al = 0, off = 0; for (let i = 1; i < Q.length; i++) { const a = Q[i - 1], b = Q[i], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)); const px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; al = C[i - 1] + Math.sqrt(L2) * t; off = d; } } return { al, off }; };
@@ -128,7 +128,7 @@ export function createDelivery(o) {
     BL[i] = blk;
     const spots = [[-3.1, 3.0], [3.0, 2.8], [0.2, 3.6], [-1.0, 4.4]].slice(0, S.blocks.length > 2 && i === S.blocks.length - 1 ? 4 : 3);
     lib().then(L => { if (BL[i] !== blk || S.ph === 'idle') return; spots.forEach(([lx, lz], k) => { const sy = Math.sin(yaw), cy = Math.cos(yaw); const wx = bx + lx * cy + lz * sy, wz = bz - lx * sy + lz * cy; const seed = (S.run + i + k).split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) | 0; const look = raiderLook(Math.abs(seed) % 9000 + 1); const c = new Char(L, look, 1); c.root.position.set(wx, heightAt(W, wx, wz), wz); const wid = k === 2 ? 'shotgun' : 'pistol'; try { const hand = new THREE.Group(); const w = weaponMesh(wid); if (w) { hand.add(w); mountHeld(c, hand, wid); } } catch (e) { /* weapon */ } c.root.traverse(q => { if (q.isMesh) { q.castShadow = true; q.frustumCulled = true; } }); c.play('Idle_Loop', { fade: 0 }); scene.add(c.root);
-      const bn = { c, root: c.root, bandit: true, scale: 1, noHead: false, dead: false, hp: 55, maxHp: 55, x: wx, z: wz, ry: yaw + Math.PI, cd: 1 + k * .5 + Math.random(), blk: i, k, id: 'b' + i + '_' + k, anim: 'Idle_Loop', flash: 0, wid };
+      const bn = { c, root: c.root, model: c.model, skin: c.skin, look: c.look, bandit: true, scale: 1, noHead: false, dead: false, hp: 55, maxHp: 55, x: wx, z: wz, ry: yaw + Math.PI, cd: 1 + k * .5 + Math.random(), blk: i, k, id: 'b' + i + '_' + k, anim: 'Idle_Loop', flash: 0, wid };
       if (S.dead[bn.id]) { bn.hp = 0; killBandit(bn, true); } else { blk.bandits.push(bn); banAlive.push(bn); } }); });
   }
   function killBandit(b, quiet) { b.dead = true; b.hp = 0; const i = banAlive.indexOf(b); if (i >= 0) banAlive.splice(i, 1); try { b.c.play('Death01', { once: true, force: true, speed: quiet ? 40 : 1.1 }); } catch (e) { /* clip */ } S.dead[b.id] = 1; try { const blk = BL[b.blk]; if (blk && !blk.bandits.includes(b)) blk.bandits.push(b); } catch (e) { /* b */ } }
