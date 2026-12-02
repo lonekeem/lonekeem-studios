@@ -158,6 +158,7 @@ export function applySleep(root, seat, slot, motion) {
 export function pickRestCam(seat, px, py, pz, opts) {
   opts = opts || {};
   const bed = !!(seat && seat.kind === 'bed');
+  const outdoor = !!(seat && (seat.kind === 'log' || seat.kind === 'bench' || seat.kind === 'chair') && !opts.center);
   const sw = seat ? slotWorld(seat, opts.slot || 0) : { x: px, z: pz };  // used by sleepYaw fallback
   let hx, hz;
   if (seat && seat.pillow && seat.pillow.x != null) {
@@ -171,11 +172,11 @@ export function pickRestCam(seat, px, py, pz, opts) {
     hx = Math.sin(ry); hz = Math.cos(ry);
   }
   const sx = -hz, sz = hx;
-  const lookY = bed ? Math.max(.42, ((seat.lieY != null ? seat.lieY : .55) + .08)) : (py + .72);
+  const lookY = bed ? Math.max(.42, ((seat.lieY != null ? seat.lieY : .55) + .08)) : (outdoor ? ((seat.hipY != null ? seat.hipY : py) + .55) : (py + .72));
   const lookX = px, lookZ = pz;
-  const MIN_D = 1.55, PREF_D = 2.2, MAX_D = 2.55;
-  const hy0 = bed ? 1.62 : 1.58;
-  const along0 = bed ? -.7 : .7;
+  const MIN_D = 1.55, PREF_D = outdoor ? 2.55 : 2.2, MAX_D = outdoor ? 3.1 : 2.55;
+  const hy0 = bed ? 1.62 : (outdoor ? 1.42 : 1.58);
+  const along0 = bed ? -.7 : (outdoor ? .2 : .7);
   const cands = [];
   const push = (x, y, z) => { cands.push({ x, y, z }); };
   const place = (side, along, hy) => {

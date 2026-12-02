@@ -846,6 +846,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         cam.position.copy(camPos); cam.lookAt(tgt);
       }
     }
+    else if (me.rest && me.rest.seat && !fp && (typeof window !== 'undefined' && window.__atqFreeCam)) { /* proof camera owns the view */ }
     else if (me.rest && me.rest.seat && !fp) {
       const seat = me.rest.seat;
       const room = inb && inb.rect;
@@ -859,7 +860,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         return far;
       };
       const center = room ? { x: (room.x0 + room.x1) * .5, z: (room.z0 + room.z1) * .5 } : null;
-      const t = pickRestCam(seat, me.x, me.y, me.z, { hit, pull, inside, center, slot: me.rest.slot });
+      const py = (seat.hipY != null ? seat.hipY : me.y + .5);
+      const t = pickRestCam(seat, me.x, py, me.z, { hit, pull, inside, center, slot: me.rest.slot });
       const want = new THREE.Vector3(t.cam.x, t.cam.y, t.cam.z);
       const wantLook = new THREE.Vector3(t.look.x, t.look.y, t.look.z);
       if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 5));
