@@ -322,14 +322,14 @@ export async function startCoop(T, missionId, opts = {}) {
     else if (card) hideCard();
     if (IP && L.endAt && performance.now() - L.endAt > 40000 && (S.ph === 'won' || S.ph === 'lost')) { endMission(''); return; } // the result card closes itself
     // story talk / choices
-    if (S.ph === 'go' && st && st.kind === 'talk' && S.talk && S.talk.open) dlg.show(st, S.talk, { npcName: svName });
+    if (S.ph === 'go' && st && st.kind === 'talk' && S.talk && S.talk.open && (!IP || dist([me.x, me.z], st.p) < 16)) dlg.show(st, S.talk, { npcName: svName }); // free roam: a teammate who is still on the way does not get the talk box over their screen
     else dlg.hide();
     if (S.bonusPay && L.bonusPaid !== S.run + ':' + S.bonusPay) { L.bonusPaid = S.run + ':' + S.bonusPay; try { T.bag.add('cash', S.bonusPay); T.toast('+$' + S.bonusPay + ' from ' + svName, 1.6); T.aud && T.aud.pickup && T.aud.pickup(); } catch (e) { /* ignore */ } }
     // HUD objective line (top centre card, same style as the story objective)
     let line = ''; if (S.ph === 'brief') line = 'Mission briefing'; else if (S.ph === 'won') line = 'Mission complete!'; else if (S.ph === 'lost') line = 'Mission failed'; else if (st) {
       line = st.text; if (st.kind === 'collect') line += ` <b class="cv">${S.prog}/${crates.length}</b>`; else if (st.kind === 'hold') line += ` <b class="cv">${fmt(st.dur - S.hold)}</b>`; else if (st.kind === 'kills') line += ` <b class="cv">${Math.min(S.prog, st.need)}/${st.need}</b>`; else if (st.kind === 'goto' && st.all) line += ` <b class="cv">${S.prog}/${S.need || 1}</b>`;
       if (S.sv && S.sv.st !== 'wait') line += ` · ${esc(svName)} ❤ ${Math.ceil(S.sv.hp)}`; }
-    H.objHtml = `<b>CO-OP · ${esc(M.name.toUpperCase())}</b><span>${line}</span>${S.ph === 'go' ? `<small>⏱ ${fmt(M.limit - S.el)} · Team ${ps.length}${ps.some(p => p.down) ? ` · ${ps.filter(p => p.down).length} down` : ''}</small>` : ''}`;
+    H.objHtml = `<b>CO-OP · ${esc(M.name.toUpperCase())}</b><span>${line}</span>${S.ph === 'go' ? `<small>⏱ ${fmt(M.limit - S.el)} · Team ${ps.length}${ps.some(p => p.down) ? ` · ${ps.filter(p => p.down).length} down` : ''}${IP && T.clockHtml ? T.clockHtml() : ''}</small>` : ''}`;
   };
   H.obj = () => H.objHtml || '';
   ui.addEventListener('click', e => { const a = e.target && e.target.dataset && e.target.dataset.a; if (!a) return; e.stopPropagation();
@@ -350,14 +350,14 @@ export async function startCoop(T, missionId, opts = {}) {
     try { dlg.hide(); } catch (e) { /* ignore */ } try { scene.remove(grp); if (sv) { scene.remove(sv.c.root, sv.tag); disposeObj(sv.tag); } disposeObj(grp); } catch (e) { /* ignore */ } clearMood();
     if (IP) { // hand everything back to normal free roam
       if (L.down) { L.down = false; restoreDeadUI(); me.dead = me.dead > 0 ? me.dead : .01; }
-      for (const k of ['frame', 'obj', 'objHtml', 'mini', 'zev', 'onDie', 'holdDead', 'companion', 'exit', 'keepClock']) delete H[k]; H.noCashLoss = false;
+      for (const k of ['frame', 'obj', 'objHtml', 'mini', 'zev', 'onDie', 'holdDead', 'companion', 'exit']) delete H[k]; H.noCashLoss = false;
       try { ui.remove(); } catch (e) { /* ignore */ } try { for (const [, sp] of downTags) disposeObj(sp); } catch (e) { /* ignore */ } try { dlg.hide(); document.body.classList.remove('mpdlg'); } catch (e) { /* ignore */ } try { if (T.aud && T.aud.stopVoice) T.aud.stopVoice(); } catch (e) { /* ignore */ }
     }
     delete window.__coop; };
   function endMission(why) { if (ended) return; try { if (why) T.toast(why, 2.4); } catch (e) { /* ignore */ } teardown(); try { opts.onEnd && opts.onEnd(why || ''); } catch (e) { /* ignore */ } }
   function abandon() { if (ended) return; try { net.evt({ t: 'coL', run: RUN, nm: myName() }); } catch (e) { /* ignore */ } endMission('You left the mission.'); }
   H.exit = teardown;
-  if (IP) { H.keepClock = true; if (!opts.starter) { try { net.evt({ t: 'coJ', run: RUN, nm: myName() }); } catch (e) { /* ignore */ } } }
+  if (IP) { if (!opts.starter) { try { net.evt({ t: 'coJ', run: RUN, nm: myName() }); } catch (e) { /* ignore */ } } }
   // test hook (localhost only)
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__coop = { get S() { return S; }, L, M, isHost, players, crates, get sv() { return sv; }, restart, standUp, spawnLocal, wave, applyChoice, dlg, enter, endMission };
   if (IP && opts.starter) restart();

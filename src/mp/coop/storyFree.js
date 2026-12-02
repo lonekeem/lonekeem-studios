@@ -11,7 +11,7 @@ import { STORY_MISSIONS } from './storyMissions.js';
 import { readDone, markDone, drawStoryIcon } from './storyCore.js';
 import { NO_DOWN_BONUS } from './missions.js';
 import { loadZombieModels } from '../town/zombies.js';
-import { Char, disposeChar, collectGeomKeep } from '../../game/chars.js';
+import { Char } from '../../game/chars.js';
 import { randomLook } from '../../game/looks.js';
 import { heightAt } from '../town/wilds.js';
 import { BOUNDS } from '../town/map.js';
@@ -26,7 +26,7 @@ const CSS = `#stCard,#stInv{position:absolute;font-family:system-ui,sans-serif;c
 #stCard button,#stInv button{font:700 14px system-ui;color:#fff;background:#2b3a52;border:1px solid #ffffff44;border-radius:12px;min-height:44px;padding:8px 18px}#stCard button.pri,#stInv button.pri{background:#2f8cff;border-color:#9bd0ff;color:#fff}
 #stInv{left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 54px);transform:translateX(-50%);z-index:41;display:flex;align-items:center;gap:10px;max-width:min(92vw,560px);background:linear-gradient(#1b2840f5,#101a2cf5);border:1px solid #4ea8ffaa;border-radius:16px;padding:7px 10px 7px 14px;box-shadow:0 6px 22px #000a;pointer-events:auto}
 #stInv .tx{font:600 13px/1.25 system-ui}#stInv .tx b{color:#7cc0ff}#stInv .tx small{display:block;opacity:.75;font-size:11px}#stInv button{min-height:40px;padding:6px 14px;font-size:13px;flex:none}
-body.stcard #wbar,body.stcard #hudr2,body.stcard #mpt .chatui,body.stcard #xhair,body.stcard #touch{visibility:hidden!important;pointer-events:none!important}
+body.stcard #prompt,body.stcard #wbar,body.stcard #hudr2,body.stcard #mpt .chatui,body.stcard #xhair,body.stcard #touch{visibility:hidden!important;pointer-events:none!important}
 @media (max-height:420px){#stCard{padding:10px 14px}#stCard p{margin:4px 0;font-size:12.5px}#stInv{top:calc(max(4px,env(safe-area-inset-top)) + 46px)}}`;
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rid = () => Math.random().toString(36).slice(2, 8);
@@ -81,7 +81,11 @@ export function attachStoryFree(o) {
     } catch (e) { console.warn('[story] giver', g.name, e); }
     g.loading = false;
   }
-  function drop(g) { if (g.c) { try { const keep = collectGeomKeep(lib && lib.gltf && lib.gltf.scene); collectGeomKeep(lib && lib.rigs, keep); disposeChar(g.c, scene, keep); } catch (e) { /* ignore */ } g.c = null; } if (g.tag) { scene.remove(g.tag); try { g.tag.material.map.dispose(); g.tag.material.dispose(); } catch (e) { /* ignore */ } g.tag = null; } }
+  function drop(g) {
+    if (g.c) { // NOT disposeChar: it frees the shared lib textures, and the town drops their CPU copy after upload (the next giver would render black). Only per-instance things go.
+      try { const c = g.c; if (c.mixer) { c.mixer.stopAllAction(); if (c.model) c.mixer.uncacheRoot(c.model); } scene.remove(c.root); const sk = new Set(); c.root.traverse(o => { if (o.isSkinnedMesh && o.skeleton && !sk.has(o.skeleton)) { sk.add(o.skeleton); try { o.skeleton.dispose(); } catch (e) { /* ignore */ } } }); } catch (e) { /* ignore */ } g.c = null; }
+    if (g.tag) { scene.remove(g.tag); try { g.tag.material.map.dispose(); g.tag.material.dispose(); } catch (e) { /* ignore */ } g.tag = null; }
+  }
 
   function update(dt, t) {
     if (disposed) return; const b = busyId();
@@ -189,6 +193,7 @@ export function attachStoryFree(o) {
     for (let k = 0; k < n * 22 && made < n; k++) { const a = Math.random() * Math.PI * 2, d = inside ? 2 + Math.random() * 9 : 18 + Math.random() * 16; const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (Math.abs(px) > BOUNDS.x - 8 || Math.abs(pz) > BOUNDS.z - 8 || col.hit(px, pz, .5)) continue; if (Z.spawnAt(px, pz, { mission: true, chase: true, runner: Math.random() < .3 })) made++; } }
   function onEvt(e, id) {
     if (disposed || !e || typeof e.t !== 'string') return false;
+    if ((e.t === 'sqA' || e.t === 'sqI') && cur && cur.run !== e.run && cur.h && String(e.run) < String(cur.run)) { const i = cur.h.info(); if (i.mem.length <= 1) { toast('Another team started a story mission first', 2.4); cur.h.abandon(); } } // two starts at the same moment: the lower run id keeps the lobby
     if (e.t === 'sqA') { if (cur && cur.run === e.run) return true; LS = { m: e.m, run: e.run, host: e.host || id, mem: e.mem || [], ph: e.ph || 'go', at: now() }; return true; }
     if (e.t === 'sqE') { if (LS && LS.run === e.run) { LS.mem = (LS.mem || []).filter(k => k !== e.left); if (!LS.mem.length) LS = null; } return true; }
     if (e.t === 'sqI') { if (cur || starting) return true; LS = { m: e.m, run: e.run, host: e.host || id, mem: [e.host || id], ph: 'go', at: now() }; const p = net.peers.get(id); showInvite(e, id, e.name || (p && p.name)); return true; }
