@@ -1,3 +1,22 @@
+# v1.9.180 — Horde nights (versionCode 208)
+
+AQG-96 (Keem: "Hordes on some nights with lots more"). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched, minimap size is the same. No Fal or Meshy credits spent; the siren is procedural WebAudio (no files).
+
+What it does (`src/mp/town/horde.js`, new):
+- Schedule: night 3 is the first horde night, then every 3rd to 5th night (2 to 4 night gap, host-decided); the size rotates Horde, Big Horde, Massive Horde. Solo works too.
+- Dusk (6:40 PM-ish): red "HORDE NIGHT TONIGHT" banner, countdown "starts in m:ss" in the time banner, distant siren; horn at start. Waves 5 to 7, 60 to 100 zombies total (scaled by players), 3 to 5x a normal night, with runners, tanks, spitters later. They spawn out of sight and hunt every player and occupied safehouse.
+- Safehouse/campfire do NOT cut spawns (`Z.safeNear` off). Zombies break boards (windows 2.2 hp/s each, doors 1.8, tanks x3). The bed is locked (`DN.hordeLock`) until the last wave is down.
+- Dawn: "SURVIVED HORDE NIGHT" banner, $400/$550/$700 + $2 per kill (max $300) into shared cash, +1 night to the weekly "Survive" tracker (`atq:horde`). Time banner shows the horde icon/text all night.
+- Normal-night waves (activities.js) are suppressed on horde nights; the Butcher boss stays.
+
+Phone performance:
+- Active-zombie cap per quality tier (low 20 / med 28 / high 34 / ultra 40), scaled down by memory pressure; draw budget: only the nearest 14 / 20 / 26 / 34 are drawn; only 6 get the full mesh, only the 3 nearest within 16 m cast shadows. Waves stream in 1 to 2 per 0.7 s; ambient out-of-sight wanderers join the horde (pool reuse); stragglers > 125 m away are recycled; dead bodies keep the normal slow fade/dispose. Far zombies think at 1/3 rate and animate at half rate beyond 45 m.
+- Playwright (SwiftShader, so no FPS): street with 28 active / 20 drawn, shadows on: ~575 draw calls, ~0.93M triangles (shadows off ~520 calls / 0.84M; same street without zombies ~300 to 360 calls / 0.29 to 0.34M).
+
+Multiplayer: host owns the horde state (new `hz` row in the 8 Hz zombie snapshot, snapshot cap 40 rows on horde nights); guests get the same banners, waves and reward. Tested with two local tabs over BroadcastChannel only (never the real lobby).
+
+Not verified: real phones, real lobby, FPS, siren by ear, driving during a horde, co-op mission mode (horde disabled there), host takeover mid-horde (state continues, tank/flag details are lost), boards breaking fully (only partial damage seen at software frame rates).
+
 # v1.9.179 — Car wheels roll around the axle, even while turning (versionCode 207)
 
 AQG-95 (Keem: "The wheel spin on car so weird", 13s iPhone clip of the maroon/green SUV from behind in Quiet Falls). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched, minimap size is the same.
