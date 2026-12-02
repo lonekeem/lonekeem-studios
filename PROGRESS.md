@@ -1,3 +1,15 @@
+# v1.9.174 — Sit on outdoor seats: campfire logs, benches, picnic tables, porches (versionCode 202)
+
+AQG-91 (Keem: "make it so people can sit on seats", with a screenshot of the Riverside campfire logs). Extends the existing AQG-75 chair/bed rest system; `#touch` is unchanged.
+
+- Campfire logs (`wildlife.js` `placeFire`) now register 2-slot log seats facing the fire. The town fire at Willow Park is placed at init so the seats exist immediately. Park benches already in Willow Park now call `addSeat`. New picnic tables at (-10.5, 51.2) and (10.5, 61.5). Porch chairs on enterable houses and cabins, a general-store porch bench, hospital and Main Street benches, and Falls Field bleachers (5 rows × 8 segments × 2 slots) are also sittable.
+- Shared builders in `src/mp/town/outdoorSeats.js`. `nearestSeat` now picks the closest free *slot* (needed for long bleachers). Friends can sit side by side; an occupied slot can't be taken. Stand up by moving, jumping, or the yellow hand again. While seated at a campfire, ⟳ is the cook alt ("Campfire: bring raw venison to cook") so you don't have to stand up; fire safety still applies.
+- Outdoor rest camera uses hip height and a closer 3/4 side view. `window.__atqFreeCam` is a proof-only hook.
+
+`npm run test:ctl` ALL OK (0 page errors, 0 404s). Local Playwright proofs (iPhone 852×393, Pixel 7 915×412, 1024×471) in /workspace/atq-aqg91-proof: *-02-log-sit-restcam, *-03-log-sit-side, *-06-bench-sit, *-07-picnic-sit-restcam / *-08-picnic-sit. Live: version.json 1.9.174, ATQ_VER 1.9.174, town chunk has picnic:park-sw, kind:"log", Stand up + cook prompt, `#btnLobby` and "Play as Keem" present.
+
+Known: not tested on a real phone or in the real lobby (sit sync uses the existing rest net events; occupy was only checked locally). The 2.6 s hold-to-cook from a seat was not run with raw venison, only the prompt. Jump-to-stand has no screenshot. Default rest-cam on the Willow Park bench at (-6, 49.5) looks through a reed clump; the sit pose itself is fine. Porch / hospital / Main Street / bleacher seats are registered (205 seats total: 3 logs, 62 benches, 100 chairs, 20 couches, 20 beds) but not individually photographed. Closed instanced houses do not get a porch chair.
+
 # v1.9.173 — Realistic grass: procedural ground + instanced blade clumps (versionCode 201)
 
 AQG-90 (Keem: "make the grass better texture and more realistic"). No image files, no paid credits: everything is generated.
