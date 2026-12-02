@@ -562,6 +562,9 @@ body.cine #rotate{display:none!important}
 #online .wseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.35);border-radius:12px;padding:4px}#online .wseg:not(.wsort){grid-template-columns:1fr 1fr 1fr}#online .wseg:not(.wsort).staffon,#online .wseg:not(.wsort):has(button[data-t="staff"]:not(.hidden)){grid-template-columns:repeat(4,1fr)}#online .wseg:not(.wsort).staffon button,#online .wseg:not(.wsort):has(button[data-t="staff"]:not(.hidden)) button{font-size:13px;padding:8px 6px}#online .wseg:not(.wsort){position:relative;z-index:3;pointer-events:auto}
 #online .wseg.wsort{grid-template-columns:repeat(3,1fr)}
 #online #wBoardKind{grid-template-columns:1fr 1fr}
+#online #wBoardMode{grid-template-columns:1fr 1fr;margin-bottom:2px}
+#online #wBoardSort.life{grid-template-columns:1fr 1fr}
+#online .wtr.life,#online .wtr.wth.life{grid-template-columns:34px minmax(0,1fr) 56px 46px}
 #online .wseg button{background:transparent;border-color:transparent;color:#a9c4b0;min-height:42px}
 #online .wseg button.sel{background:rgba(47,107,69,.55);border-color:var(--g);color:#eafff0}
 #online .wbody{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}

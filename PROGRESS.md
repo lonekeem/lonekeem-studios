@@ -1,3 +1,15 @@
+# v1.9.183 — All-modes lifetime kills board (versionCode 211)
+
+AQG-100 follow-up (Keem: "Yes you can" to an all-modes kills board after v1.9.181). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept. No Fal or Meshy credits spent. Did not invent or insert scores.
+
+What it does:
+- New `atq_mp.lifetime_kills` table plus `public.lb_life_submit` / `public.lb_life_top` (SECURITY DEFINER, RLS on, no direct grants). Submit caps: 1–80 kills per post, headshots ≤ kills, pace cap, 8s minimum between posts, 40 posts/hour, 60 new rows/minute. Survival boards stay on `lb_submit` / `lb_top`.
+- Backfill copied existing real Survival totals only (3 players with kills; 305 kills / 88 headshots). Zero-kill guest rows were not copied.
+- Client (`src/mp/lifetime.js`) batches real local-player kills every 10 kills or ~45s, and flushes on mode exit, death, chapter end, title, hide, and town exit. Story/Survival uses `killZ` credit (`!o.ai || z.playerHit`). Town/free roam/horde/co-op credit `o.player && !o.remote && !o.npc`. NPC shots, host-applied remote hits, and infest cleanup do not count. Player traps and local run-overs do.
+- Full-screen leaderboard adds Survival | All Modes. All Modes shows Kills | Headshots (no wave) and a lifetime footer. The mode row hides when Clans is selected.
+
+Proof: /workspace/atq-aqg100-proof2 (Playwright 852x393, 915x412, 1024x471; real `lb_life_top` scores, no worldmock). test:ctl ALL OK. Not verified on a real phone.
+
 # v1.9.182 — Story missions in Survival free roam (versionCode 210)
 
 AQG-97 (Keem: "Where do I find the missions I can do that talks", "Did you mark them on the map", "I thought you put them in free roam also"). `#touch` is unchanged, `#btnLobby` and "Play as Keem" are kept, Kemy is untouched, minimap size is the same. No Fal or Meshy credits spent. Story characters keep their v1.9.70 base look. Game audio is still ElevenLabs only.

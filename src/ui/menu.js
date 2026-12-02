@@ -115,7 +115,8 @@ export function initMenu() {
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) world().catch(() => {});
 }
 
-// Survival stats for the worldwide leaderboard: kills, headshots and wave of each run (counted here, no game.js changes).
+// Survival stats for the worldwide Survival leaderboard: kills, headshots and wave of each run (counted here, no game.js changes).
+// All-modes lifetime kills are tracked separately in src/mp/lifetime.js and do not change these Survival posts.
 export function trackGame(g, isSurvivalStep) {
   if (!g || g.__lbTracked) return; g.__lbTracked = true; let run = null; g.__lbRun = () => run; // (debug/test hook)
   g.noteSurvClear = (w) => { if (run && !run.sent) run.cleared = Math.max(run.cleared || 0, w | 0); };

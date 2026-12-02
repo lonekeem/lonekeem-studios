@@ -12,6 +12,7 @@ import { addWound, bloodyMouth, setHandBlood } from '../../game/gore.js'; // the
 import { BASE, mulberry, bloodTex, angDiff } from './kit.js';
 import { CFG, BOUNDS, TOWN } from './map.js';
 import { towerMove, towerSteer, insideTower, levelAt } from './stairs.js';
+import { noteKill } from '../lifetime.js';
 
 let _models = null;
 export function loadZombieModels(base = BASE) { return _models || (_models = (async () => { const gltf = await new GLTFLoader().loadAsync(base + 'models/AnimationLibrary_Godot_Standard.gltf');
@@ -104,7 +105,18 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   if (!deferSeed) seedScatter();
 
   // -------- damage / death --------
-  function kill(z, dir, o = {}) { if (z.dead) return; z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++; if (z.horde) S.hordeKilled = (S.hordeKilled || 0) + 1;
+  function creditKill(z, o, hs) {
+    if (!(o && o.player) || o.remote || o.npc || !z || z._lifeCred) return;
+    z._lifeCred = true;
+    try { noteKill({ hs: !!hs }); } catch (e) { /* ignore */ }
+  }
+  function creditIfFatal(z, dmg, o) {
+    if (!z || z.dead || z._lifeCred) return;
+    let d = dmg;
+    if (z.armor) d *= z.armor(o || {});
+    if ((z.hp - d) <= 0) creditKill(z, o, !!(o && o.head));
+  }
+  function kill(z, dir, o = {}) { if (z.dead) return; creditKill(z, o, !!(o && o.head)); z.dead = true; z.st = 'dead'; z.deadT = 0; S.killed++; if (z.horde) S.hordeKilled = (S.hordeKilled || 0) + 1;
     const boom = !!(o && (o.boom || o.car));
     if (boom) { try { z.play('Death01', { once: true, force: true, speed: 1.6, fade: .12 }); } catch (e) { /* pose */ } if (dir) { z.vel.set(dir.x * 9, 0, dir.z * 9); z.air = true; z.vy = 6; z.spinX = (Math.random() - .5) * 8; z.spinZ = (Math.random() - .5) * 8; } }
     else if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
@@ -113,13 +125,15 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
   function reportHit(z, dmg, dir, o) {
     if (!z) return false;
+    if (o && o.predictOnly) { creditIfFatal(z, dmg, o); return false; }
     if (authority) return hurt(z, dmg, dir, o);
+    creditIfFatal(z, dmg, o);
     if (z.sid && out.onClientHit) out.onClientHit({ i: z.sid, d: dmg, x: (dir && dir.x) || 0, z: (dir && dir.z) || 0, h: !!(o && o.head), f: !!(o && o.fly), c: !!(o && o.car) });
     return false;
   }
   out.hurt = (z, dmg, dir, o) => reportHit(z, dmg, dir, o);
   out.alive = () => zs.filter(z => !z.dead);
-  out.killNear = (x, z, r, dmg, dir0) => { let n = 0; for (const q of zs) { if (q.dead) continue; const p = q.root.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const l = d || 1; reportHit(q, dmg, dir0 || { x: dx / l, z: dz / l }); n++; } } return n; };
+  out.killNear = (x, z, r, dmg, dir0, o = {}) => { const opts = Object.assign({}, o); if (dir0) { if (dir0.player) opts.player = true; if (dir0.remote) opts.remote = true; if (dir0.npc) opts.npc = true; if (dir0.head) opts.head = true; if (dir0.boom) opts.boom = true; if (dir0.predictOnly) opts.predictOnly = true; if (dir0.sever) opts.sever = true; if (dir0.blade) opts.blade = true; } let n = 0; for (const q of zs) { if (q.dead) continue; const p = q.root.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const l = d || 1; reportHit(q, dmg, dir0 || { x: dx / l, z: dz / l }, opts); n++; } } return n; };
   // hitscan: nearest living zombie within .45 m of the ray (origin ox,oz heading dx,dz unit) inside `range`; returns {t,dead} or null
   out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = reportHit(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
   out.lastHit = null;
@@ -138,8 +152,9 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     q.hitCar = t + .55;
     const d = dir || { x: 0, z: 1 };
     launchCar(q, d);
-    if (authority) { if (!q.dead) hurt(q, 200, d, { boom: true, car: true, fly: true }); }
-    else if (o.report !== false) reportHit(q, 200, d, { boom: true, car: true, fly: true });
+    const hitO = { boom: true, car: true, fly: true, player: !!o.player, remote: !!o.remote, npc: !!o.npc };
+    if (authority) { if (!q.dead) hurt(q, 200, d, hitO); }
+    else if (o.report !== false) reportHit(q, 200, d, hitO);
     return !!q.dead;
   }
   out.applyCarBoom = applyCarBoom;
@@ -160,7 +175,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         n++; continue;
       }
       kind = sp > 8 ? 'hard' : 'mid';
-      const dead = applyCarBoom(q, dir);
+      const dead = applyCarBoom(q, dir, { player: true });
       if (dead) killed++;
       car.hp = Math.max(0, car.hp - 2);
       if (q.sid) hits.push({ i: q.sid, x: dir.x, z: dir.z, k: kind });

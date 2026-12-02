@@ -94,7 +94,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd }) {
     if (!e || !Z.authority) return;
     const dir = { x: e.x || 0, z: e.z || 0 };
     if (Math.hypot(dir.x, dir.z) < 1e-3) dir.z = 1;
-    Z.hurtSid(e.i, e.d, dir, { head: !!e.h, fly: !!e.f, car: !!e.c });
+    Z.hurtSid(e.i, e.d, dir, { head: !!e.h, fly: !!e.f, car: !!e.c, remote: true });
   }
 
   function onPunchEvt(e) {

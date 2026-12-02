@@ -145,8 +145,8 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
   function trapUpdate(dt) { if (!Z) return; for (let i = traps.length - 1; i >= 0; i--) { const t = traps[i]; t.cd -= dt;
       if (t.hold) { const q = t.hold; t.holdT -= dt; if (q.dead || t.holdT <= 0) { t.hold = null; } else { q.root.position.x += (t.x - q.root.position.x) * .5; q.root.position.z += (t.z - q.root.position.z) * .5; } continue; }
       for (const q of Z.zombies) { if (q.dead || q.boss && t.k === 'snare') continue; const p = q.root.position; if (Math.hypot(p.x - t.x, p.z - t.z) > (t.k === 'spike' ? .95 : .6)) continue;
-        if (t.k === 'spike') { if ((q._spk || 0) > performance.now()) continue; q._spk = performance.now() + 700; const k = Z.hurt(q, 34, { x: 0, z: 0 }, {}); t.uses--; if (k) bump('trapKill'); }
-        else if (t.cd <= 0) { t.hold = q; t.holdT = 4; t.cd = 6; t.uses--; const k = Z.hurt(q, 70, { x: 0, z: 0 }, {}); if (k) bump('trapKill'); try { aud.play && aud.play('chop', { vol: .7, pos: { x: t.x, y: .5, z: t.z } }); } catch (e) { /* sfx */ } }
+        if (t.k === 'spike') { if ((q._spk || 0) > performance.now()) continue; q._spk = performance.now() + 700; const k = Z.hurt(q, 34, { x: 0, z: 0 }, { player: true }); t.uses--; if (k) bump('trapKill'); }
+        else if (t.cd <= 0) { t.hold = q; t.holdT = 4; t.cd = 6; t.uses--; const k = Z.hurt(q, 70, { x: 0, z: 0 }, { player: true }); if (k) bump('trapKill'); try { aud.play && aud.play('chop', { vol: .7, pos: { x: t.x, y: .5, z: t.z } }); } catch (e) { /* sfx */ } }
         if (t.uses <= 0) break; }
       if (t.uses <= 0 && !t.hold) { scene.remove(t.g); traps.splice(i, 1); } } }
   function barUpdate(dt) { if (!Z) return; for (const b of bars.slice()) { let n = 0; for (const q of Z.zombies) { if (q.dead) continue; const p = q.root.position; if (Math.hypot(p.x - b.x, p.z - b.z) < 1.5) n += q.tank ? 3 : 1; } if (n) { b.hp -= n * 1.6 * Math.min(dt, .1); b.g.position.y = Math.sin(performance.now() / 40) * .01 * Math.min(3, n); if (b.hp <= 0) dropBar(b, true); } } }

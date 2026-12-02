@@ -48,6 +48,25 @@ export async function submitRun(run) {
   const args = { p_guest: p.kind === 'guest' ? g.id : null, p_secret: p.kind === 'guest' ? g.secret : null, p_name: p.name, p_kills: run.kills | 0, p_wave: run.wave | 0, p_hs: run.hs | 0, p_secs: Math.round(run.secs || 0) };
   const { data, error } = await c.rpc('lb_submit', args); if (error) throw new Error(error.message); return data;
 }
+export async function submitLife(batch) {
+  if (!onlineAllowed()) return { skipped: true, reason: 'age' };
+  const p = await profile(); if (!p.name && p.kind === 'guest') { const g = guest(); g.name = 'Survivor' + String(Math.abs([...g.id].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7)) % 10000).padStart(4, '0'); LS.setItem('atq.guest', JSON.stringify(g)); p.name = g.name; }
+  const g = guest(); const c = await sb();
+  const args = { p_guest: p.kind === 'guest' ? g.id : null, p_secret: p.kind === 'guest' ? g.secret : null, p_name: p.name, p_kills: batch.kills | 0, p_hs: batch.hs | 0, p_secs: Math.round(batch.secs || 0) };
+  const { data, error } = await c.rpc('lb_life_submit', args); if (error) throw new Error(error.message); return data;
+}
+export async function topLife(sort = 'kills', opts = {}) {
+  if (MOCK() && !opts.real) { const rows = MOCK_ROWS.map(([name, w, k, h], i) => ({ name, total_kills: k, total_hs: h, avatar: null, me: name === 'Keem' })); const key = sort === 'hs' ? 'total_hs' : 'total_kills'; rows.sort((a, b) => b[key] - a[key]); rows.forEach((r, i) => r.rank = i + 1); return { rows, me: rows.find(r => r.me), players: rows.length }; }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('You are offline. Check your connection and try again.');
+  const p = await profile(); const c = await sb();
+  const me = (p.kind === 'guest' && p.id && /^[0-9a-f-]{36}$/i.test(p.id)) ? p.id : null;
+  const { data, error } = await c.rpc('lb_life_top', { p_sort: sort === 'hs' ? 'hs' : 'kills', p_limit: 100, p_me: me }); if (error) throw new Error(error.message);
+  let d = data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { throw new Error('Bad leaderboard response'); } }
+  if (Array.isArray(d)) d = d[0] || {};
+  if (!d || typeof d !== 'object') throw new Error('Bad leaderboard response');
+  if (!Array.isArray(d.rows)) d.rows = [];
+  return d;
+}
 const MOCK_ROWS = [['Nia_Rose', 34, 1611, 402], ['quietfalls', 29, 1380, 515], ['Keem', 27, 1204, 330], ['BigGus77', 22, 990, 120], ['DadMode', 19, 845, 201], ['Survivor4821', 14, 512, 98], ['RiversideRuth', 11, 402, 77], ['MrWalt', 8, 260, 31], ['zed_hunter', 6, 180, 44], ['LongNameSurvivor', 4, 96, 9]];
 export async function topPlayers(sort = 'wave', opts = {}) {
   // Title menu and any real-score panel must pass { real: true } so localhost ?worldmock never paints fake names.
@@ -141,6 +160,7 @@ function buildUI() {
     </div>
     <div class="wbody hidden" id="wBoard">
       <div class="wseg wsort" id="wBoardKind"><button data-kind="players" class="sel">Players</button><button data-kind="clans">Clans</button></div>
+      <div class="wseg wsort" id="wBoardMode"><button data-mode="surv" class="sel">Survival</button><button data-mode="all">All Modes</button></div>
       <div class="wseg wsort" id="wBoardSort"><button data-s="wave">Best Wave</button><button data-s="kills">Kills</button><button data-s="hs">Headshots</button></div>
       <div class="wme" id="wMe"></div>
       <div class="wtable" id="wRows"></div>
@@ -161,7 +181,7 @@ function buildUI() {
       <div id="stMain" class="stmain"></div>
     </div></div>`;
   document.body.append(root);
-  const q = s => root.querySelector(s); let tab = 'games', sort = 'wave', prof = null, boardFrom = 'title', meObs = null;
+  const q = s => root.querySelector(s); let tab = 'games', sort = 'wave', boardMode = 'surv', prof = null, boardFrom = 'title', meObs = null;
   const setBoardPage = on => {
     root.classList.toggle('boardpage', !!on);
     const h = q('.whead h2');
@@ -200,6 +220,11 @@ function buildUI() {
   q('#wSettings').onclick = () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('online'); } catch (e) { /* ignore */ } };
   root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.onclick = () => setTab(b.dataset.t));
   root.querySelectorAll('.wsort button[data-s]').forEach(b => b.onclick = () => { sort = b.dataset.s; loadBoard(); });
+  root.querySelectorAll('#wBoardMode button[data-mode]').forEach(b => b.onclick = () => {
+    boardMode = b.dataset.mode === 'all' ? 'all' : 'surv';
+    if (boardMode === 'all' && sort === 'wave') sort = 'kills';
+    loadBoard();
+  });
   let syncing = false, pendingNew = null;
   onSyncStatus(w => { const e = q('#wSync'); if (e && w === 'saving') e.textContent = '☁ Saving…'; if (e && w === 'saved') e.textContent = '☁ Signed in with Google · synced'; if (w === 'conflict') flash('Loaded newer progress from your other device'); });
   function markOwner(id) { if (!id) return; try { localStorage.setItem('atq.profile.owner', id); } catch (e) { /* ignore */ } }
@@ -352,22 +377,46 @@ function buildUI() {
   function boardFoot(kind, n, empty) {
     const sub = q('#wBoardSub'); if (!sub) return;
     if (kind === 'clans') { sub.textContent = 'Sum of real member Survival scores · no fake totals'; return; }
+    const who = n === 1 ? '1 survivor on the board so far' : (n ? (n + ' survivors on the board' + (n < 20 ? ' so far' : '')) : '');
+    if (kind === 'all') {
+      if (empty) { sub.textContent = 'Kills from Survival, story, free roam, horde nights and co-op · updates as you play'; return; }
+      sub.textContent = who + ' · All Modes counts kills from Survival, story, free roam, horde nights and co-op · updates as you play';
+      return;
+    }
     if (empty) { sub.textContent = 'Best Wave is Survival only · scores post when a Survival run ends'; return; }
-    const who = n === 1 ? '1 survivor on the board so far' : (n + ' survivors on the board' + (n < 20 ? ' so far' : ''));
     const what = sort === 'wave' ? 'Best Wave is Survival only' : 'Kills and headshots on this board are from Survival runs';
     sub.textContent = who + ' · ' + what + ' · updates when a Survival run ends';
   }
   async function loadBoard() {
+    const clansOn = !!(ui._clans && ui._clans.boardKind() === 'clans');
+    if (clansOn) boardMode = 'surv';
+    root.classList.toggle('allmodes', !clansOn && boardMode === 'all');
+    root.querySelectorAll('#wBoardMode button[data-mode]').forEach(b => b.classList.toggle('sel', b.dataset.mode === boardMode));
+    const waveBtn = q('#wBoardSort button[data-s="wave"]');
+    if (waveBtn) waveBtn.classList.toggle('hidden', boardMode === 'all');
+    const sortRow = q('#wBoardSort'); if (sortRow) sortRow.classList.toggle('life', boardMode === 'all');
+    const modeRow = q('#wBoardMode'); if (modeRow) modeRow.classList.toggle('hidden', clansOn);
+    if (boardMode === 'all' && sort === 'wave') sort = 'kills';
     root.querySelectorAll('#wBoardSort button[data-s]').forEach(b => b.classList.toggle('sel', b.dataset.s === sort));
     const rowsEl = q('#wRows'), meEl = q('#wMe'); rowsEl.innerHTML = '<div class="wempty small">Loading…</div>';
     if (meObs) { try { meObs.disconnect(); } catch (e) { /* ignore */ } meObs = null; }
-    if (ui._clans && ui._clans.boardKind() === 'clans') {
+    if (clansOn) {
       boardFoot('clans');
       try { await ui._clans.loadClanBoardInto(rowsEl, meEl, sort === 'wave' || sort === 'hs' ? sort : 'kills'); pinMeRow(rowsEl); }
       catch (e) { rowsEl.innerHTML = `<div class="wempty">Can't load the clan board.<br><span class="small">${esc(e.message || e)}</span><br><button id="wBoardRetry">Retry</button></div>`; meEl.innerHTML = ''; const rb = q('#wBoardRetry'); if (rb) rb.onclick = loadBoard; }
       return;
     }
     try {
+      if (boardMode === 'all') {
+        const d = await topLife(sort === 'hs' ? 'hs' : 'kills'); const rows = d.rows || [];
+        const n = (d.players | 0) || rows.length;
+        const head = `<div class="wtr wth life"><span class="wrk">#</span><span class="wnm">Player</span><span class="${sort !== 'hs' ? 'on' : ''}">Kills</span><span class="${sort === 'hs' ? 'on' : ''}">Head</span></div>`;
+        rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr life${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b></span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No all-modes scores yet.<br><span class="small">Kills you make in Survival, story, free roam, horde nights or co-op will show up here.</span></div>';
+        const m = d.me; meEl.innerHTML = m ? `<div class="wstat"><b>#${m.rank}</b><span>Your rank</span></div><div class="wstat"><b>${m.total_kills}</b><span>All-mode kills</span></div><div class="wstat"><b>${m.total_hs}</b><span>Headshots</span></div>` : `<div class="wstat wide"><span>Kills from every mode show up here as you play.</span></div>`;
+        boardFoot('all', n, !rows.length);
+        pinMeRow(rowsEl);
+        return;
+      }
       const d = await topPlayers(sort); const rows = d.rows || [];
       const n = (d.players | 0) || rows.length;
       const head = `<div class="wtr wth"><span class="wrk">#</span><span class="wnm">Player</span><span class="${sort === 'wave' ? 'on' : ''}">Wave</span><span class="${sort === 'kills' ? 'on' : ''}">Kills</span><span class="${sort === 'hs' ? 'on' : ''}">Head</span></div>`;
@@ -392,7 +441,7 @@ function buildUI() {
 function installHook(ui) {
   if (typeof window === 'undefined' || !isLocal()) return;
   window.__atqWorld = Object.assign(window.__atqWorld || {}, {
-    openOnline, joinRoom, topPlayers, isTestRoom, ui,
+    openOnline, joinRoom, topPlayers, topLife, isTestRoom, ui,
     joinTestRoom: (room, title, mission, extra = {}) => { if (!UI) UI = buildUI(); return joinRoom(room, title || 'Test game', UI, Object.assign({ test: true, mission: mission || null }, extra)); },
   });
 }
