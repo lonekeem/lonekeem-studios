@@ -22,9 +22,11 @@ export function slotWorld(seat, slot) {
   return { x: seat.x - fy * back + rx * off, z: seat.z - fz * back + rz * off, y: seat.sitY || 0, ry: seat.ry || 0 };
 }
 
-export function nearestSeat(W, x, z, r = 1.7) {
+export function nearestSeat(W, x, z, r = 1.7, ly = null) {
   let best = null, bd = r, bestSlot = 0;
   for (const s of (W && W.seats) || []) {
+    if (ly != null && s.lvY != null && Math.abs(s.lvY - ly) > 1.4) continue; // AQG-98: seats on another floor
+    if (ly == null && s.lvY != null && s.lvY > 1.5) continue;
     const reach = s.reach || 1.35;
     const n = s.slots || 1;
     for (let i = 0; i < n; i++) {

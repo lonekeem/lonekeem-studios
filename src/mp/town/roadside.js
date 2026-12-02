@@ -6,6 +6,7 @@
 // InstancedMeshes (pine, birch, bush). Placement is computed once per zone and cached, so streaming a zone back in
 // rebuilds the same props and never adds colliders twice. Nothing is placed on or right next to a road.
 import * as THREE from 'three';
+import { trackTrees } from './treeclear.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry } from './kit.js';
 import { GAS_STATIONS } from './gas.js';
@@ -156,11 +157,11 @@ function vegGeos() {
   BUSH = mergeGeometries([b1, b2, ...berries]);
 }
 const VEG_MAT = () => { if (!VEG_MAT.m) { VEG_MAT.m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }); VEG_MAT.m.userData.shared = true; } return VEG_MAT.m; };
-function instanced(group, geo, list, name) {
+function instanced(group, geo, list, name, W = null, k = 1.6) {
   if (!list.length) return 0;
   const im = new THREE.InstancedMesh(geo.clone(), VEG_MAT(), list.length); const cc = new THREE.Color();
   list.forEach((s, i) => { im.setMatrixAt(i, mat4(s.x, s.y, s.z, 0, s.ry, 0, s.s, s.s * (s.sy || 1), s.s)); cc.set(s.c || '#ffffff'); im.setColorAt(i, cc); });
-  im.castShadow = false; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); group.add(im); return 1;
+  im.castShadow = false; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); group.add(im); if (W) trackTrees(W, im, k); return 1;
 }
 
 // ---------- props (local frame: +z faces the road) ----------
@@ -319,9 +320,9 @@ export function addRoadside(W, group, zone, first, h) {
     else if (it.k === 'mile') mileMarker(P, base, it.i);
   }
   let calls = P.build(group);
-  calls += instanced(group, PINE, plan.pines, 'roadside-pines');
-  calls += instanced(group, BIRCH, plan.birches, 'roadside-birch');
-  calls += instanced(group, BUSH, plan.bushes, 'roadside-berries');
+  calls += instanced(group, PINE, plan.pines, 'roadside-pines', W, 1.7);
+  calls += instanced(group, BIRCH, plan.birches, 'roadside-birch', W, 1.5);
+  calls += instanced(group, BUSH, plan.bushes, 'roadside-berries', W, .6);
   if (first && !plan.colDone) {
     plan.colDone = true;
     for (const c of plan.cols) W.col.add(c[0], c[1], c[2], c[3], c[4] || 'prop', true);

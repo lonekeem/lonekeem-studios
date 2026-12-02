@@ -30,7 +30,7 @@ export function toWorld(T, lx, lz) { return [T.x + lx * T.cf + lz * T.sf, T.z - 
 const polar = (T, r, th) => toWorld(T, r * Math.sin(th), r * Math.cos(th));
 const inDoor = (T, L) => Math.abs(L.lx) < T.doorW / 2 && L.lz > 0;
 /** inside the wall line (colliders are skipped there; towerMove clamps instead) */
-export function insideTower(T, x, z) { const L = toLocal(T, x, z); return L.r < T.R0 - .25; }
+export function insideTower(T, x, z) { if (T.mlv) return T.mlv.inside(x, z); const L = toLocal(T, x, z); return L.r < T.R0 - .25; }
 
 // every walkable surface under / around a point: [{ y, k }] (k: 'g' ground, 's' stair, 'd' deck)
 function surfaces(T, L) {
@@ -44,6 +44,7 @@ function surfaces(T, L) {
 }
 /** the surface you stand on near height yHint (highest at or below yHint + step), or null outside the tower */
 export function levelAt(T, x, z, yHint) {
+  if (T.mlv) return T.mlv.levelAt(x, z, yHint); // AQG-98 multi-floor houses
   const L = toLocal(T, x, z); if (L.r > T.R0 + .7) return null;
   return pick(T, L, yHint);
 }
@@ -57,6 +58,7 @@ const roof = (T, L, y) => { let m = Infinity; for (const s of surfaces(T, L)) if
 
 /** Move from (ox,oz) to (nx,nz) at level ly. Returns { x, z, ly, mode } or null when the tower is not involved. */
 export function towerMove(T, ox, oz, nx, nz, ly, dt) {
+  if (T.mlv) return T.mlv.move(ox, oz, nx, nz, ly, dt); // AQG-98 multi-floor houses
   let L = toLocal(T, nx, nz); if (L.r > T.R0 + .7) return null;
   if (ly == null || !Number.isFinite(ly)) ly = T.y0 - .3;
   let s = pick(T, L, ly); if (!s) return null;
@@ -78,6 +80,7 @@ function settle(y, ly, dt) { if (y < ly - .02) return Math.max(y, ly - Math.max(
 
 /** For zombies: which way to walk inside / toward a tower to reach a target at (tx, tz, tly). Returns [dx, dz] or null. */
 export function towerSteer(T, zx, zz, zly, tx, tz, tly) {
+  if (T.mlv) return null;
   const Z = toLocal(T, zx, zz), P = toLocal(T, tx, tz); const zIn = Z.r < T.R0 - .25, pIn = P.r < T.R0 + .2;
   const zl = zly == null ? T.y0 : zly, pl = tly == null ? T.y0 : tly;
   const go = (lx, lz) => { const w = toWorld(T, lx, lz); const dx = w[0] - zx, dz = w[1] - zz, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d]; };

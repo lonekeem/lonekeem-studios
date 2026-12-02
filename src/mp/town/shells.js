@@ -6,6 +6,7 @@
 //     DRAWN while you are inside or standing at its doorway. Far interiors are disposed so long sessions stay light on phones.
 //   - a doorway hole: the outside wall is discarded in an oriented box at the door (indoor.js uHole*) so you can see / walk in.
 import * as THREE from 'three';
+import { cullTreesRect } from './treeclear.js';
 import { Builder, boxGeo, mulberry } from './kit.js';
 import { addSeat } from './rest.js';
 import { setHoles } from './indoor.js';
@@ -69,7 +70,7 @@ export function registerShell(W, o) {
   const r = wrect(s, -s.hw, s.hw, -s.hd, s.hd); s.rect = { x0: r[0], x1: r[1], z0: r[2], z1: r[3] };
   s.cols = []; s.doors = []; s.containers = []; s.Hh = s.h; s.built = false; s.grp = null; s.shell = true;
   s.cfg = { id: s.id, cx: s.cx, cz: s.cz, w: s.w, d: s.d };
-  if (!s.label) s.label = ({ house: 'House', shop: 'Shop', store: 'General Store', diner: 'Diner', laundry: 'Laundromat', barber: 'Barber Shop', office: 'Office', police: 'Police Station', hall: 'Town Hall', hospital: 'Quiet Falls General', warehouse: 'Freight Warehouse', works: 'Cinder Works', fire: 'Fire Station 1', barn: 'Barn', kiosk: 'Gas Kiosk', shed: 'Shed' })[s.kind] || 'Building';
+  if (!s.label) s.label = ({ house: 'House', shop: 'Shop', store: 'General Store', diner: 'Diner', laundry: 'Laundromat', barber: 'Barber Shop', office: 'Office', police: 'Police Station', hall: 'Town Hall', hospital: 'Quiet Falls General', warehouse: 'Freight Warehouse', works: 'Cinder Works', fire: 'Fire Station 1', barn: 'Barn', kiosk: 'Gas Kiosk', shed: 'Shed', guest: 'Guest House', shack: 'Sugar Shack' })[s.kind] || 'Building';
   W.shells.push(s);
   if (W._shellsReady) finalizeOne(W, s); else (W._shellQ || (W._shellQ = [])).push(s);
   return s;
@@ -110,6 +111,7 @@ function finalizeOne(W, s) {
   W.buildings.push(s);
   // spatial grid
   const G = W._shellGrid || (W._shellGrid = new Map()); const C = 32; for (let i = Math.floor(s.rect.x0 / C); i <= Math.floor(s.rect.x1 / C); i++) for (let j = Math.floor(s.rect.z0 / C); j <= Math.floor(s.rect.z1 / C); j++) { const k = i * 4096 + j; (G.get(k) || G.set(k, []).get(k)).push(s); }
+  try { cullTreesRect(W, s.rect); } catch (e) { /* AQG-98 tree clear */ }
 }
 
 function winWorld(s, w) { const { hw, hd } = s; let lx, lz, nx, nz; if (w.f === 'f') { lx = w.u; lz = hd - .11; nx = 0; nz = 1; } else if (w.f === 'b') { lx = w.u; lz = -hd + .11; nx = 0; nz = -1; } else if (w.f === 'l') { lx = -hw + .11; lz = w.u; nx = -1; nz = 0; } else { lx = hw - .11; lz = w.u; nx = 1; nz = 0; }
@@ -162,6 +164,11 @@ function planFurniture(s) {
     xs.forEach((x, i) => { add('shelf', x, -hd * .12, 0, i % 2 ? 'store' : null, 'Shelves'); });
     for (let x = -hw + 1.3; x < hw - 1; x += 2.3) add('shelf', x, -hd + .55, 0, rr() < .3 ? 'stockroom' : null, 'Shelves');
     add('crate', -side * (hw - .8), hd - 1.0, 0, 'stockroom');
+  } else if (k === 'guest') { // AQG-98 farm guest house: four free beds along the back, couch, table (no loot: the farm shares, it is not looted)
+    for (const x of [-hw + 1.15, -hw + 3.05, hw - 3.05, hw - 1.15]) add('bed', x, -hd + 1.2, 0);
+    add('couch', side * (hw - 1.5), hd - .8, 2); add('table', -side * (hw - 1.6), .55, 0); add('chair', -side * (hw - 1.6) - .95, .55, 1); add('chair', -side * (hw - 1.6) + .95, .55, 3); add('nightstand', 0, -hd + .5, 0);
+  } else if (k === 'shack') { // AQG-98 maple sugar shack: evaporator (counter), syrup shelves, wood crate, bench
+    add('counter', 0, -hd + 1.1, 0, null, 'Evaporator'); add('shelf', -hw + .6, 0, 1, null, 'Syrup shelves'); add('crate', hw - .8, -hd + .8, 0, null, 'Firewood'); add('bench', hw - .55, hd * .2, 3);
   } else { // shed / shack / hut / office bump
     add('crate', -hw + .8, -hd + .8, 0, 'shed', 'Crate'); add('toolbox', hw - .7, -hd + .6, 0, 'shed');
     if (s.w > 3.6 && s.d > 3) { add('table', hw * .35, hd * .05 - .2, 0); add('chair', hw * .35, hd * .05 - .95 , 0); }

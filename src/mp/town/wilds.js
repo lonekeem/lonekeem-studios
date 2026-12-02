@@ -3,6 +3,7 @@
 // West: Hunter Cabins. South: South Woods. Core lots and co-op mission spots stay put.
 // Zone streaming disposes far wilderness groups (the town itself stays loaded). Colliders and marks stay after the first build.
 import * as THREE from 'three';
+import { trackTrees } from './treeclear.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry, signTex } from './kit.js';
 import { RING3_ZONES, RING3_CARS, addRing3, heightAt, slopeBlocked, addHill } from './ring3.js';
@@ -227,6 +228,7 @@ function scatterTrees(group, col, spots, rnd, placeCol = true, W = null) {
     im.castShadow = false;
     im.computeBoundingSphere();
     group.add(im);
+    if (W) trackTrees(W, im, 2.3); // AQG-98: no trees inside/against buildings
   }
 }
 

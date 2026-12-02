@@ -207,8 +207,9 @@ export function attachWorldMap({ getW, getMe, getRemotes, getCam, getScene, getH
     for (const p of allPlaces()) {
       const px = X(p.x), pz = Z(p.z); if (px < -40 || pz < -40 || px > cv.width + 40 || pz > cv.height + 40) continue;
       if (p.gas) { g.fillStyle = '#1f6f45'; g.beginPath(); g.arc(px, pz, Math.max(4, 5 * dpr), 0, TAU); g.fill(); g.strokeStyle = '#fff6d6'; g.lineWidth = 1.2 * dpr; g.stroke(); }
+      else if (p.haven || p.guest) { const k = (p.haven ? 8 : 5.5) * dpr; g.save(); g.translate(px, pz); g.fillStyle = p.haven ? '#c0392b' : '#4a7aa8'; g.beginPath(); g.moveTo(-k, k * .15); g.lineTo(0, -k * .9); g.lineTo(k, k * .15); g.closePath(); g.fill(); g.fillRect(-k * .78, k * .1, k * 1.56, k * .9); g.fillStyle = '#fff'; g.fillRect(-k * .22, k * .42, k * .44, k * .58); g.strokeStyle = '#1a120a'; g.lineWidth = dpr; g.strokeRect(-k * .78, k * .1, k * 1.56, k * .9); if (p.haven) { g.strokeStyle = '#59e07a'; g.lineWidth = 2 * dpr; g.beginPath(); g.arc(0, 0, k * 1.55, 0, TAU); g.stroke(); } g.restore(); } /* AQG-98 Keem Family Farm (Safe Haven) + its Guest House */
       else { g.fillStyle = '#d8c15a'; g.beginPath(); g.arc(px, pz, Math.max(3, 3.6 * dpr), 0, TAU); g.fill(); g.strokeStyle = '#3a2a20'; g.lineWidth = dpr; g.stroke(); }
-      labels.push({ name: p.name, px, pz, kind: p.gas ? 'gas' : 'place', fill: '#f4f1e8', w: g.measureText(p.name).width, h: fs + 2 });
+      labels.push({ name: p.name, px, pz, kind: p.gas ? 'gas' : 'place', fill: p.haven ? '#b9f5c6' : '#f4f1e8', w: g.measureText(p.name).width, h: fs + 2 });
     }
     const remotes = (getRemotes && getRemotes()) || [];
     for (const r of remotes) {

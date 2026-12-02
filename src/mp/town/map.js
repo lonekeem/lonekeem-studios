@@ -2,6 +2,7 @@
 // plus an outer ring of streets — Willow Park, Quiet Falls School, Cedar Plaza, more houses. Some enterable buildings are infested (see infest.js). CORE lots stay fixed so
 // co-op mission spots (crates, Marcus shed, store, radio tower, evac) do not move. New roads live on CFG.ZR/XR.
 import * as THREE from 'three';
+import { trackTrees } from './treeclear.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { grassGroundMaterial } from '../../game/grassTex.js';
 import { Builder, boxGeo, mulberry, makeMats, bloodTex, crackTex, weedTex, signTex, groundTex, klTex } from './kit.js';
@@ -198,7 +199,7 @@ export function buildTown(scene, opts = {}) {
     for (let i = 0; i < 260; i++) { const x = (rnd() - .5) * 2 * (TOWN.x - 20), z = (rnd() - .5) * 2 * (TOWN.z - 20); if (W.noTree && W.noTree(x, z)) continue; if (onRoad(x, z) || col.hit(x, z, 3.2)) continue; if (Math.abs(z) < 20 && Math.abs(x) < CFG.EXT) continue; if (free.some(l => Math.hypot(l.cx - x, l.cz - z) < 9)) continue; spots.push([x, z]); }
     // chunked into 36 m cells so the camera frustum culls whole chunks (phone perf); no tree shadows
     const tg = mergeGeometries(parts), tmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); const cells = new Map(); spots.forEach(([x, z]) => { const k = Math.floor(x / 36) + ',' + Math.floor(z / 36); (cells.get(k) || cells.set(k, []).get(k)).push([x, z]); });
-    const m4 = new THREE.Matrix4(), cc = new THREE.Color(); for (const arr of cells.values()) { const im = new THREE.InstancedMesh(tg, tmat, arr.length); arr.forEach(([x, z], i) => { const s2 = .8 + rnd() * .8; m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(s2, s2 * (.9 + rnd() * .4), s2)); im.setMatrixAt(i, m4); cc.setScalar(.8 + rnd() * .35); im.setColorAt(i, cc); col.add(x - .35, x + .35, z - .35, z + .35, 'tree', true); }); im.castShadow = false; im.computeBoundingSphere(); root.add(im); }
+    const m4 = new THREE.Matrix4(), cc = new THREE.Color(); for (const arr of cells.values()) { const im = new THREE.InstancedMesh(tg, tmat, arr.length); arr.forEach(([x, z], i) => { const s2 = .8 + rnd() * .8; m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(s2, s2 * (.9 + rnd() * .4), s2)); im.setMatrixAt(i, m4); cc.setScalar(.8 + rnd() * .35); im.setColorAt(i, cc); col.add(x - .35, x + .35, z - .35, z + .35, 'tree', true); }); im.castShadow = false; im.computeBoundingSphere(); root.add(im); trackTrees(W, im, 2.3); }
     W.treeCount = spots.length; W.trees = spots; }
   return W;
 }
