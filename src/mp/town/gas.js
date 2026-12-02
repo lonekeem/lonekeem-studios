@@ -7,6 +7,7 @@ import { makeBuilding } from './building.js';
 import { addStorefront } from './storefront.js';
 import { registerShell } from './shells.js';
 import { patchMat } from './indoor.js';
+import { cullTreesRect } from './treeclear.js';
 
 
 export const PRICE = 0;        // $ per litre: 0 = free fill-ups for now (pass `pay(cost)->bool` / set PRICE to charge)
@@ -171,6 +172,10 @@ export function addOutpostGas(group, col, W, st, first = true) {
     const tp = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), new THREE.MeshStandardMaterial({ map: signTex(['TRUCK', 'PARKING'], '#1d4a2a', '#f0efe0', 256, 100), roughness: .7 }));
     for (const f of [1, -1]) { const m = tp.clone(); m.rotation.y = ry + (f > 0 ? 0 : Math.PI); m.position.set(wx(-10.2, 2.6 + f * .1), 3.2, wz(-10.2, 2.6 + f * .1)); group.add(m); }
   }
+  // AQG-98: no trees on the forecourt or the truck lot (a pine used to stand on the asphalt between parked rigs)
+  if (W) { const xs = [], zs = []; for (const [a, b] of [[st.truck ? -47 : -11, -9], [11, -9], [st.truck ? -47 : -11, 6], [11, 6]]) { xs.push(wx(a, b)); zs.push(wz(a, b)); }
+    const r = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), pad: 1.5, gas: st.id };
+    if (!(W.keepOut || (W.keepOut = [])).some(k => k.gas === st.id)) W.keepOut.push(r); try { cullTreesRect(W, { x0: r.x0 - 1.5, x1: r.x1 + 1.5, z0: r.z0 - 1.5, z1: r.z1 + 1.5 }); } catch (e) { /* trees */ } }
   // pole sign toward the road
   box(0.16, 5.6, 0.16, -7.2, 2.8, 4.6, '#8d9296');
   addCol(-7.4, -7.0, 4.4, 4.8, 'prop');
