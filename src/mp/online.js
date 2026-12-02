@@ -8,8 +8,8 @@ let clientP = null;
 const rtLS = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 function rtOpts() {
   const o = { params: { eventsPerSecond: 40 }, heartbeatIntervalMs: 25000 };
-  const canWorker = typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && !!URL.createObjectURL;
-  if (canWorker && rtLS('atq.rtworker') !== '0') o.worker = true;
+  // NOTE: no realtime `worker: true` — in two-client tests the worker heartbeat raced the
+  // built-in one and tore the socket down with "heartbeat timeout" about once a minute.
   // localhost-only transport log for the two-client tests (window.__rtLog)
   if (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && rtLS('atq.rtlog')) { window.__rtLog = []; o.logger = (kind, msg) => { if (kind === 'receive' || kind === 'push') return; window.__rtLog.push(Math.round(performance.now() / 100) / 10 + ' ' + kind + ' ' + String(msg).slice(0, 140)); if (window.__rtLog.length > 200) window.__rtLog.shift(); }; }
   return o;
