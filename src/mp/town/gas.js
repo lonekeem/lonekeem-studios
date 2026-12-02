@@ -92,10 +92,10 @@ export function gasActions(W, { me, bag, cars = W.cars || [], toast = () => {}, 
 // (pumpNear / gasActions / fillCan). Visuals are original cartoon pumps under a green-and-yellow canopy — no brand logos.
 export const GAS_STATIONS = [
   { id: 'town', name: 'KL Fuel', x: 46, z: -13.5, zone: 'town' },
-  { id: 'rivergas', name: 'River Gas', x: 650, z: 14, ry: 0, zone: 'eext' },
-  { id: 'pinegas', name: 'Pine Gas', x: -580, z: 40, ry: Math.PI, zone: 'wext' },
+  { truck: true, id: 'rivergas', name: 'River Gas', x: 650, z: 14, ry: 0, zone: 'eext' },
+  { truck: true, id: 'pinegas', name: 'Pine Gas', x: -580, z: 40, ry: Math.PI, zone: 'wext' },
   { id: 'southgas', name: 'South Gas', x: 40, z: -436, ry: 0, zone: 'sext' },
-  { id: 'ridgegas', name: 'Ridge Gas', x: 120, z: 436, ry: Math.PI, zone: 'next' },
+  { truck: true, id: 'ridgegas', name: 'Ridge Gas', x: 120, z: 436, ry: Math.PI, zone: 'next' },
   { id: 'quarrygas', name: 'Quarry Gas', x: -460, z: -436, ry: 0, zone: 'sw' },
   { id: 'woodsgas', name: 'Woods Gas', x: -480, z: 436, ry: Math.PI, zone: 'nw' },
   { id: 'herongas', name: 'Heron Gas', x: 1100, z: 40, ry: Math.PI, zone: 'heron' },
@@ -162,6 +162,15 @@ export function addOutpostGas(group, col, W, st, first = true) {
   box(6.6, 0.28, 4.8, 0, 3.2, -5.6, '#5a2a1c');
   addCol(-3.2, 3.2, -7.9, -3.3, 'kiosk');
   if (first && W) registerShell(W, { id: 'sh-kiosk-' + st.id, kind: 'kiosk', cx: wx(0, -5.6), cz: wz(0, -5.6), w: 6.2, d: 4.4, th: -ry, h: 2.8, door: { x: 0, w: 1.1 }, solid: (() => { const pts = [[-3.2, -7.9], [3.2, -7.9], [3.2, -3.3], [-3.2, -3.3]].map(([a, b]) => [wx(a, b), wz(a, b)]); const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]; })(), wall: '#e0d6bf', winSpots: [] });
+  // AQG-99 truck lot beside the station: asphalt pad with painted bays for the big rigs, a sign on a post
+  if (st.truck) {
+    box(37, 0.07, 9.2, -27.5, 0.035, -3, '#3b3e42');
+    box(37, 0.02, 0.16, -27.5, 0.08, 1.45, '#e8e6d8'); box(37, 0.02, 0.16, -27.5, 0.08, -7.45, '#e8e6d8'); box(37, 0.02, 0.12, -27.5, 0.08, -3.2, '#f2c230');
+    for (let i = 0; i <= 7; i++) { box(0.14, 0.02, 3.4, -44.5 + i * 5.1, 0.08, -0.8, '#e8e6d8'); box(0.14, 0.02, 3.4, -44.5 + i * 5.1, 0.08, -5.6, '#e8e6d8'); }
+    box(0.16, 3.6, 0.16, -10.2, 1.8, 2.6, '#8d9296'); addCol(-10.4, -10.0, 2.4, 2.8, 'prop');
+    const tp = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.0), new THREE.MeshStandardMaterial({ map: signTex(['TRUCK', 'PARKING'], '#1d4a2a', '#f0efe0', 256, 100), roughness: .7 }));
+    for (const f of [1, -1]) { const m = tp.clone(); m.rotation.y = ry + (f > 0 ? 0 : Math.PI); m.position.set(wx(-10.2, 2.6 + f * .1), 3.2, wz(-10.2, 2.6 + f * .1)); group.add(m); }
+  }
   // pole sign toward the road
   box(0.16, 5.6, 0.16, -7.2, 2.8, 4.6, '#8d9296');
   addCol(-7.4, -7.0, 4.4, 4.8, 'prop');

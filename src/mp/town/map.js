@@ -9,6 +9,7 @@ import { makeBuilding, gableGeo, plain, hash, COLORS, FACE_ROT, H } from './buil
 import { placeOuterHouses, addDistricts } from './districts.js';
 import { addRing2, ring2Fence, RING2_CARS } from './ring2.js';
 import { addWilds, WILDS_CARS } from './wilds.js';
+import { SEMI_CARS } from './semiSpawns.js';
 import { registerClosedHouse } from './shells.js';
 
 // CORE is the original 2x2 town used by genLots (do not add roads here — that would move existing houses).
@@ -87,6 +88,7 @@ export const CAR_SPAWNS = [
 CAR_SPAWNS.push({ id: 'sp1', m: 'sports', x: -20.6, z: 49.4, ry: Math.PI, fuel: .9, lock: 0, tint: '#d81e2c' }, { id: 'sp2', m: 'sports', x: 20.6, z: 57.7, ry: 0, fuel: .85, lock: 0, tint: '#1f6fe0' }, { id: 'sp3', m: 'sports', x: -58.1, z: 20.6, ry: Math.PI / 2, fuel: .9, lock: 0, tint: '#f2b705' });
 CAR_SPAWNS.push(...RING2_CARS); // v1.9.62 parked cars of the second ring (ambulances, police, taxis, trucks...)
 CAR_SPAWNS.push(...WILDS_CARS);
+CAR_SPAWNS.push(...SEMI_CARS); // v1.9.18x (AQG-99): semi rigs at truck stops, gas stations, the logging camp, the warehouse and on the highways
 export const BODIES = [{ x: -4, z: 23, ry: 1.1, k: 'h' }, { x: 12, z: -22, ry: .3, k: 'h' }, { x: 26, z: -24, ry: 4, k: 'z' }, { x: -24.5, z: 0, ry: 5, k: 'h' }, { x: -23, z: -12, ry: 1.7, k: 'z' }, { x: 24.5, z: 12, ry: 2, k: 'h' },
   { x: 44, z: -10, ry: 3, k: 'h' }, { x: 49, z: -11, ry: 1, k: 'z' }, { x: -7, z: -19, ry: 2.8, k: 'h' }, { x: 1, z: -19.3, ry: .2, k: 'z' }, { x: 17, z: 23.5, ry: 4.4, k: 'h' }, { x: -23.5, z: 33, ry: 1.9, k: 'h' }, { x: -34, z: -22, ry: 5.7, k: 'z' }, { x: 0, z: 62, ry: 2.1, k: 'h' }, { x: -10, z: -62, ry: .8, k: 'z' }, { x: -110, z: 4, ry: 4.2, k: 'h' }, { x: 92, z: 18, ry: 1.4, k: 'z' }];
 

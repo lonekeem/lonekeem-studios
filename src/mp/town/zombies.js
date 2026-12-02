@@ -138,50 +138,53 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = reportHit(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
   out.lastHit = null;
   // Story updateTruck + killZ({ boom: true }): radius 2.1, speed > 3.5 deals 200 and launches (vel * 9, vy = 6, Death01 @ 1.6).
-  function launchCar(q, dir) {
+  function launchCar(q, dir, big) {
     if (!q || !q.root) return;
-    q.air = true; q.vy = 6;
+    q.air = true; q.vy = big ? 8.2 : 6; // AQG-99: a semi throws them further and higher
     if (q.vel) q.vel.set((dir && dir.x) || 0, 0, (dir && dir.z) || 0);
-    if (q.vel) q.vel.set(q.vel.x * 9, 0, q.vel.z * 9);
+    if (q.vel) q.vel.set(q.vel.x * (big ? 14 : 9), 0, q.vel.z * (big ? 14 : 9));
     q.spinX = (Math.random() - .5) * 8; q.spinZ = (Math.random() - .5) * 8;
     try { if (!q.dead) q.play('Death01', { once: true, force: true, speed: 1.6, fade: .12 }); } catch (e) { /* pose */ }
   }
   function applyCarBoom(q, dir, o = {}) {
     if (!q) return false;
-    if (q.hitCar > t) { if (!q.air && dir) launchCar(q, dir); return !!q.dead; }
+    if (q.hitCar > t) { if (!q.air && dir) launchCar(q, dir, o.big); return !!q.dead; }
     q.hitCar = t + .55;
     const d = dir || { x: 0, z: 1 };
-    launchCar(q, d);
+    launchCar(q, d, o.big);
     const hitO = { boom: true, car: true, fly: true, player: !!o.player, remote: !!o.remote, npc: !!o.npc };
     if (authority) { if (!q.dead) hurt(q, 200, d, hitO); }
     else if (o.report !== false) reportHit(q, 200, d, hitO);
+=======
     return !!q.dead;
   }
   out.applyCarBoom = applyCarBoom;
   out.runOver = (car) => {
     out.lastHit = null; if (!car) return 0; const sp = Math.abs(car.v); if (sp < 1.25) return 0;
     let n = 0, killed = 0, kind = 'bump'; const hits = [];
-    const pts = [[car.x, car.z], ...((car.circles && car.circles()) || [])];
+    const heavy = !!car.heavy; // AQG-99: semis plough through (wider sweep, trailer included, hardly slowed)
+    const cabPts = (car.cabCircles ? car.cabCircles() : (car.circles && car.circles()) || []);
+    const pts = [[car.x, car.z, heavy ? 2.5 : 2.1], ...cabPts.map(c => [c[0], c[1], heavy ? 2.5 : 2.1]), ...((car.trailer && car.trailer.circles()) || []).map(c => [c[0], c[1], 2.0])];
     for (const q of zs) {
       if (q.dead || (q.hitCar > t)) continue; const p = q.root.position;
-      let hit = false;
-      for (const [cx, cz] of pts) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz < 2.1 * 2.1) { hit = true; break; } }
+      let hit = false, hx = car.x, hz = car.z;
+      for (const [cx, cz, rr] of pts) { const dx = p.x - cx, dz = p.z - cz; if (dx * dx + dz * dz < rr * rr) { hit = true; hx = cx; hz = cz; break; } }
       if (!hit) continue;
-      const len = Math.hypot(p.x - car.x, p.z - car.z) || 1;
-      const dir = { x: (p.x - car.x) / len, z: (p.z - car.z) / len };
+      const len = Math.hypot(p.x - hx, p.z - hz) || 1;
+      const dir = { x: (p.x - hx) / len, z: (p.z - hz) / len };
       if (sp <= 3.5) {
         q.hitCar = t + .25;
         if (authority) { q.st = 'chase'; q.lose = 0; }
         n++; continue;
       }
       kind = sp > 8 ? 'hard' : 'mid';
-      const dead = applyCarBoom(q, dir, { player: true });
+      const dead = applyCarBoom(q, dir, { player: true, big: heavy });
       if (dead) killed++;
-      car.hp = Math.max(0, car.hp - 2);
+      car.hp = Math.max(0, car.hp - (heavy ? .5 : 2));
       if (q.sid) hits.push({ i: q.sid, x: dir.x, z: dir.z, k: kind });
       n++;
     }
-    if (n && kind !== 'bump') { car.v *= .95; out.lastHit = { n, killed, kind, sp, hits }; }
+    if (n && kind !== 'bump') { car.v *= heavy ? .992 : .95; out.lastHit = { n, killed, kind, sp, hits }; }
     else if (n) out.lastHit = { n, killed: 0, kind: 'bump', sp, hits: [] };
     return n;
   };

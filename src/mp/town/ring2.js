@@ -175,12 +175,12 @@ function freightYard(W) { const bd = makeBuilding(W, { id: 'freight', kind: 'sto
   W.B.bounds('paint', o.cx + hw, o.cx + hw + .07, .05, 2.2, o.cz - .55, o.cz + .55, '#5a6268', 1); // person door on the east side
   registerShell(W, { id: 'sh-warehouse', kind: 'warehouse', cx: o.cx, cz: o.cz, w: d, d: w, th: Math.PI / 2, h: 4.6, door: { x: 0, w: 1.05 }, solid: wr, wall: '#b9bcb4' });
   W.col.add(o.cx - hw, o.cx + hw, o.cz - hd - 2.4, o.cz - hd, 'wall', true); // the loading dock stays solid
-  // shipping containers (some stacked), pallets, a parked semi trailer
+  // shipping containers (some stacked), pallets, a parked semi trailer (see semiSpawns.js)
   const C = ['#9c3a2c', '#2c5a8a', '#3f7a46', '#c8782a', '#6a6f74', '#8a2c4a'], rr = mulberry(611); let ci = 0;
   for (const [x, z, st] of [[116, -104, 2], [123, -104, 1], [116, -110, 1], [148, -100, 2], [148, -106, 1], [155, -100, 1]]) for (let k = 0; k < st; k++) container(W, x, k * 2.6, z, 'z', C[(ci++) % C.length]);
   for (let i = 0; i < 6; i++) { const x = 130 + rr() * 10, z = -112 + rr() * 6; W.B.bounds('plank', x - .6, x + .6, 0, .15, z - .5, z + .5, '#a0845a', 1); if (rr() < .6) W.B.bounds('fabric', x - .5, x + .5, .15, .9, z - .45, z + .45, '#c9c2b0', 1); }
-  { const x0 = 134, z0 = -97; W.B.bounds('metal', x0 - 6.5, x0 + 6.5, 1.2, 4.2, z0 - 1.3, z0 + 1.3, '#e2e2dc', .8); for (const xx of [x0 + 3.6, x0 + 4.9]) for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(.5, .5, .35, 14); g.rotateX(Math.PI / 2); g.translate(xx, .5, z0 + s * 1.05); W.B.addGeo('dark', g, null, '#1d1d1d'); }
-    W.B.bounds('dark', x0 - 6.4, x0 - 5.6, 0, 1.2, z0 - .1, z0 + .1, '#333', 1); W.col.add(x0 - 6.5, x0 + 6.5, z0 - 1.3, z0 + 1.3, 'wall', true); sign(W, { cx: x0, cz: z0 + 1.33, face: 'S' }, 0, 2.7, 0, 8, 1.1, ['FALLS FREIGHT'], '#e2e2dc', '#29435c', 1024); }
+  // AQG-99: the parked trailer is now a real Trailer (semiSpawns t01, hitchable); only its side sign stays here
+  { const x0 = 134, z0 = -97; sign(W, { cx: x0, cz: z0 + 1.27, face: 'S' }, 0, 2.7, 0, 8, 1.1, ['FALLS FREIGHT'], '#e2e2dc', '#29435c', 1024); }
   // perimeter fence with gates toward the roads
   chainFence(W, [[111.5, -79.8], [121, -79.8]], 2.2); chainFence(W, [[135, -79.8], [160.5, -79.8], [160.5, -128.5], [156, -128.5]], 2.2); chainFence(W, [[124, -128.5], [111.5, -128.5], [111.5, -79.8]], 2.2); }
 
