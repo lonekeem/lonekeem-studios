@@ -3,7 +3,7 @@
 // Procedural three.js only (no paid assets). The fastest cars in the game: see SPORT_TUNE in cars.js.
 import * as THREE from 'three';
 import { toCreasedNormals, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { carMats, carWheel, detailOf } from './carKit.js';
+import { carMats, carWheel, detailOf, prepWheel } from './carKit.js';
 
 export const SPORT_LEN = 4.6;
 const L = SPORT_LEN, W = 1.98, TIRE_R = .35, TIRE_W = .3, WF = 1.4, WR = -1.34;
@@ -111,7 +111,7 @@ export function buildSportsCar(Q = { name: 'med' }, opt = {}) {
   const hubG = new THREE.CircleGeometry(TIRE_R * .62, 20), hubM = new THREE.MeshStandardMaterial({ color: '#2a2c30', metalness: .4, roughness: .5, side: THREE.DoubleSide });
   const xw = W / 2 - TIRE_W * .5 - .02;
   for (const [name, x, z] of [['wheel-front-left', xw, WF], ['wheel-front-right', -xw, WF], ['wheel-back-left', xw, WR], ['wheel-back-right', -xw, WR]]) {
-    const w = carWheel(S, Math.max(2, Qd), M); w.name = name; w.traverse(o => { if (o.isMesh && (o.material === M.chrome || o.material === M.rim)) o.material = rimMat; }); const hub = new THREE.Mesh(hubG, hubM); hub.rotation.y = Math.PI / 2; w.add(hub); w.position.set(x, TIRE_R, z); root.add(w);
+    const w = carWheel(S, Math.max(2, Qd), M); w.name = name; prepWheel(w, TIRE_R); w.traverse(o => { if (o.isMesh && (o.material === M.chrome || o.material === M.rim)) o.material = rimMat; }); const hub = new THREE.Mesh(hubG, hubM); hub.rotation.y = Math.PI / 2; w.add(hub); w.position.set(x, TIRE_R, z); root.add(w);
   }
   return root;
 }

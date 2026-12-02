@@ -88,7 +88,15 @@ export class Car {
     if (spec.m === 'ambulance') { const dm = emsMat(); const h = (bb.max.y - bb.min.y), len = (fz - rz) * .62, yy = bb.min.y + h * .55, zc = (fz + rz) / 2 - (fz - rz) * .1; // v1.9.66 Quiet Falls EMS livery on both sides + rear
       for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(len, h * .34), dm); d.position.set(s * (bb.max.x + .012), yy, zc); d.rotation.y = s * Math.PI / 2; this.g.add(d); }
       const r = new THREE.Mesh(new THREE.PlaneGeometry((bb.max.x - bb.min.x) * .7, h * .3), emsMat(true)); r.position.set(0, yy + h * .08, rz - .02); r.rotation.y = Math.PI; this.g.add(r); }
-    this.wheels = []; if (this.m) this.m.traverse(o => { if (o && /^wheel-/.test(o.name || '')) this.wheels.push(o); });
+    this.wheels = []; this._tireR = .38;
+    if (this.m) this.m.traverse(o => {
+      const n = (o && o.name) || '';
+      if (!/^wheel-/.test(n) || n === 'wheel-back' || /spare/i.test(n)) return;
+      if (o.parent && /^wheel-/.test(o.parent.name || '')) return;
+      o.rotation.order = 'YXZ';
+      this.wheels.push(o);
+    });
+    { const rs = this.wheels.map(w => w.userData && w.userData.tireR).filter(r => r > 0); if (rs.length) this._tireR = rs.reduce((a, b) => a + b, 0) / rs.length; }
     // state
     const r = mulberry((spec.id.length * 977 + spec.x * 13 + spec.z * 7) | 0);
     this.x = spec.x; this.z = spec.z; this.ry = spec.ry; this.v = 0; this.steer = 0; this.fuel = spec.fuel * CAP; this.engine = false; this.driver = null; this.pax = []; this.lock = spec.lock; this.hp = 100; this.spin = 0; this.crashed = false; this.net = null;
@@ -148,7 +156,7 @@ export class Car {
     } else if (this.net) { const n = this.net; this.x += (n.x - this.x) * Math.min(1, dt * 10); this.z += (n.z - this.z) * Math.min(1, dt * 10); let d = n.ry - this.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); this.ry += d * Math.min(1, dt * 10); this.v = n.v; this.steer = (n.steer || 0); this.fuel = n.fuel ?? this.fuel; this.engine = !!n.engine; }
     else { this.v *= Math.max(0, 1 - dt * 3); }
     if (dr) { this.x = Math.max(-BOUNDS.x + 4, Math.min(BOUNDS.x - 4, this.x)); this.z = Math.max(-BOUNDS.z + 4, Math.min(BOUNDS.z - 4, this.z)); }
-    this.spin += this.v * dt / .38; for (const w of this.wheels) { w.rotation.x = this.spin; if (/front/.test(w.name || '')) w.rotation.y = -this.steer * .9; }
+    this.spin += this.v * dt / (this._tireR || .38); for (const w of this.wheels) { w.rotation.order = 'YXZ'; w.rotation.x = this.spin; if (/front/.test(w.name || '')) w.rotation.y = -this.steer * .9; else w.rotation.y = 0; }
     this.lights(dt);
     this.sync(); }
   lights(dt) { const on = this.engine && this.hp > 0, nk = NIGHT.k; const rev = this.v < -.3, brake = on && (this.brk > .05 || (this.net && this._pv != null && this.v < this._pv - dt * 4)); this._pv = this.v;

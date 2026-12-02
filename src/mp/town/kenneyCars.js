@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CAR_KINDS, CAR_LEN, mergeWheelParts } from './carKit.js';
+import { CAR_KINDS, CAR_LEN, mergeWheelParts, prepWheel } from './carKit.js';
 import { flushWheelsToFenders } from './wheelFit.js';
 
 export const KENNEY_FILE = {
@@ -246,6 +246,7 @@ export function makeSpokeWheel(r, w, Qd, M) {
     }
   }
   g.userData.proc = 1;
+  prepWheel(g, r);
   return mergeWheelParts(g);
 }
 
@@ -262,6 +263,8 @@ function replaceWheels(root, Qd, M) {
     nw.name = w.name;
     nw.position.copy(w.position);
     nw.rotation.copy(w.rotation);
+    // rotation.copy also copies Euler order; keep YXZ so spin+steer do not tilt the axle
+    prepWheel(nw, r * .98);
     w.parent.add(nw);
     w.parent.remove(w);
   }
