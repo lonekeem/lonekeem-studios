@@ -155,7 +155,6 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const hitO = { boom: true, car: true, fly: true, player: !!o.player, remote: !!o.remote, npc: !!o.npc };
     if (authority) { if (!q.dead) hurt(q, 200, d, hitO); }
     else if (o.report !== false) reportHit(q, 200, d, hitO);
-=======
     return !!q.dead;
   }
   out.applyCarBoom = applyCarBoom;
