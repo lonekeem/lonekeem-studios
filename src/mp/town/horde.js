@@ -16,6 +16,8 @@ export const TIERS = [
 ];
 /** active zombies (all kinds, whole town) this device will simulate / draw at once */
 export const CAPS = { low: 20, med: 28, high: 34, ultra: 40 };
+/** zombies drawn at once during a horde night (nearest first); each skinned zombie is ~40 draw calls */
+export const DRAWS = { low: 14, med: 20, high: 26, ultra: 34 };
 export const WARN_P = .66, START_P = .78, DAWN_P = .25, FIRST_HORDE = 3;
 const MODE = { NONE: 0, WARN: 1, WAVES: 2, CLEAR: 3, DAWN: 4 };
 const LS_KEY = 'atq.town.horde.v1';
@@ -31,14 +33,14 @@ export function hordeNightFor(n) {
 }
 export const tierTotal = (t, players = 1) => { const T = TIERS[t] || TIERS[0]; const k = 1 + .25 * Math.min(3, Math.max(0, players - 1)); return Math.round(T.waves.reduce((a, b) => a + b, 0) * k); };
 
-const CSS = `#hzBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 58px);transform:translate(-50%,-6px);z-index:9;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;color:#ffe3d6;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #000;max-width:min(78vw,520px)}
+const CSS = `#hzBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 100px);transform:translate(-50%,-6px);z-index:9;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;color:#ffe3d6;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #000;max-width:min(78vw,520px)}
 #hzBanner.on{opacity:1;transform:translate(-50%,0)}
 #hzBanner .hzt{display:block;padding:5px 16px;border-radius:9px;background:linear-gradient(180deg,rgba(120,18,14,.93),rgba(70,8,8,.93));border:1px solid #ff6a3d;letter-spacing:.09em;font-size:17px;box-shadow:0 0 18px rgba(255,70,30,.45)}
 #hzBanner .hzs{display:block;margin-top:4px;padding:3px 12px;border-radius:999px;background:rgba(10,10,12,.82);border:1px solid #ff6a3d88;font-weight:650;font-size:12px;letter-spacing:.02em}
 #hzBanner.ok .hzt{background:linear-gradient(180deg,rgba(24,92,44,.94),rgba(10,52,26,.94));border-color:#9be37a;box-shadow:0 0 18px rgba(120,255,120,.35)}
 #hzBanner.ok .hzs{border-color:#9be37a88}
 #obj .dnclk.hz{color:#ff9a7a;font-weight:700}
-@media (max-height:430px){#hzBanner{top:calc(max(4px,env(safe-area-inset-top)) + 50px)}#hzBanner .hzt{font-size:15px;padding:4px 12px}#hzBanner .hzs{font-size:11px}}`;
+@media (max-height:430px){#hzBanner{top:calc(max(4px,env(safe-area-inset-top)) + 92px)}#hzBanner .hzt{font-size:15px;padding:4px 12px}#hzBanner .hzs{font-size:11px}}`;
 
 export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCash, resolve = resolveQuality }) {
   const ST = { n: 0, mode: MODE.NONE, tier: 0, wave: 0, rem: 0, killed: 0, total: 0, timer: 0 };
@@ -51,9 +53,11 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
   const bT = bn.querySelector('.hzt'), bS = bn.querySelector('.hzs');
   function banner(title, sub, sec = 5, ok = false) { bT.textContent = title; bS.textContent = sub || ''; bS.style.display = sub ? '' : 'none'; bn.classList.toggle('ok', !!ok); bn.classList.add('on'); banT = sec; }
   const T = () => TIERS[ST.tier] || TIERS[0];
+  const killedNow = () => (Z && Z.authority) ? Math.max(0, ((Z.stats && Z.stats().hordeKilled) || 0) - kills0) : (ST.killed | 0);
   const players = () => { try { return Math.max(1, (getPlayers && getPlayers().length) || 1); } catch (e) { return 1; } };
   const total = () => ST.total || tierTotal(ST.tier, players());
   const capNow = () => { let q = 'med'; try { q = resolve().Q.name; } catch (e) { /* default */ } return Math.max(12, Math.round((CAPS[q] || CAPS.med) * capScale)); };
+  const drawCap = () => { let q = 'med'; try { q = resolve().Q.name; } catch (e) { /* default */ } return Math.max(8, Math.round((DRAWS[q] || DRAWS.med) * capScale)); };
   const siren = (kind) => { try { aud && aud.hordeSiren && aud.hordeSiren(kind); } catch (e) { /* sfx */ } };
   const active = () => ST.mode === MODE.WARN || ST.mode === MODE.WAVES || ST.mode === MODE.CLEAR;
   const lock = () => ST.mode === MODE.WARN || ST.mode === MODE.WAVES; // the bed cannot skip the night until the last wave is down
@@ -121,14 +125,14 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
   function status() {
     try { const p = DN.phase();
       if (ST.mode === MODE.WARN) return ` · <i class="dnclk hz">🧟 ${T().name} · starts in ${mmss(Math.max(0, (START_P - p)) * TOWN_CYCLE)}</i>`;
-      if (ST.mode === MODE.WAVES) return ` · <i class="dnclk hz">🧟 HORDE · wave ${Math.max(1, ST.wave)}/${T().waves.length} · ${Math.max(0, (Z.hordeAlive ? Z.hordeAlive() : 0) + ST.rem)} left</i>`;
+      if (ST.mode === MODE.WAVES) return ` · <i class="dnclk hz">🧟 HORDE · wave ${Math.max(1, ST.wave)}/${T().waves.length} · ${Math.max(0, total() - killedNow())} left</i>`;
       if (ST.mode === MODE.CLEAR) return ` · <i class="dnclk hz">🧟 Horde cleared · hold till dawn</i>`;
       if (ST.mode === MODE.DAWN) return ` · <i class="dnclk hz">🌅 Survived horde night</i>`;
     } catch (e) { /* hud */ }
     return '';
   }
   function dispose() { try { bn.remove(); style.remove(); } catch (e) { /* dom */ } try { Z && Z.setHorde && Z.setHorde(false); } catch (e) { /* z */ } }
-  return { update, apply, snap, status, dispose, active, lock, state: ST, capNow, setCapScale: (k) => { capScale = Math.max(.4, Math.min(1, k)); },
+  return { update, apply, snap, status, dispose, active, lock, state: ST, capNow, drawCap, setCapScale: (k) => { capScale = Math.max(.4, Math.min(1, k)); },
     get mode() { return ST.mode; }, get inHorde() { return inHorde; }, get died() { return died; },
     // test / proof hooks (no effect unless called): jump the schedule
     debug: { force: (tier = 0, mode = MODE.WARN) => { ST.tier = tier; ST.total = tierTotal(tier, players()); ST.wave = 0; ST.rem = 0; ST.timer = 0; ST.killed = 0; ST.n = Math.max(ST.n, FIRST_HORDE); armed = false; setMode(MODE.NONE, true); setMode(mode); }, setMode: (m) => setMode(m), MODE, hordeNightFor, TIERS } };

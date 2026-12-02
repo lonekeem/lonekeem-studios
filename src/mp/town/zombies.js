@@ -267,6 +267,8 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     }
     return true;
   }
+  /** AQG-96 horde night: only the nearest N zombies are drawn (each skinned zombie is ~40 draw calls); the rest keep simulating but are not rendered */
+  function drawBudget() { if (!hordeOn || !out.drawCap) return; const cap = out.drawCap(); let n = 0; for (const z of zs) if (z.sid && !z.dead && z.root.visible && !z._keepBody && !z.victim) n++; if (n <= cap) return; const vz = []; for (const z of zs) if (z.sid && !z.dead && z.root.visible && !z._keepBody && !z.victim) vz.push(z); vz.sort((a, b) => a._nd - b._nd); for (let i = cap; i < vz.length; i++) vz[i].root.visible = false; S.drawCulled = vz.length - cap; }
   function updateClient(dt) {
     const P = (getPlayers && getPlayers()) || [];
     const p0 = P[0] || { x: 0, z: 0 };
@@ -285,7 +287,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         { const tw = W.towerAt && W.towerAt(pp.x, pp.z); const s = tw ? levelAt(tw, pp.x, pp.z, z.ly != null ? z.ly : tw.y0) : null; z.ly = s ? s.y : null; lyApply(z); } /* AQG-93: guests see zombies on the lighthouse stairs */
         z.root.rotation.y += angDiff(z.root.rotation.y, z._from.ry + angDiff(z._from.ry, z._to.ry) * u) * Math.min(1, dt * 14);
       }
-      const nd = P.length ? Math.min(...P.map(p => Math.hypot(p.x - pp.x, p.z - pp.z))) : 0;
+      const nd = P.length ? Math.min(...P.map(p => Math.hypot(p.x - pp.x, p.z - pp.z))) : 0; z._nd = nd;
       z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5);
       if (z.dead) {
         dead++; z.deadT = (z.deadT || 0) + dt;
@@ -296,7 +298,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
       }
     }
-    S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;
+    drawBudget(); S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;
   }
   function setAuthority(v) {
     v = !!v; if (authority === v) return authority;
@@ -345,7 +347,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.deadT < 3.2) { if (z.vel.lengthSq() > .01) { const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.9); } if (z.pool && z.poolGrow && z.pool.scale.x < 1.5) z.pool.scale.setScalar(z.pool.scale.x + dt * .5); }
         continue; }
       alive++; let near = null, nd = 1e9, ni = 0; P.forEach((p, k) => { const d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < nd) { nd = d; near = p; ni = k; } });
-      const wasVis = z.root.visible;
+      const wasVis = z.root.visible; z._nd = nd;
       z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5); // hysteresis, and only vanish once ~90% fogged (no pop in view)
       const far = nd > fogFar * .7; // far from everyone: cheap AI (no neighbor push / LOS cars)
       const vis = z.root.visible; // still tick walk clips while on-screen, or mid-fog zombies stay in the bind T-pose
@@ -401,7 +403,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       }
       if (vis) { if (appeared) { try { z.mixer.update(0); } catch (e) { /* seed */ } } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; /* AQG-96: animate beyond 45 m at half rate */ } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.st === 'feed' && PY) PY.feedPose(z, dt); }
     }
-    dt = dtAll; S.alive = alive; S.dead = dead;
+    dt = dtAll; S.alive = alive; S.dead = dead; drawBudget();
     // keep the count up: spawn at a road end when nobody can see it
     if (!hordeOn && alive < Math.round(target * nightMul) && (spawnT -= dt) <= 0) { spawnT = 3; ringSpawn(); } relocate(dt);
     // bodies stay a little while, then the farthest are disposed so long sessions cannot fill iPhone memory
@@ -440,6 +442,9 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     for (let k = 0; k < 10 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); const m = minPD(x, z); if (m < 50) continue; if (inView(x, z) && m < 98) continue; if (col.hit(x, z, .4)) continue; return [x, z]; } return null; }
   /** one horde zombie out of sight 58-112 m from a random player, already hunting. Recycles a lost straggler (>125 m from everyone) before making a new one. */
   out.hordeSpawn = (kind) => { if (!authority) return null; const P = getPlayers(); if (!P.length) return null; const tp = P[Math.floor(rnd() * P.length)]; const p = hordeNode(tp) || ringNode(); if (!p) return null;
+    for (const q of zs) { /* AQG-96 pool: an ambient wanderer that is out of sight (25 m+) joins the horde instead of a new body being built, so the normal night population does not eat the phone's cap */
+      if (!q.sid || q.horde || q.dead || q.air || q.oneShot || q.boss || q.mission || q.home || q.bid || q._keepBody || q.victim || q.st !== 'wander') continue; const qp = q.root.position;
+      if (minPD(qp.x, qp.z) > 25 && !inView(qp.x, qp.z)) { q.horde = true; q.st = 'chase'; q.lose = 0; S.joined = (S.joined || 0) + 1; return q; } }
     for (const q of zs) { if (q.horde && !q.dead && !q.air && !q.oneShot && minPD(q.root.position.x, q.root.position.z) > 125) { q.root.position.set(p[0], 0, p[1]); q.hp = q.maxHp; q.hp0 = q.hp; q.st = 'chase'; q.lose = 0; q.node = -1; q.ly = null; pickNode(q); q.recycled = (q.recycled || 0) + 1; S.recycled = (S.recycled || 0) + 1; return q; } }
     const c = make(p[0], p[1], { kind }); c.node = -1; pickNode(c); c.horde = true; c.st = 'chase'; c.lose = 0; return c; };
   out.setTarget = n => { target = n; out.target = n; };
