@@ -240,6 +240,7 @@ export function attachCockpit(root, kind, color) {
   let c = root.getObjectByName('cockpit');
   if (!c) {
     c = makeCockpit(kind || 'sedan', color);
+    const co = root.userData && root.userData.cockpit; if (co) c.position.set(co.x || 0, co.y || 0, co.z || 0); // AQG-99: semi cab sits higher than the car-sized interior
     root.add(c);
   } else if (color) tintCockpit(c, color);
   return c;

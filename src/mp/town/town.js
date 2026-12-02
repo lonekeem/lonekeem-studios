@@ -866,12 +866,12 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         camYaw = vc.ry;
         const spd = Math.abs(vc.v || 0);
         const hv = vc.heavy ? (vc.trailer ? 2 : 1) : 0; // AQG-99: pull the camera back and up for a semi (more with a trailer on)
-        const dd = 8.4 + Math.min(2.4, spd * 0.12) + hv * 3.4;
-        const pitch = 0.38 + hv * .03;
-        const tgt = new THREE.Vector3(vc.x + Math.sin(vc.ry) * 6.2, 1.05 + (vc.y || 0), vc.z + Math.cos(vc.ry) * 6.2);
+        const dd = hv === 2 ? 17.5 + Math.min(3, spd * 0.2) : 8.4 + Math.min(2.4, spd * 0.12) + hv * 3.4;
+        const pitch = hv === 2 ? .3 : 0.38 + hv * .03;
+        const tl = hv === 2 ? 1.5 : 6.2; const tgt = new THREE.Vector3(vc.x + Math.sin(vc.ry) * tl, 1.05 + (vc.y || 0), vc.z + Math.cos(vc.ry) * tl);
         const arm = armSolve(W, cars, vc, new THREE.Vector3(vc.x, 3.5 + (vc.y || 0), vc.z), camYaw, pitch, dd), dist = arm.dist;
         const want = new THREE.Vector3(vc.x + arm.x * dist, Math.max(2.8 + (vc.y || 0), (vc.y || 0) + 3.5 + arm.y * 0.2), vc.z + arm.z * dist);
-        want.y = (vc.y || 0) + 3.55 + hv * 1.15;
+        want.y = (vc.y || 0) + 3.55 + hv * 1.15 + (hv === 2 ? 5.3 : 0);
         if (!camInit) { camPos.copy(want); camInit = true; } if (arm.hit) camPos.copy(want); else camPos.lerp(want, Math.min(1, dt * 5));
         cam.position.copy(camPos); cam.lookAt(tgt);
       }
