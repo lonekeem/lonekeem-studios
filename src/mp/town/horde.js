@@ -86,7 +86,7 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
   function hostTick(dt, p) {
     if (ST.mode === MODE.NONE) {
       if (p > .3 && p < .6) armed = true;
-      if (armed && p >= WARN_P && p < START_P) { armed = false; ST.n++; lsWrite(); const h = hordeNightFor(ST.n); if (h) { ST.tier = h.tier; ST.wave = 0; ST.rem = 0; ST.total = tierTotal(h.tier, players()); ST.killed = 0; setMode(MODE.WARN); } }
+      if (armed && p >= WARN_P && p < START_P) { armed = false; ST.n++; lsWrite(); let h = hordeNightFor(ST.n); try { const q = new URLSearchParams(location.search).get('horde'); if (!h && q != null) h = { block: 0, tier: Math.max(0, Math.min(2, parseInt(q, 10) || 0)) }; /* ?horde=0|1|2 makes every dusk a horde night (testing) */ } catch (e) { /* no url */ } if (h) { ST.tier = h.tier; ST.wave = 0; ST.rem = 0; ST.total = tierTotal(h.tier, players()); ST.killed = 0; setMode(MODE.WARN); } }
     } else if (ST.mode === MODE.WARN) {
       if (p >= START_P) { ST.total = tierTotal(ST.tier, players()); ST.wave = 0; ST.rem = 0; ST.timer = 0; spawnAcc = 0; setMode(MODE.WAVES); }
       else if (p < .6) setMode(MODE.NONE);
@@ -132,8 +132,10 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
     } catch (e) { /* hud */ }
     return '';
   }
+  /** text for the Jobs panel */
+  function forecast() { if (ST.mode === MODE.WARN || ST.mode === MODE.WAVES || ST.mode === MODE.CLEAR) return 'Tonight is a ' + T().name + '.'; let m = ST.n + 1; for (let k = 0; k < 12; k++, m++) { const h = hordeNightFor(m); if (h) { const d = m - ST.n; return (d === 1 ? 'The next dusk' : 'In ' + d + ' nights') + ' is a ' + TIERS[h.tier].name + '.'; } } return ''; }
   function dispose() { try { bn.remove(); style.remove(); } catch (e) { /* dom */ } try { Z && Z.setHorde && Z.setHorde(false); } catch (e) { /* z */ } }
-  return { update, apply, snap, status, dispose, active, lock, state: ST, capNow, drawCap, setCapScale: (k) => { capScale = Math.max(.4, Math.min(1, k)); },
+  return { update, apply, snap, status, dispose, active, lock, state: ST, capNow, drawCap, forecast, setCapScale: (k) => { capScale = Math.max(.4, Math.min(1, k)); },
     get mode() { return ST.mode; }, get inHorde() { return inHorde; }, get died() { return died; },
     // test / proof hooks (no effect unless called): jump the schedule
     debug: { force: (tier = 0, mode = MODE.WARN) => { ST.tier = tier; ST.total = tierTotal(tier, players()); ST.wave = 0; ST.rem = 0; ST.timer = 0; ST.killed = 0; ST.n = Math.max(ST.n, FIRST_HORDE); armed = false; setMode(MODE.NONE, true); setMode(mode); }, setMode: (m) => setMode(m), MODE, hordeNightFor, TIERS } };

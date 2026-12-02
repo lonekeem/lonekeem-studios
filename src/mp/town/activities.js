@@ -49,7 +49,7 @@ const JOBS = [
 ];
 const REPEAT_S = 600; // a finished job comes back after 10 minutes
 
-export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col, root, save, insideB, solo, cam, isSafe, isSafeDoor, hasSH = false, hordeOn }) {
+export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col, root, save, insideB, solo, cam, isSafe, isSafeDoor, hasSH = false, hordeOn, hordeInfo }) {
   const freeSpot = (x, z, r = .7) => { if (!col.hit(x, z, r)) return [x, z]; for (let k = 1; k < 30; k++) { const a = k * 2.4, d = .8 * k; const nx = x + Math.cos(a) * d, nz = z + Math.sin(a) * d; if (!col.hit(nx, nz, r)) return [nx, nz]; } return [x, z]; };
   const place = (key) => { const p = Array.isArray(key) ? key : P[key]; const f = freeSpot(p[0], p[1]); return { x: f[0], z: f[1], name: Array.isArray(key) ? 'the checkpoint' : P[key][2] }; };
   const pay = (n, why) => { n = Math.round(n); bag.add('cash', n); try { save(); } catch (e) { /* wallet */ } toast(`+$${n} · ${why}`, 2.6); try { aud.play && aud.play('coins', { vol: .6, flat: true }); } catch (e) { /* sfx */ } };
@@ -103,7 +103,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
     const buyRow = (k, name, price, txt) => body.append(el('div', { cls: 'aprow' }, el('div', { cls: 'apg' }, el('div', {}, `${name} · you have ${st.traps[k] | 0}`), el('div', { cls: 'apsub' }, txt)), el('button', { on: { click: () => { if (bag.count('cash') < price) { toast('Not enough cash'); return; } bag.remove('cash', price); save(); st.traps[k] = (st.traps[k] | 0) + 1; LS.set('atq.town.traps', st.traps); refreshPanel(); } } }, `Buy $${price}`)));
     buyRow('spike', 'Spike trap', 40, 'Planks full of nails. Hurts every zombie that walks over it (12 hits).'); buyRow('snare', 'Snare trap', 60, 'Grabs one zombie, holds it for 4 seconds and hurts it badly. Re-arms itself 3 times.');
     body.append(el('div', { cls: 'apsub' }, 'Traps go down from the hand button near your safe house or a barricade.'));
-    body.append(el('h4', {}, 'NIGHT WAVES & HORDE NIGHTS'), el('div', { cls: 'apsub' }, 'Every night the dead come in small waves, and just before sunrise a huge boss zombie shows up (bring it down for $500). Every 3rd night or so is a HORDE NIGHT: a siren warns you at dusk, then waves of dozens of zombies hunt every player and hammer on safehouse boards. Campfires and safehouses do not thin them out, and the bed cannot skip it. Live until sunrise for a cash reward.'));
+    body.append(el('h4', {}, 'NIGHT WAVES & HORDE NIGHTS'), el('div', { cls: 'apsub' }, 'Every night the dead come in small waves, and just before sunrise a huge boss zombie shows up (bring it down for $500). Every 3rd night or so is a HORDE NIGHT: a siren warns you at dusk, then waves of dozens of zombies hunt every player and hammer on safehouse boards. Campfires and safehouses do not thin them out, and the bed cannot skip it. Live until sunrise for a cash reward.'), el('div', { cls: 'apsub' }, (() => { try { return (hordeInfo && hordeInfo()) || ''; } catch (e) { return ''; } })()));
     const tb = el('button', { cls: 'apghost', on: { click: () => { openPanel(false); TUT.start(true); } } }, 'Replay the tutorial'); tb.style.marginTop = '10px'; body.append(tb); }
   function openPanel(on = !panelOn) { panelOn = on; panel.style.display = on ? 'flex' : 'none'; if (on) { refreshPanel(); TUT.ev('panel'); } }
   // ---------- jobs ----------
