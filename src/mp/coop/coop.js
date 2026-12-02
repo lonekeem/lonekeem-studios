@@ -182,7 +182,7 @@ export async function startCoop(T, missionId, opts = {}) {
   function standUp(msg) { const x = me.x, z = me.z; L.down = false; L.swT = 0; restoreDeadUI(); T.respawn(); T.setPos(x, z); me.hp = msg ? 50 : 100; if (msg) T.toast(msg, 1.8); sendP(); }
 
   // ---------- host logic ----------
-  function restart() { S = newRun(); sFrom = net.id; if (IP) { S.mem = [...mem].filter(present); const ti = M.stages.findIndex(x => x.kind === 'talk'); sendS(); enter(ti >= 0 ? ti : 0); return; } sendS(); }
+  function restart() { S = newRun(); sFrom = net.id; if (IP) { S.mem = [...mem].filter(present); const ti = M.stages.findIndex(x => x.kind === 'talk'); enter(ti >= 0 ? ti : 0); return; } sendS(); }
   function lose(why) { S.ph = 'lost'; S.why = why; sendS(); }
   function hostTick(dt) {
     const ps = players(); const others = [...P.entries()].filter(([id]) => net.peers.has(id)).map(([, q]) => q).filter(q => q.run === S.run);

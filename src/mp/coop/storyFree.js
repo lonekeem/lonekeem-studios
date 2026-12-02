@@ -61,9 +61,9 @@ export function attachStoryFree(o) {
   // ---------- lobby state: ONE story mission at a time ----------
   let LS = null; // { m, run, host, mem[], ph, at } from the mission host's 'sqA'
   let cur = null; // my running mission { id, run, h }
-  let starting = false, inv = null, cardEl = null, lib = null, libP = null, disposed = false; let presT = 0, invT = 0;
+  let starting = false, inv = null, cardEl = null, lib = null, libP = null, disposed = false; let presT = 0, invT = 0; /* presence + invite timers run on the wall clock: a slow phone must not look 'gone' */
   const now = () => performance.now();
-  const lobbyBusy = () => !!(LS && LS.ph === 'go' && (cur ? true : now() - LS.at < 6500));
+  const lobbyBusy = () => !!(LS && LS.ph === 'go' && (cur ? true : now() - LS.at < 10000));
   const busyId = () => lobbyBusy() ? LS.m : null;
   const hordeOn = () => { try { const h = getHorde && getHorde(); return !!(h && h.active()); } catch (e) { return false; } };
   const giverOf = id => G.find(g => g.m.id === id);
@@ -103,9 +103,9 @@ export function attachStoryFree(o) {
       }
     }
     // presence of the mission I host (everyone in the lobby learns 'busy' + who is on it)
-    if (cur && cur.h) { const i = cur.h.info(); LS = { m: cur.id, run: cur.run, host: i.host, mem: i.mem, ph: i.ph === 'won' || i.ph === 'lost' ? i.ph : 'go', at: now() }; presT += dt; if (i.hostMe && presT > 1.4) { presT = 0; net.evt({ t: 'sqA', m: cur.id, run: cur.run, host: net.id, mem: i.mem, ph: LS.ph }); } }
-    else if (LS && LS.ph === 'go' && now() - LS.at > 6500) LS = null;
-    if (inv) { invT -= dt; if (invT <= 0 || cur || !(LS && LS.run === inv.run && LS.ph === 'go')) hideInvite(); }
+    if (cur && cur.h) { const i = cur.h.info(); LS = { m: cur.id, run: cur.run, host: i.host, mem: i.mem, ph: i.ph === 'won' || i.ph === 'lost' ? i.ph : 'go', at: now() }; if (i.hostMe && now() - presT > 1500) { presT = now(); net.evt({ t: 'sqA', m: cur.id, run: cur.run, host: net.id, mem: i.mem, ph: LS.ph }); } }
+    else if (LS && LS.ph === 'go' && now() - LS.at > 10000) LS = null;
+    if (inv) { if (now() > invT ||  cur || !(LS && LS.run === inv.run && LS.ph === 'go')) hideInvite(); }
   }
 
   // ---------- starting / joining ----------
@@ -157,7 +157,7 @@ export function attachStoryFree(o) {
     el.innerHTML = `<div class="tx"><b>${esc(name || 'A survivor')}</b> started ${g.m.icon} <b>${esc(g.m.name)}</b><small>${esc(g.name)} · ${esc(g.m.dest || '')} · ${fmtDist(d)} away · join for $${g.m.reward}</small></div><button class="pri" data-a="join">Join</button><button data-a="no">✕</button>`;
     el.addEventListener('click', ev => { const a = ev.target && ev.target.dataset && ev.target.dataset.a; if (!a) return; ev.stopPropagation(); const i = inv; hideInvite(); if (a === 'join' && i) join(i.info); });
     el.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true });
-    root.append(el); inv = { el, run: e.run, info: { m: e.m, run: e.run, host: e.host || id } }; invT = 45;
+    root.append(el); inv = { el, run: e.run, info: { m: e.m, run: e.run, host: e.host || id } }; invT = now() + 45000;
   }
 
   // ---------- interactions (town.js gather) ----------
