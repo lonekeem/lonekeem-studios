@@ -446,11 +446,27 @@ function installHook(ui) {
   });
 }
 
+// v1.9.187: the town keeps 'atq.mp.live' fresh while you are in an online game and clears it on a normal exit. If it is still there (and recent) at the
+// next launch, the phone closed the page mid-game (out of memory / too hot). Say so plainly and offer a one-tap rejoin of the same room.
+function offerMpRejoin() {
+  let mk = null; try { mk = JSON.parse(LS.getItem('atq.mp.live') || 'null'); LS.removeItem('atq.mp.live'); } catch (e) { mk = null; }
+  if (!mk || !mk.room || isTestRoom(mk.room) || !(Date.now() - (mk.t || 0) < 4 * 60e3)) return;
+  let n = 0; const iv = setInterval(() => {
+    const ti = $('#title'); if (++n > 120) { clearInterval(iv); return; } if (!ti || ti.classList.contains('hidden')) return; clearInterval(iv);
+    const el = document.createElement('div'); el.id = 'mpRejoin';
+    el.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
+    el.innerHTML = '<div style="background:#14181f;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:16px 18px;max-width:min(420px,88vw);font:14px/1.4 system-ui,sans-serif;text-align:center"><b style="font-size:16px">Your multiplayer game was closed</b><p style="margin:8px 0 12px;opacity:.85">Your phone closed the game in the middle of a session (usually low memory or the phone getting too hot). You were not kicked by another player.</p><div style="display:flex;gap:10px;justify-content:center"><button type="button" data-a="go" class="primary">Rejoin game</button><button type="button" data-a="no">Not now</button></div></div>';
+    el.addEventListener('click', ev => { const a = ev.target && ev.target.dataset && ev.target.dataset.a; if (!a) return; el.remove(); if (a === 'go') { const ui = openOnline('games'); if (ui) joinRoom(mk.room, null, ui, { mission: mk.mission || null }); } });
+    document.body.appendChild(el);
+  }, 500);
+}
+
 // Called once at boot: Android sign-in return + reopen the Online screen after a Google redirect.
 export function bootOnline() {
   if (!onlineAllowed()) return;
   watchTitle();
   installNativeAuth(() => { try { LS.removeItem('atq.online.resume'); } catch (e) { /* ignore */ } if (UI) UI.show(); else if (!$('#title').classList.contains('hidden')) openOnline(); }).catch(() => {});
+  try { offerMpRejoin(); } catch (e) { /* ignore */ }
   try { const t = +LS.getItem('atq.online.resume'); if (t) { LS.removeItem('atq.online.resume'); if (Date.now() - t < 10 * 60e3) { let n = 0; const iv = setInterval(() => { const ti = $('#title'); if (++n > 120) clearInterval(iv); if (ti && !ti.classList.contains('hidden')) { clearInterval(iv); openOnline(); } }, 500); } } } catch (e) { /* ignore */ }
 }
 

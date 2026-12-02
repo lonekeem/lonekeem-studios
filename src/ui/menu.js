@@ -111,7 +111,7 @@ export function initMenu() {
   const title = $('#title');
   if (title) new MutationObserver(() => { if (!title.classList.contains('hidden')) refresh(); }).observe(title, { attributes: true, attributeFilter: ['class'] });
   setTimeout(() => import('../mp/cloud.js').then(m => { m.watchTitle(); m.autoSync().catch(() => {}); }).catch(() => {}), 1500);
-  if ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || LSget('atq.online.resume')) world().then(m => m.bootOnline()).catch(() => {});
+  if ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || LSget('atq.online.resume') || LSget('atq.mp.live')) world().then(m => m.bootOnline()).catch(() => {});
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) world().catch(() => {});
 }
 

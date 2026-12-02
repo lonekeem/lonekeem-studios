@@ -8,25 +8,68 @@ let clientP = null;
 export function sb() {
   if (!clientP) clientP = import('@supabase/supabase-js').then(({ createClient }) => createClient(SB_URL, SB_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
-    realtime: { params: { eventsPerSecond: 40 } },
+    // v1.9.187: heartbeats tick in a small Web Worker, so a laggy / hot phone (slow main thread, throttled timers) no longer misses them and gets its socket torn down
+    realtime: Object.assign({ params: { eventsPerSecond: 40 }, heartbeatIntervalMs: 20000 }, (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) ? { worker: true } : {}),
   }));
   return clientP;
 }
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
 
 export class SupabaseTransport {
-  constructor(client, room) { this.client = client; this.room = room; this.ok = false; this.onstatus = null; this.onmessage = null; }
+  constructor(client, room) { this.client = client; this.room = room; this.ok = false; this.onstatus = null; this.onmessage = null; this.reason = ''; this.lostAt = 0; this.tries = 0; this.closed = false; this._wd = null; }
+  _make() {
+    const ch = this.client.channel('atq-mp-' + this.room, { config: { broadcast: { self: false, ack: false } } });
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (ch === this.ch) this.onmessage && this.onmessage(payload); });
+    // server-side close / error notices (rate limits, auth, shutdown) carry the reason we show the player
+    ch.on('system', {}, p => { try { if (p && (p.status === 'error' || p.extension === 'system' && p.status !== 'ok')) this.reason = String(p.message || p.status || 'server error').slice(0, 120); } catch (e) { /* ignore */ } });
+    this.ch = ch; return ch;
+  }
+  _set(ok, st, err) {
+    if (err && err.message) this.reason = String(err.message).slice(0, 120); else if (!ok && st && st !== 'SUBSCRIBED') this.reason = this.reason || st;
+    const was = this.ok; this.ok = ok;
+    if (ok) { this.lostAt = 0; this.tries = 0; this.reason = ''; } else if (was || !this.lostAt) this.lostAt = this.lostAt || Date.now();
+    this.onstatus && this.onstatus(ok, st, this.reason);
+  }
   /** Resolves true when the realtime channel is joined, false/throws on failure. */
   connect(timeout = 8000) {
-    this.ch = this.client.channel('atq-mp-' + this.room, { config: { broadcast: { self: false, ack: false } } });
-    this.ch.on('broadcast', { event: 'm' }, ({ payload }) => this.onmessage && this.onmessage(payload));
-    return withTimeout(new Promise((res, rej) => this.ch.subscribe(st => {
-      const ok = st === 'SUBSCRIBED'; this.ok = ok; this.onstatus && this.onstatus(ok, st);
+    const ch = this._make();
+    const p = withTimeout(new Promise((res, rej) => ch.subscribe((st, err) => {
+      if (ch !== this.ch) return; const ok = st === 'SUBSCRIBED'; this._set(ok, st, err);
       if (ok) res(true); else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') rej(new Error(st));
     })), timeout, 'realtime');
+    p.then(() => this._watch(), () => {});
+    return p;
+  }
+  // v1.9.187 auto-reconnect: the realtime client only re-joins on some failures (a server close or a dead socket can leave the channel shut for good).
+  // A watchdog rebuilds the channel on the same room with back-off until it is joined again; the town shows a banner meanwhile and never exits.
+  _watch() {
+    if (this._wd || this.closed) return;
+    this._wd = setInterval(() => {
+      if (this.closed) return;
+      const st = this.ch && this.ch.state;
+      if (this.ok && st === 'joined') return;
+      if (this.ok && st && st !== 'joined') this._set(false, String(st).toUpperCase());
+      const down = this.lostAt ? Date.now() - this.lostAt : 0; const wait = Math.min(15000, 3000 * Math.pow(1.6, this.tries));
+      if (down < wait || this._busy) return;
+      this.rejoin('watchdog').catch(() => {});
+    }, 1000);
+  }
+  async rejoin(why) {
+    if (this.closed || this._busy) return false; this._busy = true; this.tries++;
+    try {
+      try { const rt = this.client.realtime; if (rt && rt.isConnected && !rt.isConnected()) rt.connect(); } catch (e) { /* ignore */ }
+      const old = this.ch; try { old && await this.client.removeChannel(old); } catch (e) { /* ignore */ }
+      if (this.closed) return false;
+      await this.connect(8000).catch(e => { this.reason = this.reason || (e && e.message) || 'timed out'; });
+      return this.ok;
+    } finally { this._busy = false; }
+  }
+  /** Bytes still waiting in the websocket (a backed-up phone connection). */
+  backlog() {
+    try { const rt = this.client.realtime; const c = rt.conn || (rt.socketAdapter && rt.socketAdapter.socket && rt.socketAdapter.socket.conn); return (c && c.bufferedAmount) || 0; } catch (e) { return 0; }
   }
   send(m) { if (this.ok) this.ch.send({ type: 'broadcast', event: 'm', payload: m }); }
-  close() { try { this.ch && this.client.removeChannel(this.ch); } catch (e) { /* ignore */ } }
+  close() { this.closed = true; clearInterval(this._wd); this._wd = null; try { this.ch && this.client.removeChannel(this.ch); } catch (e) { /* ignore */ } }
 }
 
 /** Try to join the online room. Returns { transport, client } or null (solo fallback). */
