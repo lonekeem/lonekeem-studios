@@ -33,7 +33,7 @@ export const SEMI_CARS = [
   { id: 's17', m: 'semi', cab: 'conv', trailer: 'reefer', tint: CABS.white, ttint: '#3a74b8', x: 150, z: -69.6, ry: -Math.PI / 2, fuel: .5, lock: 0 },
   // roadsides on the highways
   { id: 's18', m: 'semi', cab: 'conv', trailer: 'tanker', tint: CABS.slate, ttint: '#c0392b', x: 222, z: 21.8, ry: Math.PI / 2, fuel: .25, lock: 0 },
-  { id: 's19', m: 'semi', cab: 'sleeper', trailer: 'box', tint: CABS.teal, ttint: TRS.rust, x: 2.4, z: 150, ry: 0, fuel: .35, lock: 0 },
+  { id: 's19', m: 'semi', cab: 'sleeper', trailer: 'box', tint: CABS.teal, ttint: TRS.rust, x: 75, z: 138.6, ry: Math.PI / 2, fuel: .35, lock: 0 },
   // crashed / abandoned on the highway (jackknifed, off the lane so cars can still pass), low fuel
   { id: 's20', m: 'semi', cab: 'conv', trailer: 'box', tint: CABS.red, ttint: TRS.green, x: 346, z: 22.2, ry: Math.PI / 2 + .12, tOff: -1.05, fuel: .06, lock: 2, wreck: 1 },
   { id: 's21', m: 'semi', cab: 'cabover', trailer: 'flat', tint: CABS.orange, ttint: '#3a74b8', x: 478.4, z: -150, ry: .1, tOff: .95, fuel: .04, lock: 2, wreck: 1 },
