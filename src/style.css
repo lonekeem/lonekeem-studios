@@ -561,6 +561,7 @@ body.cine #rotate{display:none!important}
 #online .wnameform{display:flex;gap:6px;width:100%}#online .wnameform input{flex:1;min-width:0;font:16px system-ui;padding:10px;border-radius:10px;border:1px solid var(--gd);background:#06140c;color:var(--tx)}#online .wnameform input.bad{border-color:#d86}
 #online .wseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(0,0,0,.35);border-radius:12px;padding:4px}#online .wseg:not(.wsort){grid-template-columns:1fr 1fr 1fr}#online .wseg:not(.wsort).staffon,#online .wseg:not(.wsort):has(button[data-t="staff"]:not(.hidden)){grid-template-columns:repeat(4,1fr)}#online .wseg:not(.wsort).staffon button,#online .wseg:not(.wsort):has(button[data-t="staff"]:not(.hidden)) button{font-size:13px;padding:8px 6px}#online .wseg:not(.wsort){position:relative;z-index:3;pointer-events:auto}
 #online .wseg.wsort{grid-template-columns:repeat(3,1fr)}
+#online #wBoardKind{grid-template-columns:1fr 1fr}
 #online .wseg button{background:transparent;border-color:transparent;color:#a9c4b0;min-height:42px}
 #online .wseg button.sel{background:rgba(47,107,69,.55);border-color:var(--g);color:#eafff0}
 #online .wbody{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
@@ -581,7 +582,7 @@ body.cine #rotate{display:none!important}
 #online .wtr{display:grid;grid-template-columns:34px minmax(0,1fr) 46px 56px 46px;align-items:center;gap:6px;padding:7px 6px;border-bottom:1px solid #1d3a28;font-size:14px}
 #online .wtr>span{text-align:right}#online .wtr .wrk{text-align:center;font-weight:700}#online .wtr .wnm{display:flex;align-items:center;gap:8px;min-width:0;text-align:left}
 #online .wtr .wnm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-#online .wth{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.7;position:sticky;top:0;background:rgba(8,22,14,.98)}#online .wth .on{color:var(--g);opacity:1}
+#online .wth{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:rgba(232,246,236,.75);position:sticky;top:0;z-index:1;background:#08160e}#online .wth .on{color:var(--g)}
 #online .wtr.me{background:rgba(47,107,69,.35);border-radius:8px}
 @media (max-height:560px){#online .wpanel{padding:8px;gap:6px}#online .wprof{min-height:48px;padding:4px 8px}#online .wav{width:32px;height:32px}#online .wbig{min-height:44px!important}#online button{min-height:40px}#online .wseg button{min-height:36px}#online .wme .wstat{padding:4px}}
 @media (min-aspect-ratio:4/3) and (max-height:560px){#online .wbody#wBoard{display:flex;flex-direction:column;gap:6px;min-height:0;height:100%}#online #wBoard .wme,#online #wBoard .wsort,#online #wBoard .wsub{flex:none}#online #wBoard .wtable{flex:1 1 auto;min-height:0;overflow-y:auto}#online .wbody#wBoard.hidden{display:none!important}#online .wbody#wClans.hidden{display:none!important}}
@@ -601,6 +602,47 @@ body.cine #rotate{display:none!important}
 #online .wpanel{background:#08160e}
 /* profile: first-open welcome (Sign in / Create profile) */
 #online.wfirst .wseg,#online.wfirst .wbody,#online.wfirst .wprof{display:none!important}
+
+/* AQG-100: standalone full-screen leaderboard (no lobby chrome stacked above the list) */
+#online.boardpage .wprof,
+#online.boardpage #wTabs,
+#online.boardpage #wWel,
+#online.boardpage .wheadR{display:none!important}
+#online.boardpage .wpanel{display:flex!important;flex-direction:column;grid-template:none!important;height:100%;overflow:hidden;gap:8px}
+#online.boardpage .whead{display:grid;grid-template-columns:auto 1fr auto;grid-column:auto;grid-row:auto;justify-items:stretch}
+#online.boardpage .whead h2{display:block;letter-spacing:.14em}
+#online.boardpage .wflash{grid-column:auto;grid-row:auto}
+#online.boardpage .wbody#wBoard{display:flex!important;flex-direction:column;flex:1 1 auto;min-height:0;height:auto;grid-column:auto;grid-row:auto;gap:8px}
+#online.boardpage #wBoard .wsort,
+#online.boardpage #wBoard .wme,
+#online.boardpage #wBoard .wsub{flex:none}
+#online.boardpage #wBoard .wtable{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#online.boardpage #wBoard .wtr.mepin{display:none;position:sticky;bottom:0;margin-top:auto;z-index:3;background:rgba(10,32,18,.97);border:1px solid var(--g);box-shadow:0 -6px 16px rgba(0,0,0,.45)}
+#online.boardpage #wBoard .wtr.mepin.show{display:grid}
+#online .wtr.mepin{display:none;position:sticky;bottom:0;margin-top:auto;z-index:3;background:rgba(10,32,18,.97);border:1px solid var(--g);box-shadow:0 -6px 16px rgba(0,0,0,.45)}
+#online .wtr.mepin.show{display:grid}
+#online.boardpage #wBoardSub{font-size:12px;line-height:1.35;padding:0 4px 2px;opacity:.9}
+@media (max-height:560px){
+  #online.boardpage .wpanel{padding:6px 8px;gap:6px}
+  #online.boardpage .whead{min-height:0}
+  #online.boardpage .whead h2{font-size:16px}
+  #online.boardpage .wback{min-height:40px;min-width:68px}
+  #online.boardpage #wBoard{gap:6px}
+  #online.boardpage #wBoard .wseg button{min-height:34px;font-size:13px;padding:6px 8px}
+  #online.boardpage #wBoard .wme{gap:4px}
+  #online.boardpage #wBoard .wstat{padding:4px 2px}
+  #online.boardpage #wBoard .wstat b{font-size:16px}
+  #online.boardpage #wBoard .wstat span{font-size:10px}
+  #online.boardpage #wBoard .wtr{padding:6px 4px;font-size:13px}
+  #online.boardpage #wBoardSub{font-size:11px}
+}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  #online.boardpage .wpanel{display:flex!important;flex-direction:column;grid-template:none!important}
+  #online.boardpage .whead{grid-column:auto;grid-row:auto;grid-template-columns:auto 1fr auto;justify-items:stretch}
+  #online.boardpage .whead h2{display:block}
+  #online.boardpage .wbody#wBoard{grid-column:auto;grid-row:auto;height:auto;flex:1 1 auto}
+}
+
 #online .wwel{grid-column:1/-1;grid-row:2/4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:10px;min-height:0;overflow:auto;flex:1}
 #online .wwel h3{margin:0;color:var(--g);font:700 20px system-ui;letter-spacing:.06em}
 #online .wwel p{margin:0;max-width:440px}
@@ -976,4 +1018,13 @@ body.atq-pause .screen:not(.hidden){z-index:90}
 html.atq-ios-fill, html.atq-ios-fill body { height: var(--atq-fh, 100%); }
 html.atq-ios-fill #stage, html.atq-ios-fill #fade, html.atq-ios-fill .screen, html.atq-ios-fill #loading, html.atq-ios-fill #cine, html.atq-ios-fill #photo, html.atq-ios-fill #studio {
   bottom: auto; right: auto; width: var(--atq-fw, 100%); height: var(--atq-fh, 100%); min-height: 0;
+}
+
+
+#online:not(.hidden) ~ #atqQualNotice,
+body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hidden!important}
+#online.boardpage #wBoardSub{flex-shrink:0;background:#08160e;padding:4px 6px 2px;z-index:2}
+#online.boardpage #wBoard .wtable{padding-bottom:4px}
+@media (max-height:560px){
+  #online.boardpage #wBoard .wme:has(.wstat.wide){display:none}
 }

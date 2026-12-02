@@ -55,7 +55,7 @@ export async function topPlayers(sort = 'wave', opts = {}) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('You are offline. Check your connection and try again.');
   const p = await profile(); const c = await sb();
   const me = (p.kind === 'guest' && p.id && /^[0-9a-f-]{36}$/i.test(p.id)) ? p.id : null;
-  const { data, error } = await c.rpc('lb_top', { p_sort: sort, p_limit: 50, p_me: me }); if (error) throw new Error(error.message);
+  const { data, error } = await c.rpc('lb_top', { p_sort: sort, p_limit: 100, p_me: me }); if (error) throw new Error(error.message);
   let d = data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { throw new Error('Bad leaderboard response'); } }
   if (Array.isArray(d)) d = d[0] || {};
   if (!d || typeof d !== 'object') throw new Error('Bad leaderboard response');
@@ -161,18 +161,45 @@ function buildUI() {
       <div id="stMain" class="stmain"></div>
     </div></div>`;
   document.body.append(root);
-  const q = s => root.querySelector(s); let tab = 'games', sort = 'wave', prof = null;
+  const q = s => root.querySelector(s); let tab = 'games', sort = 'wave', prof = null, boardFrom = 'title', meObs = null;
+  const setBoardPage = on => {
+    root.classList.toggle('boardpage', !!on);
+    const h = q('.whead h2');
+    if (h) h.textContent = on ? 'LEADERBOARD' : 'ONLINE';
+  };
+  function setTab(t, from) {
+    const next = (t === 'board' || t === 'clans' || t === 'staff') ? t : 'games';
+    if (next === 'board') {
+      if (from) boardFrom = from;
+      else if (tab !== 'board') boardFrom = 'lobby';
+      setBoardPage(true);
+    } else {
+      setBoardPage(false);
+    }
+    tab = next;
+    root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.classList.toggle('sel', b.dataset.t === tab));
+    const games = q('#wGames'), board = q('#wBoard'), clans = q('#wClans'), staff = q('#wStaff');
+    if (games) games.classList.toggle('hidden', tab !== 'games');
+    if (board) board.classList.toggle('hidden', tab !== 'board');
+    if (clans) clans.classList.toggle('hidden', tab !== 'clans');
+    if (staff) staff.classList.toggle('hidden', tab !== 'staff');
+    if (tab === 'board') loadBoard();
+    if (tab === 'clans' && ui._clans) ui._clans.show();
+    if (tab === 'staff' && ui._staff) ui._staff.show();
+  }
   const ui = {
     show: () => { $('#title').classList.add('hidden'); root.classList.remove('hidden'); refreshProf(); if (tab === 'board') loadBoard(); installHook(ui); },
-    hide: () => root.classList.add('hidden'),
-    open: t => { setTab(t); ui.show(); connect(); },
+    hide: () => { setBoardPage(false); root.classList.add('hidden'); },
+    open: t => { if (t === 'board') setTab('board', 'title'); else setTab(t); ui.show(); connect(); },
     askName: then => editName(then),
   };
-  q('.wback').onclick = () => { ui.hide(); $('#title').classList.remove('hidden'); };
+  q('.wback').onclick = () => {
+    if (root.classList.contains('boardpage') && boardFrom === 'lobby') { setTab('games'); return; }
+    ui.hide(); $('#title').classList.remove('hidden');
+  };
   q('#wSettings').onclick = () => { try { window.__atq && window.__atq.openSettings && window.__atq.openSettings('online'); } catch (e) { /* ignore */ } };
   root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.onclick = () => setTab(b.dataset.t));
   root.querySelectorAll('.wsort button[data-s]').forEach(b => b.onclick = () => { sort = b.dataset.s; loadBoard(); });
-  function setTab(t) { tab = (t === 'board' || t === 'clans' || t === 'staff') ? t : 'games'; root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.classList.toggle('sel', b.dataset.t === tab)); const games = q('#wGames'), board = q('#wBoard'), clans = q('#wClans'), staff = q('#wStaff'); if (games) games.classList.toggle('hidden', tab !== 'games'); if (board) board.classList.toggle('hidden', tab !== 'board'); if (clans) clans.classList.toggle('hidden', tab !== 'clans'); if (staff) staff.classList.toggle('hidden', tab !== 'staff'); if (tab === 'board') loadBoard(); if (tab === 'clans' && ui._clans) ui._clans.show(); if (tab === 'staff' && ui._staff) ui._staff.show(); }
   let syncing = false, pendingNew = null;
   onSyncStatus(w => { const e = q('#wSync'); if (e && w === 'saving') e.textContent = '☁ Saving…'; if (e && w === 'saved') e.textContent = '☁ Signed in with Google · synced'; if (w === 'conflict') flash('Loaded newer progress from your other device'); });
   function markOwner(id) { if (!id) return; try { localStorage.setItem('atq.profile.owner', id); } catch (e) { /* ignore */ } }
@@ -309,21 +336,45 @@ function buildUI() {
     try { const tw = await import('./town/town.js'); await tw.enterTown({ look: Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor' }), solo: true, room: pick.mission ? 'practice-' + pick.mission : 'town', mission: pick.mission, onExit: () => { $('#title').classList.remove('hidden'); ui.open('games'); } }); }
     catch (e) { if (reloadIfStale(e)) return; $('#title').classList.remove('hidden'); ui.open('games'); const s = q('#wGamesInfo'); if (s) { s.textContent = "Couldn't start practice. " + (e.message || 'Please try again.'); s.classList.add('warn'); } }
   };
+  function pinMeRow(rowsEl) {
+    if (meObs) { try { meObs.disconnect(); } catch (e) { /* ignore */ } meObs = null; }
+    const old = rowsEl.querySelector('.wtr.mepin'); if (old) old.remove();
+    const me = rowsEl.querySelector('.wtr.me'); if (!me) return;
+    const pin = me.cloneNode(true);
+    pin.classList.add('mepin'); pin.setAttribute('aria-hidden', 'true');
+    rowsEl.appendChild(pin);
+    if (typeof IntersectionObserver === 'undefined') return;
+    meObs = new IntersectionObserver(ents => {
+      pin.classList.toggle('show', ents.every(e => !e.isIntersecting));
+    }, { root: rowsEl, threshold: 0.6 });
+    meObs.observe(me);
+  }
+  function boardFoot(kind, n, empty) {
+    const sub = q('#wBoardSub'); if (!sub) return;
+    if (kind === 'clans') { sub.textContent = 'Sum of real member Survival scores · no fake totals'; return; }
+    if (empty) { sub.textContent = 'Best Wave is Survival only · scores post when a Survival run ends'; return; }
+    const who = n === 1 ? '1 survivor on the board so far' : (n + ' survivors on the board' + (n < 20 ? ' so far' : ''));
+    const what = sort === 'wave' ? 'Best Wave is Survival only' : 'Kills and headshots on this board are from Survival runs';
+    sub.textContent = who + ' · ' + what + ' · updates when a Survival run ends';
+  }
   async function loadBoard() {
     root.querySelectorAll('#wBoardSort button[data-s]').forEach(b => b.classList.toggle('sel', b.dataset.s === sort));
     const rowsEl = q('#wRows'), meEl = q('#wMe'); rowsEl.innerHTML = '<div class="wempty small">Loading…</div>';
+    if (meObs) { try { meObs.disconnect(); } catch (e) { /* ignore */ } meObs = null; }
     if (ui._clans && ui._clans.boardKind() === 'clans') {
-      const sub = q('#wBoardSub'); if (sub) sub.textContent = 'Sum of real member Survival scores · no fake totals';
-      try { await ui._clans.loadClanBoardInto(rowsEl, meEl, sort === 'wave' || sort === 'hs' ? sort : 'kills'); }
+      boardFoot('clans');
+      try { await ui._clans.loadClanBoardInto(rowsEl, meEl, sort === 'wave' || sort === 'hs' ? sort : 'kills'); pinMeRow(rowsEl); }
       catch (e) { rowsEl.innerHTML = `<div class="wempty">Can't load the clan board.<br><span class="small">${esc(e.message || e)}</span><br><button id="wBoardRetry">Retry</button></div>`; meEl.innerHTML = ''; const rb = q('#wBoardRetry'); if (rb) rb.onclick = loadBoard; }
       return;
     }
-    { const sub = q('#wBoardSub'); if (sub) sub.textContent = 'Survival runs only · updates when a run ends'; }
     try {
       const d = await topPlayers(sort); const rows = d.rows || [];
+      const n = (d.players | 0) || rows.length;
       const head = `<div class="wtr wth"><span class="wrk">#</span><span class="wnm">Player</span><span class="${sort === 'wave' ? 'on' : ''}">Wave</span><span class="${sort === 'kills' ? 'on' : ''}">Kills</span><span class="${sort === 'hs' ? 'on' : ''}">Head</span></div>`;
-      rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b></span><span>${r.best_wave}</span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No scores yet.<br><span class="small">Finish a Survival run to be the first on the board.</span></div>';
+      rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b></span><span>${r.best_wave}</span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No scores yet.<br><span class="small">Finish a Survival run to be the first on the board. Story, free roam, and other modes do not post a Best Wave.</span></div>';
       const m = d.me; meEl.innerHTML = m ? `<div class="wstat"><b>#${m.rank}</b><span>Your rank</span></div><div class="wstat"><b>${m.best_wave}</b><span>Best wave</span></div><div class="wstat"><b>${m.total_kills}</b><span>Kills</span></div><div class="wstat"><b>${m.total_hs}</b><span>Headshots</span></div>` : `<div class="wstat wide"><span>Play Survival and your kills, best wave and headshots show up here.</span></div>`;
+      boardFoot('players', n, !rows.length);
+      pinMeRow(rowsEl);
     } catch (e) { rowsEl.innerHTML = `<div class="wempty">Can't load the leaderboard.<br><span class="small">${esc(e.message || e)}</span><br><button id="wBoardRetry">Retry</button></div>`; meEl.innerHTML = ''; const rb = q('#wBoardRetry'); if (rb) rb.onclick = loadBoard; }
   }
   installHook(ui);

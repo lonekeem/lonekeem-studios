@@ -80,7 +80,10 @@ await ok('leaderboard shows a real row or empty state, not an error', !/Can't lo
 await ok('board no page errors', !board.errs.length, board.errs);
 
 // World lobby list (no profile required to view)
-await board.click('#online .wseg button[data-t="games"]');
+await board.click('#online .wback');
+await board.waitForSelector('#title:not(.hidden)');
+await board.click('#btnOnline');
+await board.click('#btnLobby');
 await board.waitForTimeout(4000);
 await board.screenshot({ path: OUT + '/lobby_list.png' });
 const lobbyTxt = await board.evaluate(() => ({ net: (document.querySelector('#wNet') || {}).textContent, rooms: (document.querySelector('#wRooms') || {}).textContent, wel: !!document.querySelector('#wWelNew') }));
