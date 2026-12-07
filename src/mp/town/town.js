@@ -961,7 +961,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     // ceiling stays; only tuck the roof away if the camera has risen through it. Fade occluding walls so the arm never has to clip into the head.
     for (const b of W.buildings) if (b.roof) b.roof.visible = !(b === inb && cam.position.y > (b.Hh || 2.8) - .3);
     try { if (inb && !fp && !c) setCutaway(occludingWalls(inb, cam.position, me.x, me.z), 1); else setCutaway(null, 0); } catch (e) { /* cutaway */ }
-    try { if (FARM && FARM.cam(cam, me, fp) === true) setCutaway(null, 0); } catch (e) { /* AQG-98 farmhouse dollhouse camera */ }
+    try { if (FARM && FARM.cam(cam, me, fp, camYaw, dt) === true) setCutaway(null, 0); } catch (e) { /* AQG-98 farmhouse dollhouse camera */ }
     try { updateRoomLights(roomL, inb, (DN.state && DN.state.nightK) || 0); } catch (e) { /* indoor fill */ }
     sun.position.set(me.x + 36, 60, me.z + 28); sun.target.position.set(me.x, 0, me.z); sun.target.updateMatrixWorld();
     // HUD

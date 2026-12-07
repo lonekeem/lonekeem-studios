@@ -25,7 +25,7 @@ export function makeFarmhouse(W, o) {
   const sph = (k, x, y, z, r, c, sy = 1) => { const g = new THREE.SphereGeometry(r, 10, 8); g.scale(1, sy, 1); g.translate(X(x), y, Zw(z)); geo(k).push(paint(g, c)); };
 
   // ---------- movement data ----------
-  const floors = [], ramps = [], walls = [], seats = [], searches = [], rooms = [];
+  const floors = [], ramps = [], walls = [], lintels = [], seats = [], searches = [], rooms = [];
   const floor = (lv, y, x0, x1, z0, z1, holes = []) => floors.push({ lv, y, r: [X(x0), X(x1), Zw(z0), Zw(z1)], holes: holes.map(h => [X(h[0]), X(h[1]), Zw(h[2]), Zw(h[3])]) });
   // ramp along z from (za, ya) to (zb, yb)
   const ramp = (x0, x1, za, ya, zb, yb) => ramps.push({ r: [X(x0), X(x1), Zw(Math.min(za, zb)), Zw(Math.max(za, zb))], za: Zw(za), zb: Zw(zb), ya, yb });
@@ -33,10 +33,10 @@ export function makeFarmhouse(W, o) {
   // wall with optional door gaps along its long axis: gaps [[a, b]] (local coords along that axis)
   const wallX = (k, x, z0, z1, y0, y1, c, gaps = [], t = .15, doorH = 2.1) => { // wall along z at x
     const cuts = [z0, ...gaps.flat(), z1]; for (let i = 0; i < cuts.length; i += 2) { box(k, x - t / 2, x + t / 2, y0, y1, cuts[i], cuts[i + 1], c); solid(x - t / 2, x + t / 2, y0, y1, cuts[i], cuts[i + 1]); }
-    for (const [a, b] of gaps) box(k, x - t / 2, x + t / 2, y0 + doorH, y1, a, b, c); };
+    for (const [a, b] of gaps) { box(k, x - t / 2, x + t / 2, y0 + doorH, y1, a, b, c); lintels.push({ r: [X(x - t / 2), X(x + t / 2), Zw(a), Zw(b)], y0: y0 + doorH, y1 }); } };
   const wallZ = (k, z, x0, x1, y0, y1, c, gaps = [], t = .15, doorH = 2.1) => {
     const cuts = [x0, ...gaps.flat(), x1]; for (let i = 0; i < cuts.length; i += 2) { box(k, cuts[i], cuts[i + 1], y0, y1, z - t / 2, z + t / 2, c); solid(cuts[i], cuts[i + 1], y0, y1, z - t / 2, z + t / 2); }
-    for (const [a, b] of gaps) box(k, a, b, y0 + doorH, y1, z - t / 2, z + t / 2, c); };
+    for (const [a, b] of gaps) { box(k, a, b, y0 + doorH, y1, z - t / 2, z + t / 2, c); lintels.push({ r: [X(a), X(b), Zw(z - t / 2), Zw(z + t / 2)], y0: y0 + doorH, y1 }); } };
   const furn = (k, x0, x1, y0, y1, z0, z1, c, blocks = true) => { box(k, x0, x1, y0, y1, z0, z1, c); if (blocks) solid(x0, x1, y0, y1, z0, z1); };
   const seat = (kind, lx, lz, y, ry, extra = {}) => seats.push(Object.assign({ kind, x: X(lx), z: Zw(lz), ry, lvY: y, sitY: y, hipY: y + (kind === 'bed' ? .55 : .46), lieY: y + .6, sleepRy: ry, reach: kind === 'bed' ? 1.75 : 1.4, slots: kind === 'couch' ? 2 : 1, slotGap: .6, back: kind === 'couch' ? -.12 : -.1 }, extra));
   const search = (id, label, lx, lz, y, table) => searches.push({ id: 'farm:' + id, label, x: X(lx), z: Zw(lz), y, table });
@@ -298,8 +298,17 @@ export function makeFarmhouse(W, o) {
     for (const k in groups) { const g = GLV[k] != null ? GLV[k] : 0; groups[k].visible = INT[k] ? (near && (lv === 9 || g <= lv)) : (lv === 9 || g <= lv); }
   }
   function roomAt(x, z, y) { const lv = levelOf(y); const r = rooms.find(q => q.lv === lv && inR(q.r, x, z)); return r ? r.name : null; }
+  // camera helper: the farthest the dollhouse camera (tH above the floor) may sit behind (x, z) along (-sx, -sz) so that no tall wall,
+  // door lintel or shelf between it and the player hides the player (sight line must clear the wall top). min .6.
+  function camReach(x, z, y, sx, sz, maxD, tH) {
+    let best = maxD; const hh = tH - .9;
+    const chk = (w) => { if (w.y1 - y < 2.2 || w.y0 > y + 2.4) return; const r = w.r;
+      for (let e = .15; e <= best + 1e-6; e += .1) { const px = x - sx * e, pz = z - sz * e; if (px > r[0] - .05 && px < r[1] + .05 && pz > r[2] - .05 && pz < r[3] + .05) { const d = Math.max(.6, hh * e / (w.y1 - y - .9 + .3)); if (d < best) best = d; break; } } };
+    for (const w of walls) chk(w); for (const w of lintels) chk(w);
+    return best;
+  }
   const info = { tris: Math.round(tris), calls: Object.keys(groups).length, floors: floors.length, ramps: ramps.length, walls: walls.length, rooms: rooms.map(r => r.name) };
   function dispose() { root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); for (const c of cols) W.col.set(c, false); }
   if (o.debug) o.debug.walls = walls, o.debug.floors = floors, o.debug.ramps = ramps;
-  return { root, rec, seats, searches, rooms, roomAt, show, levelOf, yG, yU, yA, yC, h0, inside: isIn, rect, info, mats, dispose, cx, cz, door: { x: X(0), z: Zw(HZ + 1.4) } };
+  return { camReach, root, rec, seats, searches, rooms, roomAt, show, levelOf, yG, yU, yA, yC, h0, inside: isIn, rect, info, mats, dispose, cx, cz, door: { x: X(0), z: Zw(HZ + 1.4) } };
 }

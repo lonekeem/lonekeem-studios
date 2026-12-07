@@ -1,3 +1,15 @@
+# v1.9.188 — Farmhouse: controls no longer flip / lag inside the house (versionCode 216)
+
+Farmhouse report t1029u (Keem: "In the farm house when players enter it moves weird and laggy and controls move opposite"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, Kemy untouched.
+
+Root cause: the farmhouse dollhouse camera (`farm.js cam()`) sat behind the way the CHARACTER faced (`me.ry`), but the joystick / WASD move relative to the CAMERA yaw (`camYaw`). The moment you walked backwards or sideways the character turned, the camera swung round behind it, the screen spun and the same stick direction now went the other way (measured in the old code: camera swung 1.1-1.5 rad per short walk, S took you sideways). On top of that it lerped 20% per frame from a position the normal follow camera had just overwritten every frame (frame-rate dependent, so it stuttered), and a front wall / door lintel could hide the player when the camera sat outside the wall.
+- `farm.js cam()`: view anchored to `camYaw` (what the controls use; town.js passes `camYaw, dt`), height / distance ease with a frame-rate independent factor, look target never lerped, cellar camera pulled in along the same ray (never re-aimed).
+- `farmHouse.js camReach()`: walls, door lintels and tall shelves of the current floor shorten the camera distance (steeper, closer) so the sight line clears the wall top and the player is never hidden.
+- No physics / colliders changed: walking into walls and corners showed 0 direction reversals and no height drift. Inside the house is 66 draw calls vs 202 outside (no lights, shadows only on exterior walls), so no render cost found.
+
+Tests (headless swiftshader, solo): W / S / D / A inside the house at 852x393, 915x412, 1024x471: camera yaw stays fixed (swing 0.00), W goes up the screen, S down, D right, A left. Proof: /workspace/atq-farmhouse-proof/ (walk-*, sheet-walk-*). test:ctl passes.
+Not tested: real phones (iPhone / Samsung), a second player inside the house (camera is local only, same code path in co-op), touch joystick by hand, stairs / upstairs camera by hand (not changed except the same yaw rule), actual frame rate on a phone.
+
 # v1.9.187 — Multiplayer kicks: traffic budget, auto-reconnect + reason banner, rejoin card, remote voice wheel lines (versionCode 215)
 
 AQG-101 (Keem: "playing ... with the other person ... it keeps kicking me out after ... like a min", "I was lagging a lil before I got kicked out", "I want to be able to hear when a person uses one of those voice circle"). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, Kemy untouched.

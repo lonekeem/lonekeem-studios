@@ -1,7 +1,7 @@
 {
   "name": "lonekeem-studios",
   "private": true,
-  "version": "1.9.187",
+  "version": "1.9.188",
   "type": "module",
   "scripts": {
     "dev": "vite",

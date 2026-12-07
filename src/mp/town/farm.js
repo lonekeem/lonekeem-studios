@@ -328,14 +328,26 @@ export function attachFarm(o) {
       g.save(); g.translate(px, pz); try { const t = g.getTransform(); g.rotate(-Math.atan2(t.b, t.a)); } catch (e) { /* t */ } drawIcon(g, 7); g.restore(); } catch (e) { /* mini */ }
   }
   // ---------- camera: dollhouse view inside the farmhouse ----------
-  const camT = new THREE.Vector3(), camL = new THREE.Vector3();
-  function cam(camera, me, fp) {
+  // v1.9.188: the dollhouse camera used to sit behind the way the CHARACTER faced (me.ry), while the joystick / WASD move
+  // relative to the CAMERA yaw (camYaw). Walk backwards or sideways and the character turned, the camera swung round behind it,
+  // the screen spun and every direction felt flipped (and it stuttered). Now the view is anchored to camYaw (what the
+  // controls use), only the height / distance ease (frame-rate independent), and the look target is never lerped.
+  const camL = new THREE.Vector3();
+  function cam(camera, me, fp, camYaw, dt) {
     const ov = typeof window !== 'undefined' && window.__farmCamOv; if (ov) { camera.position.set(ov.p[0], ov.p[1], ov.p[2]); camera.lookAt(ov.l[0], ov.l[1], ov.l[2]); FX.camOn = true; return 1; } // proof/debug camera only (1: keep the normal roof cutaway)
     if (!FX.house || !FX.inHouse || fp || me.drv) { FX.camOn = false; return false; }
-    const H = FX.house; const ly = me.ly; const lv = H.levelOf(ly); const yaw = me.ry || 0;
-    if (lv === -1) { camT.set(me.x - Math.sin(yaw) * 2.4, ly + 2.0, me.z - Math.cos(yaw) * 2.4); const r = H.rect; camT.x = Math.max(H.cx + 2.5, Math.min(H.cx + 7.6, camT.x)); camT.z = Math.max(H.cz - 4.6, Math.min(H.cz - .4, camT.z)); camL.set(me.x, ly + 1.0, me.z); }
-    else { camT.set(me.x - Math.sin(yaw) * 3.4, ly + 6.2, me.z - Math.cos(yaw) * 3.4); camL.set(me.x, ly + .9, me.z); }
-    if (!FX.camOn) camera.position.copy(camT); else camera.position.lerp(camT, .2); camera.lookAt(camL); FX.camOn = true; return true;
+    const H = FX.house; const ly = me.ly; const lv = H.levelOf(ly); const yaw = camYaw != null ? camYaw : (me.ry || 0) + Math.PI; // camYaw: look direction the controls use
+    const sx = Math.sin(yaw), sz = Math.cos(yaw);
+    let tD = lv === -1 ? 2.4 : 3.4, tH = lv === -1 ? 2.0 : 6.2;
+    if (lv === -1) { // root cellar: pull the camera in along the same ray so it stays inside the room (never re-aim it)
+      const x0 = H.cx + 2.3, x1 = H.cx + 7.7, z0 = H.cz - 4.7, z1 = H.cz - .3;
+      for (let d = tD; d > .5; d -= .1) { const cx = me.x - sx * d, cz = me.z - sz * d; if (cx > x0 && cx < x1 && cz > z0 && cz < z1) { tD = d; break; } if (d - .1 <= .5) tD = .5; }
+    }
+    else { tD = H.camReach(me.x, me.z, ly, sx, sz, tD, tH); } // a wall behind you: sit closer / higher (never re-aim) so the player is never hidden by it
+    const k = 1 - Math.exp(-(dt > 0 ? Math.min(dt, .1) : .016) * 9);
+    if (!FX.camOn) { FX.camD = tD; FX.camH = tH; }
+    if (tD < FX.camD) FX.camD = tD; else FX.camD += (tD - FX.camD) * k; FX.camH += (tH - FX.camH) * k;
+    camera.position.set(me.x - sx * FX.camD, ly + FX.camH, me.z - sz * FX.camD); camL.set(me.x, ly + (lv === -1 ? 1.0 : .9), me.z); camera.lookAt(camL); FX.camOn = true; return true;
   }
   function onChat(line, extra) {
     if (!FX.family) return; let x = o.me.x, z = o.me.z; if (!line.self) { const r = o.remotes && extra && extra.id && o.remotes.get(extra.id); if (!r) return; x = r.x; z = r.z; } if (!inside(x, z, 40)) return; FX.family.onChat(line, x, z);
