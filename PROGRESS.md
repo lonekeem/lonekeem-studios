@@ -1,3 +1,17 @@
+# v1.9.192 — Android heat: phone frame caps + Auto graphics that lowers detail by itself (versionCode 220)
+
+AQG-103 (Keem: "on android the phone gets really hot while playing the game", "But I was in multiplayer when it was happening"). `#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, Kemy untouched, no net code touched, no Fal/Meshy credits.
+
+- New `src/game/perfGov.js`: shared render governor wired into Story (`game.js frame()`) and the online town (`town.js frame()`). Frame cap per preset: Low 30 fps; phones Medium/High/Ultra 60 fps (never chase a 90/120 Hz panel); desktop Medium+ follows vsync. Menus / pause / hidden tab draw at 20 fps. Skipped ticks skip update + render, and the next drawn frame's dt covers the gap (dt already capped at 50 ms, above the 33 ms 30-fps step).
+- Auto: after two slow 3 s windows (~6 s) it steps down one level: L1 resolution x0.85, L2 + shadows off + fx x0.8, L3 resolution x0.72 + view distance x0.75 + fx x0.5, L4 resolution x0.65 + view x0.7 + fx x0.4 + 30 fps cap. L4 is sticky for the session (a hot phone stays cooler). Middle levels climb back one step after a long smooth stretch (45 s, longer each time). Fixed presets never auto-drop; picking a preset resets to level 0. The old Story Auto adaptive-resolution loop is disabled while the governor owns Auto.
+- Effects scale with the level: rain/snow draw ranges (Story + town weather), gib cap, town grass density; town fog/far plane and static chunk culling scale with the view factor. Town memory-pressure pixel-ratio cap is respected.
+- Settings -> Graphics quality labels: "Auto (recommended)", "Low (30 fps, coolest)"; hint text explains each choice.
+- Tests: `tools/perfgov_test.mjs` (fake clock) 16/16 PASS; `npm run test:ctl` ALL OK (after rebase onto v1.9.191).
+- Town numbers (earlier worker's sweep, practice town, 915x412 @2.625, headless SwiftShader): L0 662 calls / 588,645 px; L1 662 / 424,764; L2 608 / 376,980 (shadows off); L3 576 / 248,162; L4 570 / 248,162. L4 renders 58% fewer pixels and 14% fewer draw calls than L0, and at half the frame rate.
+- Story numbers (this run, DPR 1): Auto 852x393: 334,836 -> 141,015 px (-58%); Auto 1024x471: 482,304 -> 203,490 px (-58%). Story draw-call counter read 1 (post-processing pass), so not usable.
+- Proof: /workspace/atq-thermal-proof/ (settings-closeup-*, gameplay-story-*, sheet-settings-closeups.png, sheet-gameplay.png) at 852x393, 915x412, 1024x471.
+Not tested: real phones (no temperature or battery measurement), real 120 Hz panels, online town with other players, Story draw calls.
+
 # v1.9.191 — New-player tutorial in free roam (versionCode 219)
 
 AQG-106 (Keem t1031u/t1032u: "Add a short tutorial ... A 30-second first-time guide that shows how to move, shoot, loot and find the farm"). `#touch` unchanged (test:ctl ALL OK, 23 OK after rebase onto v1.9.190), `#btnLobby` and "Play as Keem" kept, Kemy untouched.
