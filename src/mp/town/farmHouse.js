@@ -130,11 +130,11 @@ export function makeFarmhouse(W, o) {
   box(L0, -HX + T, -HX + T + .5, g0 + 1.48, top0, 2.2, 3.4, C.stone); box(L0, -HX + T + .7, -HX + T + .8, g0 + 1.55, g0 + 2.1, 2.5, 3.1, '#c9a46a'); // painting over mantle
   box(L0, -6.3, -2.8, g0, g0 + .01, 1.4, 4.1, C.fabricR);
   furn(L0, -4.1, -3.3, g0, g0 + .45, 1.6, 3.9, C.fabricG); box(L0, -3.5, -3.3, g0 + .45, g0 + .95, 1.6, 3.9, C.fabricG); seat('couch', -3.75, 2.75, g0, -Math.PI / 2, { slots: 2 });
-  furn(L0, -5.6, -4.9, g0, g0 + .42, 2.3, 3.2, C.wood); seat('chair', -6.3, 4.1, g0, Math.PI * .75); furn(L0, -6.7, -5.9, g0, g0 + .45, 3.75, 4.5, C.fabricB, false);
+  solid(-5.6, -4.9, g0, g0 + .42, 2.3, 3.2); seat('chair', -6.3, 4.1, g0, Math.PI * .75); furn(L0, -6.7, -5.9, g0, g0 + .45, 3.75, 4.5, C.fabricB, false);
   furn(L0, -7.7, -6.9, g0, g0 + 1.9, .7, 1.2, C.woodD); for (const y of [.5, 1.0, 1.5]) box(L0, -7.65, -6.95, g0 + y, g0 + y + .3, .72, 1.18, ['#8a3a3a', '#3a5a8a', '#4a7a5a'][(y * 2) % 3 | 0]);
   search('bookshelf', 'Search bookshelf', -7.3, 1.4, g0, 'books');
   // dining room: table + 4 chairs + hutch
-  furn(L0, -6.2, -3.8, g0, g0 + .78, -3.0, -1.7, C.wood); for (const [x, z, ry] of [[-5.6, -1.25, Math.PI], [-4.4, -1.25, Math.PI], [-5.6, -3.45, 0], [-4.4, -3.45, 0]]) { box(L0, x - .22, x + .22, g0 + .44, g0 + .48, z - .22, z + .22, C.woodD); box(L0, x - .22, x + .22, g0 + .48, g0 + .95, ry ? z + .18 : z - .22, ry ? z + .22 : z - .18, C.woodD); seat('chair', x, z, g0, ry); }
+  solid(-6.2, -3.8, g0, g0 + .78, -3.0, -1.7); for (const [x, z, ry] of [[-5.6, -1.25, Math.PI], [-4.4, -1.25, Math.PI], [-5.6, -3.45, 0], [-4.4, -3.45, 0]]) { box(L0, x - .22, x + .22, g0 + .44, g0 + .48, z - .22, z + .22, C.woodD); box(L0, x - .22, x + .22, g0 + .48, g0 + .95, ry ? z + .18 : z - .22, ry ? z + .22 : z - .18, C.woodD); seat('chair', x, z, g0, ry); }
   furn(L0, -HX + T, -HX + T + .55, g0, g0 + 1.9, -4.2, -2.4, C.woodD); box(L0, -HX + T + .54, -HX + T + .56, g0 + 1.0, g0 + 1.8, -4.1, -2.5, '#cfe3ee'); search('hutch', 'Search china hutch', -7.0, -3.3, g0, 'kitchen');
   box('lamp0', -5.15, -4.85, top0 - .5, top0 - .3, -2.5, -2.2, '#fff2c0');
   // kitchen: counters on the front + east walls, stove, fridge, sink, island
@@ -267,19 +267,19 @@ export function makeFarmhouse(W, o) {
   const inWin = (lv, y0, face, S, c0, cc) => { const k = 'l' + lv, gk = 'glassi' + lv; const w = .45, h = 1.25, n = S > 0 ? -1 : 1; // S = interior wall surface coordinate, n = direction into the room
     const sp = (a, b) => [Math.min(a, b), Math.max(a, b)]; const [pa, pb] = sp(S, S + n * .05), [qa, qb] = sp(S + n * .03, S + n * .14), [ra, rb] = sp(S + n * .006 - .002, S + n * .006 + .002), [ta, tb] = sp(S, S + n * .11);
     // one set of boxes for both orientations: u = position along the wall
-    const B = (g, u0, u1, a0, a1, d, c, soft) => { const f = soft ? rbox : hbox; if (face === 'z') f(g, u0, u1, a0, a1, d[0], d[1], c, soft ? .04 : undefined, soft ? 2 : undefined); else f(g, d[0], d[1], a0, a1, u0, u1, c, soft ? .04 : undefined, soft ? 2 : undefined); };
+    const B = (g, u0, u1, a0, a1, d, c, soft) => { const f = soft ? rbox : hbox; const sg = soft ? 1 : undefined; if (face === 'z') f(g, u0, u1, a0, a1, d[0], d[1], c, soft ? .04 : undefined, sg); else f(g, d[0], d[1], a0, a1, u0, u1, c, soft ? .04 : undefined, sg); };
     const lx = c0; B(gk, lx - w, lx + w, y0, y0 + h, [ra, rb], '#c9e6f6');
     B(k, lx - w - .06, lx + w + .06, y0 - .06, y0, [pa, pb], TRIM); B(k, lx - w - .06, lx + w + .06, y0 + h, y0 + h + .06, [pa, pb], TRIM); B(k, lx - w - .06, lx - w, y0, y0 + h, [pa, pb], TRIM); B(k, lx + w, lx + w + .06, y0, y0 + h, [pa, pb], TRIM); B(k, lx - .02, lx + .02, y0, y0 + h, [pa, pb], TRIM); B(k, lx - w, lx + w, y0 + h * .5 - .02, y0 + h * .5 + .02, [pa, pb], TRIM);
     B(k, lx - w - .12, lx + w + .12, y0 - .09, y0 - .05, [ta, tb], TRIM, 1); B(k, lx - w - .32, lx + w + .32, y0 + h + .2, y0 + h + .25, [qa, qb], '#6a4a30', 1);
-    for (const sx of [-1, 1]) { const a0 = sx < 0 ? lx - w - .3 : lx + w - .02, a1 = sx < 0 ? lx - w + .32 : lx + w + .3; B(k, a0, a1, y0 - .15, y0 + h + .22, [qa, qb], cc, 1); } };
+    for (const sx of [-1, 1]) { const a0 = sx < 0 ? lx - w - .3 : lx + w - .02, a1 = sx < 0 ? lx - w + .32 : lx + w + .3; B(k, a0, a1, y0 - .15, y0 + h + .22, [qa, qb], cc, 2); } };
   { const CUR = ['#c8553d', '#d9a441', '#5f8fb0', '#8e6bb8', '#5a9b6a']; const zF = HZ - T - .02, zB = -HZ + T + .02, xR = HX - T - .02, xL = -HX + T + .02;
     [-5.5, -3, 3, 5.5].forEach((lx, i) => { inWin(0, yG + .9, 'z', zF, lx, CUR[i % 5]); inWin(0, yG + .9, 'z', zB, lx, CUR[(i + 2) % 5]); });
     [-5.5, -3, 0, 3, 5.5].forEach((lx, i) => { inWin(1, yU + .8, 'z', zF, lx, CUR[(i + 1) % 5]); inWin(1, yU + .8, 'z', zB, lx, CUR[(i + 3) % 5]); });
     [-2.5, 2.5].forEach((lz, i) => { inWin(0, yG + .9, 'x', xR, lz, CUR[(i + 4) % 5]); inWin(0, yG + .9, 'x', xL, lz, CUR[(i + 1) % 5]); inWin(1, yU + .8, 'x', xR, lz, CUR[(i + 2) % 5]); inWin(1, yU + .8, 'x', xL, lz, CUR[(i + 3) % 5]); }); }
   // ---- living room: sofa cushions + arms, throw pillows, armchair back, round coffee table + rug, floor lamp, plants, pictures, fireplace mantel
   disc(L0, -4.55, g0, 2.75, 1.6, 1.25, '#b5483e', .014); disc(L0, -4.55, g0, 2.75, 1.25, .95, '#d9a441', .016); disc(L0, -4.55, g0, 2.75, .95, .66, '#b5483e', .018);
-  for (const [z0, z1] of [[1.66, 2.72], [2.78, 3.84]]) { cush(L0, -4.06, -3.5, g0 + .45, g0 + .6, z0, z1, '#6f9a8a'); cush(L0, -3.6, -3.34, g0 + .55, g0 + 1.02, z0 + .02, z1 - .02, '#7aa898'); }
-  for (const [z0, z1] of [[1.56, 1.8], [3.7, 3.94]]) rbox(L0, -4.14, -3.28, g0 + .08, g0 + .74, z0, z1, '#5f877a', .1, 2);
+  for (const [z0, z1] of [[1.66, 2.72], [2.78, 3.84]]) { cush(L0, -4.06, -3.5, g0 + .45, g0 + .6, z0, z1, '#7da36c'); cush(L0, -3.6, -3.34, g0 + .55, g0 + 1.02, z0 + .02, z1 - .02, '#8bb47a'); }
+  for (const [z0, z1] of [[1.56, 1.8], [3.7, 3.94]]) rbox(L0, -4.14, -3.28, g0 + .08, g0 + .74, z0, z1, '#557a47', .1, 2);
   cush(L0, -3.95, -3.65, g0 + .66, g0 + .94, 1.8, 2.15, '#e0b04a'); cush(L0, -3.95, -3.65, g0 + .66, g0 + .94, 3.45, 3.8, '#d8794a');
   rbox(L0, -6.7, -6.4, g0 + .02, g0 + .98, 3.75, 4.5, C.fabricB, .12, 2); rbox(L0, -6.7, -5.9, g0 + .02, g0 + .98, 4.22, 4.52, C.fabricB, .12, 2); cush(L0, -6.4, -5.95, g0 + .45, g0 + .6, 3.78, 4.2, '#7a9ec4');
   { const lg = [[-5.55, 2.35], [-4.95, 2.35], [-5.55, 3.15], [-4.95, 3.15]]; for (const [x, z] of lg) cyl(L0, x, g0, g0 + .36, z, .035, C.woodD, 8); disc(L0, -5.25, g0 + .36, 2.75, .46, .5, C.wood, .06); cyl(L0, -5.25, g0 + .42, g0 + .5, 2.75, .12, '#e8e0d0', 14); }
@@ -298,7 +298,7 @@ export function makeFarmhouse(W, o) {
   hbox(L0, 2.95, 7.8, g0 + .95, g0 + 1.45, HZ - T - .06, HZ - T - .02, '#9fd0d8'); hbox(L0, HX - T - .06, HX - T - .02, g0 + .95, g0 + 1.45, .2, 4.1, '#9fd0d8');
   for (let x = 3.05; x < 7.8; x += .3) hbox(L0, x, x + .008, g0 + .95, g0 + 1.45, HZ - T - .066, HZ - T - .06, '#ffffff');
   rbox(L0, 4.5, 5.5, g0 + 1.75, g0 + 2.05, HZ - T - .5, HZ - T - .06, '#9a9a96', .05, 2); cone(L0, 5.0, g0 + 2.05, top0, HZ - T - .3, .14, .1, '#9a9a96', 10);
-  cyl('lamp0', 3.6, top0 - .9, top0, 1.2, .01, '#444', 6); cone('lamp0', 3.6, top0 - 1.2, top0 - .9, 1.2, .3, .08, '#ffe3a0', 14); pools.push({ lv: '0', x: 3.6, z: 1.2, hi: g0 + 2.3 }); 
+  cyl('lamp0', 3.6, top0 - .55, top0, 1.2, .01, '#444', 6); cone('lamp0', 3.6, top0 - .78, top0 - .55, 1.2, .2, .07, '#ffe3a0', 14); pools.push({ lv: '0', x: 3.6, z: 1.2, hi: g0 + 2.3 }); 
   disc(L0, 4.8, g0 + .95, 2.25, .22, .22, '#8a5a3a', .05); for (const [dx, dz, c] of [[-.07, 0, '#e0453a'], [.07, .03, '#f2c14a'], [0, -.07, '#6db04a']]) ell(L0, 4.8 + dx, g0 + 1.03, 2.25 + dz, .07, .07, .07, c, 8);
   for (const x of [4.3, 5.3]) { cyl(L0, x, g0, g0 + .52, 1.35, .035, C.woodD, 8); disc(L0, x, g0 + .52, 1.35, .17, .17, '#c8553d', .07); }
   // ---- bathroom: round mirror, towels, duck, tub feet, bath mat
@@ -314,7 +314,7 @@ export function makeFarmhouse(W, o) {
   disc(L1, -4.9, g1, 2.7, 1.3, 1.5, '#d8b88a', .014); disc(L1, -4.9, g1, 2.7, .9, 1.1, '#f0dcc0', .016);
   cush(L1, -7.7, -6.9, g1 + .55, g1 + .8, -4.75, -4.15, '#fdf1fa'); cush(L1, -7.7, -6.25, g1 + .55, g1 + .66, -3.95, -3.65, '#b79cf0'); cush(L1, -7.7, -6.25, g1 + .5, g1 + .62, -4.78, -3.62, '#e4d2f6');
   disc(L1, -5.8, g1, -2.1, 1.0, 1.0, '#f3b6d4', .014); disc(L1, -5.8, g1, -2.1, .65, .65, '#fbe0ee', .016);
-  ell(L1, -6.0, g1 + .56, -1.0, .2, .22, .18, '#a87a50', 12); ell(L1, -6.0, g1 + .85, -1.0, .15, .14, .14, '#b98a60', 12); ell(L1, -6.12, g1 + 1.0, -1.04, .05, .05, .04, '#a87a50', 8); ell(L1, -5.88, g1 + 1.0, -1.04, .05, .05, .04, '#a87a50', 8);
+  for (const [dx, dy, dz, r] of [[-.1, .26, .0, .06], [.1, .26, .0, .06], [-.16, .1, .0, .06], [.16, .1, .0, .06], [-.12, .5, -.02, .045], [.12, .5, -.02, .045]]) ell(L1, -6.0 + dx, g1 + dy, -1.0 + dz, r, r, r, '#a87a50', 8); ell(L1, -6.0, g1 + .46, -.9, .05, .04, .04, '#6a4a30', 8); // teddy: ears, arms, legs, snout
   shadeLamp(1, L1, -5.0, .12, g1 + .75, .45, .8);
   framed(L1, -HX + T + .02, -HX + T + .06, g1 + 1.4, g1 + 2.0, -4.2, -3.5, '#f3b6d4', '#b79cf0');
   cush(L1, 6.25, 7.3, g1 + .55, g1 + .72, 3.45, 4.75, '#4f9ad0'); cush(L1, 7.3, 7.7, g1 + .56, g1 + .78, 3.65, 4.55, '#fdfaf2');
@@ -338,7 +338,7 @@ export function makeFarmhouse(W, o) {
     int: intMat,
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, emissive: new THREE.Color('#ffcf7a'), emissiveIntensity: 0 }),
     lamp: new THREE.MeshBasicMaterial({ vertexColors: true }),
-    pool: new THREE.MeshBasicMaterial({ map: warmTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    pool: new THREE.MeshBasicMaterial({ map: warmTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   const groups = {}; const root = new THREE.Group(); root.name = 'farmhouse';
   let tris = 0;
