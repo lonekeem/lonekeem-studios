@@ -442,7 +442,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     hurt(Math.max(0, (sp - 6) * 1.6)); toast(sp > 9 ? 'Hard crash!' : 'Bump', .8); noise(c.x, c.z, 40);
   };
   // ---- panels ----
-  let panelKind = null, panelCtx = null; const closePanel = () => { if (panelKind === 'loot' && panelCtx && !panelCtx.pvp) { setLooted(panelCtx, panelCtx.items); } panel.style.display = 'none'; panelKind = null; panelCtx = null; };
+  let panelKind = null, panelCtx = null; const closePanel = () => { const wasBag = panelKind === 'bag'; if (panelKind === 'loot' && panelCtx && !panelCtx.pvp) { setLooted(panelCtx, panelCtx.items); } panel.style.display = 'none'; panelKind = null; panelCtx = null; if (wasBag) { try { ACT && ACT.TUT.ev('bagClosed'); } catch (e) { /* tutorial */ } } };
   const wtxt = () => `Bag ${bag.weight.toFixed(1)}/${bagCapText(bag.cap)} kg`;
   function renderPanel() { if (!panelKind) return; panel.innerHTML = ''; const head = (t, extra) => panel.append(el('h3', {}, el('span', {}, t), extra || '', el('button', { on: { click: closePanel } }, '✕')));
     if (panelKind === 'loot') { const c = panelCtx; head(c.label + ' · ' + wtxt(), el('button', { on: { click: () => { for (const it of c.items.slice()) take(c, it); renderPanel(); } } }, 'Take all')); const rows = el('div', { cls: 'rows' }); if (!c.items.length) rows.append(el('div', { cls: 'row' }, 'Empty')); for (const it of c.items) rows.append(el('div', { cls: 'row' }, el('span', {}, `${ITEMS[it.id].ic} ${ITEMS[it.id].n} ×${it.n}`), el('button', { on: { click: () => { take(c, it); renderPanel(); } } }, 'Take'))); panel.append(rows); }
@@ -742,7 +742,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (wantAlt) { wantAlt = false; if (alt && !busy) { if (alt.dur) { hold.act = alt; hold.t = 0; chan = true; } else alt.run(); } }
     if (hold.act) { hold.t += Math.min(rawDt, .6); if (hold.t >= hold.act.dur) { const a = hold.act; hold.act = null; hold.t = 0; chan = false; a.run(); } }
     { const showA = hold.act || prim || alt; const pe = $q('#prompt'); if (showA && !busy && !(me.dead > 0)) { const a = hold.act || prim; let txt = a ? useGlyph() + ' ' + a.label + (hold.act ? ' · ' + Math.round(Math.min(100, hold.t / hold.act.dur * 100)) + '%' : a.dur ? ' (hold ' + a.dur.toFixed(1) + 's)' : '') : ''; if (alt && !hold.act) txt += (txt ? '   ·   ' : '') + '⟳ ' + alt.label; pe.textContent = txt; } else pe.textContent = ''; }
-    if (wantHit) { wantHit = false; if (!me.drv && !busy && !(me.rest && me.rest.kind === 'bed')) { if (curGun()) fireGun(); else swingHit(); } } me.hitCd = Math.max(0, me.hitCd - dt); me.swing = Math.max(0, me.swing - dt * 3);
+    if (wantHit) { wantHit = false; try { ACT && ACT.TUT.ev('fire'); } catch (e) { /* tutorial */ } if (!me.drv && !busy && !(me.rest && me.rest.kind === 'bed')) { if (curGun()) fireGun(); else swingHit(); } } me.hitCd = Math.max(0, me.hitCd - dt); me.swing = Math.max(0, me.swing - dt * 3);
     // movement
     const c = me.drv; const rideCar = me.ride && me.ride.car; const veh = c || rideCar;
     if ((c || rideCar) && me.emote) { try { danceHook && danceHook.stop && danceHook.stop('veh'); } catch (e) { /* dance */ } }
@@ -1037,6 +1037,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     const prevEvtST = net.onEvt; net.onEvt = (e, id) => { try { if (STORY && STORY.onEvt(e, id)) return; } catch (err) { /* story */ } return prevEvtST && prevEvtST(e, id); };
   } catch (e) { console.warn('[story]', e); }
   if (!mission) try { FARM = attachFarm({ scene, W, col, Z, aud, net, DN, HD, SH, WL, MAP, me, bag, toast, heightAt, remotes, pushChat, places: FARM_PLACES, cars, hurtMe: hurt, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', save: () => syncBagToSave(), isHost: () => !(net.peers && net.peers.size) || !!(ZED && ZED.authority) }); } catch (e) { console.warn('[farm]', e); }
+  if (FARM && ACT && ACT.TUT) { ACT.TUT.farmRoute = () => FARM.routeTo('farm'); ACT.TUT.farmAt = () => !!(FARM.safeAt(me.x, me.z)); } /* v1.9.190 tutorial: last step drops the farm pin on the minimap */
   if (FARM) { const prevEvtFD = net.onEvt; net.onEvt = (e, id) => { try { if (FARM && FARM.onEvt(e, id)) return; } catch (err) { /* farm delivery */ } return prevEvtFD && prevEvtFD(e, id); }; } // AQG-98: farm delivery events (fd*)
   // AQG-105: PvP only in online free roam (not story / solo / co-op missions); same clan never hurts each other; loot boxes are host-authoritative
   if (!mission && !solo) try {

@@ -922,6 +922,11 @@ kbd.kk{display:inline-block;min-width:1.5em;padding:1px 6px;margin:0 2px;border-
 #tutRing.hidden{display:none}
 #tutRing.area{border-radius:18px;border-style:dashed;background:#ffd54a14}
 #tutRing.area i{position:absolute;left:30%;top:42%;width:26px;height:26px;border-radius:50%;background:#ffd54acc;animation:tutDrag 1.6s ease-in-out infinite}
+#townTutRing{position:fixed;z-index:73;pointer-events:none;border-radius:999px;border:3px solid #ffd54a;box-shadow:0 0 0 4px #ffd54a44,0 0 18px #ffd54acc;animation:tutPulse 1.1s ease-in-out infinite;box-sizing:border-box}
+#townTutRing.hidden{display:none}
+#townTutRing.area{border-radius:18px;border-style:dashed;background:#ffd54a14}
+#townTutRing.area i{position:absolute;left:30%;top:42%;width:26px;height:26px;border-radius:50%;background:#ffd54acc;animation:tutDrag 1.6s ease-in-out infinite}
+#townTutRing b{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#ffd54a;color:#1b1206;font:800 11px system-ui;padding:2px 7px;border-radius:7px}
 #tutRing b{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#ffd54a;color:#1b1206;font:800 11px system-ui;padding:2px 7px;border-radius:7px}
 @keyframes tutPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.08);opacity:.75}}
 @keyframes tutDrag{0%{transform:translateX(0)}50%{transform:translateX(60px)}100%{transform:translateX(0)}}

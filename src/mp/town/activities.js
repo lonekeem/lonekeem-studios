@@ -161,34 +161,52 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
       const preDawn = p > .17 && p < .25; if (preDawn && !H.boss && !H.bossDone && H.nightT > 90) { /* only after you've lived through some of the night: no boss in your face when joining at 5 am */ const a = Math.random() * 6.283; const f = freeSpot(me.x + Math.cos(a) * 34, me.z + Math.sin(a) * 34, .9); const c = Z.spawnAt(f[0], f[1], { kind: 'tank', hp: 1600, scale: 2.05, speed: 1.55 }); if (c) { c.boss = true; c.mission = true; c.st = 'chase'; H.boss = c; bossBar.style.display = ''; toast('THE BUTCHER is coming. Bring it down before sunrise!', 3.6); try { aud.play && aud.play('boss_roar', { vol: 1, pos: { x: f[0], y: 2, z: f[1] } }); } catch (e) { /* sfx */ } } }
       if (H.boss) { bossFill.style.width = Math.max(0, 100 * H.boss.hp / H.boss.maxHp) + '%'; if (H.boss.dead) { H.bossDone = true; H.boss = null; bossBar.style.display = 'none'; pay(500, 'Horde boss down'); bump('kill', 0); } } } }
   // ---------- tutorial ----------
-  const TUT = (() => { const D = () => device(), U = () => ({ touch: 'tap the ✋ hand button', pad: 'press Ⓧ', kbd: 'press E' })[D()]; const STEPS = [
-      { t: () => 'Welcome to Quiet Falls! ' + ({ touch: 'Move with the left joystick and drag the right side to look.', pad: 'Move with the left stick and look with the right stick.', kbd: 'Move with WASD and look with the mouse.' })[D()], ev: 'move' },
-      { t: () => 'Search things for supplies. Walk up to a car or crate and ' + U() + '.', ev: 'loot' },
-      { t: () => ({ touch: 'Fight back with HIT.', pad: 'Fight back with RT (aim with LT).', kbd: 'Fight back with left click.' })[D()] + ' Zombies show as red dots on the map.', ev: 'kill' },
-      { t: () => ({ touch: 'Tap “Jobs” at the top right.', pad: 'Press Start, then pick “Jobs”.', kbd: 'Click “Jobs” at the top right.' })[D()] + ' Daily challenges and town jobs pay cash.', ev: 'panel' },
-      { t: () => 'Orange light beams mark jobs. Walk into one and ' + U() + ' to start it.', ev: 'job' },
-      { t: () => 'Get in a car: walk up to it and ' + U() + '. Some are locked, so find an unlocked one.', ev: 'drive' },
-      { t: 'Before night, make a house your safe house, barricade its doors and set traps. Each night ends with a boss. Good luck!', ev: 'end' }];
-    // v1.9.72: the box lives on <body> above the touch HUD (it used to sit inside #mpt under #stickZone, which ate every tap on Next/Skip),
-    // top-centre between the left and right button columns. Taps are handled on touchend (iOS), clicks for mouse. Progress + skip are saved,
-    // and a step whose action doesn't happen (e.g. a full bag can't loot) moves on by itself after a while.
-    const box = el('div', { cls: 'actTut' }); box.style.cssText = 'position:fixed;left:50%;top:calc(max(6px, env(safe-area-inset-top)) + 106px);transform:translateX(-50%);width:min(52vw,420px);box-sizing:border-box;background:#0f171bf0;border:1px solid #f0b44a99;border-radius:12px;padding:8px 34px 8px 12px;color:#f5ecd8;font:600 12.5px/1.3 system-ui,sans-serif;z-index:74;display:none;gap:8px;align-items:center;pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent';
+  const TUT = (() => { const D = () => device(); const pick = (o) => o[D()]; const STEPS = [
+      { id: 'move', t: () => pick({ touch: 'Drag the left joystick to move.', pad: 'Push the left stick to move.', kbd: 'Move with W A S D.' }), ev: 'move', ring: '#stickBase, #stickZone' },
+      { id: 'look', t: () => pick({ touch: 'Drag the right side of the screen to look around.', pad: 'Push the right stick to look around.', kbd: 'Move the mouse to look around.' }), ev: 'look', ring: 'look' },
+      { id: 'fire', t: () => pick({ touch: 'Tap FIRE to shoot.', pad: 'Press RT to shoot.', kbd: 'Left click to shoot.' }), ev: 'fire', ring: '#tAtk' },
+      { id: 'loot', t: () => pick({ touch: 'Walk up to a car or crate and tap USE to loot it.', pad: 'Walk up to a car or crate and press X to loot it.', kbd: 'Walk up to a car or crate and press E to loot it.' }), ev: 'loot', ring: '#tUse' },
+      { id: 'bag', t: () => pick({ touch: 'Tap Bag to see what you carry. Tap it again to close.', pad: 'Press Start, pick Bag to see your loot. Then close it.', kbd: 'Press B to open your Bag. Press B again to close.' }), ev: 'bagClosed', ring: 'bag' },
+      { id: 'farm', t: () => 'Follow the arrow on the minimap to Keem Family Farm (Safe Haven). Zombies can’t hurt you there.', ev: 'end', ring: '#mini' }];
+    // v1.9.190 (AQG-106): rewritten as a ~30 s first-time lesson: move, look, shoot, loot, open the Bag, follow the minimap to the farm.
+    // The ring that points at a real button is its own fixed element (pointer-events none): no #touch control is moved, resized or restyled.
+    // The box lives on <body> above the touch HUD, top-centre between the left and right button columns. Taps are handled on touchend (iOS),
+    // clicks for mouse. Progress + skip are saved, and a step whose action doesn't happen moves on by itself after a while.
+    const box = el('div', { cls: 'actTut' }); box.style.cssText = 'position:fixed;left:50%;top:calc(max(6px, env(safe-area-inset-top)) + 6px);transform:translateX(-50%);width:min(46vw,380px);box-sizing:border-box;background:#0f171bf0;border:1px solid #f0b44a99;border-radius:12px;padding:6px 30px 6px 10px;color:#f5ecd8;font:600 12.5px/1.3 system-ui,sans-serif;z-index:74;display:none;gap:6px;align-items:center;pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent';
     const txt = el('div', {}); txt.style.flex = '1'; const step = el('div', {}); step.style.cssText = 'font-size:10.5px;color:#f0b44a;margin-bottom:2px';
-    const next = el('button', {}, 'Next'), skip = el('button', {}, 'Skip'), xb = el('button', { 'aria-label': 'Close tutorial' }, '✕'); for (const q of [next, skip]) q.style.cssText = 'background:#f0b44a;color:#1b1206;border:0;border-radius:8px;padding:9px 12px;min-height:38px;font-weight:800;font-size:12.5px;pointer-events:auto;touch-action:manipulation'; skip.style.background = '#ffffff22'; skip.style.color = '#f5ecd8';
-    xb.style.cssText = 'position:absolute;top:0;right:0;width:32px;height:32px;background:none;border:0;color:#f5ecd8;font:700 15px system-ui,sans-serif;pointer-events:auto;touch-action:manipulation;opacity:.85';
+    const next = el('button', {}, 'Next'), skip = el('button', {}, 'Skip'), xb = el('button', { 'aria-label': 'Close tutorial' }, '✕'); for (const q of [next, skip]) q.style.cssText = 'background:#f0b44a;color:#1b1206;border:0;border-radius:8px;padding:7px 10px;min-height:34px;font-weight:800;font-size:12px;pointer-events:auto;touch-action:manipulation'; skip.style.background = '#ffffff22'; skip.style.color = '#f5ecd8';
+    xb.style.cssText = 'position:absolute;top:0;right:0;width:30px;height:30px;background:none;border:0;color:#f5ecd8;font:700 15px system-ui,sans-serif;pointer-events:auto;touch-action:manipulation;opacity:.85';
     const col2 = el('div', {}, step, txt); col2.style.flex = '1'; box.append(col2, next, skip, xb); document.body.append(box); ['touchstart', 'touchmove', 'pointerdown', 'mousedown'].forEach(t => box.addEventListener(t, e => e.stopPropagation(), { passive: true }));
+    // pointing ring (its own element; never touches #touch)
+    const ringEl = el('div', { id: 'townTutRing' }); const ringLab = el('b', {}); ringEl.append(el('i', {}), ringLab); ringEl.className = 'hidden'; document.body.append(ringEl);
     const tapped = (q, fn) => { let tt = 0; q.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); tt = performance.now(); fn(); }, { passive: false }); q.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - tt < 700) return; fn(); }); };
-    let i = -1, on = false, t0 = 0, mv = 0, last = null; const AUTO = 40; const show = () => { const s = STEPS[i]; step.textContent = `TUTORIAL · ${i + 1} / ${STEPS.length}`; txt.textContent = typeof s.t === 'function' ? s.t() : s.t; next.textContent = i === STEPS.length - 1 ? 'Done' : 'Next'; };
-    const go = (k) => { i = k; t0 = 0; mv = 0; last = null; if (i >= STEPS.length) { stop(); return; } LS.set('atq.town.tutStep', i); show(); };
-    const stop = () => { on = false; box.style.display = 'none'; LS.set('atq.town.tut', 1); };
-    addEventListener('atq:device', () => { if (on && STEPS[i]) show(); });
-    tapped(next, () => { if (on) go(i + 1); }); const close = () => { if (!on) return; stop(); toast('Tutorial closed. Replay it from Jobs.', 2); }; tapped(skip, close); tapped(xb, close);
-    return { box, start(force) { if (!force && LS.get('atq.town.tut', 0)) return; on = true; box.style.display = 'flex'; const k = force ? 0 : Math.max(0, Math.min(STEPS.length - 1, LS.get('atq.town.tutStep', 0) | 0)); go(k); },
-      ev(k) { if (!on) return; if (STEPS[i] && STEPS[i].ev === k) setTimeout(() => { if (on && STEPS[i] && STEPS[i].ev === k) go(i + 1); }, 900); },
-      update(dt) { if (!on || !STEPS[i]) return; t0 += dt; if (STEPS[i].ev === 'move') { if (last) mv += Math.hypot(me.x - last[0], me.z - last[1]); last = [me.x, me.z]; if (mv > 6) { mv = -1e9; this.ev('move'); } } if (STEPS[i].ev === 'drive' && me.drv) this.ev('drive');
-        if (t0 > AUTO) go(i + 1); /* never park on one step forever (the last card closes itself) */ },
-      hide(v) { if (on) box.style.display = v ? 'none' : 'flex'; },
-      skip() { stop(); }, dispose() { box.remove(); }, get on() { return on; } }; })();
+    const AUTO = 14, AUTO_END = 22; let i = -1, on = false, t0 = 0, mv = 0, last = null, lk = 0, done = 0;
+    const NAMES = { stickBase: 'Joystick', tAtk: 'FIRE', tUse: 'USE', mini: 'Minimap' };
+    const target = (s) => { if (D() !== 'touch' || !s.ring) return null; const W = innerWidth, H = innerHeight;
+      if (s.ring === 'look') return { l: W * .56, t: H * .34, w: W * .2, h: H * .3, area: true, name: 'drag here' };
+      if (s.ring === 'bag') { for (const b of document.querySelectorAll('#hudr2 button')) if ((b.textContent || '').trim() === 'Bag') { const r = b.getBoundingClientRect(); if (r.width > 4) return { l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10, name: 'Bag' }; } return null; }
+      for (const q of s.ring.split(',')) { const e = document.querySelector(q.trim()); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden') return { l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10, name: NAMES[e.id] || '' }; } return null; };
+    const paintRing = () => { const s = on && !done && STEPS[i]; const g = s && target(s); if (!g) { ringEl.classList.add('hidden'); return; } ringEl.classList.remove('hidden'); ringEl.classList.toggle('area', !!g.area);
+      Object.assign(ringEl.style, { left: g.l + 'px', top: g.t + 'px', width: g.w + 'px', height: g.h + 'px' }); ringLab.textContent = g.name; const below = g.t < 44; ringLab.style.top = below ? 'auto' : '-22px'; ringLab.style.bottom = below ? '-22px' : 'auto'; };
+    const show = () => { const s = STEPS[i]; step.textContent = `TUTORIAL · ${i + 1} / ${STEPS.length}`; txt.textContent = typeof s.t === 'function' ? s.t() : s.t; next.textContent = i === STEPS.length - 1 ? 'Done' : 'Next'; paintRing(); };
+    const go = (k) => { i = k; t0 = 0; mv = 0; last = null; lk = 0; done = 0; if (i >= STEPS.length) { stop(); return; } LS.set('atq.town.tutStep', i); if (STEPS[i].id === 'farm') { try { TUTAPI.farmRoute && TUTAPI.farmRoute(); } catch (e) { /* gps */ } } show(); };
+    const stop = () => { on = false; box.style.display = 'none'; ringEl.classList.add('hidden'); LS.set('atq.town.tut', 1); };
+    addEventListener('atq:device', () => { if (on && STEPS[i]) show(); }); addEventListener('resize', () => { if (on) paintRing(); });
+    // "look" = a real drag on the right side / mouse move / right stick
+    const lookIn = (d) => { if (on && STEPS[i] && STEPS[i].ev === 'look') { lk += d; if (lk > 90) TUTAPI.ev('look'); } };
+    let tx = null; addEventListener('touchstart', e => { const t = e.touches[0]; tx = t ? [t.clientX, t.clientY] : null; }, { capture: true, passive: true });
+    addEventListener('touchmove', e => { const t = e.touches[0]; if (!t || !tx) return; if (t.clientX > innerWidth * .4) lookIn(Math.hypot(t.clientX - tx[0], t.clientY - tx[1])); tx = [t.clientX, t.clientY]; }, { capture: true, passive: true });
+    addEventListener('mousemove', e => { if (document.pointerLockElement || e.buttons) lookIn(Math.hypot(e.movementX || 0, e.movementY || 0)); }, { capture: true, passive: true });
+    tapped(next, () => { if (on) go(i + 1); }); const close = () => { if (!on) return; stop(); toast('Tutorial closed. Replay it any time from Settings.', 2.4); }; tapped(skip, close); tapped(xb, close);
+    const TUTAPI = { box, start(force) { if (!force && LS.get('atq.town.tut', 0)) return; if (force) LS.set('atq.town.tut', 0); on = true; box.style.display = 'flex'; const k = force ? 0 : Math.max(0, Math.min(STEPS.length - 1, LS.get('atq.town.tutStep', 0) | 0)); go(k); },
+      ev(k) { if (!on || done) return; if (STEPS[i] && STEPS[i].ev === k) { done = 1; ringEl.classList.add('hidden'); txt.textContent = '✓ Nice!'; setTimeout(() => { if (on && STEPS[i] && STEPS[i].ev === k) go(i + 1); }, 800); } },
+      update(dt) { if (!on || !STEPS[i]) return; t0 += dt; const s = STEPS[i];
+        if (s.ev === 'move') { if (last) mv += Math.hypot(me.x - last[0], me.z - last[1]); last = [me.x, me.z]; if (mv > 5) { mv = -1e9; this.ev('move'); } }
+        if (s.ev === 'look' && D() === 'pad') { try { const gp = (navigator.getGamepads && navigator.getGamepads() || []).find(q => q); if (gp && Math.hypot(gp.axes[2] || 0, gp.axes[3] || 0) > .5) lookIn(dt * 400); } catch (e) { /* pad */ } }
+        if (s.ev === 'end' && me.x != null && TUTAPI.farmAt && TUTAPI.farmAt()) this.ev('end');
+        paintRing(); if (t0 > (s.ev === 'end' ? AUTO_END : AUTO) && !done) go(i + 1); /* never park on one step forever */ },
+      hide(v) { if (on) { box.style.display = v ? 'none' : 'flex'; if (v) ringEl.classList.add('hidden'); } },
+      skip() { stop(); }, dispose() { box.remove(); ringEl.remove(); }, get on() { return on; }, get step() { return i; }, steps: STEPS.map(s => s.id) }; return TUTAPI; })();
   // ---------- polling trackers (kills / loot / driving / landmarks) ----------
   let lastKilled = Z && Z.stats ? Z.stats().killed : 0, lastLooted = -1, drvLast = null, drvAcc = 0, pollT = 0;
   const lootedCount = () => (W.containers || []).reduce((n, c) => n + (c.looted ? 1 : 0), 0);
