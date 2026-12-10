@@ -65,6 +65,7 @@ import { nameTagSprite, attachClanBadge } from '../clanBanner.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear } from '../../game/quality.js';
 import { tickWater } from '../../game/water.js';
 import { installMemPressure } from '../../game/memPressure.js';
+import { createGov } from '../../game/perfGov.js';
 import { dropCpuTextures } from '../../game/texMem.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from '../../game/glRecover.js';
 
@@ -129,7 +130,12 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // v1.9.52: the sky dome now lives in townNight.js (day/night cycle)
   // v1.9.112: town uses the same quality presets as Story (Auto no longer forces Low on phones).
   const applyTownQuality = () => { const Q = resolveQuality().Q; markRendererBoot(Q.name); armBootClear(); renderer.setPixelRatio(pixelRatioFor(Q)); renderer.shadowMap.enabled = Q.shadows; sun.castShadow = Q.shadows; const sm = shadowMapFor(Q); if (sun.shadow.map && sun.shadow.mapSize.x !== sm) { try { sun.shadow.map.dispose(); } catch (e) { /* ignore */ } sun.shadow.map = null; } sun.shadow.mapSize.set(sm, sm); if (scene.fog && scene.fog.far != null) scene.fog.far = Q.fogFarTown || 105; cam.far = Q.camFar || 320; cam.updateProjectionMatrix(); };
-  try { if (window.__atq) window.__atq.applyTownQuality = applyTownQuality; } catch (e) { /* ignore */ } armBootClear();
+  try { if (window.__atq) window.__atq.applyTownQuality = () => { applyTownQuality(); try { GOV.reset(resolveQuality().Q, resolveQuality().auto); } catch (e) { /* gov */ } }; } catch (e) { /* ignore */ } armBootClear();
+  // AQG-103: frame cap + Auto quality drop (render only; net/reconnect untouched). memDrop mirrors installMemPressure's level.
+  let memDrop = 0; const govK = { far: 1, fx: 1 };
+  const applyGov = (L) => { const Q = resolveQuality().Q; const memCap = memDrop >= 2 ? 1 : memDrop >= 1 ? 1.15 : 9; renderer.setPixelRatio(Math.max(.55, Math.min(memCap, pixelRatioFor(Q) * L.pr))); const sh = !!Q.shadows && L.shadows && memDrop < 1; renderer.shadowMap.enabled = sh; sun.castShadow = sh; govK.far = L.far; govK.fx = L.fx; try { if (typeof WX !== 'undefined' && WX && WX.setFx) WX.setFx(L.fx); } catch (e) { /* wx */ } try { if (GF && GF.uniforms && GF.uniforms.uGR) { if (GF._gr0 == null) GF._gr0 = GF.uniforms.uGR.value; GF.uniforms.uGR.value = GF._gr0 * (L.fx < .6 ? .7 : 1); } } catch (e) { /* grass */ } };
+  const GOV = createGov({ Q: TQ, auto: resolveQuality().auto, apply: (lv, L) => applyGov(L) });
+  try { window.__atqPerf = () => Object.assign(GOV.stats(), { where: 'town', pr: renderer.getPixelRatio(), px: renderer.domElement.width * renderer.domElement.height, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, shadows: renderer.shadowMap.enabled }); window.__atqGov = GOV; } catch (e) { /* ignore */ }
   // ---- world ----
   const W = buildTown(scene, { hooks: [addGas, addLoot], TQ }); try { finalizeShells(W); } catch (e) { console.warn('[shells]', e && e.message); } const col = W.col; const bag = new Bag(26); bag.add('water', 1); bag.pref = 'fists'; // weapons + cash come from the shared Survival/story save via seedLoadout()
   // v1.9.173 (AQG-90): instanced grass blades around the camera (one draw call); scans the world for floors / roads / props so blades never grow through them
@@ -215,7 +221,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   try { aud.rain && aud.rain(false); aud.beat && aud.beat(0); } catch (e) { /* ignore */ }
   // ---- cheap draw-call LOD: container/furniture lids only near the player, cars hidden far away, no shadows from small bits ----
   let perfAcc = 0; for (const c of W.containers) if (c.lid && c.lid.parent) c.lid.parent.traverse(o => { if (o.isMesh) o.castShadow = false; }); for (const c of cars) c.g.traverse(o => { if (o.isMesh && /wheel/.test(o.name)) o.castShadow = false; });
-  const perfLOD = dt => { perfAcc += dt; if (perfAcc < .25) return; perfAcc = 0; { const ch = W.statics && W.statics.chunks; if (ch) for (const m of ch) { const bs = m.geometry.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - me.x, bs.center.z - me.z) - bs.radius; m.visible = d < FOG_FAR + 8; m.castShadow = m.userData.cs !== false && d < 34; } } for (const c of W.containers) { if (!c.lid || !c.lid.parent) continue; c.lid.parent.visible = Math.hypot(c.x - me.x, c.z - me.z) < 22; } for (const g of gateList) { const far = Math.hypot(g.x - me.x, g.z - me.z) - g.r > (g.r < 2.5 ? 30 : gateList.R); if (far && !g.hid && g.o.visible) { g.o.visible = false; g.hid = true; } else if (!far && g.hid) { g.o.visible = true; g.hid = false; } } for (const c of cars) { const d = Math.hypot(c.x - me.x, c.z - me.z); c.g.visible = d < (c.far || 62); if (!c.sm) { c.sm = c.g.children.filter(o => o !== c.m && o.name !== 'blob' && !o.userData.lt).concat(c.wheels || []); } const near = d < (c.nearR || 30); if (c.near !== near) { c.near = near; for (const o of c.sm) o.visible = near; } } for (const t of carMgr.trailers) t.lod(Math.hypot(t.x - me.x, t.z - me.z)); };
+  const perfLOD = dt => { perfAcc += dt; if (perfAcc < .25) return; perfAcc = 0; { const ch = W.statics && W.statics.chunks; if (ch) for (const m of ch) { const bs = m.geometry.boundingSphere; if (!bs) continue; const d = Math.hypot(bs.center.x - me.x, bs.center.z - me.z) - bs.radius; m.visible = d < FOG_FAR * govK.far + 8; m.castShadow = m.userData.cs !== false && d < 34; } } for (const c of W.containers) { if (!c.lid || !c.lid.parent) continue; c.lid.parent.visible = Math.hypot(c.x - me.x, c.z - me.z) < 22; } for (const g of gateList) { const far = Math.hypot(g.x - me.x, g.z - me.z) - g.r > (g.r < 2.5 ? 30 : gateList.R); if (far && !g.hid && g.o.visible) { g.o.visible = false; g.hid = true; } else if (!far && g.hid) { g.o.visible = true; g.hid = false; } } for (const c of cars) { const d = Math.hypot(c.x - me.x, c.z - me.z); c.g.visible = d < (c.far || 62); if (!c.sm) { c.sm = c.g.children.filter(o => o !== c.m && o.name !== 'blob' && !o.userData.lt).concat(c.wheels || []); } const near = d < (c.nearR || 30); if (c.near !== near) { c.near = near; for (const o of c.sm) o.visible = near; } } for (const t of carMgr.trailers) t.lod(Math.hypot(t.x - me.x, t.z - me.z)); };
   // ---- zombie / corpse LOD (lod.js): decimated meshes by distance, only 2 full-detail zombies, corpses hidden far away ----
   const zOrder = []; const zombieLOD = () => { zOrder.length = 0; for (const z of Z.zombies) { const p = z.root.position; z._d = Math.hypot(p.x - me.x, p.z - me.z); if (!z._fc) { z._fc = 1; prime(z.root); z.root.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = true; }); } zOrder.push(z); }
     zOrder.sort((a, b) => a._d - b._d); let full = 0, sc = 0; for (const z of zOrder) { const d = z._d, prev = z._lv ?? 2; const hz = Z.hordeOn; /* AQG-96: on a horde night only the nearest 6 zombies get the full mesh (within 22 m); everyone else is decimated sooner */ const lv = hz ? (d < (prev === 0 ? 24 : 21) && full < 6 ? 0 : d < (prev <= 1 ? 46 : 42) ? 1 : 2) : (d < (prev === 0 ? 42 : 38) ? 0 : d < (prev <= 1 ? 78 : 72) ? 1 : 2); if (lv === 0) full++; if (z.dead) { const vis = z.root.visible, lim = vis ? 104 : 100; z.root.visible = d < lim; if (z.pool) z.pool.visible = z.root.visible; } const lb = z._lv; setLevel(z, lv); if (hz && !z.dead) { /* AQG-96: shadow pass is the expensive part of a crowd; only the 3 nearest full-mesh zombies within 16 m cast */ const want = lv === 0 && d < 16 && sc < 3; if (want) sc++; if (z._cs !== want || lb !== z._lv) { z._cs = want; z.root.traverse(o => { if (o.isSkinnedMesh) o.castShadow = want; }); } } else if (z._cs != null) { z._cs = null; z._lv = -2; } } };
@@ -254,7 +260,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   let HD = null; // AQG-96 horde nights (created after the day/night clock below)
   let STORY = null; // AQG-97 story survivors + missions in free roam
   if (Z) Z.safeNear = (x, z) => { if (HD && HD.active()) return false; /* horde night: a campfire or safehouse no longer thins the spawns */ for (const q of SAFE_K.pts) if (Math.hypot(q[0] - x, q[1] - z) < 85) return true; return false; };
-  const DN = townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fogFar: FOG_FAR, getMe: () => me }); // v1.9.52 day/night (wall clock = same sky for everyone online)
+  const DN = townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fogFar: FOG_FAR, fogK: () => govK.far, getMe: () => me }); // v1.9.52 day/night (wall clock = same sky for everyone online)
   if (!mission && Z) try { HD = attachHorde({ blocked: () => !!(STORY && STORY.lobbyBusy()) || !!(FARM && FARM.deliveryBusy && FARM.deliveryBusy()), DN, Z, getMe: () => me, getPlayers: () => [me, ...[...remotes.values()].filter(r => r.av)], toast, aud, root, payCash: (n, why) => { n = Math.round(n); bag.add('cash', n); try { syncBagToSave(); } catch (e) { /* wallet */ } toast(`+$${n} · ${why}`, 3); try { aud.play && aud.play('coins', { vol: .6, flat: true }); } catch (e) { /* sfx */ } } }); DN.hordeLock = () => !!(HD && HD.lock()); Z.localCap = () => (HD && HD.active()) ? HD.capNow() : 99; Z.drawCap = () => HD.drawCap(); } catch (e) { console.warn('[horde]', e); }
   let lowQ = resolveQuality().Q.name === 'low';
   const WX = townWeather({ scene, renderer, cam, sun, hemi, W, aud, toast, dn: DN, low: lowQ }); try { for (const f of ['wx_thunder1', 'wx_thunder2']) aud.load && aud.load(f); } catch (e) { /* lazy */ } // v1.9.62 weather (wall clock = same for everyone)
@@ -263,7 +269,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     renderer: () => renderer,
     dropQuality: (n) => {
       try {
-        renderer.setPixelRatio(Math.min(pixelRatioFor(resolveQuality().Q), n >= 2 ? 1 : 1.15));
+        memDrop = Math.max(memDrop, n | 0);
+        renderer.setPixelRatio(Math.min(pixelRatioFor(resolveQuality().Q) * GOV.L().pr, n >= 2 ? 1 : 1.15));
         if (n >= 1) { renderer.shadowMap.enabled = false; sun.castShadow = false; }
         if (Z && Z.setTarget) Z.setTarget(Math.min(Z.target || 12, n >= 2 ? 8 : 10)); if (HD) HD.setCapScale(n >= 2 ? .6 : .8);
         if (W && W.streamWilds) W.streamWilds(me.x, me.z, n >= 2 ? 140 : 180);
@@ -725,6 +732,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const FT = { samples: [], crashN: 0, last: 0 };
   function frame(now) {
     if (!running) return; requestAnimationFrame(frame); if (glLost) { last = now; return; }
+    if (!GOV.tick(now, pausePanel.style.display === 'flex' || document.hidden)) return; // AQG-103 frame cap (menus 20 fps)
     if (FT.last) { FT.samples.push(now - FT.last); if (FT.samples.length > 240) FT.samples.shift(); } FT.last = now; FT.crashN = crashN;
     try { heartbeatBootClear(); } catch (e) { /* ignore */ }
     const rawDt = (now - last) / 1000, dt = Math.min(window.__MP_DTCAP || .05, rawDt); last = now; t += dt; const w = innerWidth, h = innerHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -863,7 +871,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     const inb = insideB(me.x, me.z); W.closed.update(me.x, me.z);
     try { updateShells(W, me, dt, { inside: inb, remotes: remotes.values(), nightK: (DN.state && DN.state.nightK) || 0 }); } catch (e) { /* shells */ }
     try { streamWilds(W, me.x, me.z, streamRadius()); } catch (e) { /* wilds stream */ }
-    { const inWild = Math.abs(me.x) > TOWN.x - 8 || Math.abs(me.z) > TOWN.z - 8; const Qf = (resolveQuality().Q) || {}; const wantFog = inWild ? Math.max(Qf.fogFarTown || 105, 240) : (Qf.fogFarTown || 105); const wantFar = inWild ? Math.max(Qf.camFar || 320, 640) : (Qf.camFar || 320); if (scene.fog && Math.abs(scene.fog.far - wantFog) > 1) scene.fog.far = wantFog; if (cam.far !== wantFar) { cam.far = wantFar; cam.updateProjectionMatrix(); } }
+    { const inWild = Math.abs(me.x) > TOWN.x - 8 || Math.abs(me.z) > TOWN.z - 8; const Qf = (resolveQuality().Q) || {}; const wantFog = (inWild ? Math.max(Qf.fogFarTown || 105, 240) : (Qf.fogFarTown || 105)) * govK.far; const wantFar = (inWild ? Math.max(Qf.camFar || 320, 640) : (Qf.camFar || 320)) * govK.far; if (scene.fog && Math.abs(scene.fog.far - wantFog) > 1) scene.fog.far = wantFog; if (cam.far !== wantFar) { cam.far = wantFar; cam.updateProjectionMatrix(); } }
     try { if (INF) INF.update(dt, inb); } catch (e) { /* infest */ }
     try { if (!!inb !== bedsIndoor) { bedsIndoor = !!inb; aud.bedsFor && aud.bedsFor({ indoor: bedsIndoor, mood: 'day' }); } } catch (e) { /* ambience */ }
     { const wantNear = (driveFp && veh) ? .08 : (fp && !veh ? .06 : .1); if (cam.near !== wantNear) { cam.near = wantNear; cam.updateProjectionMatrix(); } } // first person: tight near plane, own avatar (head/hair/hat/face) is hidden above

@@ -89,5 +89,8 @@ diffuseColor.rgb *= 1. - ${wetK.toFixed(2)} * uWet; diffuseColor.rgb = mix(diffu
     if ((sndAcc += dt) > .25) { sndAcc = 0; const iv = indoor ? .35 : 1; loop('rain', 'wx_rain_loop', K.rain * (1 - K.storm) * .32 * iv); loop('storm', 'wx_storm_loop', K.storm * .42 * iv); loop('snow', 'wx_snow_loop', (K.snow * .3 + K.fog * .12) * iv); }
   };
   const dispose = () => { for (const k in snd) { const s = snd[k]; if (s) { try { s.stop(); } catch (e) { /* gone */ } } snd[k] = null; } scene.remove(rain.obj, snow.obj); if (asph) asph.roughness = asph0.r; GU.uSnow.value = 0; GU.uWet.value = 0; };
-  return { update, state: S, dispose, slotEndsIn: () => WX_SLOT - (Date.now() / 1000) % WX_SLOT };
+  // AQG-103: fewer rain streaks / snow flakes when the perf governor drops a level.
+  const rIdx = rain.obj.geometry.index ? rain.obj.geometry.index.count : 0, sN = snow.obj.geometry.attributes.position.count;
+  const setFx = (k) => { k = Math.max(.2, Math.min(1, +k || 1)); try { rain.obj.geometry.setDrawRange(0, Math.floor(rIdx * k / 6) * 6); snow.obj.geometry.setDrawRange(0, Math.floor(sN * k)); } catch (e) { /* ignore */ } };
+  return { update, state: S, dispose, setFx, slotEndsIn: () => WX_SLOT - (Date.now() / 1000) % WX_SLOT };
 }

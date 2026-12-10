@@ -176,11 +176,13 @@ export function applyAnisotropy(root, aniso, maxAniso) {
 }
 
 export function qualHintText(settings) {
-  const { id, auto, caps, Q } = resolveQuality(settings);
+  const { id, auto, caps } = resolveQuality(settings);
   const label = QUAL_LABELS[id] || id;
-  if (auto) return 'Auto is ' + label + ' on this device. On phones the top setting is High, which stays within memory limits.';
-  if (caps && caps.phone && id === 'ultra') return 'Ultra is limited on phones so the game does not run out of memory. Vegetation density applies after you reload.';
-  if (caps && caps.phone) return 'On phones, High is the top setting. Resolution, shadows and effects update now. Vegetation density applies after you reload.';
+  const phone = !!(caps && caps.phone);
+  if (auto) return 'Auto starts at ' + label + ' and lowers detail by itself if the game slows down or the phone heats up.' + (phone ? ' Phones stay at 60 fps or less.' : '');
+  if (id === 'low') return 'Low runs at 30 fps with no shadows and a shorter view, so phones stay cooler and the battery lasts longer.';
+  if (phone && id === 'ultra') return 'Ultra is limited on phones so the game does not run out of memory. Vegetation density applies after you reload.';
+  if (phone) return 'Capped at 60 fps on phones. On phones, High is the top setting. If your phone gets hot, pick Auto or Low.';
   return 'Resolution, shadows and effects update now. Vegetation density applies after you reload the app.';
 }
 

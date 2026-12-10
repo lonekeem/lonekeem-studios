@@ -9,7 +9,7 @@ export const TOWN_CYCLE = 22 * 60; // AQG-89: one town day = 22 real minutes (ab
 /** 0 = midnight, .25 = 6 AM, .5 = noon. Returns e.g. '9:40 PM'. */
 export function clockText(p) { const m = Math.floor((((p % 1) + 1) % 1) * 1440); let h = Math.floor(m / 60) % 24; const mm = m % 60; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(Math.floor(mm / 10) * 10).padStart(2, '0') + ' ' + ap; }
 
-export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fogFar = 105, getMe }) {
+export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fogFar = 105, fogK, getMe }) {
   const S = {}; const sky = makeSkyDome(300); scene.add(sky); sky.onBeforeRender = () => sky.position.copy(cam.position);
   const exp0 = renderer.toneMappingExposure || 1.05;
   // streetlight heads + soft ground pools (emissive / additive, no lights)
@@ -64,7 +64,7 @@ export function townDayNight({ scene, renderer, sun, hemi, cam, W, Z, toast, fog
     applySky(sky.userData.U, S);
     sun.color.copy(S.sun); sun.intensity = S.sunI + .9 * S.nightK; sun.position.copy(sun.target.position).addScaledVector(S.sunDir, 80);
     if (hemi) { hemi.color.copy(S.hs).lerp(moon, .45 * S.nightK); hemi.groundColor.copy(S.hg).lerp(moonG, .5 * S.nightK); hemi.intensity = 1.25 * S.hemiI / 1.3 + 1.45 * S.nightK; /* v1.9.72: brighter blue moonlight so roads, houses and zombies read on a phone */ /* v1.9.66: a touch more moonlight so streets and storefronts read at night */ }
-    if (scene.fog) { scene.fog.color.copy(S.fog); scene.fog.far = fogFar * (1 - .1 * S.nightK); scene.fog.near = 28 * (1 - .3 * S.nightK); }
+    if (scene.fog) { scene.fog.color.copy(S.fog); scene.fog.far = fogFar * (fogK ? fogK() : 1) * (1 - .1 * S.nightK); scene.fog.near = 28 * (1 - .3 * S.nightK); }
     if (scene.background && scene.background.isColor) scene.background.copy(S.fog);
     renderer.toneMappingExposure = exp0 * S.exp * (1 + .55 * S.nightK); /* v1.9.66 slightly brighter nights */
     headM.emissiveIntensity = 3.2 * S.lampK; poolM.opacity = S.lampK; coneU.uK.value = S.lampK; cones.visible = S.lampK > .01; winU.value = S.lampK; if (W && W.nightSigns) for (const m of W.nightSigns) m.emissiveIntensity = .75 * S.lampK;

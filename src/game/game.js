@@ -36,6 +36,7 @@ import { attachGameWeaponBar, syncWeaponBar } from '../ui/weaponBar.js';
 import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading.js';
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
+import { createGov } from './perfGov.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
 import { writeCrumb, installCrumbHooks } from './crumbs.js';
 import { installMemPressure, memPressureTick } from './memPressure.js';
@@ -297,6 +298,9 @@ export class Game {
   }
   unpark() { if (!this._parked) return; this._parked = false; if (this._glDead || this._glLost) { try { this.rebuildRenderer(); } catch (e) { console.warn('[gl] rebuild failed', e); } } this._needTex = true; try { this.resize(); } catch (e) { /* ignore */ } }
   resize() { if (this._parked) return; const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.composer) this.composer.setSize(w, h); if (this._grade) this._grade.uniforms.uAsp.value = w / Math.max(1, h); this._xh = null; if (document.documentElement.classList.contains('atq-css-land') && this.renderer && this.renderer.domElement) { this.renderer.domElement.style.width = w + 'px'; this.renderer.domElement.style.height = h + 'px'; } }
+  // AQG-103: frame cap + Auto quality drop (render only). Level 0 is the chosen preset.
+  ensureGov() { if (this.gov) return this.gov; const R = resolveQuality(this.settings); this.gov = createGov({ Q: this.Q || R.Q, auto: R.auto, apply: (lv, L) => this.applyGov(L) }); try { window.__atqGov = this.gov; window.__atqPerf = () => { const r = this.renderer; const c = r && r.domElement; return Object.assign(this.gov.stats(), { where: 'story', pr: r && r.getPixelRatio(), px: c ? c.width * c.height : 0, calls: r && r.info.render.calls, tris: r && r.info.render.triangles, shadows: !!(r && r.shadowMap.enabled) }); }; } catch (e) { /* ignore */ } return this.gov; }
+  applyGov(L) { const r = this.renderer, Q = this.Q; if (!r || !Q) return; this.basePR = pixelRatioFor(Q) * L.pr; this.pr = Math.max(.55, this.basePR); r.setPixelRatio(this.pr); const sh = !!Q.shadows && L.shadows; r.shadowMap.enabled = sh; if (this.moon) this.moon.castShadow = sh; if (this.camera) { this.camera.far = (Q.camFar || 260) * L.far; this.camera.updateProjectionMatrix(); } this.fxK = L.fx; try { globalThis.__atqFxK = L.fx; } catch (e) { /* ignore */ } try { if (this._motes && this._motes.geometry) { const n = this._motes.geometry.attributes.position.count; this._motes.geometry.setDrawRange(0, Math.floor(n * L.fx)); } } catch (e) { /* ignore */ } this.resize(); }
   // Live quality: resolution, shadows, fog, view distance, anisotropy, post. Trees/grass/normals/MSAA need a reload.
   applyQuality() {
     if (!this.renderer) return false;
@@ -321,6 +325,7 @@ export class Game {
     try { applyAnisotropy(this.scene, Q.aniso, r.capabilities && r.capabilities.getMaxAnisotropy && r.capabilities.getMaxAnisotropy()); } catch (e) { /* ignore */ }
     try { disposePost(this); setupPost(this, Q); if (this.stepData) levelLook(this, this.stepData); } catch (e) { /* ignore */ }
     this.resize();
+    try { this.ensureGov(); this.gov.reset(Q, resolveQuality(this.settings).auto); } catch (e) { /* gov */ }
     return { prev, now: Q.name };
   }
 
@@ -906,7 +911,7 @@ export class Game {
   screenSplat() { if (!this.settings.gore) return; let e = $('#splat'); if (!e) { e = document.createElement('div'); e.id = 'splat'; e.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:3;transition:opacity 1.6s;opacity:0'; $('#stage').appendChild(e); }
     const b = []; for (let i = 0; i < 7; i++) { const x = rnd(0, 100), y = rnd(0, 100), r = rnd(4, 14); b.push(`radial-gradient(circle at ${x}% ${y}%, rgba(110,0,0,.85) 0, rgba(80,0,0,.7) ${r * .6}%, transparent ${r}%)`); }
     e.style.transition = 'none'; e.style.background = b.join(','); e.style.opacity = '1'; requestAnimationFrame(() => { e.style.transition = 'opacity 2.2s'; e.style.opacity = '0'; }); }
-  gib(pos, n = 5, col = '#5a1010', limb, vel) { const G = this._gibG || (this._gibG = { geo: new THREE.IcosahedronGeometry(.04, 0), mats: {} }); const cap = this.Q && this.Q.shadows === false ? 28 : (this.settings.qual === 'low' ? 28 : 64);
+  gib(pos, n = 5, col = '#5a1010', limb, vel) { const G = this._gibG || (this._gibG = { geo: new THREE.IcosahedronGeometry(.04, 0), mats: {} }); const cap = Math.max(12, Math.round((this.Q && this.Q.shadows === false ? 28 : (this.settings.qual === 'low' ? 28 : 64)) * (this.fxK || 1)));
     const mat = G.mats[col] || (G.mats[col] = new THREE.MeshStandardMaterial({ color: col, roughness: .4 }));
     const pool = this._gibPool || (this._gibPool = []);
     for (let i = 0; i < n; i++) { let m; if (limb && i === 0) m = limb; else { m = pool.pop() || new THREE.Mesh(G.geo, mat); m.material = mat; m.scale.set(rnd(.55, 1.35), rnd(.6, 1.3), rnd(.55, 1.35)); m.pooled = 1; }
@@ -1094,13 +1099,13 @@ export class Game {
 
   // ---------- frame ----------
   memSnap() { return memSnap(this.renderer); }
-  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this._crumbHooks) { this._crumbHooks = 1; try { installCrumbHooks(() => this); } catch (e) { /* ignore */ } } if (now - (this._crumbT || 0) > 5000) { this._crumbT = now; try { writeCrumb(this, 'play'); } catch (e) { /* ignore */ } } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } const rawDt = (now - this.last) / 1000; this._frameMs = rawDt * 1000; let rdt = Math.min(0.05, rawDt); this.last = now; try { if (!this.paused) memPressureTick(false); } catch (e) { /* ignore */ }
+  frame(now) { if (!this.running) return; requestAnimationFrame((t) => this.frame(t)); if (this._glLost) { this.last = now; return; } if (!this.ensureGov().tick(now, !!this.paused || document.hidden)) return; /* AQG-103 frame cap (menus 20 fps) */ try { heartbeatBootClear(); } catch (e) { /* ignore */ } if (!this._crumbHooks) { this._crumbHooks = 1; try { installCrumbHooks(() => this); } catch (e) { /* ignore */ } } if (now - (this._crumbT || 0) > 5000) { this._crumbT = now; try { writeCrumb(this, 'play'); } catch (e) { /* ignore */ } } if (!this.paused && !this.holdSave && !this.survival && !this.replay && now - (this._ckT || 0) > 20000) { this._ckT = now; try { this.checkpoint(); } catch (e) {} } const rawDt = (now - this.last) / 1000; this._frameMs = rawDt * 1000; let rdt = Math.min(0.05, rawDt); this.last = now; try { if (!this.paused) memPressureTick(false); } catch (e) { /* ignore */ }
     this.fpsAcc += rdt; this.fpsN++; if (this.fpsAcc > 3) { const fps = this.fpsN / this.fpsAcc; this.fps = fps; this.fpsAcc = 0; this.fpsN = 0;
       const busy = (this.mT > 0) || (this.state && this.state.shotT > 0) || (this.input && this.input.atk);
       // High / Medium keep a sharp floor so a slow stretch does not make them look like Low.
       const qn = (this.Q && this.Q.name) || 'med';
       const prFloor = (qn === 'low') ? 0.55 : Math.max(1, (this.basePR || 1) * 0.85);
-      if (!busy && fps < 24 && this.pr > prFloor + 0.02) { const n = Math.max(prFloor, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
+      if (this.gov && this.gov.auto) { /* AQG-103: governor owns Auto */ } else if (!busy && fps < 24 && this.pr > prFloor + 0.02) { const n = Math.max(prFloor, this.pr * 0.82); if (n < this.pr - 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } } else if (!busy && fps > 55 && this.pr < this.basePR) { const n = Math.min(this.basePR, this.pr * 1.1); if (n > this.pr + 0.05) { this.pr = n; this.renderer.setPixelRatio(this.pr); this.resize(); } }
       // Suggest (never force) a lower quality preset if FPS stays very low. Soft render-scale above is not a preset change.
       if (!busy && fps < 20) { this._lowFpsN = (this._lowFpsN || 0) + 1; if (this._lowFpsN >= 3 && !this._qualHinted && this.Q && this.Q.name !== 'low') { this._qualHinted = true; this.toast && this.toast('Frame rate is low. You can lower Graphics quality in Settings.', 4); } } else if (fps >= 28) this._lowFpsN = 0; }
     this.input.poll(rdt);
