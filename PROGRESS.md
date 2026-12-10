@@ -1,3 +1,14 @@
+# v1.9.191 — New-player tutorial in free roam (versionCode 219)
+
+AQG-106 (Keem t1031u/t1032u: "Add a short tutorial ... A 30-second first-time guide that shows how to move, shoot, loot and find the farm"). `#touch` unchanged (test:ctl ALL OK, 23 OK after rebase onto v1.9.190), `#btnLobby` and "Play as Keem" kept, Kemy untouched.
+
+- Free roam already had a 7-step Jobs-based tutorial (`activities.js` TUT, flag `atq.town.tut`). It is rewritten into a 6-step lesson that reuses the same flag, so players who already finished the old one are not nagged: 1 Move (left joystick), 2 Look ("Drag inside the dashed box to look around", dashed box + "drag here"), 3 Tap FIRE, 4 loot a car or crate with the hand button, 5 Tap Bag / close it (once the bag is open the ring on the Bag button says "Close"), 6 follow the blue line on the minimap to Keem Family Farm (Safe Haven) (drops the farm pin). Next / Skip / ✕ any time; a step that doesn't happen moves on by itself after ~14 s.
+- The pointing ring is its own fixed element `#townTutRing` (pointer-events none). No `#touch` control is moved, resized or restyled. The box is top-centre, 380 px wide at most, clear of the 59 px iPhone side cutouts.
+- Settings -> "Replay tutorial" (`#btnReplayTut`): in free roam restarts right away; from the title it clears the flag so it plays at the next free-roam start. Jobs panel "Replay the tutorial" also restarts it. Not shown in Story chapters (`townActivities` only runs when `!mission`). Look listeners are removed on exit so re-entering free roam doesn't stack them.
+- Proofs: /workspace/atq-tutorial-proof/mine/ at 852x393 (iphone-*), 915x412 (pixel7-*), 1024x471 (wide471-*), plus iphone-s1/s2 (skip + replay). The script's overlap check found 0 overlaps between the tutorial box and controls in all 3 sizes.
+- Known: in step 6 the existing GPS route banner sits over the Dance button (pre-existing GPS banner layout, shows for any GPS route). The open Bag panel's title is partly behind the Say / Dance buttons (pre-existing panel layout).
+Not tested: real phones (iPhone / Samsung), gamepad / keyboard wording by hand, co-op with other players.
+
 # v1.9.190 — Grenades hurt bandits, PvP hits players in cars, smoother and warmer farmhouse interior (versionCode 218)
 
 AQG-108 (AQG-106 in the branch commits). `#touch` unchanged (test:ctl ALL OK, 23 OK before release), `#btnLobby` and "Play as Keem" kept, Kemy untouched.
