@@ -41,8 +41,8 @@ export function createGov(opts = {}) {
     const c = g.effCap(menu);
     if (c && g.lastDraw) { const iv = 1000 / c; if (t - g.lastDraw < iv - 2) { g.skipped++; return false; } }
     const dt = g.lastDraw ? t - g.lastDraw : 0; g.lastDraw = t; g.drawn++;
-    if (!menu && dt > 0 && dt < 250) g.sample(t, dt, c);
-    else if (menu || dt >= 250) { g.winT = 0; g.winN = 0; g.winSum = 0; }
+    if (!menu && dt > 0 && dt < 1000) g.sample(t, Math.min(dt, 250), c);
+    else if (menu || dt >= 1000) { g.winT = 0; g.winN = 0; g.winSum = 0; }
     return true;
   };
   g.sample = (t, dt, c) => {
@@ -54,7 +54,7 @@ export function createGov(opts = {}) {
     const target = 1000 / (c || 60);
     if (avg > target * 1.35) { g.badWin++; g.goodT = 0; } else { g.badWin = 0; if (avg < target * 1.1) g.goodT += 3000; else g.goodT = 0; }
     if (g.badWin >= 2 && g.level < LEVELS.length - 1) { g.set(g.level + 1, 'slow ' + avg.toFixed(1) + 'ms'); g.badWin = 0; g.drops++; }
-    else if (g.goodT >= 45000 && g.level > 0 && g.ups < 2) { g.set(g.level - 1, 'smooth ' + avg.toFixed(1) + 'ms'); g.goodT = 0; g.ups++; }
+    else if (g.goodT >= 45000 * (1 + g.ups) && g.level > 0) { g.set(g.level - 1, 'smooth ' + avg.toFixed(1) + 'ms'); g.goodT = 0; g.ups++; }
   };
   g.set = (lv, why) => {
     lv = Math.max(0, Math.min(LEVELS.length - 1, lv | 0)); if (lv === g.level) return;
