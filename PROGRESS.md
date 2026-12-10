@@ -1,3 +1,14 @@
+# v1.9.194 — Online character select: Play button now bright and lit up when a character is picked (versionCode 222)
+
+Keem (pt1035u, with a screenshot of Choose your character): "The play button should light up or something when a player goes on this, so they can click it." `#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, card layout unchanged, Kemy untouched.
+
+- Cause: Play was **not** disabled. The site-wide title-footer rule `.foot{opacity:.5}` in `src/style.css` also matched the picker footer (`#charSel .foot`), so Cancel and Play were drawn at half opacity and looked greyed out. A touch tap on the dim Play still worked.
+- Fix (`src/mp/charselect.js`): `#charSel .foot{opacity:1}` undoes that fade for this screen only. When a character is picked, Play is a bright green gradient (#3fdc7a to #1fb85a) with white bold text, a light-green border and a soft glow, plus a gentle glow pulse. The pulse stops under `prefers-reduced-motion: reduce`.
+- With nothing picked, Play is `disabled` (dim, no glow, no pulse) and does nothing when tapped. The picker always preselects someone when it opens (last used, else Keem), so in practice Play is lit as soon as the screen opens.
+- Touch: the short-landscape rule shrank the footer buttons to 36 px tall. Play is now at least 44x120 px at 852x393, 915x412 and 1024x471.
+- Proof: /workspace/atq-playbtn-proof/ (before-*, after-*, cmp-* and closeups at 852x393, 915x412, 1024x471; after-disabled-closeup-*, after-play-as-keem-*).
+Not tested: real phones (tap feel, glow/pulse on device), WebKit/iOS Safari reduced-motion.
+
 # v1.9.193 — Daily Login Rewards + PvP kill feed + bounties (versionCode 221)
 
 AQG-107 (Keem approved the t1031u recommendations: daily login rewards, PvP kill feed, bounties). `#touch` unchanged, `#btnLobby` and "Play as Keem" kept, Kemy untouched, minimap size unchanged, no Fal/Meshy credits.
