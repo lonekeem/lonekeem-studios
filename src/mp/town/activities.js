@@ -166,7 +166,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
       { id: 'look', t: () => pick({ touch: 'Drag the right side of the screen to look around.', pad: 'Push the right stick to look around.', kbd: 'Move the mouse to look around.' }), ev: 'look', ring: 'look' },
       { id: 'fire', t: () => pick({ touch: 'Tap FIRE to shoot.', pad: 'Press RT to shoot.', kbd: 'Left click to shoot.' }), ev: 'fire', ring: '#tAtk' },
       { id: 'loot', t: () => pick({ touch: 'Walk up to a car or crate and tap the hand button to loot it.', pad: 'Walk up to a car or crate and press X to loot it.', kbd: 'Walk up to a car or crate and press E to loot it.' }), ev: 'loot', ring: '#tUse' },
-      { id: 'bag', t: () => pick({ touch: 'Tap Bag to see what you carry. Tap it again to close.', pad: 'Press Start, pick Bag to see your loot. Then close it.', kbd: 'Press B to open your Bag. Press B again to close.' }), ev: 'bagClosed', ring: 'bag' },
+      { id: 'bag', t: () => pick({ touch: 'Tap Bag to see what you carry. Close it when you’re done.', pad: 'Press Start, pick Bag to see your loot. Then close it.', kbd: 'Press B to open your Bag. Press B again to close.' }), ev: 'bagClosed', ring: 'bag' },
       { id: 'farm', t: () => 'Follow the blue line on the minimap to Keem Family Farm (Safe Haven). Zombies can’t hurt you there.', ev: 'end', ring: '#mini' }];
     // v1.9.190 (AQG-106): rewritten as a ~30 s first-time lesson: move, look, shoot, loot, open the Bag, follow the minimap to the farm.
     // The ring that points at a real button is its own fixed element (pointer-events none): no #touch control is moved, resized or restyled.
@@ -183,7 +183,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
     const AUTO = 14, AUTO_END = 22; let i = -1, on = false, t0 = 0, mv = 0, last = null, lk = 0, done = 0;
     const NAMES = { stickBase: 'Joystick', tAtk: 'FIRE', tUse: 'Hand', mini: 'Minimap' };
     const target = (s) => { if (D() !== 'touch' || !s.ring) return null; const W = innerWidth, H = innerHeight;
-      if (s.ring === 'look') return { l: W * .56, t: H * .34, w: W * .2, h: H * .3, area: true, name: 'drag here' };
+      if (s.ring === 'look') return { l: W * .47, t: H * .46, w: W * .2, h: H * .3, area: true, name: 'drag here' };
       if (s.ring === 'bag') { for (const b of document.querySelectorAll('#hudr2 button')) if ((b.textContent || '').trim() === 'Bag') { const r = b.getBoundingClientRect(); if (r.width > 4) return { l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10, name: 'Bag' }; } return null; }
       for (const q of s.ring.split(',')) { const e = document.querySelector(q.trim()); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden') const pd = e.id === 'mini' ? 1 : 5; return { l: r.left - pd, t: r.top - pd, w: r.width + pd * 2, h: r.height + pd * 2, name: NAMES[e.id] || '', below: e.id === 'mini' }; } return null; };
     const paintRing = () => { const s = on && !done && STEPS[i]; const g = s && target(s); if (!g) { ringEl.classList.add('hidden'); return; } ringEl.classList.remove('hidden'); ringEl.classList.toggle('area', !!g.area);
