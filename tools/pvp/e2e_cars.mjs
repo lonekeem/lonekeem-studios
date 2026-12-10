@@ -38,14 +38,15 @@ await A.evaluate(setup); await B.evaluate(setup); await A.evaluate(() => { windo
 await A.evaluate(() => { const t = window.__mpTown; t.bag.give('pistol', 1); t.bag.add('ammo_light', 120); t.bag.add('grenade', 3); t.equipWeapon('pistol'); t.GS.mag.pistol = 12; t.setPos(-6, 21.5); t.me.ry = Math.PI / 2; });
 const carInfo = await B.evaluate(() => { const t = window.__mpTown; const c = t.cars().find(k => !k.driver && k.hp > 0 && !k.heavy && k.kind !== 'semi'); t.setPos(c.x + 2.2, c.z); t.enter(c); c.x = 0; c.z = 21.5; c.ry = 0; c.v = 0; c.sync && c.sync(); t.setPos(0, 21.5); t.me.hp = 100; t.me.prot = 0; return { id: c.id, kind: c.kind, drv: !!t.me.drv, hp: c.hp, L: c.L }; });
 log('blue car', JSON.stringify(carInfo));
-await A.waitForTimeout(2500);
+for (let i = 0; i < 60; i++) { const ok = await A.evaluate(() => { const t = window.__mpTown; const r = [...t.remotes.values()].find(r => r.av); return !!(r && r.car && Math.hypot(r.x - 0, r.z - 21.5) < 3.5); }); if (ok) break; await A.waitForTimeout(1000); }
+await A.waitForTimeout(1500);
 const seen = await A.evaluate(() => { const t = window.__mpTown; const r = [...t.remotes.values()].find(r => r.av); return r ? { drv: r.drv, ride: r.ride, car: !!r.car, x: +r.x.toFixed(2), y: +(r.y || 0).toFixed(2), z: +r.z.toFixed(2), carId: r.car && r.car.id } : null; });
 log('red sees blue as', JSON.stringify(seen));
 const hpB = () => B.evaluate(() => { const t = window.__mpTown, c = t.me.drv; return { hp: Math.round(t.me.hp), dead: t.me.dead, prot: t.me.prot, carHp: c ? Math.round(c.hp) : null, x: +t.me.x.toFixed(1), z: +t.me.z.toFixed(1) }; });
 // scripted aim at Blue's seat (chest height or head height), real fireGun -> PvP ray test -> network -> Blue's damage
 const aimAt = (dy) => A.evaluate((dy) => { const t = window.__mpTown; const AG = t.AG; if (!AG._aimOrig) AG._aimOrig = AG.aimRay; const r = [...t.remotes.values()].find(r => r.av); AG.aimRay = function () { const ray = AG._aimOrig.call(AG, 1, true); ray.origin.set(t.me.x, (t.me.y || 0) + 1.3, t.me.z); ray.direction.set(r.x - t.me.x, (r.y || 0) + dy - ((t.me.y || 0) + 1.3), r.z - t.me.z).normalize(); ray.near = 0; return ray; }; const h = t.PV.rayHit(AG.aimRay(), 60, 60); return h ? { t: +h.t.toFixed(2), st: h.st, head: h.head, mul: h.mul, car: !!h.car } : null; }, dy);
 const shoot = (n) => A.evaluate(async (n) => { const t = window.__mpTown; const fr = () => new Promise(r => setTimeout(r, 160)); let shots = 0; for (let i = 0; i < n; i++) { t.GS.cd = 0; t.GS.rl = 0; if ((t.GS.mag.pistol || 0) < 2) t.GS.mag.pistol = 12; t.fireGun(); shots++; await fr(); } return { shots, last: t.S.lastShot }; }, n);
-let am = await aimAt(.55); log('aim body', JSON.stringify(am));
+let am = await aimAt(.45); log('aim body', JSON.stringify(am));
 const r0 = await A.evaluate(() => window.__mpTown.net.stats.sent);
 const hb0 = await hpB(); log('blue before', JSON.stringify(hb0));
 const s1 = await shoot(1); await B.waitForTimeout(500); const hb1 = await hpB(); log('1 body shot ->', JSON.stringify(hb1), 'dmg', hb0.hp - hb1.hp, 'car dmg', (hb0.carHp - hb1.carHp));
@@ -53,7 +54,7 @@ await shot(A, B, OUT + 'cars-1-red-shoots-driver.png', { wait: 500, pre: () => s
 await B.waitForTimeout(500); const hb2 = await hpB(); log('blue after 2nd body shot', JSON.stringify(hb2));
 await shotB(OUT + 'cars-2-blue-driving-hit.png', { wait: 300 });
 // head / window shot
-await B.evaluate(() => { const t = window.__mpTown; t.me.hp = 100; t.me.prot = 0; }); am = await aimAt(1.05); log('aim head', JSON.stringify(am)); const hh0 = await hpB(); await shoot(1); await B.waitForTimeout(500); const hh1 = await hpB(); log('1 head/window shot ->', JSON.stringify(hh1), 'dmg', hh0.hp - hh1.hp);
+await B.evaluate(() => { const t = window.__mpTown; t.me.hp = 100; t.me.prot = 0; }); for (const dy of [.55, .65, .75, .85]) { am = await aimAt(dy); log('aim head try', dy, JSON.stringify(am)); if (am && am.head) break; } const hh0 = await hpB(); await shoot(1); await B.waitForTimeout(500); const hh1 = await hpB(); log('1 head/window shot ->', JSON.stringify(hh1), 'dmg', hh0.hp - hh1.hp);
 const rate = await A.evaluate(() => window.__mpTown.net.rate()); log('red net rate while shooting', JSON.stringify(rate));
 // grenade: Red stands ~13 m west of the car and throws it east; blast hurts the driver (75%) and dents the car
 await B.evaluate(() => { const t = window.__mpTown; t.me.hp = 100; t.me.prot = 0; });
@@ -65,7 +66,7 @@ await shot(A, B, OUT + 'cars-3-grenade-on-car.png', { wait: 200 }); await A.eval
 // clanmate in a car: no damage
 await B.evaluate(() => { const t = window.__mpTown; t.net.me.clan = { id: 'qa-clan-red', name: 'Red Test', tag: 'RED' }; t.net.hello(null, true); t.me.hp = 100; t.me.prot = 0; });
 await A.evaluate(() => { const t = window.__mpTown; t.net.me.clan = { id: 'qa-clan-red', name: 'Red Test', tag: 'RED' }; t.net.hello(null, true); t.setPos(-6, 21.5); t.me.ry = Math.PI / 2; });
-await A.waitForTimeout(2500); am = await aimAt(.55); log('aim clanmate in car', JSON.stringify(am)); const hc0 = await hpB(); await shoot(5); await B.waitForTimeout(600); const hc1 = await hpB();
+await A.waitForTimeout(2500); am = await aimAt(.45); log('aim clanmate in car', JSON.stringify(am)); const hc0 = await hpB(); await shoot(5); await B.waitForTimeout(600); const hc1 = await hpB();
 await A.evaluate(() => { const t = window.__mpTown; const bid = [...t.net.peers.keys()][0]; const bp = t.net.peers.get(bid); t.net.evt({ t: 'pvph', to: bid, d: 80 }); t.net.evt({ t: 'boom', x: bp.s.x, z: bp.s.z }); }); await B.waitForTimeout(800); const hc2 = await hpB();
 log('clanmate in car: before', JSON.stringify(hc0), 'after 5 shots', JSON.stringify(hc1), 'after forged hit + blast', JSON.stringify(hc2), 'blue stats', JSON.stringify(await B.evaluate(() => window.__mpTown.PV.stats)));
 await shot(A, B, OUT + 'cars-4-clanmate-no-damage.png', { wait: 500, pre: () => shoot(1) });
@@ -74,6 +75,6 @@ await B.evaluate(() => { const t = window.__mpTown; t.net.me.clan = { id: 'qa-cl
 await A.evaluate(() => { const t = window.__mpTown; t.net.me.clan = { id: 'qa-clan-red', name: 'Red Test', tag: 'RED' }; t.net.hello(null, true); });
 const farm = await B.evaluate(() => { const t = window.__mpTown; const F = t.FARM; let p = null; for (const [x, z] of [[590, -440], [585, -430], [600, -445], [575, -450]]) if (F && F.safeAt(x, z)) { p = [x, z]; break; } if (!p) return null; const c = t.me.drv; c.x = p[0]; c.z = p[1]; c.ry = 0; c.v = 0; c.sync && c.sync(); t.setPos(p[0], p[1]); t.me.hp = 100; t.me.prot = 0; return { p, safe: F.safeAt(p[0], p[1]) }; });
 log('farm spot', JSON.stringify(farm));
-if (farm) { await A.evaluate(([p]) => { const t = window.__mpTown; t.setPos(p[0] - 6, p[1]); t.me.ry = Math.PI / 2; }, [farm.p]); await A.waitForTimeout(3500); am = await aimAt(.55); log('aim in farm', JSON.stringify(am)); const hf0 = await hpB(); await shoot(5); await B.waitForTimeout(800); const hf1 = await hpB(); log('farm safe zone: before', JSON.stringify(hf0), 'after 5 shots', JSON.stringify(hf1)); }
+if (farm) { await A.evaluate(([p]) => { const t = window.__mpTown; t.setPos(p[0] - 6, p[1]); t.me.ry = Math.PI / 2; }, [farm.p]); await A.waitForTimeout(3500); am = await aimAt(.45); log('aim in farm', JSON.stringify(am)); const hf0 = await hpB(); await shoot(5); await B.waitForTimeout(800); const hf1 = await hpB(); log('farm safe zone: before', JSON.stringify(hf0), 'after 5 shots', JSON.stringify(hf1)); }
 log('page errors', JSON.stringify(errs.slice(0, 8)));
 await b.close();
