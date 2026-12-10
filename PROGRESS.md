@@ -1,3 +1,12 @@
+# v1.9.195 — HUD overlaps: GPS route pill + Bag title clear of Chat / Say / Dance (versionCode 223)
+
+Keem (pt1033u) approved: "Yes fix it" (GPS route banner covers the Dance button; open Bag title sits partly behind Say / Dance). `#touch` unchanged (test:ctl ALL OK), Chat/Say/Dance bar and minimap untouched, `#btnLobby` and "Play as Keem" kept, Kemy untouched.
+
+- GPS route pill (`src/mp/town/worldmap.js` `#wmchip`): on screens up to 1010 px wide (852x393, 915x412) it moves from top 52px to top 48px and gets slimmer (icon/close 26/24 -> 18px, 1px vertical padding), so it sits in the gap between the Quiet Falls status bar (ends ~46px) and the Chat / Say / Dance row (starts 72px). 1024x471 unchanged.
+- Bag title (`src/mp/town/ui.js`, `town.js` sets `panel.dataset.kind`): only the Bag title text gets left padding = max(0, 526px + cutout shift - 50vw), so it starts at ~357px, just right of Dance (~346px). With a 59px left cutout (Chat row moves to 125px) the title starts at ~376px, past Dance (~365px).
+- Proof: /workspace/atq-hudfix-proof/ (before/, after/ at 852x393, 915x412, 1024x471; after-safe59/ simulated 59px cutout). Measured rects: no chip/Say/Dance overlap and no Bag-title/Say/Dance overlap at any size.
+Not tested: real phones, iOS Safari env(safe-area-inset-*) on a real notched iPhone (simulated via --atq-safe-left only), very long destination names in the pill.
+
 # v1.9.194 — Online character select: Play button now bright and lit up when a character is picked (versionCode 222)
 
 Keem (pt1035u, with a screenshot of Choose your character): "The play button should light up or something when a player goes on this, so they can click it." `#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, card layout unchanged, Kemy untouched.
