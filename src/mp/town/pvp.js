@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { ITEMS } from './loot.js';
 import { CFG } from './map.js';
 
-export const PVP = { HIT_WINDOW: 6000, BOX_TTL: 300, PROT: 3, FLUSH: .2, CLAIM_TIMEOUT: 3000, REACH: 2.1 };
+export const PVP = { HIT_WINDOW: 6000, BOX_TTL: 300, PROT: 3, FLUSH: .2, CLAIM_TIMEOUT: 3000, REACH: 2.1, CAR_MUL: .6, CAR_HW: .97, CAR_H: 1.62, CAR_MELEE_V: 2.5 };
 /** same clan = both have a clan id and the ids match */
 export function sameClan(a, b) { return !!(a && b && a.id != null && b.id != null && String(a.id) === String(b.id)); }
 /** What a PvP death drops: every carried item except cash and guns / melee the player bought (save.owned). */
@@ -61,18 +61,41 @@ export function attachPvp(ctx) {
   const nameOf = id => { const p = peerOf(id); return (p && p.name) || 'Someone'; };
   // ---------- shooter side ----------
   /** can I damage this remote right now? (null when PvP is off; 'clan' for a clanmate) */
-  function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if ((s.f | 0) & 64) return null; if (s.drv || s.ride || s.rest) return null; if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
-  function rayHit(ray, maxT) { let best = null; for (const r of ctx.remotes.values()) { const st = stance(r); if (!st) continue; const P = r.av.root.position; if (Math.abs(P.x - ray.origin.x) > maxT + 2 || Math.abs(P.z - ray.origin.z) > maxT + 2) continue;
+  function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if ((s.f | 0) & 64) return null; if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
+  // AQG-106: a player driving / riding in a car is covered by the car body. The car is hit as an oriented box; the bullet then goes to the occupant nearest the hit
+  // (head = through the window line). Body-panel hits do less damage (PVP.CAR_MUL), window / head hits full. Walls still stop the bullet (walls are tested ignoring that car).
+  const _bb = new THREE.Box3(); const _o = new THREE.Vector3(), _d = new THREE.Vector3();
+  function carOf(r) { return (r && r.car && r.car.g && r.car.g.visible !== false) ? r.car : null; }
+  function rayBox(ray, k) { // slab test in the car's local frame (x side, y up, z forward); returns entry t or null
+    const s = Math.sin(k.ry), c = Math.cos(k.ry), ox = ray.origin.x - k.x, oz = ray.origin.z - k.z, dx = ray.direction.x, dz = ray.direction.z;
+    const o = [ox * c - oz * s, ray.origin.y - (k.y || 0), ox * s + oz * c], d = [dx * c - dz * s, ray.direction.y, dx * s + dz * c]; const half = [PVP.CAR_HW, 0, (k.L || 4.5) / 2 + .05], lo = [-half[0], 0, -half[2]], hi = [half[0], k.roofY != null ? k.roofY : PVP.CAR_H, half[2]];
+    let t0 = 0, t1 = 1e9; for (let a = 0; a < 3; a++) { if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo[a] || o[a] > hi[a]) return null; continue; } let u = (lo[a] - o[a]) / d[a], v = (hi[a] - o[a]) / d[a]; if (u > v) { const q = u; u = v; v = q; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return null; } return t0; }
+  function seatedPts(r) { // world points for the occupant: head centre and chest centre
+    const P = r.av.root; let top = null; try { P.updateMatrixWorld(true); _bb.setFromObject(P); if (isFinite(_bb.max.y) && _bb.max.y - _bb.min.y > .3) top = _bb.max.y; } catch (e) { /* box */ }
+    const y0 = r.y || 0; const hy = top != null ? top - .18 : y0 + 1.0; return { hx: r.x, hy: Math.max(hy, y0 + .5), hz: r.z, cy: y0 + Math.max(.35, (hy - y0) * .45) }; }
+  function rayHit(ray, maxT, range) { let best = null; const byCar = new Map();
+    for (const r of ctx.remotes.values()) { const st = stance(r); if (!st) continue; const car = carOf(r);
+      if (car && (r.drv || r.ride)) { if (ctx.myCar && ctx.myCar() === car) continue; let g = byCar.get(car); if (!g) byCar.set(car, g = { car, occ: [] }); g.occ.push({ r, st }); continue; }
+      const P = r.av.root.position; if (Math.abs(P.x - ray.origin.x) > maxT + 2 || Math.abs(P.z - ray.origin.z) > maxT + 2) continue;
       const th = raySphere(ray, P.x, P.y + 1.62, P.z, .21); const tb = rayCapsule(ray, P.x, P.y, P.z, .25, 1.38, .42); let t = null, head = false; if (th != null && (tb == null || th <= tb + .25)) { t = th; head = true; } else if (tb != null) t = tb;
-      if (t != null && t < maxT && (!best || t < best.t)) best = { r, t, head, st }; } return best; }
+      if (t != null && t < maxT && (!best || t < best.t)) best = { r, t, head, st, mul: 1 }; }
+    for (const g of byCar.values()) { const k = g.car; if (Math.abs(k.x - ray.origin.x) > maxT + 4 || Math.abs(k.z - ray.origin.z) > maxT + 4) continue; const tc = rayBox(ray, k); if (tc == null || tc > (range || maxT) + .5) continue;
+      if (tc > maxT + .9 || (best && tc > best.t)) continue; // something nearer (zombie / wall that is not this car) is in the way
+      let free = true; try { if (ctx.wallDist) free = ctx.wallDist(ray, Math.max(.3, tc - .05), k) >= tc - .35; } catch (e) { /* wall */ } if (!free) continue;
+      let pick = null, bd2 = 1e9, headHit = false; const at = ray.at(tc, _o);
+      for (const q of g.occ) { const pts = seatedPts(q.r); _d.set(pts.hx, pts.hy, pts.hz); const th = raySphere(ray, pts.hx, pts.hy, pts.hz, .3); const dd = Math.min(_d.distanceTo(at), Math.hypot(pts.hx - at.x, pts.cy - at.y, pts.hz - at.z)); if (dd < bd2) { bd2 = dd; pick = q; headHit = th != null; } }
+      if (pick && (!best || tc < best.t)) best = { r: pick.r, t: tc, head: headHit, st: pick.st, mul: headHit ? 1 : PVP.CAR_MUL, car: k }; }
+    return best; }
   function hit(r, dmg, kind) { const st = stance(r); if (st === 'clan') { stats.blockedClan++; const n = performance.now(); if (n - ffT > 2500) { ffT = n; ctx.toast('Clanmate — no friendly fire', 1.2); } return false; } if (st !== 'foe') return false; pend.set(r.id, (pend.get(r.id) || 0) + dmg); return true; }
-  function melee(cx, cz, rad, dmg) { let n = 0; for (const r of ctx.remotes.values()) { const st = stance(r); if (!st) continue; const P = r.av.root.position; if (Math.hypot(P.x - cx, P.z - cz) > rad + .35) continue; if (hit(r, dmg, 'melee')) n++; } return n; }
+  function melee(cx, cz, rad, dmg) { let n = 0; for (const r of ctx.remotes.values()) { const st = stance(r); if (!st) continue; const car = carOf(r); const P = r.av.root.position;
+      if (car && (r.drv || r.ride)) { if (ctx.myCar && ctx.myCar() === car) continue; if (Math.abs(car.v || 0) > PVP.CAR_MELEE_V) continue; /* only at a stopped / crawling car: reach in through the window */ if (Math.hypot(r.x - cx, r.z - cz) > rad + .35 + PVP.CAR_HW) continue; if (hit(r, dmg * PVP.CAR_MUL, 'melee')) n++; continue; }
+      if (Math.hypot(P.x - cx, P.z - cz) > rad + .35) continue; if (hit(r, dmg, 'melee')) n++; } return n; }
   function flush() { for (const [id, d] of pend) { if (d > 0) { net.evt({ t: 'pvph', to: id, d: Math.min(400, Math.round(d)) }); stats.sent++; } } pend.clear(); }
   // ---------- victim side ----------
   /** a grenade / launcher blast from another player: false = ignore (clanmate), true = take the damage */
   function boomFrom(from) { if (!from) return true; if (friendly(from)) { stats.blockedClan++; return false; } if (on() && peerOf(from)) lastHit = { by: from, name: nameOf(from), t: performance.now() }; return true; }
   function onHit(e, from) { if (e.to !== net.id) return; stats.recv++; if (!on() || !peerOf(from)) return; if (friendly(from)) { stats.blockedClan++; return; } if (ctx.storyBusy && ctx.storyBusy()) return; const me = ctx.me; if (me.dead > 0) return;
-    const d = Math.max(0, Math.min(400, +e.d || 0)); if (!d) return; lastHit = { by: from, name: nameOf(from), t: performance.now() }; ctx.hurt(d); }
+    const d = Math.max(0, Math.min(400, +e.d || 0)); if (!d) return; lastHit = { by: from, name: nameOf(from), t: performance.now() }; try { ctx.carHurt && ctx.carHurt(d); } catch (e) { /* car */ } ctx.hurt(d); }
   /** called from die(): true when another player took us down (drops the loot box, no cash loss, random far respawn) */
   function onDie() {
     const me = ctx.me; if (!on() || !lastHit || performance.now() - lastHit.t > PVP.HIT_WINDOW) { lastHit = null; return false; }

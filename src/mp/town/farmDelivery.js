@@ -166,6 +166,8 @@ export function createDelivery(o) {
     if (zAlive0) Z.alive = () => { const a = zAlive0(); return banAlive.length ? a.concat(banAlive) : a; };
     if (zHurt0) Z.hurt = (z, dmg, dir, op) => (z && z.bandit ? hurtBandit(z, dmg, op) : zHurt0(z, dmg, dir, op));
     if (zWound0) Z.wound = (z, dir, head) => (z && z.bandit ? undefined : zWound0(z, dir, head));
+    // AQG-106: grenade / launcher blasts hurt bandits too, with falloff (centre 160, falls to ~20% at the edge; bandits have 55 hp). Only the thrower applies it; hp is synced by hurtBandit's fdB message.
+    Z.blastBandits = (x, z, R, op) => { let n = 0; if (!banAlive.length || !(op && op.player)) return 0; for (const b of banAlive.slice()) { const d = Math.hypot(b.x - x, b.z - z); if (d >= R) continue; hurtBandit(b, Math.round(160 * (1 - .8 * d / R)), op); n++; } return n; };
     if (zKill0) Z.killNear = (x, z, r, dmg, dir, op) => { let n = 0; if (banAlive.length && dir && op && op.player) for (const b of banAlive.slice()) { if (Math.hypot(b.x - x, b.z - z) < r + .5) { hurtBandit(b, dmg * .6, op); n++; } } return n + (zKill0(x, z, r, dmg, dir, op) || 0); }; }
 
   // ---------- damage / waves ----------
