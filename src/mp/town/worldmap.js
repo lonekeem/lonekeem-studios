@@ -31,12 +31,13 @@ function injectCss() {
 #worldmap .wmleg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #worldmap .wmtip{position:absolute;left:50%;bottom:max(36px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;border:1px solid #fff4;border-radius:10px;padding:5px 12px;font-size:12px;pointer-events:none;max-width:80vw;text-align:center}
 #wmchip{position:absolute;left:50%;top:52px;transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:6px;max-width:min(78vw,330px);background:rgba(15,23,42,.88);color:#fff;border-radius:999px;padding:4px 5px 4px 4px;font:700 12px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap}
-#wmchip.on{display:flex}
-#wmchip i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#22d3ee;color:#0f172a;font-size:15px;flex:none;transition:transform .2s}
+#wmchip.on{display:flex}#wmchip i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#22d3ee;color:#0f172a;font-size:15px;flex:none;transition:transform .2s}
 #wmchip i.turn{background:#ff9a3c}
 #wmchip span{overflow:hidden;text-overflow:ellipsis}
 #wmchip small{color:#a5f3fc;font-weight:700}
 #wmchip button{pointer-events:auto;border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:50%;width:24px;height:24px;padding:0;font-size:11px;flex:none;touch-action:manipulation}
+/* HUD overlap fix: the centred GPS pill (max 330px wide) reaches left over the Say / Dance buttons when the screen is narrower than ~1020px. There it moves up into the 26px gap between the Quiet Falls status bar (ends ~46px) and the Chat / Say / Dance row (starts 72px), made slimmer to fit. */
+@media (max-width:1010px){#wmchip{top:48px;padding:1px 5px 1px 2px;font-size:11px}#wmchip i{width:18px;height:18px;font-size:12px}#wmchip button{width:18px;height:18px;font-size:10px}}
 body.mptown #mini, body:has(#mpt) #mini{cursor:pointer}
 body.wmap #hud, body.wmap #touch, body.wmap #mini, body.wmap #hudr2, body.wmap #xhair, body.wmap #rld, body.wmap #hot{visibility:hidden!important}
 `;
