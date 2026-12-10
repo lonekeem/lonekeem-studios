@@ -29,7 +29,16 @@ const CSS = `
   #charSel .av{width:48px;height:48px;font-size:22px}
   #charSel .card{padding:6px;width:min(170px,36vw)}
   #charSel .foot button,#charSel .row button{min-height:36px}
+  #charSel .foot button#charSelPlay{min-height:44px}
 }
+/* Play is the primary action: bright green, white bold text, soft glow + gentle pulse when a character is picked.
+   The site-wide .foot{opacity:.5} (title-screen footer) was fading this whole footer, so Play looked greyed out. */
+#charSel .foot{opacity:1;font-size:15px}
+#charSel .foot button#charSelPlay{min-height:44px;min-width:120px;padding:8px 22px;font-weight:800;color:#fff;background:linear-gradient(180deg,#3fdc7a,#1fb85a);border:2px solid #b8ffd2;text-shadow:0 1px 2px rgba(0,0,0,.35);box-shadow:0 0 14px rgba(70,235,130,.6),0 0 28px rgba(70,235,130,.3);animation:charSelPlayPulse 1.8s ease-in-out infinite}
+#charSel .foot button#charSelPlay:active{transform:scale(.97);filter:brightness(1.1)}
+#charSel .foot button#charSelPlay:disabled{animation:none;background:linear-gradient(180deg,rgba(64,140,92,.45),rgba(30,84,52,.45));border-color:#2a4a34;color:#9fb5a6;box-shadow:none;text-shadow:none;opacity:.7;cursor:default}
+@keyframes charSelPlayPulse{0%,100%{box-shadow:0 0 10px rgba(70,235,130,.45),0 0 22px rgba(70,235,130,.2)}50%{box-shadow:0 0 20px rgba(110,255,165,.85),0 0 40px rgba(90,255,150,.45)}}
+@media (prefers-reduced-motion: reduce){#charSel .foot button#charSelPlay{animation:none}}
 `;
 
 const el = (t, a = {}, ...kids) => {
@@ -74,6 +83,7 @@ export function pickCharacter() {
       resolve(val);
     };
     const play = () => {
+      if (!selected || !listPlayable().some(c => c.id === selected)) return;
       setActiveId(selected);
       finish({ id: selected, look: getPlayLook(selected) });
     };
@@ -81,7 +91,10 @@ export function pickCharacter() {
 
     const render = () => {
       const list = listPlayable();
-      if (!list.some(c => c.id === selected)) selected = getActiveId();
+      // Always have someone picked when the screen opens: last used, else Keem.
+      if (!selected || !list.some(c => c.id === selected)) selected = getActiveId();
+      if (!selected || !list.some(c => c.id === selected)) selected = KEEM_ID;
+      const canPlay = !!(selected && list.some(c => c.id === selected));
       root.innerHTML = '';
       const box = el('div', { cls: 'box' });
       box.append(el('h2', {}, 'Choose your character'), el('p', { cls: 'sub' }, 'This is who you play as online. Story mode is always Keem.'));
@@ -113,7 +126,7 @@ export function pickCharacter() {
       const foot = el('div', { cls: 'foot' },
         el('div', { cls: 'sp' }),
         el('button', { type: 'button', on: { click: cancel }, id: 'charSelCancel' }, 'Cancel'),
-        el('button', { cls: 'pri', type: 'button', on: { click: play }, id: 'charSelPlay' }, selected === KEEM_ID ? 'Play as Keem' : 'Play')
+        el('button', Object.assign({ cls: 'pri', type: 'button', on: { click: play }, id: 'charSelPlay' }, canPlay ? {} : { disabled: '', 'aria-disabled': 'true' }), selected === KEEM_ID ? 'Play as Keem' : 'Play')
       );
       box.append(foot);
       root.append(box);
