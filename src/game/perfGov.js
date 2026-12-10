@@ -54,7 +54,7 @@ export function createGov(opts = {}) {
     const target = 1000 / (c || 60);
     if (avg > target * 1.35) { g.badWin++; g.goodT = 0; } else { g.badWin = 0; if (avg < target * 1.1) g.goodT += 3000; else g.goodT = 0; }
     if (g.badWin >= 2 && g.level < LEVELS.length - 1) { g.set(g.level + 1, 'slow ' + avg.toFixed(1) + 'ms'); g.badWin = 0; g.drops++; }
-    else if (g.goodT >= 45000 * (1 + g.ups) && g.level > 0) { g.set(g.level - 1, 'smooth ' + avg.toFixed(1) + 'ms'); g.goodT = 0; g.ups++; }
+    else if (g.goodT >= 45000 * (1 + g.ups) && g.level > 0 && !LEVELS[g.level].cap) { // the 30 fps level is sticky: a hot phone stays cool for the session g.set(g.level - 1, 'smooth ' + avg.toFixed(1) + 'ms'); g.goodT = 0; g.ups++; }
   };
   g.set = (lv, why) => {
     lv = Math.max(0, Math.min(LEVELS.length - 1, lv | 0)); if (lv === g.level) return;
