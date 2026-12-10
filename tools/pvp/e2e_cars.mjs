@@ -54,7 +54,7 @@ await shot(A, B, OUT + 'cars-1-red-shoots-driver.png', { wait: 500, pre: () => s
 await B.waitForTimeout(500); const hb2 = await hpB(); log('blue after 2nd body shot', JSON.stringify(hb2));
 await shotB(OUT + 'cars-2-blue-driving-hit.png', { wait: 300 });
 // head / window shot
-await B.evaluate(() => { const t = window.__mpTown; t.me.hp = 100; t.me.prot = 0; }); for (const dy of [.55, .65, .75, .85]) { am = await aimAt(dy); log('aim head try', dy, JSON.stringify(am)); if (am && am.head) break; } const hh0 = await hpB(); await shoot(1); await B.waitForTimeout(500); const hh1 = await hpB(); log('1 head/window shot ->', JSON.stringify(hh1), 'dmg', hh0.hp - hh1.hp);
+await B.evaluate(() => { const t = window.__mpTown; t.me.hp = 100; t.me.prot = 0; }); for (const dy of [.55, .75, .95, 1.1, 1.25]) { am = await aimAt(dy); log('aim head try', dy, JSON.stringify(am)); if (am && am.head) break; } const hh0 = await hpB(); await shoot(1); await B.waitForTimeout(500); const hh1 = await hpB(); log('1 head/window shot ->', JSON.stringify(hh1), 'dmg', hh0.hp - hh1.hp);
 const rate = await A.evaluate(() => window.__mpTown.net.rate()); log('red net rate while shooting', JSON.stringify(rate));
 // grenade: Red stands ~13 m west of the car and throws it east; blast hurts the driver (75%) and dents the car
 await B.evaluate(() => { const t = window.__mpTown; t.me.hp = 100; t.me.prot = 0; });

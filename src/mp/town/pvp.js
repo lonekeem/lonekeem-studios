@@ -79,7 +79,7 @@ export function attachPvp(ctx) {
       const P = r.av.root.position; if (Math.abs(P.x - ray.origin.x) > maxT + 2 || Math.abs(P.z - ray.origin.z) > maxT + 2) continue;
       const th = raySphere(ray, P.x, P.y + 1.62, P.z, .21); const tb = rayCapsule(ray, P.x, P.y, P.z, .25, 1.38, .42); let t = null, head = false; if (th != null && (tb == null || th <= tb + .25)) { t = th; head = true; } else if (tb != null) t = tb;
       if (t != null && t < maxT && (!best || t < best.t)) best = { r, t, head, st, mul: 1 }; }
-    for (const g of byCar.values()) { const k = g.car; if (Math.abs(k.x - ray.origin.x) > maxT + 4 || Math.abs(k.z - ray.origin.z) > maxT + 4) continue; const tc = rayBox(ray, k); if (tc == null || tc > (range || maxT) + .5) continue;
+    for (const g of byCar.values()) { const k = g.car; if (Math.abs(k.x - ray.origin.x) > maxT + 4 || Math.abs(k.z - ray.origin.z) > maxT + 4) continue; let tc = rayBox(ray, k); for (const q of g.occ) { const pt = seatedPts(q.r); const th0 = raySphere(ray, pt.hx, pt.hy, pt.hz, .3); if (th0 != null && (tc == null || th0 < tc)) tc = th0; } /* a head poking above the roof line still counts */ if (tc == null || tc > (range || maxT) + .5) continue;
       if (tc > maxT + .9 || (best && tc > best.t)) continue; // something nearer (zombie / wall that is not this car) is in the way
       let free = true; try { if (ctx.wallDist) free = ctx.wallDist(ray, Math.max(.3, tc - .05), k) >= tc - .35; } catch (e) { /* wall */ } if (!free) continue;
       let pick = null, bd2 = 1e9, headHit = false; const at = ray.at(tc, _o);
