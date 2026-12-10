@@ -5,8 +5,11 @@
 // Movement is analytic like the lighthouse stairs (stairs.js dispatches to T.mlv): floors, ramps, holes and wall boxes per
 // floor, so players, remote players and zombies all stand on the right floor. Colliders (W.col) are only used outside.
 // The house is axis aligned, front (porch + red door) facing +z. All geometry is merged per floor (about 8 draw calls).
+// AQG-106 interior polish (original cartoon furniture, no logos): soft rounded furniture, smooth shading, baked corner shading, baseboards / crown / door casings,
+// interior windows with curtains, plank floors, warm baked light pools under every lamp (one additive mesh per floor, no real-time lights) and a warm self-lit interior material.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const STEP_UP = .45, HEAD = 1.75, RAD = .28;
 const inR = (r, x, z, m = 0) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
@@ -20,7 +23,11 @@ export function makeFarmhouse(W, o) {
   // ---------- mesh builder (local coords -> world), merged per group ----------
   const G = {}; const geo = (k) => (G[k] || (G[k] = []));
   const paint = (g, c) => { const col = new THREE.Color(c); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
-  const box = (k, x0, x1, y0, y1, z0, z1, c) => { if (x1 - x0 < .005 || y1 - y0 < .005 || z1 - z0 < .005) return; const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate(X((x0 + x1) / 2), (y0 + y1) / 2, Zw((z0 + z1) / 2)); geo(k).push(paint(g, c)); };
+  const INTK = { l0: 0, l1: 1, l2: 2, lc: -1 }; const BASE = { 0: yG, 1: yU, 2: yA, c: yC }; const pools = []; let SOFTN = 0;
+  // hbox = always a flat box (walls, floors, thin trim). box = flat for the shell, but bulky furniture-sized boxes in the interior groups become soft rounded boxes.
+  const hbox = (k, x0, x1, y0, y1, z0, z1, c) => { if (x1 - x0 < .005 || y1 - y0 < .005 || z1 - z0 < .005) return; const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate(X((x0 + x1) / 2), (y0 + y1) / 2, Zw((z0 + z1) / 2)); geo(k).push(paint(g, c)); };
+  const rbox = (k, x0, x1, y0, y1, z0, z1, c, r, seg) => { const w = x1 - x0, h = y1 - y0, d = z1 - z0; if (w < .005 || h < .005 || d < .005) return; const m = Math.min(w, h, d); r = Math.min(r == null ? .045 : r, m * .48); const g = new RoundedBoxGeometry(w, h, d, seg || (m > .3 ? 2 : 1), r); g.translate(X((x0 + x1) / 2), (y0 + y1) / 2, Zw((z0 + z1) / 2)); geo(k).push(paint(g, c)); SOFTN++; };
+  const box = (k, x0, x1, y0, y1, z0, z1, c) => { if (k.startsWith('lamp') && k !== 'lampx') pools.push({ lv: k.slice(4), x: (x0 + x1) / 2, z: (z0 + z1) / 2, hi: y1 }); const m = Math.min(x1 - x0, y1 - y0, z1 - z0), M = Math.max(x1 - x0, y1 - y0, z1 - z0); if (INTK[k] != null && m >= .1 && M <= 2.6) return rbox(k, x0, x1, y0, y1, z0, z1, c); if (k.startsWith('lamp') && m >= .1 && M < 1) return rbox(k, x0, x1, y0, y1, z0, z1, c, .06, 1); return hbox(k, x0, x1, y0, y1, z0, z1, c); };
   const cyl = (k, x, y0, y1, z, r, c, seg = 10) => { const g = new THREE.CylinderGeometry(r, r, y1 - y0, seg); g.translate(X(x), (y0 + y1) / 2, Zw(z)); geo(k).push(paint(g, c)); };
   const sph = (k, x, y, z, r, c, sy = 1) => { const g = new THREE.SphereGeometry(r, 10, 8); g.scale(1, sy, 1); g.translate(X(x), y, Zw(z)); geo(k).push(paint(g, c)); };
 
@@ -31,12 +38,18 @@ export function makeFarmhouse(W, o) {
   const ramp = (x0, x1, za, ya, zb, yb) => ramps.push({ r: [X(x0), X(x1), Zw(Math.min(za, zb)), Zw(Math.max(za, zb))], za: Zw(za), zb: Zw(zb), ya, yb });
   const solid = (x0, x1, y0, y1, z0, z1) => walls.push({ r: [X(x0), X(x1), Zw(z0), Zw(z1)], y0, y1 });
   // wall with optional door gaps along its long axis: gaps [[a, b]] (local coords along that axis)
+  // trim: baseboards both sides of a wall (cut at door gaps), crown moulding, door casings (flat boxes; no colliders, the walls list is untouched)
+  const TRIM = '#fbf7ee', TRIMD = '#e6dcc6';
+  const trimX = (k, x, z0, z1, y0, y1, t, gaps, doorH) => { const cuts = [z0, ...gaps.flat(), z1]; for (const sx of [-1, 1]) { const xa = sx > 0 ? x + t / 2 : x - t / 2 - .025, xb = sx > 0 ? x + t / 2 + .025 : x - t / 2; for (let i = 0; i < cuts.length; i += 2) { hbox(k, xa, xb, y0, y0 + .13, cuts[i], cuts[i + 1], TRIM); hbox(k, xa - (sx > 0 ? 0 : .02), xb + (sx > 0 ? .02 : 0), y1 - .09, y1, cuts[i], cuts[i + 1], TRIMD); } for (const [a, b] of gaps) { hbox(k, xa, xb + (sx > 0 ? .012 : -.012), y0, y0 + doorH + .06, a - .07, a, TRIM); hbox(k, xa, xb + (sx > 0 ? .012 : -.012), y0, y0 + doorH + .06, b, b + .07, TRIM); hbox(k, xa, xb + (sx > 0 ? .012 : -.012), y0 + doorH, y0 + doorH + .07, a - .07, b + .07, TRIM); } } };
+  const trimZ = (k, z, x0, x1, y0, y1, t, gaps, doorH) => { const cuts = [x0, ...gaps.flat(), x1]; for (const sz of [-1, 1]) { const za = sz > 0 ? z + t / 2 : z - t / 2 - .025, zb = sz > 0 ? z + t / 2 + .025 : z - t / 2; for (let i = 0; i < cuts.length; i += 2) { hbox(k, cuts[i], cuts[i + 1], y0, y0 + .13, za, zb, TRIM); hbox(k, cuts[i], cuts[i + 1], y1 - .09, y1, za - (sz > 0 ? 0 : .02), zb + (sz > 0 ? .02 : 0), TRIMD); } for (const [a, b] of gaps) { hbox(k, a - .07, a, y0, y0 + doorH + .06, za, zb + (sz > 0 ? .012 : -.012), TRIM); hbox(k, b, b + .07, y0, y0 + doorH + .06, za, zb + (sz > 0 ? .012 : -.012), TRIM); hbox(k, a - .07, b + .07, y0 + doorH, y0 + doorH + .07, za, zb + (sz > 0 ? .012 : -.012), TRIM); } } };
   const wallX = (k, x, z0, z1, y0, y1, c, gaps = [], t = .15, doorH = 2.1) => { // wall along z at x
-    const cuts = [z0, ...gaps.flat(), z1]; for (let i = 0; i < cuts.length; i += 2) { box(k, x - t / 2, x + t / 2, y0, y1, cuts[i], cuts[i + 1], c); solid(x - t / 2, x + t / 2, y0, y1, cuts[i], cuts[i + 1]); }
-    for (const [a, b] of gaps) { box(k, x - t / 2, x + t / 2, y0 + doorH, y1, a, b, c); lintels.push({ r: [X(x - t / 2), X(x + t / 2), Zw(a), Zw(b)], y0: y0 + doorH, y1 }); } };
+    const cuts = [z0, ...gaps.flat(), z1]; for (let i = 0; i < cuts.length; i += 2) { hbox(k, x - t / 2, x + t / 2, y0, y1, cuts[i], cuts[i + 1], c); solid(x - t / 2, x + t / 2, y0, y1, cuts[i], cuts[i + 1]); }
+    for (const [a, b] of gaps) { hbox(k, x - t / 2, x + t / 2, y0 + doorH, y1, a, b, c); lintels.push({ r: [X(x - t / 2), X(x + t / 2), Zw(a), Zw(b)], y0: y0 + doorH, y1 }); }
+    if (INTK[k] != null && y1 - y0 > 2.5) trimX(k, x, z0, z1, y0, y1, t, gaps, doorH); };
   const wallZ = (k, z, x0, x1, y0, y1, c, gaps = [], t = .15, doorH = 2.1) => {
-    const cuts = [x0, ...gaps.flat(), x1]; for (let i = 0; i < cuts.length; i += 2) { box(k, cuts[i], cuts[i + 1], y0, y1, z - t / 2, z + t / 2, c); solid(cuts[i], cuts[i + 1], y0, y1, z - t / 2, z + t / 2); }
-    for (const [a, b] of gaps) { box(k, a, b, y0 + doorH, y1, z - t / 2, z + t / 2, c); lintels.push({ r: [X(a), X(b), Zw(z - t / 2), Zw(z + t / 2)], y0: y0 + doorH, y1 }); } };
+    const cuts = [x0, ...gaps.flat(), x1]; for (let i = 0; i < cuts.length; i += 2) { hbox(k, cuts[i], cuts[i + 1], y0, y1, z - t / 2, z + t / 2, c); solid(cuts[i], cuts[i + 1], y0, y1, z - t / 2, z + t / 2); }
+    for (const [a, b] of gaps) { hbox(k, a, b, y0 + doorH, y1, z - t / 2, z + t / 2, c); lintels.push({ r: [X(a), X(b), Zw(z - t / 2), Zw(z + t / 2)], y0: y0 + doorH, y1 }); }
+    if (INTK[k] != null && y1 - y0 > 2.5) trimZ(k, z, x0, x1, y0, y1, t, gaps, doorH); };
   const furn = (k, x0, x1, y0, y1, z0, z1, c, blocks = true) => { box(k, x0, x1, y0, y1, z0, z1, c); if (blocks) solid(x0, x1, y0, y1, z0, z1); };
   const seat = (kind, lx, lz, y, ry, extra = {}) => seats.push(Object.assign({ kind, x: X(lx), z: Zw(lz), ry, lvY: y, sitY: y, hipY: y + (kind === 'bed' ? .55 : .46), lieY: y + .6, sleepRy: ry, reach: kind === 'bed' ? 1.75 : 1.4, slots: kind === 'couch' ? 2 : 1, slotGap: .6, back: kind === 'couch' ? -.12 : -.1 }, extra));
   const search = (id, label, lx, lz, y, table) => searches.push({ id: 'farm:' + id, label, x: X(lx), z: Zw(lz), y, table });
@@ -231,15 +244,107 @@ export function makeFarmhouse(W, o) {
   box('lampc', 4.4, 4.6, topc - .35, topc - .2, -2.6, -2.4, '#ffd890');
   room('Root cellar', -1, 2.2, HX, -HZ, 0);
 
+  // ================= AQG-106 INTERIOR POLISH (original cartoon furniture; visuals only, colliders / walls / camera data untouched) =================
+  const cone = (k, x, y0, y1, z, r0, r1, c, seg = 14) => { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, seg); g.translate(X(x), (y0 + y1) / 2, Zw(z)); geo(k).push(paint(g, c)); };
+  const ell = (k, x, y, z, rx, ry, rz, c, seg = 14) => { const g = new THREE.SphereGeometry(1, seg, Math.max(6, seg >> 1)); g.scale(rx, ry, rz); g.translate(X(x), y, Zw(z)); geo(k).push(paint(g, c)); };
+  const disc = (k, x, y, z, rx, rz, c, h = .012) => { const g = new THREE.CylinderGeometry(1, 1, h, 28); g.scale(rx, 1, rz); g.translate(X(x), y + h / 2, Zw(z)); geo(k).push(paint(g, c)); };
+  const cush = (k, x0, x1, y0, y1, z0, z1, c) => rbox(k, x0, x1, y0, y1, z0, z1, c, Math.min(x1 - x0, y1 - y0, z1 - z0) * .45, 3); // pillow / cushion: very soft
+  const plant = (k, x, z, y, s, pot = '#c4693f') => { cone(k, x, y, y + .32 * s, z, .17 * s, .24 * s, pot, 12); cyl(k, x, y + .32 * s, y + .35 * s, z, .2 * s, '#4a3220', 12); for (const [dx, dz, dy, r] of [[0, 0, .62, .24], [.13, .05, .5, .17], [-.12, -.08, .48, .18], [.02, .14, .44, .15], [-.06, .1, .78, .14]]) ell(k, x + dx * s, y + dy * s + .12 * s, z + dz * s, r * s, r * s * 1.1, r * s, ['#4f9a54', '#3f8a4a', '#61a85c'][((dx * 10 + dz * 7 + 9) | 0) % 3]); };
+  const shadeLamp = (lv, k, x, z, y, h = .55, sc = 1) => { cone(k, x, y, y + .06, z, .13 * sc, .13 * sc, '#6a4a30'); cyl(k, x, y, y + h * .7, z, .022 * sc, '#6a4a30', 8); cone('lamp' + lv, x, y + h * .5, y + h, z, .21 * sc, .12 * sc, '#ffe7ad', 14); pools.push({ lv: String(lv), x, z, hi: y + h, small: 1 }); };
+  const framed = (k, x0, x1, y0, y1, z0, z1, art, fr = '#8a6240') => { // wall picture: soft frame + coloured art panel (one dimension is the thin one)
+    const th = (x1 - x0) < (z1 - z0), e = .045; rbox(k, x0, x1, y0, y1, z0, z1, fr, .012, 1); if (th) hbox(k, x0 - .004, x1 + .004, y0 + e, y1 - e, z0 + e, z1 - e, art); else hbox(k, x0 + e, x1 - e, y0 + e, y1 - e, z0 - .004, z1 + .004, art); };
+  // plank floors: alternating warm tones (replaces the thin line texture)
+  const planks = (k, y, x0, x1, z0, z1, hole) => { const tones = ['#b08a60', '#a7825a', '#b8946a', '#a07a52']; let i = 0; for (let z = z0; z < z1 - .01; z += .3, i++) { const za = z, zb = Math.min(z1, z + .3), c = tones[(i * 7 + (i >> 2)) % 4]; if (hole && zb > hole[2] && za < hole[3]) { hbox(k, x0, hole[0], y, y + .004, za, zb, c); hbox(k, hole[1], x1, y, y + .004, za, zb, c); } else hbox(k, x0, x1, y, y + .004, za, zb, c); } };
+  planks(L0, g0, -HX + T, 6.7, -HZ + T, HZ - T); planks(L1, g1, -HX + T, HX - T, -HZ + T, HZ - T, [.95, 1.9, -1.15, 2.0]);
+  // exterior inner faces: baseboard + crown on every level (cut at the two ground doors)
+  const ring = (k, g, top, doors) => { const tb = (x0, x1, z0, z1, h0, h1, c) => hbox(k, x0, x1, h0, h1, z0, z1, c);
+    const zf = HZ - T - .02, zb = -HZ + T + .02, xl = -HX + T + .02, xr = HX - T - .02; const fr = doors ? [[xl, -.7], [.7, xr]] : [[xl, xr]], bk = doors ? [[xl, 2.9], [4.1, xr]] : [[xl, xr]];
+    for (const [a, b] of fr) tb(a, b, zf - .025, zf, g, g + .13, TRIM); for (const [a, b] of bk) tb(a, b, zb, zb + .025, g, g + .13, TRIM);
+    tb(xl, xl + .025, zb, zf, g, g + .13, TRIM); tb(xr - .025, xr, zb, zf, g, g + .13, TRIM);
+    tb(xl, xr, zf - .045, zf, top - .09, top, TRIMD); tb(xl, xr, zb, zb + .045, top - .09, top, TRIMD); tb(xl, xl + .045, zb, zf, top - .09, top, TRIMD); tb(xr - .045, xr, zb, zf, top - .09, top, TRIMD); };
+  ring(L0, g0, top0, true); ring(L1, g1, top1, false);
+  // inside windows: frame, cross bars, sill, glowing pane (shared glass material = warm at night), curtains + rod
+  const inWin = (lv, y0, face, S, c0, cc) => { const k = 'l' + lv, gk = 'glassi' + lv; const w = .45, h = 1.25, n = S > 0 ? -1 : 1; // S = interior wall surface coordinate, n = direction into the room
+    const sp = (a, b) => [Math.min(a, b), Math.max(a, b)]; const [pa, pb] = sp(S, S + n * .05), [qa, qb] = sp(S + n * .03, S + n * .14), [ra, rb] = sp(S + n * .006 - .002, S + n * .006 + .002), [ta, tb] = sp(S, S + n * .11);
+    // one set of boxes for both orientations: u = position along the wall
+    const B = (g, u0, u1, a0, a1, d, c, soft) => { const f = soft ? rbox : hbox; if (face === 'z') f(g, u0, u1, a0, a1, d[0], d[1], c, soft ? .04 : undefined, soft ? 2 : undefined); else f(g, d[0], d[1], a0, a1, u0, u1, c, soft ? .04 : undefined, soft ? 2 : undefined); };
+    const lx = c0; B(gk, lx - w, lx + w, y0, y0 + h, [ra, rb], '#c9e6f6');
+    B(k, lx - w - .06, lx + w + .06, y0 - .06, y0, [pa, pb], TRIM); B(k, lx - w - .06, lx + w + .06, y0 + h, y0 + h + .06, [pa, pb], TRIM); B(k, lx - w - .06, lx - w, y0, y0 + h, [pa, pb], TRIM); B(k, lx + w, lx + w + .06, y0, y0 + h, [pa, pb], TRIM); B(k, lx - .02, lx + .02, y0, y0 + h, [pa, pb], TRIM); B(k, lx - w, lx + w, y0 + h * .5 - .02, y0 + h * .5 + .02, [pa, pb], TRIM);
+    B(k, lx - w - .12, lx + w + .12, y0 - .09, y0 - .05, [ta, tb], TRIM, 1); B(k, lx - w - .32, lx + w + .32, y0 + h + .2, y0 + h + .25, [qa, qb], '#6a4a30', 1);
+    for (const sx of [-1, 1]) { const a0 = sx < 0 ? lx - w - .3 : lx + w - .02, a1 = sx < 0 ? lx - w + .32 : lx + w + .3; B(k, a0, a1, y0 - .15, y0 + h + .22, [qa, qb], cc, 1); } };
+  { const CUR = ['#c8553d', '#d9a441', '#5f8fb0', '#8e6bb8', '#5a9b6a']; const zF = HZ - T - .02, zB = -HZ + T + .02, xR = HX - T - .02, xL = -HX + T + .02;
+    [-5.5, -3, 3, 5.5].forEach((lx, i) => { inWin(0, yG + .9, 'z', zF, lx, CUR[i % 5]); inWin(0, yG + .9, 'z', zB, lx, CUR[(i + 2) % 5]); });
+    [-5.5, -3, 0, 3, 5.5].forEach((lx, i) => { inWin(1, yU + .8, 'z', zF, lx, CUR[(i + 1) % 5]); inWin(1, yU + .8, 'z', zB, lx, CUR[(i + 3) % 5]); });
+    [-2.5, 2.5].forEach((lz, i) => { inWin(0, yG + .9, 'x', xR, lz, CUR[(i + 4) % 5]); inWin(0, yG + .9, 'x', xL, lz, CUR[(i + 1) % 5]); inWin(1, yU + .8, 'x', xR, lz, CUR[(i + 2) % 5]); inWin(1, yU + .8, 'x', xL, lz, CUR[(i + 3) % 5]); }); }
+  // ---- living room: sofa cushions + arms, throw pillows, armchair back, round coffee table + rug, floor lamp, plants, pictures, fireplace mantel
+  disc(L0, -4.55, g0, 2.75, 1.6, 1.25, '#b5483e', .014); disc(L0, -4.55, g0, 2.75, 1.25, .95, '#d9a441', .016); disc(L0, -4.55, g0, 2.75, .95, .66, '#b5483e', .018);
+  for (const [z0, z1] of [[1.66, 2.72], [2.78, 3.84]]) { cush(L0, -4.06, -3.5, g0 + .45, g0 + .6, z0, z1, '#6f9a8a'); cush(L0, -3.6, -3.34, g0 + .55, g0 + 1.02, z0 + .02, z1 - .02, '#7aa898'); }
+  for (const [z0, z1] of [[1.56, 1.8], [3.7, 3.94]]) rbox(L0, -4.14, -3.28, g0 + .08, g0 + .74, z0, z1, '#5f877a', .1, 2);
+  cush(L0, -3.95, -3.65, g0 + .66, g0 + .94, 1.8, 2.15, '#e0b04a'); cush(L0, -3.95, -3.65, g0 + .66, g0 + .94, 3.45, 3.8, '#d8794a');
+  rbox(L0, -6.7, -6.4, g0 + .02, g0 + .98, 3.75, 4.5, C.fabricB, .12, 2); rbox(L0, -6.7, -5.9, g0 + .02, g0 + .98, 4.22, 4.52, C.fabricB, .12, 2); cush(L0, -6.4, -5.95, g0 + .45, g0 + .6, 3.78, 4.2, '#7a9ec4');
+  { const lg = [[-5.55, 2.35], [-4.95, 2.35], [-5.55, 3.15], [-4.95, 3.15]]; for (const [x, z] of lg) cyl(L0, x, g0, g0 + .36, z, .035, C.woodD, 8); disc(L0, -5.25, g0 + .36, 2.75, .46, .5, C.wood, .06); cyl(L0, -5.25, g0 + .42, g0 + .5, 2.75, .12, '#e8e0d0', 14); }
+  cone(L0, -2.6, g0, g0 + .05, 4.45, .16, .16, '#4a3a2a'); cyl(L0, -2.6, g0, g0 + 1.45, 4.45, .02, '#4a3a2a', 8); cone('lamp0', -2.6, g0 + 1.25, g0 + 1.65, 4.45, .26, .14, '#ffe7ad'); pools.push({ lv: '0', x: -2.6, z: 4.45, hi: 1.65 + g0 });
+  plant(L0, -7.35, 4.25, g0, 1.25); plant(L0, -2.45, 1.0, g0, 1.0, '#d9a441');
+  framed(L0, -HX + T + .02, -HX + T + .06, g0 + 1.5, g0 + 2.2, .9, 1.7, '#5b8fb0'); framed(L0, -HX + T + .02, -HX + T + .06, g0 + 1.5, g0 + 2.2, 4.0, 4.6, '#d9a441');
+  ell(L0, -HX + T + .6, g0 + 1.62, 2.55, .09, .09, .09, '#d98c3a', 10); ell(L0, -HX + T + .6, g0 + 1.62, 3.05, .09, .09, .09, '#d98c3a', 10); // pumpkins on the mantel
+  // ---- dining room: round-edged table top on legs, runner, plates, flowers, chair cushions
+  for (const [x, z] of [[-6.1, -2.9], [-3.9, -2.9], [-6.1, -1.8], [-3.9, -1.8]]) cyl(L0, x, g0, g0 + .7, z, .05, C.woodD, 8); rbox(L0, -6.28, -3.72, g0 + .68, g0 + .8, -3.08, -1.62, C.wood, .05, 2); rbox(L0, -5.8, -4.2, g0 + .8, g0 + .812, -2.55, -2.15, '#d9a441', .004, 1);
+  for (const [x, z] of [[-5.7, -2.95], [-4.3, -2.95], [-5.7, -1.75], [-4.3, -1.75]]) { disc(L0, x, g0 + .8, z, .13, .13, '#f6f2ea', .012); }
+  cone(L0, -5.0, g0 + .8, g0 + .98, -2.35, .05, .07, '#7ab0d0', 10); for (const [dx, dz, c] of [[0, 0, '#e0556b'], [.06, .04, '#f2c14a'], [-.05, .05, '#f08aa8'], [.03, -.06, '#e0556b']]) ell(L0, -5.0 + dx, g0 + 1.05, -2.35 + dz, .06, .06, .06, c, 8);
+  for (const [x, z, ry] of [[-5.6, -1.25, Math.PI], [-4.4, -1.25, Math.PI], [-5.6, -3.45, 0], [-4.4, -3.45, 0]]) cush(L0, x - .19, x + .19, g0 + .48, g0 + .54, z - .19, z + .19, '#c8553d');
+  // ---- kitchen: cabinet doors + knobs, backsplash, hood, pendant lamp, fruit bowl, stools
+  for (let x = 3.0; x < 7.7; x += .55) { rbox(L0, x, x + .5, g0 + .1, g0 + .82, HZ - T - .685, HZ - T - .65, '#f6efe2', .012, 1); cyl(L0, x + .44, g0 + .55, g0 + .6, HZ - T - .7, .018, '#c9a24a', 8); }
+  for (let z = .3; z < 4.0; z += .55) { rbox(L0, HX - T - .685, HX - T - .65, g0 + .1, g0 + .82, z, z + .5, '#f6efe2', .012, 1); cyl(L0, HX - T - .7, g0 + .55, g0 + .6, z + .44, .018, '#c9a24a', 8); }
+  hbox(L0, 2.95, 7.8, g0 + .95, g0 + 1.45, HZ - T - .06, HZ - T - .02, '#9fd0d8'); hbox(L0, HX - T - .06, HX - T - .02, g0 + .95, g0 + 1.45, .2, 4.1, '#9fd0d8');
+  for (let x = 3.05; x < 7.8; x += .3) hbox(L0, x, x + .008, g0 + .95, g0 + 1.45, HZ - T - .066, HZ - T - .06, '#ffffff');
+  rbox(L0, 4.5, 5.5, g0 + 1.75, g0 + 2.05, HZ - T - .5, HZ - T - .06, '#9a9a96', .05, 2); cone(L0, 5.0, g0 + 2.05, top0, HZ - T - .3, .14, .1, '#9a9a96', 10);
+  cyl('lamp0', 3.6, top0 - .9, top0, 1.2, .01, '#444', 6); cone('lamp0', 3.6, top0 - 1.2, top0 - .9, 1.2, .3, .08, '#ffe3a0', 14); pools.push({ lv: '0', x: 3.6, z: 1.2, hi: g0 + 2.3 }); 
+  disc(L0, 4.8, g0 + .95, 2.25, .22, .22, '#8a5a3a', .05); for (const [dx, dz, c] of [[-.07, 0, '#e0453a'], [.07, .03, '#f2c14a'], [0, -.07, '#6db04a']]) ell(L0, 4.8 + dx, g0 + 1.03, 2.25 + dz, .07, .07, .07, c, 8);
+  for (const x of [4.3, 5.3]) { cyl(L0, x, g0, g0 + .52, 1.35, .035, C.woodD, 8); disc(L0, x, g0 + .52, 1.35, .17, .17, '#c8553d', .07); }
+  // ---- bathroom: round mirror, towels, duck, tub feet, bath mat
+  disc(L0, -.7, g0, -3.9, .45, .3, '#8fc7d8', .012); ell(L0, 1.5, g0 + .62, -4.0, .08, .07, .08, '#f2d03a', 8); ell(L0, 1.57, g0 + .66, -4.0, .035, .03, .03, '#e8872a', 6);
+  for (const [x, z] of [[.3, -4.7], [1.75, -4.7], [.3, -3.4], [1.75, -3.4]]) ell(L0, x, g0 - .0, z, .07, .07, .07, '#c9a24a', 8);
+  cush(L0, -1.28, -1.1, g0 + 1.1, g0 + 1.7, -4.78, -4.72, '#e0556b'); cush(L0, -1.5, -1.3, g0 + 1.1, g0 + 1.6, -4.78, -4.72, '#5f8fb0');
+  // ---- hall: round rug, coat hooks with coats, mirror, umbrella stand
+  disc(L0, -.2, g0, 3.85, .95, 1.1, '#7a5aa0', .016); disc(L0, -.2, g0, 3.85, .6, .72, '#d9a441', .018);
+  cush(L0, -1.8, -1.45, g0 + 1.3, g0 + 1.85, 4.45, 4.8, '#5f8fb0'); framed(L0, -.7, .7, g0 + 1.5, g0 + 2.3, HZ - T - .06, HZ - T - .02, '#cfe3ee', '#d9a441');
+  // ---- upstairs: round bedside lamps, pillows, duvet folds, rugs, posters
+  shadeLamp(1, L1, -7.55, 3.95, g1 + .6, .5); shadeLamp(1, L1, -7.55, 1.25, g1 + .6, .5);
+  for (const z of [2.05, 3.15]) cush(L1, -7.6, -7.05, g1 + .56, g1 + .78, z - .3, z + .3, '#fdfaf2'); cush(L1, -6.9, -5.78, g1 + .56, g1 + .68, 1.74, 3.46, '#6f8fb8'); cush(L1, -6.0, -5.72, g1 + .58, g1 + .72, 1.74, 3.46, '#d9a441');
+  disc(L1, -4.9, g1, 2.7, 1.3, 1.5, '#d8b88a', .014); disc(L1, -4.9, g1, 2.7, .9, 1.1, '#f0dcc0', .016);
+  cush(L1, -7.7, -6.9, g1 + .55, g1 + .8, -4.75, -4.15, '#fdf1fa'); cush(L1, -7.7, -6.25, g1 + .55, g1 + .66, -3.95, -3.65, '#b79cf0'); cush(L1, -7.7, -6.25, g1 + .5, g1 + .62, -4.78, -3.62, '#e4d2f6');
+  disc(L1, -5.8, g1, -2.1, 1.0, 1.0, '#f3b6d4', .014); disc(L1, -5.8, g1, -2.1, .65, .65, '#fbe0ee', .016);
+  ell(L1, -6.0, g1 + .56, -1.0, .2, .22, .18, '#a87a50', 12); ell(L1, -6.0, g1 + .85, -1.0, .15, .14, .14, '#b98a60', 12); ell(L1, -6.12, g1 + 1.0, -1.04, .05, .05, .04, '#a87a50', 8); ell(L1, -5.88, g1 + 1.0, -1.04, .05, .05, .04, '#a87a50', 8);
+  shadeLamp(1, L1, -5.0, .12, g1 + .75, .45, .8);
+  framed(L1, -HX + T + .02, -HX + T + .06, g1 + 1.4, g1 + 2.0, -4.2, -3.5, '#f3b6d4', '#b79cf0');
+  cush(L1, 6.25, 7.3, g1 + .55, g1 + .72, 3.45, 4.75, '#4f9ad0'); cush(L1, 7.3, 7.7, g1 + .56, g1 + .78, 3.65, 4.55, '#fdfaf2');
+  disc(L1, 5.0, g1, 2.6, 1.3, 1.3, '#4f7fc4', .014); disc(L1, 5.0, g1, 2.6, .85, .85, '#9cc0ea', .016); shadeLamp(1, L1, 2.55, 4.5, g1 + .75, .4, .7); plant(L1, 7.4, 2.3, g1, 1.1);
+  plant(L1, -1.6, 4.3, g1, 1.0, '#d9a441'); disc(L1, -.3, g1, .4, .5, 1.55, '#8a5a4a', .014);
+  // ---- attic: warm string of bulbs along the rafters
+  for (let x = -6.4; x <= 6.4; x += .8) { const y = g2 + 2.2 - Math.abs(Math.sin(x * .8)) * .12; hbox('lamp2', x - .035, x + .035, y, y + .07, -.035, .035, '#ffd890'); } pools.push({ lv: '2', x: -4, z: 0, hi: g2 + 2.3 }, { lv: '2', x: 0, z: 0, hi: g2 + 2.3 }, { lv: '2', x: 4, z: 0, hi: g2 + 2.3 });
+  // ---- cellar: hanging bulb glow
+  pools.push({ lv: 'c', x: 5.0, z: -2.5, hi: gc + 2.3 });
+  // ---- warm baked light pools (one additive mesh per floor)
+  { const seen = new Set(); for (const q of pools) { const base = BASE[q.lv]; if (base == null) continue; const key = q.lv + ':' + Math.round(q.x * 2) + ':' + Math.round(q.z * 2); if (seen.has(key)) continue; seen.add(key); const R = q.small ? 1.1 : (q.hi - base > 2.2 ? 2.3 : 1.2); const g = new THREE.PlaneGeometry(R * 2, R * 2); g.rotateX(-Math.PI / 2); g.translate(X(q.x), base + .02, Zw(q.z)); geo('pool' + q.lv).push(g); } }
+
   // ---------- build meshes ----------
+  const warmTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,196,110,.62)'); gr.addColorStop(.45, 'rgba(255,170,80,.26)'); gr.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  // interior material: soft roughness + a warm self-lit tint (diffuse colour x warm), so rooms read cozy without any real-time light
+  const intMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: 0 });
+  intMat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, .74, .44) * .26;'); };
+  intMat.customProgramCacheKey = () => 'atq-farm-int-warm';
   const mats = {
     std: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }),
+    int: intMat,
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, emissive: new THREE.Color('#ffcf7a'), emissiveIntensity: 0 }),
     lamp: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    pool: new THREE.MeshBasicMaterial({ map: warmTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   };
   const groups = {}; const root = new THREE.Group(); root.name = 'farmhouse';
   let tris = 0;
-  for (const k of Object.keys(G)) { if (!G[k].length) continue; const g = mergeGeometries(G[k]); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, k.startsWith('glass') ? mats.glass : k.startsWith('lamp') ? mats.lamp : mats.std); m.castShadow = k === 'ext0' || k === 'ext1' || k === 'roof'; m.receiveShadow = true; m.userData.noGrass = 1; m.name = 'fh-' + k; groups[k] = m; root.add(m); tris += g.attributes.position.count / 3; }
+  // baked corner shading for the interior groups: vertical faces darken toward the floor and the ceiling line (soft ambient occlusion), tops stay bright
+  const bakeAO = (g, k) => { const lv = INTK[k]; const base = BASE[lv === -1 ? 'c' : lv]; const pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color; for (let i = 0; i < pa.count; i++) { const ny = na.getY(i), h = pa.getY(i) - base; let f = 1; if (Math.abs(ny) < .6) { const t = Math.max(0, Math.min(1, h / .5)); f *= .74 + .26 * (t * t * (3 - 2 * t)); const hc = 2.85 - h; if (hc < .45 && hc > -1) { const u = Math.max(0, hc) / .45; f *= .86 + .14 * u; } } else if (ny < -.6) f *= .8; ca.setXYZ(i, ca.getX(i) * f, ca.getY(i) * f, ca.getZ(i) * f); } ca.needsUpdate = true; };
+  for (const k of Object.keys(G)) { if (!G[k].length) continue; const g = mergeGeometries(G[k]); const interior = INTK[k] != null; if (!interior) g.computeVertexNormals(); else bakeAO(g, k); g.computeBoundingSphere(); const mat = k.startsWith('pool') ? mats.pool : k.startsWith('glass') ? mats.glass : k.startsWith('lamp') ? mats.lamp : interior ? mats.int : mats.std; const m = new THREE.Mesh(g, mat); m.castShadow = k === 'ext0' || k === 'ext1' || k === 'roof'; m.receiveShadow = !k.startsWith('pool'); if (k.startsWith('pool')) m.renderOrder = 3; m.userData.noGrass = 1; m.name = 'fh-' + k; groups[k] = m; root.add(m); tris += g.attributes.position.count / 3; }
 
   // ---------- colliders outside (exterior walls with the two door gaps, porch rail, chimney) ----------
   const cols = [];
@@ -290,8 +395,8 @@ export function makeFarmhouse(W, o) {
 
   // ---------- level visibility (dollhouse cutaway when you are inside) ----------
   const levelOf = (y) => (y < yG - 1 ? -1 : y < yU - 1 ? 0 : y < yA - 1 ? 1 : 2);
-  const GLV = { ext0: 0, ext1: 1, roof: 3, glass0: 0, glass1: 1, lampx: 0, l0: 0, l1: 1, l2: 2, lc: -1, lamp0: 0, lamp1: 1, lamp2: 2, lampc: -1 };
-  const INT = { l0: 1, l1: 1, l2: 1, lc: 1, lamp0: 1, lamp1: 1, lamp2: 1, lampc: 1 };
+  const GLV = { ext0: 0, ext1: 1, roof: 3, glass0: 0, glass1: 1, glassi0: 0, glassi1: 1, lampx: 0, l0: 0, l1: 1, l2: 2, lc: -1, lamp0: 0, lamp1: 1, lamp2: 2, lampc: -1, pool0: 0, pool1: 1, pool2: 2, poolc: -1 };
+  const INT = { l0: 1, l1: 1, l2: 1, lc: 1, lamp0: 1, lamp1: 1, lamp2: 1, lampc: 1, pool0: 1, pool1: 1, pool2: 1, poolc: 1, glassi0: 1, glassi1: 1 };
   let shown = '';
   function show(inside, ly, near) {
     const lv = inside ? levelOf(ly) : 9; const key = lv + ':' + (near ? 1 : 0); if (key === shown) return; shown = key;
@@ -307,7 +412,7 @@ export function makeFarmhouse(W, o) {
     for (const w of walls) chk(w); for (const w of lintels) chk(w);
     return best;
   }
-  const info = { tris: Math.round(tris), calls: Object.keys(groups).length, floors: floors.length, ramps: ramps.length, walls: walls.length, rooms: rooms.map(r => r.name) };
+  const info = { tris: Math.round(tris), soft: SOFTN, calls: Object.keys(groups).length, floors: floors.length, ramps: ramps.length, walls: walls.length, rooms: rooms.map(r => r.name) };
   function dispose() { root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); for (const c of cols) W.col.set(c, false); }
   if (o.debug) o.debug.walls = walls, o.debug.floors = floors, o.debug.ramps = ramps;
   return { camReach, root, rec, seats, searches, rooms, roomAt, show, levelOf, yG, yU, yA, yC, h0, inside: isIn, rect, info, mats, dispose, cx, cz, door: { x: X(0), z: Zw(HZ + 1.4) } };
