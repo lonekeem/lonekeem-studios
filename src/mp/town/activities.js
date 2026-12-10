@@ -163,7 +163,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
   // ---------- tutorial ----------
   const TUT = (() => { const D = () => device(); const pick = (o) => o[D()]; const STEPS = [
       { id: 'move', t: () => pick({ touch: 'Drag the left joystick to move.', pad: 'Push the left stick to move.', kbd: 'Move with W A S D.' }), ev: 'move', ring: '#stickBase, #stickZone' },
-      { id: 'look', t: () => pick({ touch: 'Drag the right side of the screen to look around.', pad: 'Push the right stick to look around.', kbd: 'Move the mouse to look around.' }), ev: 'look', ring: 'look' },
+      { id: 'look', t: () => pick({ touch: 'Drag inside the dashed box to look around.', pad: 'Push the right stick to look around.', kbd: 'Move the mouse to look around.' }), ev: 'look', ring: 'look' },
       { id: 'fire', t: () => pick({ touch: 'Tap FIRE to shoot.', pad: 'Press RT to shoot.', kbd: 'Left click to shoot.' }), ev: 'fire', ring: '#tAtk' },
       { id: 'loot', t: () => pick({ touch: 'Walk up to a car or crate and tap the hand button to loot it.', pad: 'Walk up to a car or crate and press X to loot it.', kbd: 'Walk up to a car or crate and press E to loot it.' }), ev: 'loot', ring: '#tUse' },
       { id: 'bag', t: () => pick({ touch: 'Tap Bag to see what you carry. Close it when you’re done.', pad: 'Press Start, pick Bag to see your loot. Then close it.', kbd: 'Press B to open your Bag. Press B again to close.' }), ev: 'bagClosed', ring: 'bag' },
@@ -182,9 +182,11 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
     const tapped = (q, fn) => { let tt = 0; q.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); tt = performance.now(); fn(); }, { passive: false }); q.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - tt < 700) return; fn(); }); };
     const AUTO = 14, AUTO_END = 22; let i = -1, on = false, t0 = 0, mv = 0, last = null, lk = 0, done = 0;
     const NAMES = { stickBase: 'Joystick', tAtk: 'FIRE', tUse: 'Hand', mini: 'Minimap' };
+    // Bag step: the bag panel hides the tutorial box, so once the bag is open the ring on the Bag button says "Close" (tapping Bag again closes it).
+    const bagOpen = () => { for (const p of document.querySelectorAll('#mpt .panel')) { if (getComputedStyle(p).display === 'none') continue; const h = p.querySelector('h3'); if (h && /^Bag\b/.test((h.textContent || '').trim())) return true; } return false; };
     const target = (s) => { if (D() !== 'touch' || !s.ring) return null; const W = innerWidth, H = innerHeight;
       if (s.ring === 'look') return { l: W * .47, t: H * .46, w: W * .2, h: H * .3, area: true, name: 'drag here', below: true };
-      if (s.ring === 'bag') { for (const b of document.querySelectorAll('#hudr2 button')) if ((b.textContent || '').trim() === 'Bag') { const r = b.getBoundingClientRect(); if (r.width > 4) return { l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10, name: 'Bag' }; } return null; }
+      if (s.ring === 'bag') { for (const b of document.querySelectorAll('#hudr2 button')) if ((b.textContent || '').trim() === 'Bag') { const r = b.getBoundingClientRect(); if (r.width > 4) return { l: r.left - 5, t: r.top - 5, w: r.width + 10, h: r.height + 10, name: bagOpen() ? 'Close' : 'Bag' }; } return null; }
       for (const q of s.ring.split(',')) { const e = document.querySelector(q.trim()); if (!e) continue; const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden') { const pd = e.id === 'mini' ? 1 : 5; return { l: r.left - pd, t: r.top - pd, w: r.width + pd * 2, h: r.height + pd * 2, name: NAMES[e.id] || '', below: e.id === 'mini' }; } } return null; };
     const paintRing = () => { const s = on && !done && STEPS[i]; const g = s && target(s); if (!g) { ringEl.classList.add('hidden'); return; } ringEl.classList.remove('hidden'); ringEl.classList.toggle('area', !!g.area);
       Object.assign(ringEl.style, { left: g.l + 'px', top: g.t + 'px', width: g.w + 'px', height: g.h + 'px' }); ringLab.textContent = g.name; const below = g.t < 44 || !!g.below; ringLab.style.top = below ? 'auto' : '-22px'; ringLab.style.bottom = below ? '-22px' : 'auto'; };
@@ -194,9 +196,11 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
     addEventListener('atq:device', () => { if (on && STEPS[i]) show(); }); addEventListener('resize', () => { if (on) paintRing(); });
     // "look" = a real drag on the right side / mouse move / right stick
     const lookIn = (d) => { if (on && STEPS[i] && STEPS[i].ev === 'look') { lk += d; if (lk > 90) TUTAPI.ev('look'); } };
-    let tx = null; addEventListener('touchstart', e => { const t = e.touches[0]; tx = t ? [t.clientX, t.clientY] : null; }, { capture: true, passive: true });
-    addEventListener('touchmove', e => { const t = e.touches[0]; if (!t || !tx) return; if (t.clientX > innerWidth * .4) lookIn(Math.hypot(t.clientX - tx[0], t.clientY - tx[1])); tx = [t.clientX, t.clientY]; }, { capture: true, passive: true });
-    addEventListener('mousemove', e => { if (document.pointerLockElement || e.buttons) lookIn(Math.hypot(e.movementX || 0, e.movementY || 0)); }, { capture: true, passive: true });
+    // Window listeners are removed in dispose() so leaving and re-entering free roam doesn't stack them.
+    let tx = null; const onTS = e => { const t = e.touches[0]; tx = t ? [t.clientX, t.clientY] : null; };
+    const onTM = e => { const t = e.touches[0]; if (!t || !tx) return; if (t.clientX > innerWidth * .4) lookIn(Math.hypot(t.clientX - tx[0], t.clientY - tx[1])); tx = [t.clientX, t.clientY]; };
+    const onMM = e => { if (document.pointerLockElement || e.buttons) lookIn(Math.hypot(e.movementX || 0, e.movementY || 0)); };
+    addEventListener('touchstart', onTS, { capture: true, passive: true }); addEventListener('touchmove', onTM, { capture: true, passive: true }); addEventListener('mousemove', onMM, { capture: true, passive: true });
     tapped(next, () => { if (on) go(i + 1); }); const close = () => { if (!on) return; stop(); toast('Tutorial closed. Replay it any time from Settings.', 2.4); }; tapped(skip, close); tapped(xb, close);
     const TUTAPI = { box, start(force) { if (!force && LS.get('atq.town.tut', 0)) return; if (force) LS.set('atq.town.tut', 0); on = true; box.style.display = 'flex'; const k = force ? 0 : Math.max(0, Math.min(STEPS.length - 1, LS.get('atq.town.tutStep', 0) | 0)); go(k); },
       ev(k) { if (!on || done) return; if (STEPS[i] && STEPS[i].ev === k) { done = 1; ringEl.classList.add('hidden'); txt.textContent = '✓ Nice!'; setTimeout(() => { if (on && STEPS[i] && STEPS[i].ev === k) go(i + 1); }, 800); } },
@@ -206,7 +210,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
         if (s.ev === 'end' && me.x != null && TUTAPI.farmAt && TUTAPI.farmAt()) this.ev('end');
         paintRing(); if (t0 > (s.ev === 'end' ? AUTO_END : AUTO) && !done) go(i + 1); /* never park on one step forever */ },
       hide(v) { if (on) { box.style.display = v ? 'none' : 'flex'; if (v) ringEl.classList.add('hidden'); } },
-      skip() { stop(); }, dispose() { box.remove(); ringEl.remove(); }, get on() { return on; }, get step() { return i; }, get t() { return t0; }, steps: STEPS.map(s => s.id) }; return TUTAPI; })();
+      skip() { stop(); }, dispose() { on = false; box.remove(); ringEl.remove(); removeEventListener('touchstart', onTS, { capture: true }); removeEventListener('touchmove', onTM, { capture: true }); removeEventListener('mousemove', onMM, { capture: true }); }, get on() { return on; }, get step() { return i; }, get t() { return t0; }, steps: STEPS.map(s => s.id) }; return TUTAPI; })();
   // ---------- polling trackers (kills / loot / driving / landmarks) ----------
   let lastKilled = Z && Z.stats ? Z.stats().killed : 0, lastLooted = -1, drvLast = null, drvAcc = 0, pollT = 0;
   const lootedCount = () => (W.containers || []).reduce((n, c) => n + (c.looted ? 1 : 0), 0);
