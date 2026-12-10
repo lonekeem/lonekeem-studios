@@ -10,6 +10,10 @@ import { ITEMS } from './loot.js';
 import { CFG } from './map.js';
 
 export const PVP = { HIT_WINDOW: 6000, BOX_TTL: 300, PROT: 3, FLUSH: .2, CLAIM_TIMEOUT: 3000, REACH: 2.1, CAR_MUL: .6, CAR_HW: .97, CAR_H: 1.62, CAR_MELEE_V: 2.5 };
+// AQG-106 bounties: a 3+ player-takedown streak (reset by ANY death of yours) puts a bounty on you. Whoever takes you down gets bonus cash.
+export const BOUNTY = { MIN: 3, BASE: 200, PER: 75, CAP: 600, SAME_VICTIM_MS: 120000, PAY_COOLDOWN_MS: 600000, FEED_MS: 6500, FEED_MAX: 3 };
+/** Bonus cash for taking down a player on a streak of ks (0 below the 3-kill bounty line). $200 at 3, +$75 per extra kill, capped at $600. */
+export function bountyValue(ks) { ks = Math.floor(+ks || 0); if (ks < BOUNTY.MIN) return 0; return Math.min(BOUNTY.CAP, BOUNTY.BASE + (Math.min(ks, 60) - BOUNTY.MIN) * BOUNTY.PER); }
 /** same clan = both have a clan id and the ids match */
 export function sameClan(a, b) { return !!(a && b && a.id != null && b.id != null && String(a.id) === String(b.id)); }
 /** What a PvP death drops: every carried item except cash and guns / melee the player bought (save.owned). */
@@ -27,6 +31,12 @@ function rayCapsule(ray, bx, by, bz, y0, y1, r) {
   return Math.max(0, t - Math.sqrt(Math.max(0, r * r - dist * dist)));
 }
 function raySphere(ray, cx, cy, cz, r) { const O = ray.origin, D = ray.direction; const ox = O.x - cx, oy = O.y - cy, oz = O.z - cz; const b = ox * D.x + oy * D.y + oz * D.z, c = ox * ox + oy * oy + oz * oz - r * r; const h = b * b - c; if (h < 0) return null; const t = -b - Math.sqrt(h); return t >= 0 ? t : null; }
+
+
+const FEED_CSS = `#pvpFeed{position:fixed;right:max(8px,env(safe-area-inset-right));top:108px;z-index:9;width:min(150px,28vw);display:flex;flex-direction:column;align-items:flex-end;gap:2px;pointer-events:none;font:600 10px/1.2 system-ui,sans-serif}
+body:not(.mptown) #pvpFeed{display:none}
+#pvpFeed .pf{max-width:100%;box-sizing:border-box;padding:2px 7px;border-radius:9px;background:rgba(8,12,18,.72);color:#e8eef2;text-shadow:0 1px 2px #000;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;transition:opacity .5s;border:1px solid rgba(255,255,255,.14)}
+#pvpFeed .pf b{color:#ffd76a;font-weight:700}#pvpFeed .pf.me{border-color:#6ee0d6}#pvpFeed .pf.bty{border-color:#ff5a4a;background:rgba(70,10,10,.78)}#pvpFeed .pf i{font-style:normal;color:#ff8a7a;font-weight:800;margin-right:4px}#pvpFeed .pf.out{opacity:0}`;
 
 let BOXGEO = null;
 function boxMesh(name) {
@@ -47,10 +57,12 @@ function boxMesh(name) {
 }
 
 /**
- * ctx: { scene, net, me, bag, toast, aud, col, Z(), remotes, enabled(), myName(), owned(), syncBag(), hurt(d), panelBox(), refreshPanel(), deadEl, storyBusy(), heightAt(x,z) }
+ * ctx: { scene, net, me, bag, toast, aud, col, Z(), remotes, enabled(), myName(), owned(), syncBag(), payCash(n), hurt(d), panelBox(), refreshPanel(), deadEl, storyBusy(), heightAt(x,z) }
  */
 export function attachPvp(ctx) {
   const { scene, net } = ctx; const boxes = new Map(); const pend = new Map(); let flushT = 0; let lastHit = null; let wantSpawn = null; let deathAt = null; let seq = 0; let ffT = 0; const known = new Set();
+  // ---- AQG-106 kill feed + bounties ----
+  let bkT = 0; let streak = 0; const lastKilled = new Map(), paidFrom = new Map(), seenBk = new Map(), bkPrev = new Map(), marks = new Map(); let feedEl = null;
   const stats = { sent: 0, recv: 0, blockedClan: 0, granted: 0, denied: 0, kills: 0, deaths: 0 };
   const myClan = () => (net.me && net.me.clan) || null;
   // box host = the lowest player id in the room (every client agrees on it without extra messages; it moves on when that player leaves)
@@ -59,6 +71,34 @@ export function attachPvp(ctx) {
   const on = () => { try { return !!ctx.enabled(); } catch (e) { return false; } };
   const friendly = id => { const p = peerOf(id); return !!(p && sameClan(myClan(), p.clan)); };
   const nameOf = id => { const p = peerOf(id); return (p && p.name) || 'Someone'; };
+  // ---------- kill feed (top right, everyone in the online free-roam room) ----------
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function feedBox() { if (feedEl || typeof document === 'undefined') return feedEl; feedEl = document.createElement('div'); feedEl.id = 'pvpFeed'; document.body.appendChild(feedEl);
+    if (!document.getElementById('pvpFeedCss')) { const st = document.createElement('style'); st.id = 'pvpFeedCss'; st.textContent = FEED_CSS; document.head.appendChild(st); } return feedEl; }
+  /** one line: { a: killer name, b: victim name, me: involves me, bty: bounty cash text, html: free text } */
+  function feedAdd(L) { const box = feedBox(); if (!box) return; const d = document.createElement('div'); d.className = 'pf' + (L.me ? ' me' : '') + (L.bounty ? ' bty' : '');
+    d.innerHTML = L.html ? L.html : (L.bounty ? '<i>★</i>' : '') + '<b>' + esc(L.a) + '</b> took out <b>' + esc(L.b) + '</b>'; box.appendChild(d);
+    while (box.children.length > BOUNTY.FEED_MAX) box.removeChild(box.firstChild); setTimeout(() => { d.classList.add('out'); setTimeout(() => { try { d.remove(); } catch (e) { /* gone */ } }, 500); }, BOUNTY.FEED_MS); }
+  const myNm = () => { try { return ctx.myName() || 'You'; } catch (e) { return 'You'; } };
+  /** the streak number other players see on me: only from 3 up (undefined = no bounty, adds nothing to the state message) */
+  const myBk = () => (streak >= BOUNTY.MIN ? streak : undefined);
+  function noteStreak() { if (streak === BOUNTY.MIN) { ctx.toast('You have a bounty! Stay alive: $' + bountyValue(streak) + ' for whoever takes you down', 3.5); feedAdd({ html: '<i>BOUNTY</i><b>' + esc(myNm()) + '</b> ×' + streak, me: 1, bounty: 1 }); } else if (streak > BOUNTY.MIN) ctx.toast('Streak ' + streak + ' · bounty $' + bountyValue(streak), 2); }
+  function bountyLabel(n) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = 'rgba(120,16,16,.88)'; const rr = 20; x.beginPath(); x.moveTo(rr, 4); x.arcTo(252, 4, 252, 60, rr); x.arcTo(252, 60, 4, 60, rr); x.arcTo(4, 60, 4, 4, rr); x.arcTo(4, 4, 252, 4, rr); x.fill(); x.strokeStyle = '#ffd76a'; x.lineWidth = 3; x.stroke();
+    x.fillStyle = '#ffe9a8'; x.font = '700 27px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BOUNTY $' + bountyValue(n), 128, 34, 236);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(2.1, .525, 1); sp.position.y = 2.7; sp.renderOrder = 9; return sp; }
+  function dropMark(id) { const m = marks.get(id); if (!m) return; marks.delete(id); try { if (m.sp.parent) m.sp.parent.remove(m.sp); if (m.sp.material.map) m.sp.material.map.dispose(); m.sp.material.dispose(); } catch (e) { /* gl */ } }
+  function bountyTick() { const now = performance.now(); const live = new Set();
+    for (const [id, p] of net.peers) { const bk = p && p.s && p.s.bk | 0; if (bk >= BOUNTY.MIN) { live.add(id); seenBk.set(id, { n: bk, t: now }); }
+      if (bk >= BOUNTY.MIN && (bkPrev.get(id) | 0) < BOUNTY.MIN) feedAdd({ html: '<i>BOUNTY</i><b>' + esc(nameOf(id)) + '</b> ×' + bk, bounty: 1 }); bkPrev.set(id, bk); }
+    for (const id of [...bkPrev.keys()]) if (!net.peers.has(id)) bkPrev.delete(id);
+    for (const id of live) { const r = ctx.remotes.get(id); const bk = net.peers.get(id).s.bk | 0; let m = marks.get(id);
+      if (!r || !r.av || !r.av.root) { dropMark(id); continue; }
+      if (m && (m.n !== bk || m.sp.parent !== r.av.root)) { dropMark(id); m = null; } if (!m) { m = { n: bk, sp: bountyLabel(bk) }; r.av.root.add(m.sp); marks.set(id, m); } m.sp.visible = !!r.av.root.visible && !((net.peers.get(id).s.f | 0) & 64); }
+    for (const id of [...marks.keys()]) if (!live.has(id)) dropMark(id); }
+  /** minimap overlay (called inside the rotated minimap frame; X/Z2 = world -> minimap pixels, R = circle radius). Bounty players pulse red, clamped to the rim when off the map. */
+  function mini(g, X, Z2, R) { if (!marks.size) return; const t = performance.now() / 1000; const lim = (R || 44) - 6;
+    for (const id of marks.keys()) { const r = ctx.remotes.get(id); if (!r) continue; const p = net.peers.get(id); if (p && p.s && ((p.s.f | 0) & 64)) continue; let x = X(r.x), y = Z2(r.z); const d = Math.hypot(x, y); const rim = d > lim; if (rim) { x *= lim / d; y *= lim / d; }
+      const k = .5 + .5 * Math.sin(t * 5); g.save(); g.fillStyle = '#ff2a2a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6 + k * 3, 0, 7); g.globalAlpha = .35 + .35 * k; g.fill(); g.globalAlpha = 1; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5.5, y); g.lineTo(x, y + 6); g.lineTo(x - 5.5, y); g.closePath(); g.fillStyle = rim ? '#ffd76a' : '#ff2a2a'; g.fill(); g.stroke(); g.restore(); } }
   // ---------- shooter side ----------
   /** can I damage this remote right now? (null when PvP is off; 'clan' for a clanmate) */
   function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if ((s.f | 0) & 64) return null; if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
@@ -98,12 +138,13 @@ export function attachPvp(ctx) {
     const d = Math.max(0, Math.min(400, +e.d || 0)); if (!d) return; lastHit = { by: from, name: nameOf(from), t: performance.now() }; try { ctx.carHurt && ctx.carHurt(d); } catch (e) { /* car */ } ctx.hurt(d); }
   /** called from die(): true when another player took us down (drops the loot box, no cash loss, random far respawn) */
   function onDie() {
-    const me = ctx.me; if (!on() || !lastHit || performance.now() - lastHit.t > PVP.HIT_WINDOW) { lastHit = null; return false; }
-    const by = lastHit.by, byName = lastHit.name; lastHit = null; stats.deaths++;
+    const me = ctx.me; const ks = streak; streak = 0; // any death ends your streak (and your bounty)
+    if (!on() || !lastHit || performance.now() - lastHit.t > PVP.HIT_WINDOW) { lastHit = null; return false; }
+    const by = lastHit.by, byName = lastHit.name; lastHit = null; stats.deaths++; feedAdd({ a: byName, b: 'you', me: 1, bounty: ks >= BOUNTY.MIN });
     const bag = ctx.bag; const items = dropList(bag.items, ctx.owned()); for (const it of items) bag.remove(it.id, it.n);
     if (bag.pref && bag.pref !== 'fists' && !bag.count(bag.pref)) bag.pref = 'fists'; try { ctx.syncBag(); } catch (e) { /* save */ }
     const id = 'pb-' + net.id + '-' + (++seq); const x = +me.x.toFixed(2), z = +me.z.toFixed(2), y = +(me.y || 0).toFixed(2);
-    const m = { t: 'pvpbox', id, x, y, z, items, by, vn: ctx.myName(), ttl: PVP.BOX_TTL }; if (items.length) addBox(m, ctx.net.id); net.evt(m);
+    const m = { t: 'pvpbox', id, x, y, z, items, by, vn: ctx.myName(), ttl: PVP.BOX_TTL, ks: ks >= BOUNTY.MIN ? Math.min(60, ks) : undefined }; if (items.length) addBox(m, ctx.net.id); net.evt(m);
     deathAt = { x, z }; wantSpawn = { by };
     try { const h = ctx.deadEl && ctx.deadEl.firstChild; if (h) { h.dataset.was = h.dataset.was || h.textContent; h.textContent = 'Taken down by ' + byName; const sub = ctx.deadEl.children[2]; if (sub) { sub.dataset.was = sub.dataset.was || sub.textContent; sub.textContent = 'Your loot dropped in a box · respawning somewhere new…'; } } } catch (e) { /* overlay */ }
     return true;
@@ -142,9 +183,20 @@ export function attachPvp(ctx) {
     if (e.to === net.id) { if (B) B.claims.delete(e.item); if (e.n > 0) { ctx.bag.give(e.item, e.n); try { ctx.aud.pickup(); } catch (er) { /* aud */ } try { ctx.syncBag(); } catch (er) { /* save */ } } else ctx.toast('Someone grabbed it first', 1.2); }
     if (B && !B.items.length) B.gone = .6; try { if (ctx.panelBox() === B) ctx.refreshPanel(); } catch (er) { /* panel */ }
   }
+  /** a pvpbox event = one player took another out (everyone hears it): kill feed for all, streak + bounty bookkeeping for the killer */
+  function onTakedown(e, from) {
+    const now = performance.now(); const vname = String(e.vn || nameOf(from)).slice(0, 18); const mine = e.by === net.id; const kname = mine ? myNm() : String(nameOf(e.by)).slice(0, 18);
+    const seen = seenBk.get(from); const ks = Math.min(Math.floor(+e.ks || 0), seen && now - seen.t < 20000 ? seen.n : 0); // the victim's claimed streak must match what its state stream showed us
+    if (!mine) { feedAdd({ a: kname, b: vname, me: 0, bounty: ks >= BOUNTY.MIN }); return; }
+    stats.kills++; feedAdd({ a: kname, b: vname, me: 1, bounty: ks >= BOUNTY.MIN });
+    const last = lastKilled.get(from); lastKilled.set(from, now);
+    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; noteStreak(); } // hitting the same player again within 2 minutes does not grow the streak
+    let bonus = 0; if (ks >= BOUNTY.MIN && now - (paidFrom.get(from) || -1e9) > BOUNTY.PAY_COOLDOWN_MS) { bonus = bountyValue(ks); paidFrom.set(from, now); }
+    if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } ctx.toast('You took down ' + vname + ' · bounty +$' + bonus, 3); try { ctx.aud.pickup(); } catch (er) { /* aud */ } } else ctx.toast('You took down ' + vname, 2);
+  }
   function onEvt(e, from) {
     if (e.t === 'pvph') return onHit(e, from);
-    if (e.t === 'pvpbox') { if (e.by === net.id) { stats.kills++; ctx.toast('You took down ' + (e.vn || nameOf(from)), 2); } addBox(e, from); return; }
+    if (e.t === 'pvpbox') { onTakedown(e, from); addBox(e, from); return; }
     if (e.t === 'pvpt') { if (isHost()) grant(e, from); return; }
     if (e.t === 'pvpg') return applyGrant(e, false);
     if (e.t === 'pvpsync') { if (e.to !== net.id) return; for (const b of e.boxes || []) { const B = boxes.get(b.id); if (B) B.items = b.items; else addBox(b, from); } }
@@ -152,6 +204,7 @@ export function attachPvp(ctx) {
   function acts(px, pz) { const L = []; for (const B of boxes.values()) { if (B.gone || !B.items.length) continue; const d = Math.hypot(B.x - px, B.z - pz); if (d > PVP.REACH) continue; L.push({ label: 'Open ' + B.label, d: d - .2, dur: .5, run: () => ctx.openLoot(B) }); } return L; }
   function update(dt) {
     flushT += dt; if (flushT >= PVP.FLUSH) { flushT = 0; if (pend.size) flush(); }
+    bkT += dt; if (bkT >= .25) { bkT = 0; try { bountyTick(); } catch (er) { /* markers */ } }
     const now = performance.now(); const t = now / 1000;
     for (const B of [...boxes.values()]) {
       for (const [id, c] of B.claims) if (now - c.at > PVP.CLAIM_TIMEOUT) { B.claims.delete(id); ctx.toast('Could not reach the host. Try again', 1.4); }
@@ -163,6 +216,6 @@ export function attachPvp(ctx) {
     const ids = [...net.peers.keys()]; for (const id of ids) if (!known.has(id)) { known.add(id); if (boxes.size && isHost()) { const left = []; for (const B of boxes.values()) if (B.items.length && !B.gone) left.push({ id: B.id, x: B.x, y: B.y, z: B.z, items: B.items, vn: B.vn, ttl: Math.max(5, Math.round((B.until - now) / 1000)) }); if (left.length) net.evt({ t: 'pvpsync', to: id, boxes: left }); } }
     for (const id of [...known]) if (!net.peers.has(id)) known.delete(id);
   }
-  function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); }
-  return { on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, flush };
+  function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); for (const id of [...marks.keys()]) dropMark(id); try { if (feedEl) feedEl.remove(); } catch (e) { /* dom */ } feedEl = null; streak = 0; }
+  return { BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, flush };
 }

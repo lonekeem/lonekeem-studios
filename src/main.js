@@ -13,6 +13,7 @@ import { playStudioIdent } from './ui/studioIdent.js';
 import { ensureAccount, markCloudReset } from './ui/accountGate.js';
 import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initWeekly, attachWeekly } from './ui/weekly.js';
+import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
@@ -807,6 +808,7 @@ try { installLifetime(); } catch (e) { console.warn('lifetime off', e); }
 initDailies();
 initRewards();
 try { initWeekly(); } catch (e) { console.warn('weekly off', e); }
+try { initLogin(); } catch (e) { console.warn('daily login off', e); }
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
 try { window.__atq.play = (step, o) => play(step, o); window.__atq.audSnapshot = () => audio.audSnapshot && audio.audSnapshot(); window.__atq.audio = audio; } catch (e) {}
 window.__atqBooted = true;

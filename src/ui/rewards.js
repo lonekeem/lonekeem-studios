@@ -12,7 +12,7 @@ const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&a
 
 function empty() {
   return { v: 1, unlocked: ['title_survivor', 'wf_stock'], seen: ['title_survivor', 'wf_stock'],
-    equipped: { ...DEFAULT_EQ }, stats: { kills: 0, headshots: 0, melee: 0, gun: 0, bestWave: 0, dailiesDone: 0, dailiesDays: 0, dailyStreak: 0, lastDailyDay: null, countedDays: {}, bestRank: null, lastRank: null },
+    equipped: { ...DEFAULT_EQ }, stats: { kills: 0, headshots: 0, melee: 0, gun: 0, bestWave: 0, dailiesDone: 0, dailiesDays: 0, dailyStreak: 0, lastDailyDay: null, countedDays: {}, bestRank: null, lastRank: null, loginWeeks: 0 },
     lookBackup: null, updatedAt: 0 };
 }
 
@@ -118,6 +118,7 @@ export function addStats(delta) {
   if (delta.gun) st.gun += delta.gun;
   if (delta.bestWave) st.bestWave = Math.max(st.bestWave || 0, delta.bestWave);
   if (delta.rank) noteRank(delta.rank, st, true);
+  if (delta.loginWeeks) st.loginWeeks = (st.loginWeeks || 0) + delta.loginWeeks; // AQG-106
   persist(false);
   evaluate({ toast: true });
 }
@@ -212,7 +213,7 @@ function rewardsPayload() {
   return { unlocked: d.unlocked, equipped: d.equipped, stats: {
     kills: d.stats.kills, headshots: d.stats.headshots, melee: d.stats.melee, gun: d.stats.gun,
     bestWave: d.stats.bestWave, dailiesDone: d.stats.dailiesDone, dailiesDays: d.stats.dailiesDays,
-    dailyStreak: d.stats.dailyStreak, lastDailyDay: d.stats.lastDailyDay, bestRank: d.stats.bestRank, lastRank: d.stats.lastRank,
+    dailyStreak: d.stats.dailyStreak, lastDailyDay: d.stats.lastDailyDay, bestRank: d.stats.bestRank, lastRank: d.stats.lastRank, loginWeeks: d.stats.loginWeeks || 0,
   }, updatedAt: d.updatedAt };
 }
 
@@ -246,6 +247,7 @@ function mergeFromProfile(p) {
   st.dailiesDone = Math.max(st.dailiesDone || 0, rs.dailiesDone || 0);
   st.dailiesDays = Math.max(st.dailiesDays || 0, rs.dailiesDays || 0);
   st.dailyStreak = Math.max(st.dailyStreak || 0, rs.dailyStreak || 0);
+  st.loginWeeks = Math.max(st.loginWeeks || 0, rs.loginWeeks || 0); // AQG-106 daily login: full 7-day weeks
   if (rs.lastDailyDay && (!st.lastDailyDay || rs.lastDailyDay > st.lastDailyDay)) st.lastDailyDay = rs.lastDailyDay;
   if (rs.bestRank && (!st.bestRank || rs.bestRank < st.bestRank)) st.bestRank = rs.bestRank;
   if (remoteAt > (d.updatedAt || 0) && r.equipped) d.equipped = Object.assign({}, d.equipped, r.equipped);

@@ -33,6 +33,7 @@ export function handleHardwareBack() {
     if (labeled) { labeled.click(); return true; }
   }
 
+  if (document.querySelector('#loginRw.on')) return click('#lgClose'); // AQG-106 Daily Rewards popup
   if (document.querySelector('#weekly.on')) return click('#wkBack'); // v1.9.164 Weekly Challenges overlay
   if (vis('#rewards')) return click('#rewards .back');
   if (vis('#dailies')) return click('#dailies .back');

@@ -13,6 +13,7 @@ const wave = (n) => ({ test: s => (s.bestWave || 0) >= n, progress: s => ({ have
 const dailies = (n) => ({ test: s => (s.dailiesDone || 0) >= n, progress: s => ({ have: s.dailiesDone || 0, need: n, label: 'Complete ' + n + ' daily challenge' + (n === 1 ? '' : 's') }) });
 const days = (n) => ({ test: s => (s.dailiesDays || 0) >= n, progress: s => ({ have: s.dailiesDays || 0, need: n, label: 'Finish all 3 dailies on ' + n + ' day' + (n === 1 ? '' : 's') }) });
 const streak = (n) => ({ test: s => (s.dailyStreak || 0) >= n, progress: s => ({ have: s.dailyStreak || 0, need: n, label: n + '-day daily streak' }) });
+const weeks = (n) => ({ test: s => (s.loginWeeks || 0) >= n, progress: s => ({ have: s.loginWeeks || 0, need: n, label: 'Claim all 7 Daily Login days in a row' }) });
 const rank = (n) => ({ test: s => s.bestRank && s.bestRank <= n, progress: s => ({ have: s.bestRank ? 'Best #' + s.bestRank : 0, need: 'Top ' + n, label: 'Reach top ' + n + ' on the leaderboard' }) });
 
 export const CATALOG = [
@@ -44,6 +45,9 @@ export const CATALOG = [
   { id: 'skin_solar', kind: 'skin', name: 'Solar Flare', blurb: 'Bright amber against dark earth tones.', swatch: ['#e09020', '#3a2a10', '#ffcc44'],
     colors: { top: '#3a2a10', top2: '#5a3c14', jacket: '#e09020', jacket2: '#c07018', pants: '#2a2418', shoes: '#1a140c', sole: '#e09020' },
     ...hs(100) },
+  { id: 'skin_week7', kind: 'skin', name: 'Seven-Day Spark', blurb: 'Warm amber and deep teal, for surviving a full week of check-ins.', swatch: ['#e8a33a', '#0f3b3d', '#6ee0d6'],
+    colors: { top: '#0f3b3d', top2: '#165357', jacket: '#e8a33a', jacket2: '#b9791e', pants: '#14282a', shoes: '#221a10', sole: '#6ee0d6' },
+    ...weeks(1) },
   { id: 'skin_champion', kind: 'skin', name: 'Champion Stripe', blurb: 'Gold and night-green for a top-ten run.', swatch: ['#d4aa2a', '#14201c', '#ffe08a'],
     colors: { top: '#14201c', top2: '#1c2c24', jacket: '#d4aa2a', jacket2: '#b88c1e', pants: '#1a1c22', shoes: '#111114', sole: '#d4aa2a' },
     ...rank(10) },
@@ -88,6 +92,7 @@ export const CATALOG = [
   // ---- badges (small mark next to your name) ----
   { id: 'badge_star', kind: 'badge', name: 'Rising Star', blurb: 'Your first daily challenge.', icon: '✦', ...dailies(1) },
   { id: 'badge_flame', kind: 'badge', name: 'Streak Flame', blurb: 'A three-day daily streak.', icon: '🔥', ...streak(3) },
+  { id: 'badge_week7', kind: 'badge', name: 'Calendar Keeper', blurb: 'A full 7-day Daily Login streak.', icon: '📅', ...weeks(1) },
   { id: 'badge_skull', kind: 'badge', name: 'Skull', blurb: 'One hundred career kills.', icon: '☠', ...kills(100) },
   { id: 'badge_target', kind: 'badge', name: 'Bullseye', blurb: 'Fifty career headshots.', icon: '◎', ...hs(50) },
   { id: 'badge_wave', kind: 'badge', name: 'Tide', blurb: 'Survived to wave 10.', icon: '〰', ...wave(10) },
