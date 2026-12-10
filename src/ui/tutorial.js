@@ -237,7 +237,7 @@ export function initTutorial(opts = {}) {
   if (opts.play) playFn = opts.play;
   if (opts.toTitle) toTitleFn = opts.toTitle;
   ensureHud(); ensureOffer();
-  // v1.9.190 (AQG-106): "Replay tutorial" replays the short free-roam lesson. In free roam it restarts right away; from the title it
+  // v1.9.191 (AQG-106): "Replay tutorial" replays the short free-roam lesson. In free roam it restarts right away; from the title it
   // is queued for your next free-roam start (the done flag is cleared). The long per-control lesson is still offered on the title screen.
   const b = $('#btnReplayTut'); if (b) b.addEventListener('click', () => { const st = document.getElementById('settings'); const T = window.__mpTown; const A = T && T.ACT && T.ACT.TUT;
     if (A && document.body.classList.contains('mptown')) { if (st) st.classList.add('hidden'); try { A.start(true); } catch (e) { /* ignore */ } return; }

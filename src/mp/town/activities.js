@@ -168,7 +168,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
       { id: 'loot', t: () => pick({ touch: 'Walk up to a car or crate and tap the hand button to loot it.', pad: 'Walk up to a car or crate and press X to loot it.', kbd: 'Walk up to a car or crate and press E to loot it.' }), ev: 'loot', ring: '#tUse' },
       { id: 'bag', t: () => pick({ touch: 'Tap Bag to see what you carry. Close it when you’re done.', pad: 'Press Start, pick Bag to see your loot. Then close it.', kbd: 'Press B to open your Bag. Press B again to close.' }), ev: 'bagClosed', ring: 'bag' },
       { id: 'farm', t: () => 'Follow the blue line on the minimap to Keem Family Farm (Safe Haven). Zombies can’t hurt you there.', ev: 'end', ring: '#mini' }];
-    // v1.9.190 (AQG-106): rewritten as a ~30 s first-time lesson: move, look, shoot, loot, open the Bag, follow the minimap to the farm.
+    // v1.9.191 (AQG-106): rewritten as a ~30 s first-time lesson: move, look, shoot, loot, open the Bag, follow the minimap to the farm.
     // The ring that points at a real button is its own fixed element (pointer-events none): no #touch control is moved, resized or restyled.
     // The box lives on <body> above the touch HUD, top-centre between the left and right button columns. Taps are handled on touchend (iOS),
     // clicks for mouse. Progress + skip are saved, and a step whose action doesn't happen moves on by itself after a while.

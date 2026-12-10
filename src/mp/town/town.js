@@ -1037,7 +1037,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     const prevEvtST = net.onEvt; net.onEvt = (e, id) => { try { if (STORY && STORY.onEvt(e, id)) return; } catch (err) { /* story */ } return prevEvtST && prevEvtST(e, id); };
   } catch (e) { console.warn('[story]', e); }
   if (!mission) try { FARM = attachFarm({ scene, W, col, Z, aud, net, DN, HD, SH, WL, MAP, me, bag, toast, heightAt, remotes, pushChat, places: FARM_PLACES, cars, hurtMe: hurt, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', save: () => syncBagToSave(), isHost: () => !(net.peers && net.peers.size) || !!(ZED && ZED.authority) }); } catch (e) { console.warn('[farm]', e); }
-  if (FARM && ACT && ACT.TUT) { ACT.TUT.farmRoute = () => FARM.routeTo('farm'); ACT.TUT.farmAt = () => !!(FARM.safeAt(me.x, me.z)); } /* v1.9.190 tutorial: last step drops the farm pin on the minimap */
+  if (FARM && ACT && ACT.TUT) { ACT.TUT.farmRoute = () => FARM.routeTo('farm'); ACT.TUT.farmAt = () => !!(FARM.safeAt(me.x, me.z)); } /* v1.9.191 tutorial: last step drops the farm pin on the minimap */
   if (FARM) { const prevEvtFD = net.onEvt; net.onEvt = (e, id) => { try { if (FARM && FARM.onEvt(e, id)) return; } catch (err) { /* farm delivery */ } return prevEvtFD && prevEvtFD(e, id); }; } // AQG-98: farm delivery events (fd*)
   // AQG-105: PvP only in online free roam (not story / solo / co-op missions); same clan never hurts each other; loot boxes are host-authoritative
   if (!mission && !solo) try {
