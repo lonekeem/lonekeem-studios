@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.216 update
+export const HIGHLIGHTS = [ // v1.9.217 update
+  { ic: '🩹', b: 'Separate Medkit Button', s: 'The medkit is no longer in your gun loadout: it has its own Medkit button, top-left under your health bar. Tap it (or press H) to heal +50 with the 3D med kit, and your gun comes straight back. Works in Story, Survival and Online Multiplayer' },
   { ic: '📶', b: 'Live Server Connection Status Pill', s: 'Online Multiplayer shows a small Server pill under your level badge: ● Good, ● Low, ● Bad or ● Offline. Tap it to see your exact ping' },
   { ic: '🎯', b: 'Manual Aim Restored (Auto-Aim Removed)', s: 'Auto-aim and auto-lock are completely gone in Online Multiplayer: guns, melee and the camera now aim exactly where you point, just like before' },
   { ic: '📳', b: 'No Screen Shake & No Vibrations', s: 'The camera no longer shakes during explosions, crashes or hits, and your phone no longer vibrates from button taps, impacts or notifications' },
