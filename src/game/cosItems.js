@@ -1,0 +1,125 @@
+// AQG-121 Cosmetics & Weapon Skins Shop (Lone Keem Studios). Pure data + save helpers, no DOM / no THREE.
+// Bought with the shared wallet (save.cash, the same cash as Story, Survival and Quiet Falls).
+// Owned ids ride in save.cosmetics (already a "union" list in the cloud merge, so a purchase is never lost);
+// what is worn rides in save.cosEq { s: weapon skin, j: jacket / hoodie, h: hat, p: backpack } (the newer save decides).
+// Online, only these short ids travel: look.cos = { s, j, h, p } inside the existing hello look (no extra stream messages).
+// Nothing here changes a character unless the player equipped an item: an empty cosEq leaves every look exactly as it was.
+
+export const SLOTS = [
+  { k: 's', tab: 'skins', name: 'Weapon Skins' },
+  { k: 'j', tab: 'gear', name: 'Jackets & Hoodies' },
+  { k: 'h', tab: 'gear', name: 'Hats & Caps' },
+  { k: 'p', tab: 'gear', name: 'Backpacks' },
+];
+
+// Weapon skins. mode: 0 camo blotches, 1 metallic solid with soft wear, 2 carbon weave.
+export const SKINS = [
+  { id: 'ws_std', slot: 's', name: 'Standard', price: 0, blurb: 'Factory finish. Always yours.', sw: ['#2c2f33', '#16171a', '#c4c8cc'] },
+  { id: 'ws_woodland', slot: 's', name: 'Woodland Camo', price: 750, blurb: 'Leaf-green, bark and moss blotches.', sw: ['#4b5a33', '#2a2f1c', '#7a6a42', '#1b1d14'],
+    mode: 0, cols: ['#4b5a33', '#6f6440', '#2a321d', '#16180f'], mt: .12, ro: .72, f: 15 },
+  { id: 'ws_arctic', slot: 's', name: 'Arctic Camo', price: 900, blurb: 'Snow-white with ice-grey splinters.', sw: ['#e9ecef', '#b9c2c9', '#7d8a94', '#3d4650'],
+    mode: 0, cols: ['#e6eaee', '#b8c1c8', '#7c8893', '#3e4751'], mt: .1, ro: .66, f: 17 },
+  { id: 'ws_crimson', slot: 's', name: 'Crimson Tactical', price: 1500, blurb: 'Deep red coat with black tactical panels.', sw: ['#9a1b1f', '#5a0f12', '#151516'],
+    mode: 0, cols: ['#a01c22', '#7a1418', '#a01c22', '#141416'], mt: .35, ro: .48, f: 10 },
+  { id: 'ws_midnight', slot: 's', name: 'Midnight Carbon', price: 2200, blurb: 'Woven carbon fibre with a blue night sheen.', sw: ['#16181d', '#2a3040', '#4a5a7a'],
+    mode: 2, cols: ['#14161b', '#2a3142', '#3c4a68', '#0b0c0f'], mt: .45, ro: .36, f: 90 },
+  { id: 'ws_gold', slot: 's', name: 'Solid Gold', price: 5000, blurb: 'Polished gold, end to end. Loud and proud.', sw: ['#f2c94c', '#c9a227', '#fff1a8'],
+    mode: 1, cols: ['#e8b93a', '#b88a1c', '#ffe58a', '#8a6410'], mt: .95, ro: .22, f: 6, em: '#2a1c02' },
+];
+
+// Jackets / hoodies. av = modular character jacket (catalog JACKETS id), sk = Story Keem colour zones (jacket body + sleeves).
+export const JACKETS = [
+  { id: 'cj_zip_black', slot: 'j', name: 'Shadow Zip Hoodie', price: 600, blurb: 'Soft black zip hoodie with grey drawstrings.', sw: ['#1d1e22', '#6b6f78'],
+    av: { id: 'zip', c: '#1d1e22', c2: '#6b6f78', p: 0 }, sk: { jacket: '#1d1e22', sleeves: '#2a2b30' } },
+  { id: 'cj_zip_red', slot: 'j', name: 'Ember Red Hoodie', price: 800, blurb: 'Bright red hoodie. Easy for your squad to spot.', sw: ['#b3262d', '#f2ede4'],
+    av: { id: 'zip', c: '#b3262d', c2: '#f2ede4', p: 0 }, sk: { jacket: '#b3262d', sleeves: '#b3262d' } },
+  { id: 'cj_bomber_olive', slot: 'j', name: 'Olive Flight Bomber', price: 900, blurb: 'Classic bomber cut in field olive with orange lining.', sw: ['#4f5a35', '#d0691a'],
+    av: { id: 'bomber', c: '#4f5a35', c2: '#d0691a', p: 0 }, sk: { jacket: '#4f5a35', sleeves: '#4f5a35' } },
+  { id: 'cj_puffer_navy', slot: 'j', name: 'Navy Puffer', price: 1200, blurb: 'Quilted puffer for cold Quiet Falls nights.', sw: ['#1e3a7a', '#9fb4d8'],
+    av: { id: 'puffer', c: '#1e3a7a', c2: '#9fb4d8', p: 0 }, sk: { jacket: '#1e3a7a', sleeves: '#24438a' } },
+  { id: 'cj_camo_jacket', slot: 'j', name: 'Woodland Field Jacket', price: 1500, blurb: 'Camo field jacket to match the Woodland skin.', sw: ['#4b5a33', '#6f6440', '#2a321d'],
+    av: { id: 'shacket', c: '#4b5a33', c2: '#2a321d', p: 5 }, sk: { jacket: '#3f4c2b', sleeves: '#6f6440' } },
+  { id: 'cj_parka_white', slot: 'j', name: 'Arctic Parka', price: 1800, blurb: 'Snow-white parka with a warm fur-look trim.', sw: ['#e8e6e0', '#b9a98a'],
+    av: { id: 'parka', c: '#e8e6e0', c2: '#b9a98a', p: 0 }, sk: { jacket: '#dcdad4', sleeves: '#e8e6e0' } },
+];
+
+// Hats. av = modular character hat (catalog HATS id); Story Keem keeps his sculpted cap and it takes the hat colour.
+export const HATS = [
+  { id: 'ch_beanie_gray', slot: 'h', name: 'Slate Beanie', price: 300, blurb: 'Snug knit beanie in slate grey.', sw: ['#5b6270', '#d8d6cf'],
+    av: { id: 'beanie', c: '#5b6270', c2: '#d8d6cf' }, sk: { cap: '#5b6270' } },
+  { id: 'ch_beanie_orange', slot: 'h', name: 'Hunter Orange Beanie', price: 400, blurb: 'Blaze orange, so nobody mistakes you for a walker.', sw: ['#e0782a', '#3a2a1a'],
+    av: { id: 'beaniepom', c: '#e0782a', c2: '#3a2a1a' }, sk: { cap: '#e0782a' } },
+  { id: 'ch_tac_cap', slot: 'h', name: 'Tactical Cap', price: 500, blurb: 'Olive drab cap with a stiff brim.', sw: ['#4b5236', '#2a2e1c'],
+    av: { id: 'capflat', c: '#4b5236', c2: '#2a2e1c' }, sk: { cap: '#4b5236' } },
+  { id: 'ch_back_cap', slot: 'h', name: 'Crimson Backwards Cap', price: 450, blurb: 'Red cap, worn backwards. Pairs with Crimson Tactical.', sw: ['#a01c22', '#141416'],
+    av: { id: 'capback', c: '#a01c22', c2: '#141416' }, sk: { cap: '#a01c22' } },
+  { id: 'ch_bucket_tan', slot: 'h', name: 'Desert Bucket Hat', price: 550, blurb: 'Wide soft brim to keep the sun (and rain) off.', sw: ['#c8a27a', '#8b5a3c'],
+    av: { id: 'bucket', c: '#c8a27a', c2: '#8b5a3c' }, sk: { cap: '#c8a27a' } },
+];
+
+// Backpacks: a look-only back accessory (carry capacity still comes from the Armory bag tiers).
+export const PACKS = [
+  { id: 'cp_scout_camo', slot: 'p', name: 'Scout Camo Pack', price: 800, blurb: 'Woodland day pack with olive straps.', sw: ['#4b5a33', '#2a321d'],
+    bag: { id: 'pack', m: 0, g: 0, c: '#4b5a33', c2: '#2a321d', p: 0, style: 'backpack', mat: 'ripstop' } },
+  { id: 'cp_tac_black', slot: 'p', name: 'Blackout Tactical Pack', price: 1100, blurb: 'Molle panels and buckles, all in black.', sw: ['#1c1c1f', '#3a3a40'],
+    bag: { id: 'tactical', m: 0, g: 0, c: '#1c1c1f', c2: '#3a3a40', p: 0, style: 'tactical', mat: 'nylon' } },
+  { id: 'cp_trail_orange', slot: 'p', name: 'Trailblazer Hiking Pack', price: 1300, blurb: 'Tall orange hiking pack with a grey frame.', sw: ['#d0691a', '#4b4f57'],
+    bag: { id: 'hiking', m: 0, g: 0, c: '#d0691a', c2: '#4b4f57', p: 0, style: 'hiking', mat: 'nylon' } },
+  { id: 'cp_duffel_navy', slot: 'p', name: 'Navy Duffel', price: 900, blurb: 'Roomy navy duffel slung across your back.', sw: ['#1c2e5c', '#c8a27a'],
+    bag: { id: 'duffel', m: 0, g: 0, c: '#1c2e5c', c2: '#c8a27a', p: 0, style: 'duffel', mat: 'canvas' } },
+];
+
+export const ITEMS = [...SKINS, ...JACKETS, ...HATS, ...PACKS];
+export const BY_ID = Object.fromEntries(ITEMS.map(x => [x.id, x]));
+export const itemOf = id => (id && Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : null);
+
+/** Only known ids in their own slot survive (a hand-edited save or a peer's look can't inject anything else). */
+export function cleanEq(eq) {
+  const out = {}; if (!eq || typeof eq !== 'object') return out;
+  for (const { k } of SLOTS) { const it = itemOf(eq[k]); if (it && it.slot === k && !(k === 's' && it.id === 'ws_std')) out[k] = it.id; }
+  return out;
+}
+export function ownsItem(save, id) { const it = itemOf(id); if (!it) return false; if (!it.price) return true; return !!(save && Array.isArray(save.cosmetics) && save.cosmetics.includes(id)); }
+export function equippedOf(save) { return cleanEq(save && save.cosEq); }
+/** The short ids that go on the player's look (and to other players). Unowned ids are dropped. */
+export function lookCos(save) { const e = equippedOf(save); for (const k of Object.keys(e)) if (!ownsItem(save, e[k])) delete e[k]; return e; }
+export function eqSkinId(save) { return lookCos(save).s || 'ws_std'; }
+
+/** Buy (if needed) and equip on the given save. `pay(n)` must take the cash and return true. Returns { ok, why, bought }. */
+export function buyAndEquip(save, id, pay) {
+  const it = itemOf(id); if (!it || !save) return { ok: false, why: 'unknown' };
+  let bought = false;
+  if (!ownsItem(save, id)) {
+    if ((it.price | 0) > 0 && !pay(it.price | 0)) return { ok: false, why: 'cash' };
+    save.cosmetics = [...new Set([...(Array.isArray(save.cosmetics) ? save.cosmetics : []), id])]; bought = true;
+  }
+  save.cosEq = Object.assign({}, cleanEq(save.cosEq)); if (it.id === 'ws_std') delete save.cosEq.s; else save.cosEq[it.slot] = it.id;
+  save.cosEqAt = Date.now();
+  return { ok: true, bought };
+}
+export function unequipSlot(save, k) { if (!save) return; save.cosEq = Object.assign({}, cleanEq(save.cosEq)); delete save.cosEq[k]; save.cosEqAt = Date.now(); }
+
+const clone = o => JSON.parse(JSON.stringify(o));
+/** Look copy with the equipped cosmetics laid over it (jacket / hat / backpack). The input look is never changed.
+ *  storyKeem: the sculpted Story Keem model (colour zones instead of swapped pieces). */
+export function applyCosLook(look, storyKeem) {
+  const c = cleanEq(look && look.cos); if (!look || !Object.keys(c).length) return look;
+  const L = clone(look); L.cos = c;
+  const j = itemOf(c.j), h = itemOf(c.h), p = itemOf(c.p);
+  if (!storyKeem) {
+    if (j) { L.worn = Object.assign({}, L.worn || {}); L.worn.jacket = Object.assign({}, j.av); }
+    if (h) { L.acc = Object.assign({}, L.acc || {}); L.acc.hat = Object.assign({}, h.av); }
+  }
+  if (p) { L.acc = Object.assign({}, L.acc || {}); L.acc.bag = Object.assign({}, p.bag); }
+  return L;
+}
+/** Story Keem colour zones for the equipped jacket / hat ({} when none). */
+export function cosStoryTints(cos) { const c = cleanEq(cos); const out = {}; const j = itemOf(c.j), h = itemOf(c.h); if (j) Object.assign(out, j.sk); if (h) Object.assign(out, h.sk); return out; }
+
+/** Cloud merge: the copy whose equip changed most recently wins; a missing cosEq never wipes the other copy's. */
+export function mergeCosEq(newer, older) {
+  const a = newer && newer.cosEq, b = older && older.cosEq;
+  if (!b) return { eq: a, at: newer && newer.cosEqAt };
+  if (!a) return { eq: b, at: older.cosEqAt };
+  return (+(older.cosEqAt) || 0) > (+(newer.cosEqAt) || 0) ? { eq: b, at: older.cosEqAt } : { eq: a, at: newer.cosEqAt };
+}

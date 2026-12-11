@@ -7,6 +7,7 @@ import { mergeLogin } from '../ui/loginCore.js';
 import { mergeSafehouse } from './town/safehouseCore.js';
 import { mergeFarmStash } from './town/farmStashCore.js';
 import { mergeDone } from './coop/storyCore.js';
+import { mergeCosEq } from '../game/cosItems.js';
 const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags'];
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
@@ -27,6 +28,7 @@ export function mergeSave(newer, older) {
     const ns = (nck && typeof nck === 'object') ? num(nck.step != null ? nck.step : m.step) : -1;
     if (!nck || os > ns) m.ck = clone(ock);
   }
+  { const r = mergeCosEq(newer, older); if (r.eq) { m.cosEq = clone(r.eq); if (r.at) m.cosEqAt = r.at; } } // AQG-121 Cosmetics Shop: the most recent equip wins (owned items ride in the 'cosmetics' union below)
   for (const k of UNION) if (Array.isArray(older[k]) || Array.isArray(m[k])) m[k] = [...new Set([...(Array.isArray(m[k]) ? m[k] : []), ...(Array.isArray(older[k]) ? older[k] : [])])];
   // Owned bag tiers union above; keep the higher carry-capacity as the active bagTier. Style/colour stay on the newer copy.
   { const cap = { daypack: 40, hiking: 64, tactical: 100, hauler: 160, endless: 9000 }; if ((cap[older.bagTier] || 0) > (cap[m.bagTier] || 0)) m.bagTier = older.bagTier; }

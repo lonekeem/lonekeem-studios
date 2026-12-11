@@ -15,6 +15,7 @@ import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
+import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Skins Shop
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
@@ -809,6 +810,7 @@ try { installLifetime(); } catch (e) { console.warn('lifetime off', e); }
 initDailies();
 initRewards();
 try { initWeekly(); } catch (e) { console.warn('weekly off', e); }
+try { initCosShop(); } catch (e) { console.warn('cosmetics shop off', e); } // AQG-121
 try { initWelcome(); } catch (e) { console.warn('welcome pack off', e); } // AQG-120 (before Daily Rewards, which waits while it is open)
 try { initLogin(); } catch (e) { console.warn('daily login off', e); }
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
