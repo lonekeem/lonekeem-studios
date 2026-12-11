@@ -15,6 +15,7 @@ import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
+import { initRanks, rankCardHTML } from './ui/ranks.js'; // AQG-127 Rank Levels & Prestige Badges
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
@@ -651,7 +652,7 @@ async function openCustom(from) { back = from; state = 'profile';
 // ---------- inventory ----------
 function openInv() { state = 'inv'; renderInv(); showScreen('#inv'); }
 function renderInv() { const s = save; const need = xpFor(s.level);
-  $('#invStats').innerHTML = `Level ${s.level} · XP ${s.xp}/${need} · Cash $${s.cash} · Kills ${s.kills} · Comic pages ${s.pages.length}/${TOTAL_PAGES}`;
+  $('#invStats').innerHTML = `Level ${s.level} · XP ${s.xp}/${need} · Cash $${s.cash} · Kills ${s.kills} · Comic pages ${s.pages.length}/${TOTAL_PAGES}` + (() => { try { return rankCardHTML(); } catch (e) { return ''; } })(); // AQG-127 career rank
   const L = $('#invList'); L.innerHTML = ''; const add = (h, btns = [], eq) => { const d = document.createElement('div'); d.className = 'gi' + (eq ? ' eq' : ''); d.innerHTML = h; btns.forEach(([t, fn]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { fn(); writeSave(LS, save); renderInv(); }; d.appendChild(b); }); L.appendChild(d); };
   WEAPON_ORDER.filter(id => s.owned.includes(id)).forEach(id => { const w = WEAPONS[id]; add(`<b>${w.name}</b><div class="st">${w.type === 'gun' ? `Mag ${s.mags[id] ?? 0} · Reserve ${s.ammo[w.ammo] || 0} ${w.ammo}` : 'Melee'}</div>`, s.cur === id ? [] : [['Equip', () => { s.cur = id; if (game) game.equip(id, true); }]], s.cur === id); });
   add(`<b>Supplies</b><div class="st">Med kits ${s.meds} · Pipe grenades ${s.grenades}<br>9mm/.44 ${s.ammo.light || 0} · Shells ${s.ammo.shell || 0} · Rifle ${s.ammo.rifle || 0}</div>`, s.meds && game && back === '#pause' ? [['Use med kit (+50 HP)', () => game.heal()]] : []);
@@ -809,6 +810,7 @@ try { installLifetime(); } catch (e) { console.warn('lifetime off', e); }
 initDailies();
 initRewards();
 try { initWeekly(); } catch (e) { console.warn('weekly off', e); }
+try { initRanks(); } catch (e) { console.warn('ranks off', e); }
 try { initWelcome(); } catch (e) { console.warn('welcome pack off', e); } // AQG-120 (before Daily Rewards, which waits while it is open)
 try { initLogin(); } catch (e) { console.warn('daily login off', e); }
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });

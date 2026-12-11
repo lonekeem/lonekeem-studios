@@ -1,0 +1,152 @@
+// AQG-127 Rank Levels & Prestige Badges (Lone Keem Studios).
+// Career XP from every mode feeds one persistent rank: Rookie (Lv 1-4) · Scout (5-9) · Survivor (10-14) · Hunter (15-19) · Veteran (20-29) · Elite (30-39) · Legend (40+).
+// Sources: the shared weekly-challenge event funnel (zombie kills, headshots, town jobs, nights survived, searches, missions, Survival waves; ui/weekly.js bump())
+// plus window events atq:supply (supply drop opened), atq:boss (boss down: story bosses + world bosses), atq:pvpkill (PvP takedown).
+// Level up -> gold "Rank Up!" banner + cash into the ONE shared wallet ($100 per level, $300 on a new tier). Stored in save.rank = { xp, paid }
+// (local save + Google cloud save; mp/savemerge.js keeps the higher XP / paid level). Online: the level rides the existing 2.5 s hello (net.me.rk) -> no extra messages.
+import { defaultSave, loadSave, writeSave } from '../game/data.js';
+import { XP, levelOf, tierOf, progress, cashFor, cleanRank, badgeHTML, emblemSVG, BADGE_CSS, TIERS, totalFor } from './rankCore.js';
+
+const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CSS = BADGE_CSS + `
+#rkUp{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:9600;pointer-events:none;display:flex;align-items:center;gap:12px;padding:9px 20px 9px 12px;border-radius:16px;
+ background:linear-gradient(180deg,#fff2b3 0%,#f6cf55 38%,#d79a1c 100%);border:2px solid #fff6cf;box-shadow:0 0 0 2px #6b4600,0 8px 26px rgba(0,0,0,.55),0 0 34px rgba(255,205,70,.55);color:#3a2500;font-family:system-ui,sans-serif;transition:transform .42s cubic-bezier(.2,1.4,.4,1),opacity .3s;opacity:0;max-width:92vw}
+#rkUp.on{transform:translate(-50%,0);opacity:1}
+#rkUp .rkUpEm{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 40%,#2b2110,#0b0803);box-shadow:inset 0 0 0 2px #ffe58a,0 0 12px rgba(255,220,120,.8)}
+#rkUp .rkUpT{display:flex;flex-direction:column;line-height:1.08;min-width:0}
+#rkUp .rkUpH{font:900 22px/1 system-ui,sans-serif;letter-spacing:1.5px;text-transform:uppercase;text-shadow:0 1px 0 #fff7d6}
+#rkUp .rkUpS{font:800 14px/1.2 system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rkUp .rkUpC{font:900 18px/1 system-ui,sans-serif;color:#0f5b16;background:#fff8dc;border-radius:10px;padding:5px 9px;box-shadow:inset 0 0 0 1.5px #b88917;white-space:nowrap}
+#rkUp.tier .rkUpH{color:#5a0f00}
+.rkCard{display:flex;align-items:center;gap:8px;margin-top:4px;min-width:0}.rkCard .rkBar{flex:1;min-width:60px;max-width:150px;height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.rkCard .rkBar i{display:block;height:100%;background:linear-gradient(90deg,var(--rkd),var(--rk));border-radius:4px}.rkCard .rkXp{font:700 11px system-ui,sans-serif;color:#cfd8e2;white-space:nowrap}
+#rkHud{position:fixed;z-index:31;pointer-events:none;display:none;align-items:center;gap:5px;padding:2px 7px 2px 3px;border-radius:10px;background:rgba(0,0,0,.5);font:800 11px/1.2 system-ui,sans-serif;color:#fff}
+#rkHud.on{display:flex}#rkHud .rkB{margin:0;box-shadow:none}#rkHud .rkHb{width:54px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}#rkHud .rkHb i{display:block;height:100%;background:var(--rk)}
+#rkHud.pop .rkB{animation:rkPop .5s}@keyframes rkPop{40%{transform:scale(1.25)}}
+`;
+
+// ---------- state ----------
+function liveSave() { return (window.__atq && window.__atq.save) || null; }
+function gameSave() { try { const g = window.__atq && window.__atq.game; return g && g.save && g.save !== liveSave() ? g.save : null; } catch (e) { return null; } }
+function readRank() { const s = liveSave() || loadSave(LSo()); return cleanRank(s && s.rank); }
+export function myRank() { const r = readRank(); return Object.assign(progress(r.xp), { paid: r.paid }); }
+export function myLevel() { return levelOf(readRank().xp); }
+/** put rank onto every live copy of the save (main's, a running story game's) */
+function stampRank(r) {
+  let s = liveSave(); const g = gameSave();
+  if (!s) { s = loadSave(LSo()) || defaultSave(); s.rank = r; writeSave(LSo(), s); return null; }
+  s.rank = Object.assign({}, r); if (g) g.rank = Object.assign({}, r); return s;
+}
+let saveT = 0;
+function flush() { clearTimeout(saveT); saveT = 0; const s = liveSave(); if (s) writeSave(LSo(), s); }
+function scheduleSave() { if (saveT) return; saveT = setTimeout(flush, 2500); }
+
+// ---------- shared wallet (same rules as weekly.js) ----------
+function townApi() { try { const T = window.__mpTown; return T && document.body.classList.contains('mptown') && T.bag ? T : null; } catch (e) { return null; } }
+function payCash(n) {
+  const T = townApi();
+  if (T) { T.bag.add('cash', n); try { T.syncBagToSave && T.syncBagToSave(); } catch (e) { /* sync */ } return T.bag.count('cash') | 0; }
+  const s = liveSave() || loadSave(LSo()) || defaultSave();
+  s.cash = (s.cash | 0) + n; writeSave(LSo(), s);
+  try { const g = gameSave(); if (g) g.cash = s.cash; } catch (e) { /* ignore */ }
+  try { const sc = document.getElementById('shopCash'); if (sc) sc.innerHTML = 'Cash: $' + s.cash + '  ·  Level ' + (s.level || 1); const pc = document.getElementById('profCash'); if (pc) pc.textContent = '$' + s.cash; } catch (e) { /* ignore */ }
+  return s.cash;
+}
+
+// ---------- XP ----------
+const listeners = new Set();
+export function onRankChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+let lastLv = 0;
+/** add career XP; returns { lv, up } */
+export function addXP(n, why) {
+  n = Math.floor(+n || 0); if (n <= 0 || n > 5000) return null;
+  const r = readRank(); const before = levelOf(r.xp); r.xp = Math.min(2e9, r.xp + n); const lv = levelOf(r.xp);
+  let paid = 0, tiers = [];
+  if (lv > r.paid) { const c = cashFor(r.paid, lv); paid = c.cash; tiers = c.tiers; r.paid = lv; }
+  stampRank(r);
+  if (paid) { payCash(paid); flush(); } else scheduleSave(); // payCash already wrote the save (rank included) — flush covers the story path
+  if (lv > before) { banner(lv, paid, tiers.length > 0); applyNet(lv); }
+  renderHud(lv > before); for (const f of listeners) { try { f({ lv, xp: r.xp, up: lv > before, why }); } catch (e) { /* listener */ } }
+  lastLv = lv; return { lv, up: lv > before, paid };
+}
+/** one gameplay event -> XP (called from the weekly event funnel and the window events below) */
+export function rankEvent(type, n = 1, opt = {}) {
+  const per = XP[type]; if (!per) return;
+  if (type === 'wave') { if (opt.max) addXP(per, type); return; } // one call per new wave reached
+  if (!(n > 0)) return;
+  addXP(per * Math.min(n, 200), type);
+}
+
+// ---------- online ----------
+function applyNet(lv) {
+  const T = townApi(); if (!T || !T.net || !T.net.me) return;
+  if ((T.net.me.rk | 0) !== lv) { T.net.me.rk = lv; try { T.net.hello(); } catch (e) { /* hello */ } }
+  try { T.retagMe && T.retagMe(); } catch (e) { /* tag */ }
+}
+
+// ---------- Rank Up banner ----------
+let upEl = null, upTm = 0;
+function banner(lv, cash, newTier) {
+  if (!document.body) return; const t = tierOf(lv);
+  if (!upEl) { upEl = document.createElement('div'); upEl.id = 'rkUp'; upEl.setAttribute('role', 'status'); document.body.appendChild(upEl); }
+  upEl.className = newTier ? 'tier' : '';
+  upEl.innerHTML = `<div class="rkUpEm">${emblemSVG(t, 32)}</div><div class="rkUpT"><span class="rkUpH">${newTier ? 'New Rank!' : 'Rank Up!'}</span><span class="rkUpS">Level ${lv} · ${esc(t.name)}</span></div>${cash ? `<span class="rkUpC">+$${cash.toLocaleString('en-US')}</span>` : ''}`;
+  void upEl.offsetWidth; upEl.classList.add('on');
+  try { const a = window.__atq && window.__atq.audio; a && a.ui && a.ui('confirm'); } catch (e) { /* sfx */ }
+  clearTimeout(upTm); upTm = setTimeout(() => { if (upEl) upEl.classList.remove('on'); }, newTier ? 4200 : 3400);
+}
+
+// ---------- HUD chip (story / Survival / Quiet Falls) ----------
+let hudEl = null;
+function hudPlace() {
+  // just under the health bar (#hpb, top-left; shared by story/Survival and Quiet Falls), never inside #touch
+  const anchor = document.getElementById('hpb'); const r = anchor && anchor.getBoundingClientRect();
+  if (!r || !r.width || !r.height) return false;
+  hudEl.style.left = Math.round(r.left) + 'px'; hudEl.style.top = Math.round(r.bottom + 5) + 'px'; return true;
+}
+function hudWanted() {
+  const hud = document.getElementById('hud'); if (!hud || hud.classList.contains('hidden') || getComputedStyle(hud).display === 'none') return false;
+  const town = document.body.classList.contains('mptown');
+  let story = false; try { const g = window.__atq && window.__atq.game; story = !!(g && g.running); } catch (e) { /* game */ }
+  const blocked = document.body.classList.contains('atq-pause') || !!document.querySelector('#title:not(.hidden), #pause:not(.hidden)');
+  return (town || story) && !blocked;
+}
+export function renderHud(pop) {
+  if (!document.body) return;
+  if (!hudEl) { hudEl = document.createElement('div'); hudEl.id = 'rkHud'; document.body.appendChild(hudEl); }
+  const want = hudWanted() && hudPlace();
+  hudEl.classList.toggle('on', !!want); if (!want) return;
+  const p = myRank();
+  hudEl.style.setProperty('--rk', p.tier.c); hudEl.style.setProperty('--rkd', p.tier.d);
+  hudEl.innerHTML = badgeHTML(p.lv) + `<span class="rkHb"><i style="width:${Math.round(p.pct * 100)}%"></i></span>`;
+  if (pop) { hudEl.classList.remove('pop'); void hudEl.offsetWidth; hudEl.classList.add('pop'); }
+}
+/** profile card markup: badge with tier name + XP bar */
+export function rankCardHTML() {
+  const p = myRank();
+  return `<div class="rkCard" style="--rk:${p.tier.c};--rkd:${p.tier.d}">${badgeHTML(p.lv, true)}<span class="rkBar"><i style="width:${Math.round(p.pct * 100)}%"></i></span><span class="rkXp">${p.need ? p.into.toLocaleString('en-US') + ' / ' + p.need.toLocaleString('en-US') + ' XP' : 'MAX'}</span></div>`;
+}
+export { badgeHTML };
+
+/** floor for players who already had lifetime kills before ranks existed (and for a save that just came down from the cloud):
+ *  career XP is never below lifetime kills x 10 (capped at Legend). Badge reflects history; those levels are marked paid (no back-pay). */
+function floorFromKills(s) {
+  const r = cleanRank(s.rank); const xp = Math.min(totalFor(40), Math.max(0, (s.kills | 0) * XP.kills));
+  if (xp <= r.xp) return;
+  r.xp = xp; r.paid = Math.max(r.paid, levelOf(xp)); s.rank = r; const g = gameSave(); if (g) g.rank = Object.assign({}, r); writeSave(LSo(), s);
+}
+
+export function initRanks() {
+  if (document.getElementById('rk-css')) return;
+  const st = document.createElement('style'); st.id = 'rk-css'; st.textContent = CSS; document.head.appendChild(st);
+  addEventListener('atq:supply', () => rankEvent('supply', 1));
+  addEventListener('atq:boss', () => rankEvent('boss', 1));
+  addEventListener('atq:pvpkill', () => rankEvent('pvp', 1));
+  addEventListener('pagehide', () => { if (saveT) flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) flush(); });
+  let floored = null; setInterval(() => { const s = liveSave(); if (s && s !== floored) { floored = s; try { floorFromKills(s); } catch (e) { /* save */ } } renderHud(false); }, 700);
+  if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    window.__atqRank = { addXP, rankEvent, myRank, myLevel, TIERS, XP, totalFor, levelOf, flush, banner, renderHud, rankCardHTML };
+  }
+}

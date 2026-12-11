@@ -37,7 +37,7 @@ export class Net {
     let sig = null; try { sig = JSON.stringify(this.me.look || null); } catch (e) { /* ignore */ }
     const now = performance.now(); const withLook = !!(full || to || sig !== this._lookSig || now - this._lookAt > 20000);
     if (withLook && !to) { this._lookSig = sig; this._lookAt = now; }
-    const m = { k: 'hello', id: this.id, uid: this.me.uid || null, role: this.me.role || null, name: this.me.name, clan: this.me.clan || null, safe: this.me.safe || null, to };
+    const m = { k: 'hello', id: this.id, uid: this.me.uid || null, role: this.me.role || null, name: this.me.name, clan: this.me.clan || null, safe: this.me.safe || null, to }; if (this.me.rk) m.rk = this.me.rk | 0; // AQG-127 rank level rides the existing hello (no extra messages)
     if (withLook) m.look = this.me.look; else m.lk = 1; if (need) m.need = 1; // lk: "look unchanged, keep the one you have"
     this._send(m, false);
   }
@@ -52,7 +52,8 @@ export class Net {
   zed(z) { this._send({ k: 'zed', id: this.id, z }, true); } // compact host zombie snapshots
   recv(m) {
     if (!m || m.id === this.id) return; if (m.to && m.to !== this.id) return; let p = this.peers.get(m.id);
-    if (m.k === 'hello') { const fresh = !p; if (!p) { p = { id: m.id, seen: 0 }; this.peers.set(m.id, p); } p.name = m.name; p.clan = m.clan || null; p.safe = m.safe || null; /* AQG-89 safehouse id + boards */ p.uid = m.uid || p.uid || null; p.role = m.role || p.role || null; p.seen = performance.now(); const changed = (!m.lk && JSON.stringify(p.look) !== JSON.stringify(m.look)) || JSON.stringify(p._clanSig) !== JSON.stringify(m.clan || null); if (!m.lk) p.look = m.look; p._clanSig = m.clan || null; const needLook = !!(m.lk && !p.look); if (fresh || m.need || needLook) this.hello(m.id, true, needLook); if (needLook) return; if ((fresh || changed || !p.ann) && this.onHello) { p.ann = true; this.onHello(p); } } // p.ann: a hello that arrived before the town finished loading (onHello not set yet) is replayed by the next periodic hello
+    if (m.k === 'hello') { const nr = Math.floor(+m.rk || 0); const rk = nr >= 1 && nr <= 99 ? nr : 0; if (p && (p.rk | 0) !== rk) { p.rk = rk; if (p.ann && this.onRank) { try { this.onRank(p); } catch (e) { /* tag */ } } } else if (!p) this._rk0 = rk; } // AQG-127: a rank change alone only re-draws the nametag
+    if (m.k === 'hello') { const fresh = !p; if (!p) { p = { id: m.id, seen: 0, rk: this._rk0 | 0 }; this.peers.set(m.id, p); } p.name = m.name; p.clan = m.clan || null; p.safe = m.safe || null; /* AQG-89 safehouse id + boards */ p.uid = m.uid || p.uid || null; p.role = m.role || p.role || null; p.seen = performance.now(); const changed = (!m.lk && JSON.stringify(p.look) !== JSON.stringify(m.look)) || JSON.stringify(p._clanSig) !== JSON.stringify(m.clan || null); if (!m.lk) p.look = m.look; p._clanSig = m.clan || null; const needLook = !!(m.lk && !p.look); if (fresh || m.need || needLook) this.hello(m.id, true, needLook); if (needLook) return; if ((fresh || changed || !p.ann) && this.onHello) { p.ann = true; this.onHello(p); } } // p.ann: a hello that arrived before the town finished loading (onHello not set yet) is replayed by the next periodic hello
     else if (m.k === 'st') { if (!p) { const w = this._ask || (this._ask = new Map()), now = performance.now(); if (now - (w.get(m.id) || 0) > 2000) { w.set(m.id, now); this.hello(m.id, true, true); } return; } p.seen = performance.now(); p.s = m.s; p.sAt = performance.now(); }
     else if (m.k === 'bye') { if (p) { this.peers.delete(m.id); this.onLeave && this.onLeave(p); } }
     else if (m.k === 'car') { this.onCar && this.onCar(m.c, m.id); }

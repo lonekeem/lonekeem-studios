@@ -1125,3 +1125,7 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
   #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wseg:not(.wsort){grid-column:2;grid-row:1;align-self:center}
   #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wbody{grid-row:2/4}
 }
+/* AQG-127 rank badges in the Online panel + town chat */
+#online .wtr .wnm .rkB{flex:none;margin:0 -2px 0 0}#online .wrn b .rkB{margin-right:6px;transform:translateY(-1px)}#online .wpn .rkCard{margin-top:3px}
+#mpt .chatlog .rkB{font-size:10px;padding:0 5px 0 2px;margin-right:3px}#mpt .chatlog .rkB .rkEm{width:11px;height:11px}
+#invStats .rkCard{margin-top:6px}

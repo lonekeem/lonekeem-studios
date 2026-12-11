@@ -3,6 +3,7 @@
 // Rewards go into the ONE shared wallet (story / Survival / town cash). Each challenge can be claimed once per week.
 // No server writes of its own, no scores posted, no lobby traffic.
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
+import { rankEvent } from './ranks.js'; // AQG-127 career XP rides the same event funnel
 import { weekKey, resetText, freshState, defOf, fmtProg, mergeWeekly, POOL, CHAMP_NEED, CHAMP_REWARD, TITLES, TITLE_BY_ID, titleName, freshTitles, syncTitles, titleProg } from './weeklyCore.js';
 
 export const WEEKLY_KEY = 'atq.weekly.v1';
@@ -103,6 +104,7 @@ export function claimWeekly(id) {
 let lastToastAt = 0;
 function bump(type, n = 1, opt = {}) {
   if (!n && !opt.max) return;
+  try { rankEvent(type, n, opt); } catch (e) { /* ranks */ }
   const d = load(); let changed = false;
   for (const it of d.items) {
     const def = defOf(it.id); if (!def || it.done) continue;
@@ -291,7 +293,7 @@ export function attachWeekly(g) {
   const kz = g.killZ.bind(g);
   g.killZ = function (z, dir, o = {}) {
     const wasDead = z && z.dead; const out = kz(z, dir, o);
-    if (z && !wasDead && z.dead && (!(o || {}).ai || z.playerHit)) { bump('kills', 1); if ((o || {}).head) bump('headshots', 1); }
+    if (z && !wasDead && z.dead && (!(o || {}).ai || z.playerHit)) { bump('kills', 1); if ((o || {}).head) bump('headshots', 1); if (z.boss) try { rankEvent('boss', 1); } catch (e) { /* ranks */ } }
     return out;
   };
   let lastW = 0, night = null, prevNight = null;
