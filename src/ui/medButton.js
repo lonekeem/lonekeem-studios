@@ -40,6 +40,22 @@ function place() {
   let top = pfp.offsetTop + pfp.offsetHeight + 5;
   const rk = document.getElementById('rkHud'); if (rk && rk.classList.contains('on') && rk.offsetHeight) { const rt = parseFloat(rk.style.top); top = Math.max(top, (Number.isFinite(rt) ? rt : top) + rk.offsetHeight + 5); }
   el.style.top = Math.round(top) + 'px'; el.style.left = Math.round(pfp.offsetLeft) + 'px'; // same left edge as the health bar / rank chip (safe-area aware)
+  watchRank(rk);
+}
+
+// HUD overlap fix: the rank chip (#rkHud) can appear / move after the Medkit button was last placed (the button only re-syncs
+// when the weapon bar refreshes), which left the Lv badge sitting on top of the Medkit. Follow the rank chip whenever it
+// shows, hides, moves or resizes.
+let rankObs = null, rankRO = null, rankWatched = null;
+function replaceSoon() { try { if (el && el.classList.contains('on')) place(); } catch (e) { /* place */ } }
+function watchRank(rk) {
+  if (typeof MutationObserver === 'undefined') return;
+  if (!rankObs) rankObs = new MutationObserver(replaceSoon);
+  if (rk && rk !== rankWatched) {
+    rankWatched = rk; rankObs.disconnect();
+    rankObs.observe(rk, { attributes: true, attributeFilter: ['class', 'style'] });
+    try { if (typeof ResizeObserver !== 'undefined') { if (!rankRO) rankRO = new ResizeObserver(replaceSoon); rankRO.disconnect(); rankRO.observe(rk); } } catch (e) { /* resize observer */ }
+  }
 }
 
 function visible() {
