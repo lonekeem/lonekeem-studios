@@ -410,13 +410,20 @@ function showRing(fx, z, color, y = .05) {
 
 function hideRing(z) { const r = z._ring; if (r) { r.m.visible = false; r.life = 0; r.z = null; z._ring = null; } }
 
+/** AQG-156: Spitter pacing. wind = telegraph (green ring + head tilt) before each spit; cdLo..cdHi = cooldown set right after a spit, so
+ *  consecutive spits land about wind + cd = 4.65-5.45 s apart (was .7 + 2.8-3.8 = 3.5-4.5 s). firstLo..firstHi = minimum wait after a Spitter
+ *  spawns / first spots you before it may start its first wind-up (spawn cd was a random 0-1 s, so it could spit ~0.7 s after seeing you).
+ *  reArm = wait after a held spit (target hid behind a wall mid wind-up; was .5 s) or after a close-range claw (claw cd is 1.3-1.8 s, which
+ *  used to let the next spit come ~2-2.5 s later). speed / flight = acid glob horizontal speed and flight-time clamp (was 14 m/s, .45-.85 s). */
+export const SPIT = { wind: .85, cdLo: 3.8, cdHi: 4.6, firstLo: 1.6, firstHi: 2.4, reArm: 1.6, speed: 10.5, flightLo: .6, flightHi: 1.15 };
+
 export function spitAcid(scene, z, target, audio) {
   const fx = fxOf(scene); if (!fx) return;
   const g = fx.globs[fx.gi = (fx.gi + 1) % fx.globs.length];
   const origin = V3(); try { z.worldOf('DEF-head', origin); origin.y += .05; } catch (e) { origin.copy(z.root.position); origin.y += 1.5 * (z.scale || 1); }
   g.m.position.copy(origin); g.m.visible = true; g.life = 1.1; g.from = z;
   const tx = target.x - origin.x, tz = target.z - origin.z, dist = Math.hypot(tx, tz) || 1;
-  const t = clamp(dist / 14, .45, .85);
+  const t = clamp(dist / SPIT.speed, SPIT.flightLo, SPIT.flightHi); /* AQG-156: slower, dodgeable acid (~10.5 m/s, was ~14 m/s) */
   g.v.set(tx / t, ((target.y || 1.1) - origin.y) / t + 4.8, tz / t);
   if (audio && audio.acidSpit) audio.at ? audio.at(origin).acidSpit(.8) : audio.acidSpit(.8);
   else if (audio && audio.play) audio.play('acid_spit', { vol: .8, jit: .08 });
@@ -579,12 +586,13 @@ export function tickSpecialZed(z, dt, ctx) {
   }
 
   if (z.spitter) {
+    if (!z._spitArm) { z._spitArm = 1; z.cd = Math.max(z.cd || 0, rnd(SPIT.firstLo, SPIT.firstHi)); } /* AQG-156: no instant first spit after spawning / spotting */
     if (z.cd > 0 && z.mode !== 'wind') z.cd -= dt;
     if (z.mode === 'wind') {
       z.mt -= dt; face(); z.play('Idle_Loop');
-      if (z.mt <= 0 && !see) { z.mode = null; z.cd = .5; hideRing(z); LOS_STATS.spitHeld++; return true; } /* AQG-141: the target slipped behind a wall during the wind-up: hold the spit */
+      if (z.mt <= 0 && !see) { z.mode = null; z.cd = SPIT.reArm; hideRing(z); LOS_STATS.spitHeld++; return true; } /* AQG-141: the target slipped behind a wall during the wind-up: hold the spit */
       if (z.mt <= 0) {
-        z.mode = null; z.cd = rnd(2.8, 3.8); hideRing(z);
+        z.mode = null; z.cd = rnd(SPIT.cdLo, SPIT.cdHi); z._clawed = 0; hideRing(z);
         const tgt = V3(ctx.pp.x, 1.15, ctx.pp.z);
         spitAcid(scene, z, tgt, audio);
         z.play('Punch_Jab', { once: true, force: true, speed: 1.15, cb: () => { z.curName = ''; } });
@@ -596,7 +604,7 @@ export function tickSpecialZed(z, dt, ctx) {
       if (z.hitAt > 0) { z.hitAt = 0; LOS_STATS.meleeBlocked++; } LOS_STATS.spitSeek++; seek(1); face(); if (!z.oneShot) z.play('Walk_Loop', { speed: .62 }); return true; }
     if (d < 1.15 && !driving) {
       face();
-      if (z.cd <= 0) { z.cd = rnd(1.3, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; }
+      if (z.cd <= 0) { z.cd = rnd(1.3, 1.8); z._clawed = 1; z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; }
       if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45 && hurtP) hurtP(9, zp); }
       if (!z.oneShot && !z.curName) z.play('Idle_Loop');
       return true;
@@ -609,8 +617,9 @@ export function tickSpecialZed(z, dt, ctx) {
     } else if (d > 12.5) {
       moveCollide(n.x * z.speed * dt, n.z * z.speed * dt, .3);
       if (!z.oneShot) z.play('Walk_Loop', { speed: .62 });
-    } else if (z.cd <= 0 && !driving && d < 16) {
-      z.mode = 'wind'; z.mt = .7; showRing(fx, z, '#8fe24a');
+    } else if (z._clawed && z.cd <= 0) { z._clawed = 0; z.cd = SPIT.reArm; /* AQG-156: after clawing up close, back off and wait before the next spit */ }
+    else if (z.cd <= 0 && !driving && d < 16) {
+      z.mode = 'wind'; z.mt = SPIT.wind; showRing(fx, z, '#8fe24a');
       if (audio && audio.groan) audio.groan(.16, z);
     } else if (!z.oneShot) {
       z.play('Idle_Loop');
