@@ -102,6 +102,9 @@ export function attachPvp(ctx) {
   // ---------- shooter side ----------
   /** can I damage this remote right now? (null when PvP is off; 'clan' for a clanmate) */
   function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if (((s.f | 0) & 64) && !((s.f | 0) & 256)) return null; /* AQG-117: a DOWNED foe (bit 256) can still be finished off */ if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
+  /* AQG-125 auto-lock: only a plain hostile (stance 'foe') that is standing and OUTSIDE the Keem Family Farm Safe Haven can be locked onto. Clanmates, downed players,
+     spawn-protected players, resting players and anyone inside the fence are never locked (the shot / swing itself is unchanged). */
+  function lockable(r) { if (stance(r) !== 'foe') return false; const p = peerOf(r.id); const s = (p && p.s) || {}; if ((s.f | 0) & 256) return false; try { const z = ctx.Z && ctx.Z(); if (z && z.inSafe && z.inSafe(r.x, r.z)) return false; } catch (e) { /* farm */ } return true; }
   // AQG-106: a player driving / riding in a car is covered by the car body. The car is hit as an oriented box; the bullet then goes to the occupant nearest the hit
   // (head = through the window line). Body-panel hits do less damage (PVP.CAR_MUL), window / head hits full. Walls still stop the bullet (walls are tested ignoring that car).
   const _bb = new THREE.Box3(); const _o = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -218,5 +221,5 @@ export function attachPvp(ctx) {
     for (const id of [...known]) if (!net.peers.has(id)) known.delete(id);
   }
   function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); for (const id of [...marks.keys()]) dropMark(id); try { if (feedEl) feedEl.remove(); } catch (e) { /* dom */ } feedEl = null; streak = 0; }
-  return { get meleeHit() { return meleeHit; }, BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, setLastHit(v) { lastHit = v || null; }, isOn: on, flush };
+  return { lockable, get meleeHit() { return meleeHit; }, BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, setLastHit(v) { lastHit = v || null; }, isOn: on, flush };
 }
