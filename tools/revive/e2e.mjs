@@ -44,7 +44,7 @@ const overlaps = p => p.evaluate(() => { const u = document.getElementById('rvDo
 await place();
 const bagBefore = await B.evaluate(() => { const t = window.__mpTown; t.bag.give('pistol', 1); t.bag.add('ammo_light', 40); t.bag.add('bandage', 2); t.bag.add('food', 2); t.bag.items.cash = 175; return JSON.stringify(t.bag.items); });
 // ---------- S1: downed -> revive ----------
-await B.evaluate(() => window.__mpTown.hurt(100)); await B.waitForTimeout(600);
+await B.evaluate(() => { window.__mpTown.RV.RV.DOWN_T = 90; window.__mpTown.hurt(100); }); await B.waitForTimeout(600);
 let s = await st(B); ok('S1 downed instead of dying (no clanmate loss)', s.down && s.dead > 0 && s.ui && s.deadShown === 'none', s); ok('S1 no loot box dropped', s.boxes === 0 && (await A.evaluate(() => window.__mpTown.PV.boxes.size)) === 0);
 await A.waitForTimeout(1500); const fl = await peerFlags(A); ok('S1 downed flag (64+256) reaches clanmate', (fl & 64) && (fl & 256), fl);
 const aSee = await A.evaluate(() => { const t = window.__mpTown; return { tags: t.RV.tags.size, acts: t.gather().map(a => a.label) }; }); ok('S1 clanmate sees marker + "Hold to Revive" prompt', aSee.tags === 1 && aSee.acts.some(l => /^Hold to Revive QA Blue/.test(l)), aSee);
@@ -61,7 +61,7 @@ const gb = await B.evaluate(() => { const r = document.querySelector('#rvDown bu
 await B.touchscreen.tap(gb[0], gb[1]); await B.waitForTimeout(700); s = await st(B); ok('S2 Give Up -> dies normally (respawn countdown)', !s.down && s.dead > 0 && s.deadShown !== 'none' && !s.ui, s);
 await B.waitForFunction(() => window.__mpTown.me.dead <= 0, null, { timeout: 60000 }).catch(() => {}); await B.waitForTimeout(300);
 // ---------- S3: real 15 s bleed-out + credited to the player who downed us (loot box + kill feed) ----------
-await place(); await B.evaluate(() => { const t = window.__mpTown; t.me.prot = 0; t.bag.give('pistol', 1); t.bag.add('ammo_light', 30); t.bag.add('food', 2); const A = [...t.net.peers.keys()][0]; t.PV.setLastHit({ by: A, name: 'QA Red', t: performance.now() }); t.hurt(100); });
+await place(); await B.evaluate(() => { const t = window.__mpTown; t.RV.RV.DOWN_T = 15; t.me.prot = 0; t.bag.give('pistol', 1); t.bag.add('ammo_light', 30); t.bag.add('food', 2); const A = [...t.net.peers.keys()][0]; t.PV.setLastHit({ by: A, name: 'QA Red', t: performance.now() }); t.hurt(100); });
 const tb0 = Date.now(); await B.waitForTimeout(400); s = await st(B); ok('S3 downed by a clanmate-less hit credit kept', s.down, s);
 await shot(B, A, OUT + 's3-1-downed-countdown.png', { wait: 200 });
 await B.waitForFunction(() => !window.__mpTown.RV.isDown(), null, { timeout: 60000 }); const bleedMs = Date.now() - tb0; log('bleed-out wall ms', bleedMs); ok('S3 bleed-out ~15 s', bleedMs > 13500 && bleedMs < 21000, bleedMs);
