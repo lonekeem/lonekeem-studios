@@ -268,8 +268,12 @@ function buildUI() {
       }
       q('#wWel') && q('#wWel').classList.add('hidden'); root.classList.remove('wfirst');
       const nm = prof.name || 'Pick a name';
-      el.innerHTML = `${avatarHTML(prof.name, prof.avatar)}<div class="wpn"><b>${esc(nm)}</b><span class="small" id="wSync">${prof.kind === 'google' ? '☁ Signed in with Google · synced' : 'Guest · saved on this device'}</span></div>
-        <div class="wpb"><button id="wChar">Character</button><button id="wName">Name</button>${prof.kind === 'google' ? '<button id="wOut">Sign out</button>' : (gOn ? '<button id="wGoogle" class="wg"><span class="gdot">G</span> Sign in</button>' : '')}</div>`;
+      // AQG-121: Google players tap their picture to Edit Photo; everyone gets a Messages button (guests see the sign-in prompt there)
+      const av = prof.kind === 'google' ? `<button type="button" class="wavEdit" id="wPhoto" aria-label="Edit Photo">${avatarHTML(prof.name, prof.avatar)}<span class="wcam" aria-hidden="true">📷</span></button>` : avatarHTML(prof.name, prof.avatar);
+      el.innerHTML = `${av}<div class="wpn"><b>${esc(nm)}</b><span class="small" id="wSync">${prof.kind === 'google' ? '☁ Signed in with Google · synced' : 'Guest · saved on this device'}</span></div>
+        <div class="wpb"><button id="wMsg" class="wMsg">💬 Messages<span class="dmBadge" hidden></span></button><button id="wChar">Character</button><button id="wName">Name</button>${prof.kind === 'google' ? '<button id="wOut">Sign out</button>' : (gOn ? '<button id="wGoogle" class="wg"><span class="gdot">G</span> Sign in</button>' : '')}</div>`;
+      const ph = q('#wPhoto'); if (ph) ph.onclick = () => import('./dmui.js').then(m => m.openPhotoEditor());
+      const mb = q('#wMsg'); if (mb) { mb.onclick = () => import('./dmui.js').then(m => m.openMessages()); import('./dm.js').then(D => { const off = D.onUnread(n => { if (!mb.isConnected) { off(); return; } const s = mb.querySelector('.dmBadge'); s.hidden = !n; s.textContent = n > 99 ? '99+' : String(n || ''); }); }); }
       const nmBtn = q('#wName'); if (nmBtn) nmBtn.onclick = () => editName();
       const chBtn = q('#wChar'); if (chBtn) chBtn.onclick = () => makeCharacter();
       const go = q('#wGoogle'); if (go) go.onclick = () => google(go);
@@ -478,6 +482,7 @@ function buildUI() {
     onBoardKind: kind => { loadBoard(); },
   });
   ui._staff = attachStaff(root, { flash: (msg) => flash(msg) });
+  window.addEventListener('atq:profile-photo', () => { if (!root.classList.contains('hidden')) refreshProf(); }); // AQG-121
   return ui;
 }
 
