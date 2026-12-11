@@ -19,6 +19,7 @@ import { mountHeld, getHold } from './hands.js';
 import { buildPickup, buildWeapon } from './gear.js';
 import { loadRigs, loadMoreRigs, RIG_CORE, RIG_REST } from './avatar.js';
 import { WEAPONS, WEAPON_ORDER, stat, perk, xpFor, PERKS, writeSave, armorAbsorb } from './data.js';
+import { applySuppressor, wbSil, SIL_AGGRO } from './workbench.js'; // AQG-114
 import { V3, clamp, lerp, rnd, angLerp, bloodTex } from './util.js';
 import { clampHudMarker } from './layout.js';
 import { Input } from './input.js';
@@ -656,6 +657,7 @@ export class Game {
   }
   equip(id, silent) { if (!this.save.owned.includes(id)) id = 'fists'; this.save.cur = id; const w = WEAPONS[id] || { name: id, type: 'melee' };
     this.hand.clear(); const m = this.weaponMeshes[id] || (id !== 'fists' && buildWeapon(id)); if (m) { this.hand.add(m); if (!this.weaponMeshes[id]) this.weaponMeshes[id] = m; }
+    if (m && w.type === 'gun') applySuppressor(m, wbSil(this.save, id)); // AQG-114: small suppressor on the barrel when the Weapon Workbench fitted one
     mountHeld(this.player, this.hand, id);
     { const vmm = m ? m.clone(true) : null; setViewWeapon(this.vm, vmm, id); this.vmMesh = this.vm.userData.vmMesh; }
     if (w.type === 'gun' && this.save.mags[id] == null) this.save.mags[id] = stat(this.save, id).mag;
@@ -995,7 +997,7 @@ export class Game {
     const near = Math.max(0, this.player.root.position.clone().setY(r.ray.origin.y).sub(r.ray.origin).dot(r.ray.direction) - .4); r.ray.near = near; return r.ray; }
   fire() { const s = this.state, id = this.save.cur, w = WEAPONS[id], ws = this.ws; if (s.reload > 0 || s.fireCd > 0) return;
     if ((this.save.mags[id] || 0) <= 0) { this.audio.click(id); if ((this.save.ammo[w.ammo] || 0) <= 0) this.audio.shout && this.audio.shout('keem_empty'); s.fireCd = .25; if ((this.save.ammo[w.ammo] || 0) > 0) this.reload(); else this.toast('Out of ammo — loot or buy more'); return; }
-    this.save.mags[id]--; s.fireCd = w.rate; this.audio.shot(id); this.shake(id === 'shotgun' || id === 'sniper' ? .28 : .1); this.cam.pitch += (id === 'sniper' ? .05 : .015) * (s.aim ? .5 : 1); this.cam.yaw += rnd(-.006, .006); s.shotT = .5;
+    this.save.mags[id]--; s.fireCd = w.rate; this.audio.shot(id, ws && ws.sil ? { sil: 1 } : undefined); this.shake(id === 'shotgun' || id === 'sniper' ? .28 : .1); this.cam.pitch += (id === 'sniper' ? .05 : .015) * (s.aim ? .5 : 1); this.cam.yaw += rnd(-.006, .006); s.shotT = .5;
     const mz = muzzleWorld(this, V3()); // v1.9.28: re-glued to the barrel tip every frame after the aim pose (placeShotFx)
     this.muzzle.position.copy(mz); this.muzzle.visible = true; this.muzzle.material.rotation = rnd(0, 6); this.mLight.position.copy(mz); this.mLight.color.set('#ffc070'); this.mLight.intensity = 9; this.mT = 0.05; ejectCasing(this, mz, id);
     if (!this.cam.fp && (this.player.curName.startsWith('Pistol') || this.player.curName === 'Idle_Loop')) this.player.play('Pistol_Shoot', { once: true, force: true, speed: 2, cb: () => { this.player.curName = ''; } });
@@ -1221,7 +1223,7 @@ export class Game {
       if ((z.tgT = (z.tgT || 0) - dt) <= 0) { z.tgT = rnd(.4, .7); z.tgt = null; if (!this.cut) { let bd = d * .95; for (const o of Z) { if (!o.raider || o.dead || o === z) continue; const q = o.root.position, e = Math.hypot(q.x - zp.x, q.z - zp.z); if (e < bd && e < 24) { bd = e; z.tgt = o; } }
           for (const k in this.npcs) { const n = this.npcs[k]; if (!n || n.isVictim || n.root.visible === false || !n.root.parent) continue; const q = n.root.position, e = Math.hypot(q.x - zp.x, q.z - zp.z); if (e < bd && e < 10) { bd = e; z.tgt = n; } } } }
       const tg = z.tgt && !z.tgt.dead && z.tgt.root.visible !== false ? z.tgt : null; if (tg) { toP.set(tg.root.position.x - zp.x, 0, tg.root.position.z - zp.z); d = toP.length(); }
-      if (d > z.aggro && !this.stepData.hordeAll && !tg) { if (!z.oneShot && !z.locoOn && !z.curName) z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : (z.tank ? .48 : .62) }); z.mixer.update(dt); this.zBones(z); continue; }
+      if (d > z.aggro * (this.ws && this.ws.sil ? SIL_AGGRO : 1) && !this.stepData.hordeAll && !tg) { if (!z.oneShot && !z.locoOn && !z.curName) z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : (z.tank ? .48 : .62) }); z.mixer.update(dt); this.zBones(z); continue; }
       if ((z.tank || z.spitter) && !tg) {
         const handled = tickSpecialZed(z, dt, { d, toP, zp, pp, driving: !!(this.truck && this.truck.driving), scene: this.scene, audio: this.audio,
           moveCollide: (dx, dz, r) => this.moveCollide(zp, dx, dz, r),

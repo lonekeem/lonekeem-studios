@@ -1,3 +1,4 @@
+import { wbApply } from './workbench.js'; // AQG-114: Weapon Workbench upgrades (circular on purpose: only used inside stat())
 // Weapons, upgrades, perks and save data. All currency is in-game only (no real money, no IAP).
 export const WEAPONS = {
   fists:   { name: 'Fists', type: 'melee', dmg: 18, rate: 0.42, range: 1.6, price: 0, desc: 'Jab, cross. Better than nothing.' },
@@ -84,6 +85,6 @@ export function stat(save, w) {
   o.dmg = b.dmg * (1 + UPGRADES.dmg.per * (u.dmg || 0)) * (b.type === 'melee' && perk(save, 5) ? 1.25 : 1);
   if (b.type === 'gun') { o.mag = Math.round(b.mag * (1 + UPGRADES.mag.per * (u.mag || 0)));
     o.reload = b.reload * (1 - UPGRADES.rel.per * (u.rel || 0)) * (perk(save, 6) ? 0.8 : 1);
-    o.spread = b.spread * (1 - UPGRADES.acc.per * (u.acc || 0)) * (perk(save, 3) ? 0.85 : 1); o.zoom = (b.zoom || 1.35) + (u.acc || 0) * 0.35; }
+    o.spread = b.spread * (1 - UPGRADES.acc.per * (u.acc || 0)) * (perk(save, 3) ? 0.85 : 1); o.zoom = (b.zoom || 1.35) + (u.acc || 0) * 0.35; wbApply(o, save, w); }
   return o;
 }

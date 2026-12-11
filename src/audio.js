@@ -469,10 +469,11 @@ P.land = function (vol = .6) { this.play('land', { vol, flat: true }); this.play
 P.rollS = function () { if (!this.play('roll', { vol: .6, flat: true })) this.swing(); this.play('cloth', { vol: .35, rate: .8, flat: true }); };
 P.squelch = function (vol = .7) { if (!this.play('squelch', { vol, jit: .12 })) this.splat(); };
 P.tires = function (on, amt = 0) { if (!this.ctx) return; const name = this.bufs.tire_skid ? 'tire_skid' : 'tire_loop'; if (on && !this.tireSrc) this.tireSrc = this.play(name, { loop: true, vol: 0, jit: 0, flat: true }); if (this.tireSrc) this.tireSrc.g.gain.setTargetAtTime(on ? Math.min(.55, amt) : 0, this.ctx.currentTime, .08); };
-P.shot = function (kind = 'pistol') { if (this._bgSuspended) return; const id = kind;
+P.shot = function (kind = 'pistol', so) { if (this._bgSuspended) return; const id = kind; const sil = !!(so && so.sil); // AQG-114: suppressed shot = same sample, far quieter, no room tail, a bit lower
+
   if (id === 'flamer') { this.flame(true); return; }
   const vol = GUN_VOL[id] ?? 1, verb = id !== 'crossbow';
-  const opts = { vol, verb, jit: .05, bus: this.gunBus || this.sfx };
+  const opts = sil ? { vol: vol * .3, verb: false, jit: .05, rate: .86, bus: this.gunBus || this.sfx } : { vol, verb, jit: .05, bus: this.gunBus || this.sfx };
   const bang = (name) => this.play(name, opts);
   if (bang('gun_' + id)) { if (!NO_SHELL[id]) this.play('shell', { vol: .35, delay: .35 + Math.random() * .2 }); return; }
   // Family fallback uses another CURRENT gun sample only. Never the oscillator (O.shot) and never

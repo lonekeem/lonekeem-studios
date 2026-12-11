@@ -17,6 +17,7 @@ import { createFarmAnimals } from './farmAnimals.js';
 import { createFamily } from './farmFamily.js';
 import { cullTreesRect } from './treeclear.js';
 import { createDelivery } from './farmDelivery.js';
+import { buildWorkbench, createWorkbenchUI } from './farmWorkbench.js'; // AQG-114 Weapon Workbench
 
 export const FARM_RECT = { x0: 505, x1: 675, z0: -600, z1: -440 };
 const F = FARM_RECT, CX = (F.x0 + F.x1) / 2, CZ = (F.z0 + F.z1) / 2;
@@ -154,6 +155,8 @@ export function attachFarm(o) {
       const sb = registerShell(W, { id: 'sh-farm-barn', kind: 'barn', cx: x, cz: z, w, d, th: 0, y: b, h: 4.4, door: { x: 0, w: 2.4 }, wall: '#c8a27a', floor: '#7a6448', ceil: '#8a6a4a', label: 'Family Barn', farm: true });
       if (sb) sb.roof = roof; FX.barn = sb;
     }
+    // ---------- AQG-114: Weapon Workbench lean-to east of the barn (spend shared cash on gun upgrades) ----------
+    try { FX.bench = buildWorkbench({ root, gy, colB }); } catch (e) { console.warn('[workbench]', e); }
     // ---------- guest house (enterable, free beds, stash, campfire, lit porch) ----------
     { const { x, z, w, d } = GUEST, b = gy(x, z); const wallM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }); patchMat(wallM); const P = [];
       const bx = (x0, x1, yA, yB, z0, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, yB - yA, z1 - z0); g.translate((x0 + x1) / 2, (yA + yB) / 2, (z0 + z1) / 2); P.push(paint(g, c)); };
@@ -271,11 +274,13 @@ export function attachFarm(o) {
     panel.style.display = 'block';
     panel.onclick = (ev) => { const b = ev.target.closest('button[data-a]'); if (!b) return; ev.stopPropagation(); const a = b.getAttribute('data-a'), id = b.getAttribute('data-id'); if (a === 'x') { panel.style.display = 'none'; return; } const S2 = readStash(); if (a === 'put') { if (o.bag.remove(id, 1)) S2[id] = (S2[id] || 0) + 1; } else if (a === 'take') { if ((S2[id] || 0) > 0 && o.bag.add(id, 1)) { S2[id]--; if (!S2[id]) delete S2[id]; } else toast('Bag is full'); } try { localStorage.setItem(stashKey, JSON.stringify(S2)); } catch (e) { /* ls */ } try { o.save && o.save(); } catch (e) { /* save */ } openStash(); };
   }
+  let wbUI = null; const WBUI = () => wbUI || (wbUI = createWorkbenchUI({ bag: o.bag, toast, save: () => { try { o.save && o.save(); } catch (e) { /* save */ } }, sv: () => window.__atq && window.__atq.save }));
   function acts(px, pz) {
     const L = []; try { L.push(...DLV.acts(px, pz)); } catch (e) { /* delivery */ } if (!FX.built || !inside(px, pz, 30)) return L; const me = o.me; const ly = me.ly != null ? me.ly : null;
     try { if (FX.family && (!FX.house || !FX.house.inside(px, pz))) L.push(...FX.family.acts(px, pz)); } catch (e) { /* family */ }
     try { if (FX.animals && ly == null) { const h = FX.animals.nearest(px, pz, 2.3); if (h) L.push({ label: FX.animals.label(h.a), d: h.d - .3, run: () => { FX.animals.pet(h.a, me.x, me.z); petAnim(h.a.sc < .7 || /chick|duck|cat|chicken|piglet|lamb|kid/.test(h.a.k)); stats.pets = (stats.pets || 0) + 1; try { FX.family && FX.family.say && Math.random() < .3 && 0; } catch (e) { /* family */ } } }); } } catch (e) { /* animals */ }
     if (FX.house) for (const s of FX.house.searches) { const d = Math.hypot(s.x - px, s.z - pz); if (d > 1.5) continue; if (ly == null ? s.y > FX.house.yG + .5 : Math.abs(s.y - ly) > 1.2) continue; L.push({ label: s.label, d: d - .2, dur: .9, run: () => doSearch(s) }); }
+    if (FX.bench && ly == null && pz > FX.bench.z - 1.2) { const d = Math.hypot(FX.bench.useX - px, FX.bench.useZ - pz); if (d < FX.bench.reach) L.push({ label: 'Weapon Workbench', d: d - .4, run: () => WBUI().open() }); }
     if (FX.stash && Math.hypot(FX.stash.x - px, FX.stash.z - pz) < 1.6) L.push({ label: 'Open guest stash', d: .5, run: () => openStash() });
     return L;
   }
@@ -285,6 +290,7 @@ export function attachFarm(o) {
   function update(dt) {
     const me = o.me; if (!me) return; try { DLV.update(dt); } catch (e) { if (!DLV._w) { DLV._w = 1; console.warn('[delivery]', e); } } const dC = Math.hypot(me.x - CX, me.z - CZ);
     if (!FX.built) { if (dC < 420) build(); else return; }
+    if (wbUI && wbUI.isOpen() && (!FX.bench || Math.hypot(FX.bench.useX - me.x, FX.bench.useZ - me.z) > 5)) wbUI.close(); // walked off: close the workbench menu
     const near = dC < 260; if (FX.root) FX.root.visible = dC < 520 && !FX.hide;
     const p = (() => { try { return DN.phase(); } catch (e) { return .5; } })(); const night = p > .72 || p < .23; const horde = (() => { try { return !!(o.HD && o.HD.active()); } catch (e) { return false; } })();
     // animals + family (client-local)
@@ -352,7 +358,7 @@ export function attachFarm(o) {
   function onChat(line, extra) {
     if (!FX.family) return; let x = o.me.x, z = o.me.z; if (!line.self) { const r = o.remotes && extra && extra.id && o.remotes.get(extra.id); if (!r) return; x = r.x; z = r.z; } if (!inside(x, z, 40)) return; FX.family.onChat(line, x, z);
   }
-  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
+  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } try { wbUI && wbUI.dispose(); } catch (e) { /* wb */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
   function onHurt(dmg) { try { FX.family && FX.family.onHurt && FX.family.onHurt(dmg); } catch (e) { /* mom */ } }
   return { delivery: DLV, onEvt: DLV.onEvt, deliveryBusy: DLV.busy, deliveryActive: DLV.active, abandonDelivery: DLV.abandon, onHurt, update, acts, mini, cam, safeAt, inside, onChat, dispose, routeTo, spawnTesters, climb, stats, FX, F, PLACE_FARM, PLACE_GUEST, info: () => Object.assign({ built: FX.built, inHouse: !!FX.inHouse, room: FX.house && o.me ? FX.house.roomAt(o.me.x, o.me.z, o.me.ly != null ? o.me.ly : 0) : null }, FX.info, { stats }), build, ROUTES, HOUSE, GUEST, BARN, SHACK, POND };
 }
