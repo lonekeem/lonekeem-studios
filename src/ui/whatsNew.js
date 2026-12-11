@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.226 update
+export const HIGHLIGHTS = [ // v1.9.227 update
+  { ic: '💊', b: 'Medkit Button No Longer Covered', s: 'Fixed the Server Status pill in Online Multiplayer and the Lv level badge covering the Medkit button under your health bar. The Medkit button now always stays fully visible and easy to tap in Story, Survival and Online Multiplayer' },
   { ic: '🧟', b: 'Faster Dead Zombie Cleanup & Online Multiplayer Stability', s: 'Dead zombies are now cleaned up much faster: bodies lie on the ground for about 6.5 seconds and sink away by 8 seconds. In Online Multiplayer, no more than 6 dead zombie bodies stay on the ground at once, and the oldest are removed first during big fights. Memory no longer builds up when lots of zombies are killed, zombie textures no longer break, and Online Multiplayer sends fewer updates when you hit zombies, for smoother play with lots of players' },
   { ic: '📲', b: 'New "Get the App" Button on the Home Screen', s: 'Tap the Get the App button on the Home Screen for step-by-step instructions to install After the Quiet on your phone. iPhone: open it in Safari, Chrome, or Edge, tap Share, then Add to Home Screen. Android: open it in Chrome, Samsung Internet, Edge, or Brave, open the browser menu, then tap Install app or Add to Home screen, or download the Android APK' },
   { ic: '🛡️', b: 'Easier Create Clan Screen', s: 'Clan tags are now a short 2–3 letters or numbers, and the tag box fills itself in from your clan name (Quiet1 becomes QUI). Creating a clan now costs $10,000 in-game cash, and the Create Clan screen fits cleanly on phones held sideways, with the tag box and join options fully visible' },
