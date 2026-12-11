@@ -9,6 +9,7 @@ import { mergeSafehouse } from './town/safehouseCore.js';
 import { mergeFarmStash } from './town/farmStashCore.js';
 import { mergeDone } from './coop/storyCore.js';
 import { mergeCosEq } from '../game/cosItems.js';
+import { mergeRank } from '../ui/rankCore.js';
 const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags', 'passClaimed']; // AQG-SP: claimed Survivor Pass tiers never un-claim
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
@@ -17,6 +18,7 @@ export function mergeSave(newer, older) {
   const m = clone(newer);
   for (const k of ['maxCh', 'kills', 'passXp']) if (num(older[k]) > num(m[k])) m[k] = older[k]; // AQG-SP: Survivor Pass XP only goes up
   if (num(older.level) > num(m.level) || (num(older.level) === num(m.level) && num(older.xp) > num(m.xp))) { m.level = older.level; m.xp = older.xp; }
+  if (older.rank || m.rank) m.rank = mergeRank(m.rank, older.rank); // AQG-127 career XP / paid rank level only ever go up
   for (const k of ['done', 'done2', 'played', 'welcomePackClaimed']) if (older[k] === true) m[k] = true;
   // Keep the furthest story position and the larger wallet. A reinstall's empty "newer"
   // save must not rewind chapter, checkpoint, or cash.

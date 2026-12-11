@@ -229,11 +229,10 @@ export function attachPvp(ctx) {
     if (self || from === net.id) return; // never your own bounty
     const meHaven = inHaven(ctx.me.x, ctx.me.z); const clan = friendly(from);
     if (haven || meHaven || clan) { ctx.toast('You took down ' + vname + (haven || meHaven ? ' · no streak or bounty in the Safe Haven' : ''), 2.2); return; } // AQG-129: Keem Family Farm (Safe Haven) and clanmates never count
-    try { window.dispatchEvent(new CustomEvent('atq:pvpkill')); } catch (er) { /* AQG-130 career PvP kills */ }
     const last = lastKilled.get(from); lastKilled.set(from, now);
     let bonus = 0; if (ks >= BOUNTY.MIN && now - (paidFrom.get(from) || -1e9) > BOUNTY.PAY_COOLDOWN_MS) { bonus = bountyValue(ks); paidFrom.set(from, now); }
     if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } stats.bountyPaid = (stats.bountyPaid || 0) + bonus; ctx.toast('BOUNTY CLAIMED! You took down MOST WANTED ' + vname + ' · +' + money(bonus), 3.5); feedAdd({ html: '<i>CLAIMED</i><b>' + esc(kname) + '</b> took the ' + money(bonus) + ' bounty on <b>' + esc(vname) + '</b>', me: 1, bounty: 1 }); try { ctx.aud.pickup(); } catch (er) { /* aud */ } }
-    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; if (bonus) { if (streak >= BOUNTY.MIN) setTimeout(noteStreak, 3600); } else noteStreak(); try { dispatchEvent(new CustomEvent('atq:pvpkill', { detail: { ks } })); } catch (er) { /* AQG-SP Survivor Pass XP (not for re-killing the same player within 2 min) */ } } // hitting the same player again within 2 minutes does not grow the streak
+    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; if (bonus) { if (streak >= BOUNTY.MIN) setTimeout(noteStreak, 3600); } else noteStreak(); try { dispatchEvent(new CustomEvent('atq:pvpkill', { detail: { ks } })); } catch (er) { /* one event per real takedown: Survivor Pass XP, Rank XP (AQG-127) and career PvP kills (AQG-130); re-killing the same player within 2 min does not count */ } } // hitting the same player again within 2 minutes does not grow the streak
     if (!bonus && streak < BOUNTY.MIN) ctx.toast('You took down ' + vname, 2);
     pillTick();
   }

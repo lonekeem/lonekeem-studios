@@ -139,6 +139,7 @@ export function attachSupplyDrop(ctx) {
     for (const [id, n] of L.items) { if (!ITEMS[id] || !(n > 0)) continue; ctx.bag.give(id, n); if (id === 'medkit' || id === 'grenade') parts.push(n + ' ' + (ITEMS[id].n || id).toLowerCase() + (n > 1 ? 's' : '')); else if (id === L.weapon) parts.push(ITEMS[id].n); }
     try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind: 'drop', n: 1 } })); } catch (e) { /* clan points */ }
     try { ctx.syncBag(); } catch (e) { /* bag */ } try { ctx.aud && ctx.aud.pickup && ctx.aud.pickup(); } catch (e) { /* aud */ } C.loot = L;
+    try { dispatchEvent(new CustomEvent('atq:supply', { detail: { id: C.id } })); } catch (e) { /* ranks */ } // AQG-127 career XP
     try { ctx.toast('📦 Supply drop opened: ' + parts.join(', ') + ' + ammo', 5); } catch (e) { /* toast */ }
   }
   // ---------- network ----------

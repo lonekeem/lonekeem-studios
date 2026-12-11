@@ -1302,3 +1302,7 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
 #online .wpp .ctag{font-size:11px}
 #online .wpp.more{opacity:.75}
 @media (max-width:900px) and (orientation:landscape){#online .wtr.cpts,#online .wtr.wth.cpts{grid-template-columns:30px minmax(0,1fr) 46px 56px 62px}}
+/* AQG-127 rank badges in the Online panel + town chat */
+#online .wtr .wnm .rkB{flex:none;margin:0 -2px 0 0}#online .wrn b .rkB{margin-right:6px;transform:translateY(-1px)}#online .wpn .rkCard{margin-top:3px}
+#mpt .chatlog .rkB{font-size:10px;padding:0 5px 0 2px;margin-right:3px}#mpt .chatlog .rkB .rkEm{width:11px;height:11px}
+#invStats .rkCard{margin-top:6px}
