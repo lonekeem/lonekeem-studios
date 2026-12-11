@@ -90,6 +90,18 @@ import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } 
 import { attachBarricades } from './barricades.js'; // AQG-143 board up any door / window
 import { flushClanPoints, cachedTagFor, lookupTags, cleanClanTag } from '../clans.js'; // Keem t1064u: clan points + [TAG] in chat
 
+/** v1.9.211: take a nametag / bubble sprite out of the scene AND free its CanvasTexture + SpriteMaterial (retags, rank-ups and leaves used to leak one texture each) */
+function rmTag(sp) { if (!sp) return; try { if (sp.parent) sp.parent.remove(sp); const m = sp.material; if (m) { if (m.map && m.map.dispose) m.map.dispose(); m.dispose && m.dispose(); } } catch (e) { /* gl */ } }
+/** v1.9.211 (Online MP only): a dead player's body (mine or a remote one) lies there ~7.5 s, sinks smoothly into the ground over the last 1.5 s (same smoothstep as the zombies / Survival) and is hidden at 9 s; the moment they are alive again (respawn / revive) the height + visibility are restored at once. Downed-and-waiting-for-a-revive players are NOT faded. */
+const PBODY_HOLD = 7.5, PBODY_GONE = 9;
+function bodyFade(o, dead, dt, root, tag) {
+  if (!o || !root) return;
+  if (!dead) { if (o._dT) { o._dT = 0; try { root.position.y = o._y0; root.visible = true; if (tag) tag.visible = true; } catch (e) { /* gl */ } } return; }
+  if (!o._dT) o._y0 = root.position.y;
+  o._dT = (o._dT || 0) + dt;
+  if (o._dT >= PBODY_GONE) { root.visible = false; if (tag) tag.visible = false; return; }
+  if (o._dT > PBODY_HOLD) { const t = (o._dT - PBODY_HOLD) / (PBODY_GONE - PBODY_HOLD), k = t * t * (3 - 2 * t); root.position.y = o._y0 - k * 1.2; if (tag) tag.visible = false; }
+}
 function nameTag(text, clan, role, title, rk) { return nameTagSprite(THREE, text, clan, role, title, rk); } // AQG-127: optional rank badge (Lv + tier emblem) beside the title
 const myLv = () => { try { return myLevel(); } catch (e) { return 0; } }; // AQG-118: optional title above the name
 
@@ -926,6 +938,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     else if (rideCar) { try { seatAvatar(me.av.root, rideCar, me.ride.seat); } catch (e) { /* seat */ } me.av.root.visible = !driveFp && (!(me.prot > 0) || Math.floor(performance.now() / 100) % 2 === 0); }
     else me.av.root.visible = !fp && (!(me.prot > 0) || Math.floor(performance.now() / 100) % 2 === 0);
     if (me.dead > 0 && !me.av.motion && !c && !rideCar) me.av.root.position.set(me.x, me.y, me.z);
+    try { bodyFade(me, me.dead > 0 && !(RV && RV.isDown()) && !H.holdDead, dt, me.av.root, myTag); } catch (e) { /* body fade */ }
     { const P = me.av.motion; if (P) { if (c || rideCar) sitClip(P); P.mixer.update(FX.frozen() ? 0 : dt); if (!c && !rideCar && !me.rest && me.dead <= 0 && !me.emote) updateAimPose(AG, dt); } else animate(me.av, t, me.sp, (c || rideCar || (look && look.acc && look.acc.chair)) ? 'sit' : 'ground'); try { if (look && look.acc && look.acc.chair) poseChair(me.av, t); } catch (e) {} } placeShotFx(AG);
     if (!c && !rideCar && !me.rest) stepSnd(me.av.motion, me.x, me.z, S.crouch ? .14 : S.spd > 4.4 ? .5 : .32, 'p');
     try {
@@ -1004,7 +1017,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         if (p.s && s.x != null) { r.x += (s.x - r.x) * Math.min(1, dt * 10); r.z += (s.z - r.z) * Math.min(1, dt * 10); r.ry += angDiff(r.ry, s.ry) * Math.min(1, dt * 10); r.sp += ((s.sp || 0) - r.sp) * Math.min(1, dt * 8); }
         r.av.root.visible = true; r.ly = (s.gy != null && W.towerAt && W.towerAt(r.x, r.z)) ? (r.ly != null ? r.ly + (s.gy - r.ly) * Math.min(1, dt * 10) : s.gy) : null; r.jy = (r.jy || 0) + ((s.jy || 0) - (r.jy || 0)) * Math.min(1, dt * 14); /* AQG-146: their jump / climb height */ r.av.root.position.set(r.x, (r.ly != null ? r.ly : heightAt(W, r.x, r.z)) + r.jy, r.z); r.av.root.rotation.y = r.ry; if (r._flin > 0) { r._flin -= dt; const k = Math.max(0, r._flin / .3); r.av.root.rotation.x = -Math.sin((1 - k) * Math.PI) * .24; if (r._flin <= 0) { r.av.root.rotation.x = 0; r.av.root.rotation.order = 'XYZ'; r._flin = 0; } } /* v1.9.196: the player you hit staggers back a touch */
         if (r.av.motion) { r.spd = (r.spd || 0) + ((s.spd ?? (s.sp || 0) * 3.1) - (r.spd || 0)) * Math.min(1, dt * 8); if ((s.g || 0) !== (r.g || 0) || (s.g && !r.gm)) { r.g = s.g || 0; r.gm = mountGun(r.av.motion, r.g, r.gm, r.av); } driveRemote(r.av.motion, dt, { spd: r.spd, f: s.f, g: s.g, em: s.em || 0 }); stepSnd(r.av.motion, r.x, r.z, .3, 'n'); } else { const rl = p.look || (r.av && r.av.look) || (s && s.look); animate(r.av, t + id.length, r.sp, rl && rl.acc && rl.acc.chair ? 'sit' : 'ground'); try { if (rl && rl.acc && rl.acc.chair) poseChair(r.av, t + id.length); } catch (e) {} }
-        placeNameTag(r.tag, r.x, computeTagY(r.av) + (r.y || 0), r.z, true);
+        placeNameTag(r.tag, r.x, computeTagY(r.av) + (r.y || 0), r.z, true); bodyFade(r, ((s.f | 0) & 64) !== 0 && !((s.f | 0) & 256), dt, r.av.root, r.tag);
       }
     }
     stAcc += dt; if (stAcc > (me.drv ? .25 : .1)) { stAcc = 0; /* v1.9.187: 10 Hz on foot, 4 Hz while driving (the car message already carries the position) */ net.state({ x: me.x, z: me.z, gy: me.ly != null ? +me.ly.toFixed(2) : undefined, jy: (S.y || 0) > .02 && !me.drv && !me.ride ? +S.y.toFixed(2) : undefined, ry: me.ry, sp: me.sp, spd: +(S.spd || 0).toFixed(2), f: (S.crouch ? 1 : 0) | (S.roll > 0 ? 2 : 0) | (isAirborne(S) ? 4 : 0) | (S.atk > 0 ? 8 : 0) | (S.atk > 0 && bag.best().name !== 'fists' ? 16 : 0) | (S.stun > 0 ? 32 : 0) | (me.dead > 0 ? 64 : 0) | (me.prot > 0 ? 128 : 0) | (RV && RV.isDown() ? 256 : 0), drv: c ? 1 : 0, ride: rideCar ? rideCar.id : (c ? c.id : 0), seat: c ? 0 : (me.ride ? me.ride.seat : 0), g: GS.shown || 0, rest: me.rest ? (me.rest.kind === 'bed' ? 'bed' : 'sit') : 0, rid: me.rest ? me.rest.seat.id : 0, rslot: me.rest ? me.rest.slot : 0, em: me.emote || 0, bk: PV ? PV.myBk() : undefined, hp: Math.max(0, Math.round(me.hp)) /* AQG-142: teammates see who is hurt */ }); }
@@ -1138,9 +1151,9 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (GF) { try { const wxs = (WX && WX.state) || {}, wk = wxs.K || {}; GF.update(dt, cam.position, me.x, me.z, 1 + 1.6 * (wk.storm || 0) + .6 * (wk.rain || 0), wxs.snowCover || 0, wxs.wet || 0); } catch (e) { /* grass */ } }
     renderer.render(scene, cam);
   }
-  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = r.roleOk ? r.role : null; if (p.clan !== undefined) r.clan = p.clan || null; /* AQG-126: checks only from the server role, never the hello payload */ if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); r.wt = (p.look && p.look.wtitle) || null; r.rk = p.rk | 0; scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); const nr = (hit && hit.role) || null; r.roleOk = true; if (nr !== r.role) { r.role = nr; chatLog.forEach(m => { if (m.uid === r.uid) m.role = nr; }); renderChat(); if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); } }).catch(() => {}); };
-  net.onRank = p => { const r = remotes.get(p.id); if (!r || !r.av || !r.tag) return; r.rk = p.rk | 0; scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); }; // AQG-127: rank-up re-draws only the nametag
-  net.onLeave = p => { for (const car of cars) { if (car.driver === p.id) { car.driver = null; car.net = null; car.engine = false; } if (car.removePax) car.removePax(p.id); } try { for (const s of (W.seats || [])) release(s, p.id); } catch (e) { /* rest */ } const r = remotes.get(p.id); if (r) { try { unseatAvatar(r.av && r.av.root); } catch (e) { /* seat */ } r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && scene.remove(r.tag); remotes.delete(p.id); } };
+  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = r.roleOk ? r.role : null; if (p.clan !== undefined) r.clan = p.clan || null; /* AQG-126: checks only from the server role, never the hello payload */ if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { if (r.bub) { rmTag(r.bub); r.bub = null; } scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } if (r.tag) rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); r.wt = (p.look && p.look.wtitle) || null; r.rk = p.rk | 0; scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); const nr = (hit && hit.role) || null; r.roleOk = true; if (nr !== r.role) { r.role = nr; chatLog.forEach(m => { if (m.uid === r.uid) m.role = nr; }); renderChat(); if (r.tag) rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); } }).catch(() => {}); };
+  net.onRank = p => { const r = remotes.get(p.id); if (!r || !r.av || !r.tag) return; r.rk = p.rk | 0; rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); }; // AQG-127: rank-up re-draws only the nametag
+  net.onLeave = p => { for (const car of cars) { if (car.driver === p.id) { car.driver = null; car.net = null; car.engine = false; } if (car.removePax) car.removePax(p.id); } try { for (const s of (W.seats || [])) release(s, p.id); } catch (e) { /* rest */ } const r = remotes.get(p.id); if (r) { try { unseatAvatar(r.av && r.av.root); } catch (e) { /* seat */ } if (r.bub) { rmTag(r.bub); r.bub = null; } r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && rmTag(r.tag); remotes.delete(p.id); } };
 
   const applyArmor = () => {
     try {
@@ -1244,7 +1257,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const chat = el('div', { cls: 'chatui' }, el('div', { cls: 'chatlog' }), el('form', { cls: 'chatform', on: { submit: ev => { ev.preventDefault(); const inp = ev.target.querySelector('input'); sendChat(inp.value); inp.value = ''; } } }, el('input', { type: 'text', maxlength: '80', placeholder: 'Chat (Enter)', autocomplete: 'off' })));
   root.append(chat);
   api.pushChat = pushChat;
-  api.retagMe = () => { net.me.rk = myLv(); if (myTag) { scene.remove(myTag); myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag); } }; // AQG-127 my nametag after a Rank Up
+  api.retagMe = () => { net.me.rk = myLv(); if (myTag) { rmTag(myTag); myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag); } }; // AQG-127 my nametag after a Rank Up
   // v1.9.187: speech bubble over another player's head when they use the voice wheel (subtitle for the voiced line), gone after 3.5 s
   api.showBubble = (fromId, text) => {
     const R = remotes.get(fromId); if (!R || !R.av || !R.av.root || !text) return false;
@@ -1286,7 +1299,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       if (st && st.banned && online) { toast('Your account is ' + (formatBan(st) || 'banned') + '.'); exit(); return; }
       if (st && st.kicked && online) { toast(st.kick_reason ? ('Kicked: ' + st.kick_reason) : 'You were kicked from the game.'); exit(); return; }
       net.hello();
-      try { if (myTag) { scene.remove(myTag); myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag); } } catch (e) { /* tag */ }
+      try { if (myTag) { rmTag(myTag); myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag); } } catch (e) { /* tag */ }
       renderChat();
     } catch (e) { /* role */ }
   };
