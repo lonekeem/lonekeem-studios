@@ -121,6 +121,14 @@ export const TITLES = [
   { id: 'weekly_champion', name: 'Weekly Champion', how: 'Claim the Weekly Champion bonus (finish 3 challenges in one week)', champ: true },
   { id: 'day_one', name: 'Day One Survivor', how: 'Claim the New Player Starter Pack (AQG-120)', welcome: true }, // unlocked by ui/welcomePack.js (grantTitle), never by stats
   { id: 'boss_slayer', name: 'Boss Slayer', how: 'Hit a World Boss in Quiet Falls before it goes down', boss: true, rare: true }, // AQG-142: unlocked by mp/town/worldboss.js (grantTitle), never by stats
+  // AQG-SP Survivor Pass gold titles: unlocked only by claiming that pass tier (ui/survivorPass.js grantTitle), never by stats
+  { id: 'pass_pioneer', name: 'Pass Pioneer', how: 'Claim Survivor Pass Tier 4', pass: 4 },
+  { id: 'zombie_reaper', name: 'Zombie Reaper', how: 'Claim Survivor Pass Tier 8', pass: 8 },
+  { id: 'quiet_veteran', name: 'Quiet Veteran', how: 'Claim Survivor Pass Tier 10', pass: 10 },
+  { id: 'night_raider', name: 'Night Raider', how: 'Claim Survivor Pass Tier 13', pass: 13 },
+  { id: 'undead_hunter', name: 'Undead Hunter', how: 'Claim Survivor Pass Tier 15', pass: 15 },
+  { id: 'pass_elite', name: 'Pass Elite', how: 'Claim Survivor Pass Tier 19', pass: 19 },
+  { id: 'season_legend', name: 'Season Legend', how: 'Claim Survivor Pass Tier 20', pass: 20 },
 ];
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map(t => [t.id, t]));
 /** Display name for a title id ('' when none / unknown). Sanitised, max 20 chars, so remote data can never inject markup. */
@@ -154,6 +162,7 @@ export function titleProg(d, pt) {
   if (d.champ) return (+(pt && pt.champs) || 0) >= 1 ? 'Unlocked' : 'Not yet';
   if (d.welcome) return 'Claim the Starter Pack';
   if (d.boss) return 'Hit a World Boss before it falls';
+  if (d.pass) return 'Survivor Pass Tier ' + d.pass;
   return '';
 }
 export function mergeTitles(a, b) {

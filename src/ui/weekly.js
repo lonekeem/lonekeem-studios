@@ -103,6 +103,7 @@ export function claimWeekly(id) {
 let lastToastAt = 0;
 function bump(type, n = 1, opt = {}) {
   if (!n && !opt.max) return;
+  try { dispatchEvent(new CustomEvent('atq:wkbump', { detail: { type, n, max: opt.max } })); } catch (e) { /* AQG-SP Survivor Pass XP */ }
   const d = load(); let changed = false;
   for (const it of d.items) {
     const def = defOf(it.id); if (!def || it.done) continue;

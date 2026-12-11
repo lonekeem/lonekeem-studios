@@ -128,6 +128,7 @@ export function attachSupplyDrop(ctx) {
   const owned = () => { const o = []; try { for (const k of Object.keys(ITEMS)) if ((ITEMS[k].gun || ITEMS[k].melee) && ctx.bag.count(k) > 0) o.push(k); } catch (e) { /* bag */ } try { o.push(...(ctx.owned() || [])); } catch (e) { /* owned */ } return o; };
   function won(C, by, name, cash) {
     C.claimed = by; C.pend = 0; C.gone = C.gone || 1.4; const mine = by === net.id;
+    if (mine) try { dispatchEvent(new CustomEvent('atq:supplydrop', { detail: { id: C.id } })); } catch (e) { /* AQG-SP Survivor Pass XP */ }
     try { ctx.feed('<i>DROP</i><b>' + esc(mine ? (ctx.myName() || 'You') : name) + '</b> claimed the supply drop <b>+$' + cash + '</b>', mine); } catch (e) { /* feed */ }
     if (mine) pay(C); else if (Math.hypot(me.x - C.x, me.z - C.z) < 60) { try { ctx.toast(esc(name) + ' got the supply drop first', 2.4); } catch (e) { /* toast */ } }
     dropPlace(C);

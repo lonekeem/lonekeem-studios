@@ -14,6 +14,7 @@ import { ensureAccount, markCloudReset } from './ui/accountGate.js';
 import { initDailies, attachDailies, renderDailies } from './ui/dailies.js';
 import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
+import { initPass } from './ui/survivorPass.js'; // AQG-SP Free Survivor Pass
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
 import { initWhatsNew } from './ui/whatsNew.js'; // What's New update screen (once per version + Settings)
 import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Skins Shop
@@ -812,6 +813,7 @@ initDailies();
 initRewards();
 try { initWeekly(); } catch (e) { console.warn('weekly off', e); }
 try { initCosShop(); } catch (e) { console.warn('cosmetics shop off', e); } // AQG-121
+try { initPass(); } catch (e) { console.warn('survivor pass off', e); }
 try { initWelcome(); } catch (e) { console.warn('welcome pack off', e); } // AQG-120 (before Daily Rewards, which waits while it is open)
 try { initLogin(); } catch (e) { console.warn('daily login off', e); }
 try { initWhatsNew(); } catch (e) { console.warn('whats new off', e); }

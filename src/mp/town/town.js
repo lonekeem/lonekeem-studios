@@ -667,6 +667,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     add('Daily rewards', { on: { click: () => { import('../../ui/loginDaily.js').then(m => m.openLogin()).catch(() => {}); } } }); // AQG-106
     add('Weekly challenges', { on: { click: () => { import('../../ui/weekly.js').then(m => m.openWeekly('town')).catch(() => {}); } } }); // v1.9.164
     add('Cosmetics shop', { on: { click: () => { import('../../ui/cosShop.js').then(m => m.openCosShop('town')).catch(() => {}); } } }); // AQG-121 weapon skins, jackets, hats, backpacks
+    add('Survivor Pass', { on: { click: () => { import('../../ui/survivorPass.js').then(m => m.openPass()).catch(() => {}); } } }); // AQG-SP
     if (FARM && FARM.deliveryActive && FARM.deliveryActive()) add('Abandon delivery', { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } FARM.abandonDelivery(); } } });
     if (STORY && STORY.active()) add('Abandon mission', { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } STORY.abandon(); } } });
     add('Change look', { on: { click: () => { net.me.look.__edit = 1; exit(true); } } });
