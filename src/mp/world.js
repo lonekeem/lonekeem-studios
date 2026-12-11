@@ -175,6 +175,7 @@ function buildUI() {
     <div class="wbody hidden" id="wStaff">
       <div class="sthead"><h3 id="stTitle">Staff</h3><p class="small" id="stBlurb"></p></div>
       <div class="wseg wsort stviews" id="stViews">
+        <button data-v="roster" id="stRosterTab" class="hidden">Players &amp; Testers</button>
         <button data-v="reports" class="sel">Reports</button>
         <button data-v="players">Players</button>
         <button data-v="mods" id="stModsTab" class="hidden">Moderators</button>

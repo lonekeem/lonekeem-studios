@@ -1072,3 +1072,56 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
   #online .wfriendrow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   #online .wfriendrow .wbig{font-size:13px!important;padding:4px 4px!important;letter-spacing:.01em;line-height:1.15;min-height:44px!important}
 }
+
+/* AQG-119 admin Players & Testers roster (Staff tab, admin only) */
+#online .stviews:has(#stRosterTab:not(.hidden)){grid-template-columns:1.5fr 1fr 1fr 1.2fr .8fr}
+#online #stRosterTab.hidden{display:none}
+#online .stchip.sttest{background:#2fbf71;color:#04210f}
+#online .stchip.stnew{background:#2b5fa8;color:#e4efff}
+#online .rsstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#online .rsstat{background:rgba(0,0,0,.32);border:1px solid #1d3a28;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+#online .rsstat b{font:800 18px system-ui;color:#eafff0}
+#online .rsstat span{font:600 11px system-ui;letter-spacing:.04em;color:#a9c4b0;text-transform:uppercase}
+#online .rsstat.t b{color:#5fe39a}
+#online .rstools{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:auto minmax(120px,1fr) auto;gap:6px;align-items:center;background:#0b1510;padding:4px 0}
+#online .rspills{display:flex;gap:4px;background:rgba(0,0,0,.35);border-radius:10px;padding:3px}
+#online .rspills button{min-height:34px;padding:4px 10px;font-size:13px;border-radius:8px;white-space:nowrap}
+#online .rspills button i{font-style:normal;opacity:.75;font-size:11px;margin-left:2px}
+#online .rspills button.sel{background:#2fbf71;color:#04210f}
+#online #rsSearch{min-height:36px;border-radius:10px;border:1px solid #1d3a28;background:#07140c;color:#eafff0;padding:6px 10px;font:14px system-ui;min-width:0;width:100%;box-sizing:border-box}
+#online #rsRefresh{min-height:36px;padding:4px 10px;font-size:13px;white-space:nowrap}
+#online .rslist{display:flex;flex-direction:column;gap:6px}
+#online .rsrow{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;background:rgba(0,0,0,.28);border:1px solid #1d3a28;border-radius:10px;padding:7px 9px}
+#online .rsrow.istest{border-color:#2f7a4f;background:rgba(20,70,40,.28)}
+#online .rsav{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:800 16px system-ui;color:#fff}
+#online .rsmeta{min-width:0;display:flex;flex-direction:column;gap:1px}
+#online .rsnm{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#online .rsnm b{font:700 15px system-ui;color:#eafff0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#online .rssub{font:600 12.5px system-ui;color:#cfe6d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#online .rswhen{font:12px system-ui;color:#90a99a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#online .rsact{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+#online .rstog{min-height:36px;min-width:96px;padding:4px 10px;font:700 13px system-ui;border-radius:10px}
+#online .rstog.on{background:#2fbf71;color:#04210f;border-color:#2fbf71}
+#online .rswhy{font:11px system-ui;color:#90a99a;white-space:nowrap}
+#online .rsfoot{margin:2px 0 0;color:#90a99a}
+#online .rsempty{padding:10px;text-align:center}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  #online .rsstats{gap:5px}
+  #online .rsstat{flex-direction:row;justify-content:center;gap:6px;padding:4px 6px}
+  #online .rsstat b{font-size:16px}
+  #online .rsstat span{font-size:10.5px}
+  #online .rspills button{min-height:32px;padding:3px 8px;font-size:12px}
+  #online #rsSearch,#online #rsRefresh{min-height:32px}
+  #online .rsrow{padding:5px 8px;gap:8px;grid-template-columns:32px 1fr auto}
+  #online .rsav{width:32px;height:32px;font-size:14px}
+  #online .rstog{min-height:34px;min-width:88px;font-size:12px}
+}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  /* roster open on a landscape phone: give the list the room (profile card + "Admin" title come back on every other tab/view) */
+  #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) #wProf,
+  #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) #wStaff .sthead{display:none}
+  #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .whead{grid-auto-flow:column;grid-template-columns:none;align-items:center;gap:6px}
+  #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .whead .wheadR{gap:6px}
+  #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wseg:not(.wsort){grid-column:2;grid-row:1;align-self:center}
+  #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wbody{grid-row:2/4}
+}

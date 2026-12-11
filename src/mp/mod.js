@@ -63,6 +63,22 @@ export async function staffBadges(ids) {
 export const searchPlayers = (q, limit = 20) => call('mp_admin_search', { p_q: q, p_limit: limit });
 export const listStaff = () => call('mp_admin_list_staff');
 export const setRole = (user, role) => call('mp_admin_set_role', { p_user: user, p_role: role });
+// AQG-119 admin Players & Testers roster (server checks the caller is the admin on every call)
+export async function adminRoster() {
+  const f = FAKE();
+  if (f && f.preview && f.preview.roster) return JSON.parse(JSON.stringify(f.preview.roster));
+  return call('atq_admin_roster');
+}
+export async function setTester(id, on) {
+  const f = FAKE();
+  if (f && f.preview && f.preview.roster) {
+    const r = f.preview.roster.rows.find(x => x.id === id); if (!r) throw new Error('rejected: no player');
+    r.tester_flag = on; r.is_tester = on == null ? !!r.auto_tester : !!on;
+    const rows = f.preview.roster.rows; f.preview.roster.summary.testers = rows.filter(x => x.is_tester).length; f.preview.roster.summary.regular = rows.length - f.preview.roster.summary.testers;
+    return { id, is_tester: r.is_tester, tester_flag: r.tester_flag, auto_tester: r.auto_tester };
+  }
+  return call('atq_admin_set_tester', { p_id: id, p_tester: on });
+}
 export const auditLog = (limit = 80) => call('mp_mod_audit', { p_limit: limit });
 export const mutePlayer = (user, minutes, reason = '') => call('mp_mod_mute', { p_user: user, p_minutes: minutes, p_reason: reason });
 export const unmutePlayer = (user) => call('mp_mod_unmute', { p_user: user });

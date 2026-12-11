@@ -3,6 +3,7 @@ import {
   isStaffRole, friendlyModError, myStatus, searchPlayers, listStaff, setRole, auditLog,
   mutePlayer, unmutePlayer, banPlayer, unbanPlayer, kickPlayer, resetName,
   resetClanBanner, resetClanName, listReports, resolveReport, deleteChat, emitStaff,
+  adminRoster, setTester,
 } from './mod.js';
 import { getRole, onAuthChange } from './online.js';
 
@@ -24,7 +25,8 @@ function roleChip(r) {
 export function attachStaff(root, ctx) {
   const q = s => root.querySelector(s);
   const flash = ctx.flash || (() => {});
-  let role = null, view = 'reports', signed = false;
+  let role = null, view = 'reports', signed = false, picked = false;
+  let roster = null, rFilter = 'all', rTerm = '';
 
   const seg = q('.wseg:not(.wsort)');
   if (seg && !seg.querySelector('[data-t="staff"]')) {
@@ -37,6 +39,7 @@ export function attachStaff(root, ctx) {
     const body = el(`<div class="wbody hidden" id="wStaff">
       <div class="sthead"><h3 id="stTitle">Staff</h3><p class="small" id="stBlurb"></p></div>
       <div class="wseg wsort stviews" id="stViews">
+        <button data-v="roster" id="stRosterTab" class="hidden">Players &amp; Testers</button>
         <button data-v="reports" class="sel">Reports</button>
         <button data-v="players">Players</button>
         <button data-v="mods" id="stModsTab" class="hidden">Moderators</button>
@@ -70,18 +73,22 @@ export function attachStaff(root, ctx) {
     showTab(st);
     const mods = q('#stModsTab'), log = q('#stLogTab');
     if (mods) mods.classList.toggle('hidden', role !== 'admin');
+    const ros = q('#stRosterTab'); if (ros) ros.classList.toggle('hidden', role !== 'admin');
+    if (role === 'admin' && !picked) view = 'roster';
+    if (role !== 'admin') { roster = null; if (view === 'roster') view = 'reports'; }
     if (log) log.classList.toggle('hidden', role !== 'admin');
     if (q('#stTitle')) q('#stTitle').textContent = role === 'admin' ? 'Admin' : 'Moderator';
     if (q('#stBlurb')) q('#stBlurb').textContent = role === 'admin'
       ? 'Promote moderators, handle reports, and review the audit log. Every action is checked on the server.'
       : 'Handle reports, mute, kick, ban, and remove chat or clan banners. Every action is checked on the server.';
-    if (view === 'mods' || view === 'log') { if (role !== 'admin') view = 'reports'; }
+    if (view === 'mods' || view === 'log' || view === 'roster') { if (role !== 'admin') view = 'reports'; }
     if (q('#wStaff') && !q('#wStaff').classList.contains('hidden') && st) render();
     return st;
   }
 
   function setView(v) {
-    if (v === 'mods' || v === 'log') { if (role !== 'admin') v = 'reports'; }
+    picked = true;
+    if (v === 'mods' || v === 'log' || v === 'roster') { if (role !== 'admin') v = 'reports'; }
     view = v;
     q('#stViews') && q('#stViews').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === view));
     render();
@@ -181,6 +188,108 @@ export function attachStaff(root, ctx) {
     };
   }
 
+  // ---- AQG-119 Players & Testers (admin only; the server refuses everyone else) ----
+  const PLAT = { android: 'Android', ios: 'iPhone', web: 'Web' };
+  const CHAN = { debug: 'test APK', release: 'Play release', dev: 'dev build' };
+  const hue = n => [...String(n || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) * 47 % 360;
+  function ago(t) {
+    if (!t) return 'not recorded';
+    const s = Math.max(0, (Date.now() - new Date(t).getTime()) / 1000);
+    if (s < 90) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + 'm ago';
+    if (s < 86400) return Math.round(s / 3600) + 'h ago';
+    if (s < 86400 * 14) return Math.round(s / 86400) + 'd ago';
+    return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+  const day = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : 'unknown';
+  const recent = r => r.last_seen && Date.now() - new Date(r.last_seen).getTime() < 86400e3;
+  function rosterRow(r) {
+    const name = r.name || 'Survivor';
+    const chips = [
+      r.role === 'admin' ? '<span class="stchip stadmin">Admin</span>' : r.role === 'moderator' ? '<span class="stchip stmod">Mod</span>' : '',
+      r.is_tester ? `<span class="stchip sttest">Tester</span>` : '',
+      r.first_seen && Date.now() - new Date(r.first_seen).getTime() < 3 * 86400e3 ? '<span class="stchip stnew">New</span>' : '',
+    ].join('');
+    const plats = (r.platforms && r.platforms.length ? r.platforms : (r.platform ? [r.platform] : [])).map(p => PLAT[p] || p);
+    const where = [plats.join(' + ') || (r.kind === 'google' ? 'Signed in before check-ins' : 'Older version'), r.app_version ? 'v' + r.app_version : '', CHAN[r.channel] || ''].filter(Boolean).join(' · ');
+    const who = [r.kind === 'google' ? 'Google account' : 'Guest', r.devices > 1 ? r.devices + ' devices' : '', r.sessions ? r.sessions + (r.sessions === 1 ? ' session' : ' sessions') : ''].filter(Boolean).join(' · ');
+    const why = r.is_tester ? (r.tester_flag === true ? 'marked by you' : 'auto: test build') : (r.tester_flag === false && r.auto_tester ? 'unmarked by you' : '');
+    return `<div class="rsrow${r.is_tester ? ' istest' : ''}" data-id="${esc(r.id)}">
+      <span class="rsav" style="background:hsl(${hue(name)} 35% 32%)">${esc((name.trim()[0] || '?').toUpperCase())}</span>
+      <div class="rsmeta">
+        <div class="rsnm"><b>${esc(name)}</b>${chips}</div>
+        <div class="rssub">${esc(where)}</div>
+        <div class="rswhen">Joined ${esc(day(r.first_seen))} · Active ${esc(ago(r.last_seen))}${who ? ' · ' + esc(who) : ''}</div>
+      </div>
+      <div class="rsact"><button type="button" class="rstog${r.is_tester ? ' on' : ''}" data-tog="${esc(r.id)}" aria-pressed="${r.is_tester ? 'true' : 'false'}">${r.is_tester ? '✓ Tester' : '+ Tester'}</button>${why ? `<span class="rswhy">${esc(why)}</span>` : ''}</div>
+    </div>`;
+  }
+  function rosterList() {
+    const rows = (roster && roster.rows) || [];
+    const t = rTerm.toLowerCase();
+    return rows.filter(r => rFilter === 'testers' ? r.is_tester : rFilter === 'regular' ? !r.is_tester : rFilter === 'recent' ? recent(r) : true)
+      .filter(r => !t || String(r.name || '').toLowerCase().includes(t) || String(r.id || '').toLowerCase().includes(t) || String(r.user_id || '').toLowerCase().includes(t) || String(r.app_version || '').includes(t));
+  }
+  function paintRoster() {
+    const main = q('#stMain'); if (!main || view !== 'roster') return;
+    const rows = (roster && roster.rows) || [], sm = (roster && roster.summary) || {};
+    const testers = rows.filter(r => r.is_tester).length;
+    const n = { all: rows.length, testers, regular: rows.length - testers, recent: rows.filter(recent).length };
+    const st = (v, l, cls = '') => `<div class="rsstat${cls}"><b>${esc(String(v == null ? 0 : v))}</b><span>${esc(l)}</span></div>`;
+    const pill = (k, l) => `<button type="button" data-rf="${k}" class="${rFilter === k ? 'sel' : ''}">${l} <i>${n[k]}</i></button>`;
+    const list = rosterList();
+    const box = main.querySelector('#rsList');
+    if (box && main.querySelector('#rsTools')) {
+      main.querySelector('#rsStats').innerHTML = st(rows.length, 'Total users') + st(testers, 'Testers', ' t') + st(sm.active24 ?? n.recent, 'Active 24h') + st(sm.active7, 'Active 7d');
+      main.querySelector('#rsPills').innerHTML = pill('all', 'All') + pill('testers', 'Testers') + pill('regular', 'Regular') + pill('recent', 'Recent');
+    } else {
+      main.innerHTML = `<div class="rsstats" id="rsStats">${st(rows.length, 'Total users') + st(testers, 'Testers', ' t') + st(sm.active24 ?? n.recent, 'Active 24h') + st(sm.active7, 'Active 7d')}</div>
+        <div class="rstools" id="rsTools">
+          <div class="rspills" id="rsPills" role="tablist">${pill('all', 'All') + pill('testers', 'Testers') + pill('regular', 'Regular') + pill('recent', 'Recent')}</div>
+          <input id="rsSearch" type="search" maxlength="40" placeholder="Search name or ID" autocomplete="off" value="${esc(rTerm)}">
+          <button type="button" id="rsRefresh" aria-label="Refresh list">↻ Refresh</button>
+        </div>
+        <div id="rsList" class="rslist"></div>
+        <p class="small rsfoot" id="rsFoot"></p>`;
+      const si = main.querySelector('#rsSearch');
+      si.oninput = () => { rTerm = si.value.trim(); paintRoster(); };
+      main.querySelector('#rsRefresh').onclick = () => loadRoster(true);
+      main.querySelector('#rsPills').onclick = ev => { const b = ev.target.closest('button[data-rf]'); if (!b) return; rFilter = b.dataset.rf; paintRoster(); };
+      main.querySelector('#rsList').onclick = async ev => {
+        const b = ev.target.closest('button[data-tog]'); if (!b || b.disabled) return;
+        const r = ((roster && roster.rows) || []).find(x => x.id === b.dataset.tog); if (!r) return;
+        b.disabled = true;
+        const res = await run(() => setTester(r.id, !r.is_tester), r.is_tester ? `${r.name || 'Player'} is no longer a tester.` : `${r.name || 'Player'} is now a tester.`);
+        if (res) { r.is_tester = !!res.is_tester; r.tester_flag = res.tester_flag; }
+        paintRoster();
+      };
+    }
+    const lb = main.querySelector('#rsList');
+    const emptyMsg = { testers: 'No testers yet. Tap “+ Tester” on anyone to add them.', regular: 'Everyone here is a tester.', recent: 'Nobody opened the game in the last 24 hours.' };
+    lb.innerHTML = list.length ? list.map(rosterRow).join('') : `<p class="small rsempty">${rTerm ? 'No one matches that search.' : emptyMsg[rFilter] || 'No players yet.'}</p>`;
+    main.querySelector('#rsFoot').textContent = rows.length
+      ? `Android ${sm.android | 0} · iPhone ${sm.ios | 0} · Web ${sm.web | 0} · Google accounts ${sm.signed_in | 0}${roster.at ? ' · updated ' + new Date(roster.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}`
+      : '';
+  }
+  async function loadRoster(force) {
+    const main = q('#stMain'); if (!main) return;
+    if (!roster || force) {
+      if (!roster) main.innerHTML = '<p class="small">Loading players…</p>';
+      const rb = main.querySelector('#rsRefresh'); if (rb) { rb.disabled = true; rb.textContent = '↻ Loading…'; }
+      const d = await run(() => adminRoster());
+      if (view !== 'roster') return;
+      if (d) roster = d; else if (!roster) { main.innerHTML = '<p class="small">Could not load the player list. <button type="button" id="rsRetry">Retry</button></p>'; const r = q('#rsRetry'); if (r) r.onclick = () => loadRoster(true); return; }
+      const rb2 = main.querySelector('#rsRefresh'); if (rb2) { rb2.disabled = false; rb2.textContent = '↻ Refresh'; }
+    }
+    paintRoster();
+  }
+  async function renderRoster() {
+    const main = q('#stMain');
+    if (role !== 'admin') { main.innerHTML = '<p class="small">Only the admin can see the player list.</p>'; return; }
+    main.innerHTML = '';
+    return loadRoster(!roster);
+  }
+
   async function renderLog() {
     const main = q('#stMain');
     if (role !== 'admin') { main.innerHTML = '<p class="small">Only the admin can view the audit log.</p>'; return; }
@@ -221,6 +330,7 @@ export function attachStaff(root, ctx) {
     const main = q('#stMain'); if (!main) return;
     if (!isStaffRole(role)) { main.innerHTML = '<p class="small">Staff only.</p>'; showTab(false); return; }
     q('#stViews') && q('#stViews').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === view));
+    if (view === 'roster') return renderRoster();
     if (view === 'players') return renderPlayers();
     if (view === 'mods') return renderMods();
     if (view === 'log') return renderLog();

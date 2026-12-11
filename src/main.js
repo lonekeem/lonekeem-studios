@@ -820,4 +820,5 @@ document.addEventListener('click', (e) => { try { const b = e.target && e.target
 
 // Multiplayer (Beta): separate module, adds one title-menu button (see docs/multiplayer.md)
 import('./mp/entry.js').then(m => m.install()).catch(e => console.warn('mp entry failed', e));
+import('./mp/installs.js').then(m => m.scheduleInstallPing()).catch(() => {}); // AQG-119: one check-in per launch for the admin Players & Testers list
 Promise.all([import('./mp/storeLook.js'), import('./game/looks.js')]).then(([SL, LK]) => SL.migrateOnce(LK.OUTFIT)).catch(() => {}); // v1.9.28: old Customize Keem look -> multiplayer character (once)
