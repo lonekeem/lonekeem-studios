@@ -13,6 +13,7 @@ import { nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPos
 import { CAST, randomLook, raiderLook, DEFAULT_LOOK, zVoiceAssign } from './looks.js';
 import { applyStoryShopLook, currentStoreOutfitId, attachArmorVisual } from './shopVisuals.js';
 import { resolveKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, kindMinimapColor, kindKillXP, knockFrom } from './zedKinds.js';
+import { segHitList } from './los.js'; // AQG-141 wall line-of-sight
 import { bossProp, wrap, walkie } from './props.js';
 import { CharLib, Char, backpack, weaponMesh, makeDog, makeRabbit } from './chars.js';
 import { mountHeld, getHold } from './hands.js';
@@ -1195,8 +1196,11 @@ export class Game {
     { const kind = this._truckKind(); const pos = { x: p.x, y: 1, z: p.z }; const rpm = Math.min(1, sp / 17); const thr = (D.gas ? 1 : 0) || rpm * .25; const brkAmt = (brk && T.v > 3) ? Math.min(1, sp / 12) : 0; const skidAmt = Math.abs(T.st || 0) * sp / 30; try { if (this.audio.vehEngine) this.audio.vehEngine('story', { on: true, kind, rpm, throttle: thr, brake: brkAmt, skid: skidAmt, pos, local: true }); else { this.audio.engine(true, rpm); this.audio.tires && this.audio.tires(true, skidAmt + brkAmt); } } catch (e) { this.audio.engine(true, rpm); } if (this.input && this.input.keys && this.input.keys.KeyK) { if (!this._hornK) { this._hornK = 1; this._honkTruck(); } } else this._hornK = 0; }
     this.alive().forEach(z => { const d = z.root.position.distanceTo(p); if (d < 2.1) { if (sp > 3.5) { const dir = z.root.position.clone().sub(p).setY(0).normalize(); this.damageZ(z, 200, dir, { boom: true }); this.shake(.2); this.hitstop = .03; this.audio.thud(); T.v *= .95; } else { z.st = 'chase'; } } });
     this.player.root.position.copy(p); this.updateTruckCol(); }
+  /** AQG-141: first wall t (0..1) along a ground segment, -1 if clear (world colliders: house walls, doors, fences, buildings, cars) */
+  wallHit(x0, z0, x1, z1) { return segHitList(this.world && this.world.colliders, x0, z0, x1, z1); }
+  losClear(x0, z0, x1, z1) { return this.wallHit(x0, z0, x1, z1) < 0; }
   updateZ(dt) { const P = this.player, pp = this.isDriving() ? this.truck.g.position : P.root.position; const Z = this.zombies;
-    tickKindFx(this.scene, dt, pp, (n, from) => this.hurt(n, from), this.audio, !!(this.truck && this.truck.driving));
+    tickKindFx(this.scene, dt, pp, (n, from) => this.hurt(n, from), this.audio, !!(this.truck && this.truck.driving), (x0, z0, x1, z1) => segHitList(this.world && this.world.colliders, x0, z0, x1, z1, 0, true)); /* AQG-141: acid splats on walls */
     if (this.flames) for (const f of this.flames) if (f.life > 0) { f.life -= dt; f.s.position.addScaledVector(f.v, dt); f.s.scale.multiplyScalar(1 + dt * 2.5); if (f.life <= 0) f.s.visible = false; }
     for (const z of Z) if (z.burn > 0 && !z.dead) { z.burn -= dt; if (Math.random() < dt * 10) { const p = z.root.position.clone(); p.y = rnd(.4, 1.6) * z.scale; this.flameAt(p, 1); } if ((z.burnTick = (z.burnTick || 0) - dt) <= 0) { z.burnTick = .3; this.damageZ(z, z.boss ? 6 : 14, V3(0, 0, 1), { flame: true }); } if (z.mat.userData.u.uShirt && !z.boss) z.mat.userData.u.uShirt.value.lerp(new THREE.Color('#151010'), dt); }
     this.rFxTick(dt); for (let i = 0; i < Z.length; i++) { const z = Z[i]; const zp = z.root.position;
@@ -1223,9 +1227,12 @@ export class Game {
       if ((z.tgT = (z.tgT || 0) - dt) <= 0) { z.tgT = rnd(.4, .7); z.tgt = null; if (!this.cut) { let bd = d * .95; for (const o of Z) { if (!o.raider || o.dead || o === z) continue; const q = o.root.position, e = Math.hypot(q.x - zp.x, q.z - zp.z); if (e < bd && e < 24) { bd = e; z.tgt = o; } }
           for (const k in this.npcs) { const n = this.npcs[k]; if (!n || n.isVictim || n.root.visible === false || !n.root.parent) continue; const q = n.root.position, e = Math.hypot(q.x - zp.x, q.z - zp.z); if (e < bd && e < 10) { bd = e; z.tgt = n; } } } }
       const tg = z.tgt && !z.tgt.dead && z.tgt.root.visible !== false ? z.tgt : null; if (tg) { toP.set(tg.root.position.x - zp.x, 0, tg.root.position.z - zp.z); d = toP.length(); }
-      if (d > z.aggro * (this.ws && this.ws.sil ? SIL_AGGRO : 1) && !this.stepData.hordeAll && !tg) { if (!z.oneShot && !z.locoOn && !z.curName) z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : (z.tank ? .48 : .62) }); z.mixer.update(dt); this.zBones(z); continue; }
+      /* AQG-141 crouch stealth: a zombie that has not engaged yet does not sense a crouched player through a wall (ordinary roamers only; scripted hordes / waves still come) */
+      const sneak = !tg && !z._eng && this.state.crouch && !z.playerHit && !this.stepData.hordeAll && !this.stepData.wave && (z.aggro || 0) < 60 && d > 2 && d <= z.aggro && !this.losClear(zp.x, zp.z, pp.x, pp.z);
+      if (sneak || (d > z.aggro * (this.ws && this.ws.sil ? SIL_AGGRO : 1) && !this.stepData.hordeAll && !tg)) { if (!z.oneShot && !z.locoOn && !z.curName) z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : (z.tank ? .48 : .62) }); z.mixer.update(dt); this.zBones(z); continue; }
+      if (!tg) z._eng = true;
       if ((z.tank || z.spitter) && !tg) {
-        const handled = tickSpecialZed(z, dt, { d, toP, zp, pp, driving: !!(this.truck && this.truck.driving), scene: this.scene, audio: this.audio,
+        const handled = tickSpecialZed(z, dt, { d, toP, zp, pp, driving: !!(this.truck && this.truck.driving), scene: this.scene, audio: this.audio, los: (ax, az, bx, bz) => this.losClear(ax, az, bx, bz),
           moveCollide: (dx, dz, r) => this.moveCollide(zp, dx, dz, r),
           hurtPlayer: (n, from) => this.hurt(n, from),
           knock: (from, force) => { knockFrom((p, dx, dz, r) => this.moveCollide(p, dx, dz, r), P.root.position, from, force); this.state.stun = Math.max(this.state.stun || 0, .28); },
@@ -1237,7 +1244,7 @@ export class Game {
       else if (!z.oneShot) { toP.normalize(); let sx = toP.x * z.speed * dt, sz = toP.z * z.speed * dt;
         for (let j = 0; j < Z.length; j++) { if (j === i || Z[j].dead) continue; const o = Z[j].root.position; const ex = zp.x - o.x, ez = zp.z - o.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
         this.moveCollide(zp, sx, sz, .3); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(toP.x, toP.z), Math.min(1, dt * 6)); z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : .62 }); }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving()) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving() && this.losClear(zp.x, zp.z, pp.x, pp.z)) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } } /* AQG-141: no bites through walls */
       if (Math.random() < dt * .08) this.audio.at(zp).groan(.06, z);
       z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); }
     try { this.trimCorpses(dt); } catch (e) { /* ignore */ } }
@@ -1302,9 +1309,9 @@ export class Game {
     if (z.mode === 'back') { z.mt -= dt; const n = toP.clone().normalize(); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(n.x, n.z), dt * 6); if (d < 9) this.moveCollide(zp, -n.x * z.speed * .8 * dt, -n.z * z.speed * .8 * dt, .6); z.play('Walk_Loop', { speed: -.5 }); if (z.mt <= 0) { z.mode = 'pause'; z.mt = 1.1; } return; }
     if (z.mode === 'pause') { z.mt -= dt; const n = toP.clone().normalize(); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(n.x, n.z), dt * 4); z.play('Idle_Loop'); if (z.mt <= 0) { z.mode = null; z.cd = Math.max(z.cd, .8); } return; }
     if (z.mode === 'wind') { z.mt -= dt; const n = toP.clone().normalize(); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(n.x, n.z), dt * 6); z.play('Idle_Loop'); if (z.mt <= 0) { z.mode = 'charge'; z.mt = 1.3; z.hitP = false; z.play('Sprint_Loop', { force: true }); this.toast('CHARGE — ROLL!', 0.8); } return; }
-    if (z.mode === 'slam') { z.mt -= dt; z.ring.scale.setScalar(1 + (0.9 - z.mt) * 3); if (z.mt <= 0) { z.mode = null; this.scene.remove(z.ring); this.shake(.7); this.audio.thud(); this.audio.boom(); if (d < 3.4) this.hurt(28, zp); z.cd = 2; z.mode = 'back'; z.mt = 1.4; } return; }
+    if (z.mode === 'slam') { z.mt -= dt; z.ring.scale.setScalar(1 + (0.9 - z.mt) * 3); if (z.mt <= 0) { z.mode = null; this.scene.remove(z.ring); this.shake(.7); this.audio.thud(); this.audio.boom(); if (d < 3.4 && this.losClear(zp.x, zp.z, this.player.root.position.x, this.player.root.position.z)) this.hurt(28, zp); z.cd = 2; z.mode = 'back'; z.mt = 1.4; } return; }
     if (z.mode === 'charge') { z.mt -= dt; const f = V3(Math.sin(z.root.rotation.y), 0, Math.cos(z.root.rotation.y)); if (this.moveCollide(zp, f.x * 9 * dt, f.z * 9 * dt, .6)) { z.mt = 0; z.stun = 1.2; this.shake(.5); this.audio.crash(); this.toast('He hit the wall — punish him!'); }
-      if (d < 1.6 && !z.hitP) { z.hitP = true; this.hurt(25, zp); } if (z.mt <= 0) { z.mode = 'back'; z.mt = 1.2; z.cd = 1.5; } return; }
+      if (d < 1.6 && !z.hitP && this.losClear(zp.x, zp.z, this.player.root.position.x, this.player.root.position.z)) { z.hitP = true; this.hurt(25, zp); } if (z.mt <= 0) { z.mode = 'back'; z.mt = 1.2; z.cd = 1.5; } return; }
     toP.normalize(); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(toP.x, toP.z), dt * 4); z.cd -= dt;
     if (z.cd <= 0 && d < 3) { z.mode = 'slam'; z.mt = 0.9; z.play('Sword_Attack', { once: true, force: true, speed: .7, cb: () => z.curName = '' }); const ring = z.ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1.1, 32), new THREE.MeshBasicMaterial({ color: '#f22', transparent: true, opacity: .6, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(zp).y = .06; this.scene.add(ring); return; }
     if (z.cd <= 0 && d > 7) { z.mode = 'wind'; z.mt = .8; this.audio.groan(.3, z); this.audio.roar && this.audio.roar(z); this.toast('He\'s winding up…', 0.7); return; }
