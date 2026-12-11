@@ -538,7 +538,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   // blood burst at the contact point on every zombie hit (mine, a teammate's, a client's): gun hits pass the exact ray hit point in o.at, everything else uses the torso / head height
   const zHitFx = (z, dmg, dir, o, lethal) => { if (!z || !z.root || !dir || (o && (o.fly || o.car))) return; const p = z.root.position, sc = z.scale || 1, dl = Math.hypot(dir.x, dir.z) || 1, dx = dir.x / dl, dz = dir.z / dl, head = !!o.head;
     const at = o.at || new THREE.Vector3(p.x - dx * .12, (p.y || 0) + (head ? 1.62 : 1.0 + Math.random() * .3) * sc, p.z - dz * .12); if (o.boom) { FX.blood(at, { x: dx, y: .7, z: dz }, 6, 4); return; }
-    const pel = o.pellets ? .4 : 1; const n = Math.round((head ? 15 : 8) * pel * (lethal ? 1.6 : 1) + Math.min(7, dmg / 20)); FX.blood(at, { x: dx, y: .2, z: dz }, n, (head ? 4 : 3) + Math.min(1.5, dmg / 70));
+    const pel = o.pellets ? .4 : 1; const n = Math.round((head ? 22 : 13) * pel * (lethal ? 1.6 : 1) + Math.min(8, dmg / 16)); FX.blood(at, { x: dx, y: .2, z: dz }, n, (head ? 4 : 3) + Math.min(1.5, dmg / 70));
     if (lethal ? true : Math.random() < (o.pellets ? .12 : .35)) FX.decal(p.x + dx * .7, p.z + dz * .7, lethal ? .85 : .5, p.y || 0); };
   Z.onHitFx = zHitFx;
   const MELEE_FRAC = { fists: .26, weapon: .29 };

@@ -18,13 +18,13 @@ const out = { timing: [], reach: [] };
 await place(1.0, 0, Math.PI / 2);
 for (const w of ['fists', 'bat', 'machete', 'axe']) { await place(1.0, 0, Math.PI / 2); const r = await swing(w); log('timing', JSON.stringify(r)); out.timing.push(r); }
 // reach / facing: fists at 2.6 m (old code hit this), 1.4 m, behind, and 60 degrees off (soft lock)
-for (const [name, dx, dz, ry] of [['far 2.6m', 2.6, 0, Math.PI / 2], ['near 1.0m', 1.0, 0, Math.PI / 2], ['behind 1.0m', -1.0, 0, Math.PI / 2], ['60deg off 1.6m', 1.6 * Math.cos(Math.PI / 3), 1.6 * Math.sin(Math.PI / 3), Math.PI / 2], ['120deg off 1.0m', -.5, .87, Math.PI / 2]]) { await place(dx, dz, ry); const r = await swing('fists'); const row = { name, hit: r.contactAfterFrames != null, ...r }; log('reach', name, JSON.stringify({ hit: row.hit, f: row.contactAfterFrames })); out.reach.push(row); }
+for (const [name, dx, dz, ry] of [['far 2.6m', 2.6, 0, Math.PI / 2], ['near 1.0m', 1.0, 0, Math.PI / 2], ['behind 1.0m', -1.0, 0, Math.PI / 2], ['60deg off 1.1m (soft lock turns, then hits)', 1.1 * Math.cos(Math.PI / 3), 1.1 * Math.sin(Math.PI / 3), Math.PI / 2], ['120deg off 1.0m', -.5, .87, Math.PI / 2]]) { await place(dx, dz, ry); const r = await swing('fists'); const ryAfter = await p.evaluate(() => +window.__mpTown.me.ry.toFixed(2)); const row = { name, hit: r.contactAfterFrames != null, ryAfter, ...r }; log('reach', name, JSON.stringify({ hit: row.hit, f: row.contactAfterFrames })); out.reach.push(row); }
 fs.writeFileSync(OUT + 'melee.json', JSON.stringify(out, null, 1));
 // blood burst + impact screenshot: bat on a zombie, freeze game time a few frames after contact and capture
 await place(1.0, 0, Math.PI / 2);
-await p.evaluate(() => { const t = window.__mpTown; t.equipWeapon('bat'); t.setCam && t.setCam(Math.PI / 2 + .5, .18); window.__shotFr = null; });
+await p.evaluate(() => { const t = window.__mpTown; t.equipWeapon('bat'); t.setCam && t.setCam(Math.PI / 2 + 1.45, .1, 3.2); window.__shotFr = null; });
 await p.waitForTimeout(800);
-await p.evaluate(async () => { const t = window.__mpTown; const z = t.Z.zombies.find(q => q.__qa); const old = t.Z.onHitFx; let fr0 = null; t.Z.onHitFx = (...a) => { if (fr0 == null) fr0 = window.__fr; return old && old(...a); }; t.swingHit(); const t0 = performance.now(); while (performance.now() - t0 < 60000) { await new Promise(r => requestAnimationFrame(r)); if (fr0 != null && window.__fr - fr0 >= 5) break; } window.__MP_DTCAP = 1e-6; t.Z.onHitFx = old; });
+await p.evaluate(async () => { const t = window.__mpTown; const z = t.Z.zombies.find(q => q.__qa); const old = t.Z.onHitFx; let fr0 = null; t.Z.onHitFx = (...a) => { if (fr0 == null) fr0 = window.__fr; return old && old(...a); }; t.swingHit(); const t0 = performance.now(); while (performance.now() - t0 < 60000) { await new Promise(r => requestAnimationFrame(r)); if (fr0 != null && window.__fr - fr0 >= 8) break; } window.__MP_DTCAP = 1e-6; t.Z.onHitFx = old; });
 await p.waitForTimeout(1200); log('fx', JSON.stringify(await p.evaluate(() => window.__mpTown.FX.stats()))); await p.screenshot({ path: OUT + 'melee-bat-contact.png', timeout: 120000 });
 await p.evaluate(() => { window.__MP_DTCAP = 1 / 60; });
 // gun: pistol body + head, wall sparks, kick

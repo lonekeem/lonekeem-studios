@@ -22,7 +22,7 @@ export function createCombatFx({ scene, settings }) {
     const m = new THREE.PointsMaterial({ color, size, map: dotTex(), alphaTest: .02, sizeAttenuation: true, transparent: true, opacity: .95, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, fog: true }); const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 6; scene.add(p);
     return { p, a, v: new Float32Array(n * 3), life: new Float32Array(n), n, i: 0, live: 0 }; };
   let B = null, SP = null, DU = null, dec = null, decI = 0;
-  const ensure = () => { if (B) return; B = mkPoints(NB, '#6e0a0a', .1, false); SP = mkPoints(NS, '#ffd58a', .075, true); DU = mkPoints(NS, '#b9b3a2', .14, false); };
+  const ensure = () => { if (B) return; B = mkPoints(NB, '#7a0b0b', .12, false); SP = mkPoints(NS, '#ffd58a', .075, true); DU = mkPoints(NS, '#b9b3a2', .14, false); };
   const emit = (S, at, vx, vy, vz, life) => { const i = S.i = (S.i + 1) % S.n, j = i * 3; S.a[j] = at.x; S.a[j + 1] = at.y; S.a[j + 2] = at.z; S.v[j] = vx; S.v[j + 1] = vy; S.v[j + 2] = vz; S.life[i] = life; S.live++; };
   const R = (a, b) => a + Math.random() * (b - a);
   const out = { trauma: 0, fz: 0, kickP: 0, bloodN: 0, sparkN: 0 };
