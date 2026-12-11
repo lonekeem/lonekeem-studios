@@ -55,7 +55,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd, nb }) {
 
   function send() {
     if (!Z.authority || !net.peers.size) return;
-    const rows = Z.snapshot();
+    const rows = Z.snapshot(seq + 1); /* AQG-124: compact rows (the static part rides every 3rd snapshot) */
     const msg = { n: ++seq, z: rows };
     if (Z.wildSnap) { try { const d = Z.wildSnap(); if (d && d.length) msg.d = d; else msg.d = []; } catch (e) { /* wildlife */ } } // AQG-84 deer / moose rows
     if (dn && dn.phase) { try { msg.dn = Math.round(dn.phase() * 1e5) / 1e5; } catch (e) { /* clock */ } } // AQG-89 host-authoritative time of day

@@ -34,6 +34,12 @@ function roadGraph() {
   return nodes;
 }
 
+/** AQG-124 MULTIPLAYER FREE-ROAM TUNING (town.js switches it on with Z.setTune(true) only when there is no story mission, so the Story balance is untouched).
+ *  hp / dmg: every ordinary zombie has 2.1x the health (night runners 1.8x, Brute 1.5x) and bites for 14 (was 11); night runners 17 (13), Brute 28 (24). cd / wind: the next punch comes 1.0-1.5 s (was 1.2-1.8) after a .28 s wind-up (.35).
+ *  det: notice radius 18 m / 9 m crouched (14 / 7). chase: +12% chase speed (+6% for runners). Packs of 4-7 roam together; one pack member noticing / being hit / hearing a shot wakes the rest. */
+export const MP_TUNE = { hp: 2.1, nhp: 1.8, dmg: 14, ndmg: 17, bdmg: 28, cdLo: 1.0, cdHi: 1.5, wind: .28, det: 18, detCrouch: 9, loseK: 2.6, chase: 1.12, runChase: 1.06, packMin: 4, packMax: 7, alertR: 18, packLo: 52, packHi: 100, mixDay: [.05, .06, .30], mixNight: [.07, .06, .38] };
+/** town zombie kind roll for tuned multiplayer: [tank, spitter, runner] shares (walkers are the rest). Day 30% runners (was 15%), night 38%. */
+export function mixPackKind(r, night) { const m = night ? MP_TUNE.mixNight : MP_TUNE.mixDay; if (r < m[0]) return 'tank'; if (r < m[0] + m[1]) return 'spitter'; if (r < m[0] + m[1] + m[2]) return 'runner'; return 'walker'; }
 let blood = null; const BLOOD_MAX = 70;
 // lying bodies must rest ON the road: measure the lowest skinned vertex once the fall animation is over and lift the root by what sank in (+3.5 cm)
 const _sv = new THREE.Vector3();
@@ -56,6 +62,7 @@ function shellSteer(W, pp, near) {
   const gx = px + nx * k, gz = pz + nz * k; const dx = gx - pp.x, dz = gz - pp.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d];
 }
 export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer, onNoise, models, bodies = [], fogFar = 105, target = 14, seed = 7, deadVisible = 120, onEvent, deferSeed = false }) {
+  let tuned = false; const TU = MP_TUNE; let packId = 1; /* AQG-124 multiplayer tuning + pack ids */
   let hordeOn = false; /* AQG-96 horde night: safe spots no longer cut spawns, the normal ring spawner pauses */
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
@@ -75,34 +82,55 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     if (out.noSpawn && o.sid == null) { const q = out.noSpawn(x, z); if (q) { x = q[0]; z = q[1]; } } // AQG-98: never inside the family farm
     const lseed = o.lseed != null ? (o.lseed | 0) : ((zseed++ * 7919 + (seed * 104729)) | 0);
     const look = Object.assign(randomLook(lseed, true), { grime: 1, blood: R(.5, 1) }); if (o.rig !== undefined) look.rig = o.rig; /* same override as story spawnZ */
-    const kind = o.kind || (o.runner === true ? 'runner' : o.runner === false ? 'walker' : mixTownKind(rnd()));
+    const kind = o.kind || (o.runner === true ? 'runner' : o.runner === false ? 'walker' : tuned ? mixPackKind(rnd(), nightMul > 1.2) : mixTownKind(rnd()));
     applyKindLook(look, kind);
-    const ks = kindStats(kind, o, 0, look); const hpm = (ks.brute || kind === 'nrunner') ? 1 : nightMul; /* AQG-116: night packs keep their own fixed hp */
+    const ks = kindStats(kind, o, 0, look); const hpm = ks.brute ? 1 : kind === 'nrunner' ? (tuned ? TU.nhp : 1) : nightMul * (tuned ? TU.hp : 1); /* AQG-116: night packs keep their own fixed hp */
     const c = new Char(lib, look, ks.scale); c.root.position.set(x, 0, z); c.root.rotation.y = R(0, 6.28); scene.add(c.root);
     const runner = !!ks.runner;
     c.zvo = zVoiceAssign(look, { kind });
     let sid = o.sid | 0; if (!sid) sid = nextSid++; if (sid >= nextSid) nextSid = sid + 1;
     Object.assign(c, { z: true, sid, lseed, kind: ks.kind, hp: Math.round(ks.hp * hpm), maxHp: Math.round(ks.maxHp * hpm), brute: !!ks.brute, nrunner: kind === 'nrunner', nite: !!o.nite, runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed, st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * hpm) });
-    if (o.hp != null) { c.hp = o.hp; c.hp0 = o.hp; }
+    if (o.hp != null) { c.hp = o.hp; c.hp0 = o.hp; if (tuned) c.maxHp = o.maxHp != null ? o.maxHp : o.hp; }
     dressKind(c, kind);
     c.play(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: runner ? 1.2 : (c.tank ? .48 : .62) }); const a = c.act(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') || c.act('Walk_Loop'); if (a) a.time = R(0, a.getClip().duration);
     try { c.mixer.update(0); zBones(c); } catch (e) { /* first pose */ }
     pickNode(c); zs.push(c); S.spawned++; return c;
   }
   function nearestNode(x, z) { let b = 0, bd = 1e9; graph.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; }
-  function pickNode(c) { const p = c.root.position; if (c.node < 0) { c.node = nearestNode(p.x, p.z); return; } const n = graph[c.node]; let opts = n.n.filter(i => i !== c.prev); if (!opts.length) opts = n.n; const nx = opts[Math.floor(rnd() * opts.length)]; c.prev = c.node; c.node = nx; }
+  function pickNode(c) { const p = c.root.position; if (c.node < 0) { c.node = nearestNode(p.x, p.z); return; } const n = graph[c.node]; let opts = n.n.filter(i => i !== c.prev); if (!opts.length) opts = n.n; let nx = opts[Math.floor(rnd() * opts.length)];
+    if (tuned && c.pkO && rnd() < .55) { /* AQG-124: roaming packs drift toward the nearest player outside the farm (they still wander, they are not magnets) */ let bp = null, bd = 1e9; for (const q of getPlayers()) { if (out.inSafe && out.inSafe(q.x, q.z)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; bp = q; } } if (bp && bd < 150) { let best = nx, bb = 1e9; for (const i of opts) { const d = Math.hypot(graph[i].x - bp.x, graph[i].z - bp.z); if (d < bb) { bb = d; best = i; } } nx = best; } } c.prev = c.node; c.node = nx; }
 
   // -------- spawns: scattered at start (loading time), then only at the road ends outside the camera / beyond the fog --------
   function inView(x, z) { if (!camera) return false; camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); return fr.containsPoint(tmpV.set(x, 1, z)); }
   function farFromPlayers(x, z, d) { for (const p of getPlayers()) if (Math.hypot(p.x - x, p.z - z) < d) return false; return true; }
-  function seedScatter() { let n = 0, tries = 0; while (n < target && tries++ < 200) { const e = graph[Math.floor(rnd() * graph.length)]; const f = rnd(); const nb = graph[e.n[Math.floor(rnd() * e.n.length)]]; const x = e.x + (nb.x - e.x) * f + R(-2, 2), z = e.z + (nb.z - e.z) * f + R(-2, 2); if (Math.abs(x) > 100 || Math.abs(z) > 70 || !farFromPlayers(x, z, 30) || col.hit(x, z, .4)) continue; const c = make(x, z); c.node = -1; pickNode(c); n++; } }
+  function seedScatter() { if (tuned) { seedPacks(); return; } let n = 0, tries = 0; while (n < target && tries++ < 200) { const e = graph[Math.floor(rnd() * graph.length)]; const f = rnd(); const nb = graph[e.n[Math.floor(rnd() * e.n.length)]]; const x = e.x + (nb.x - e.x) * f + R(-2, 2), z = e.z + (nb.z - e.z) * f + R(-2, 2); if (Math.abs(x) > 100 || Math.abs(z) > 70 || !farFromPlayers(x, z, 30) || col.hit(x, z, .4)) continue; const c = make(x, z); c.node = -1; pickNode(c); n++; } }
   // v1.9.64 big map: spawn on road nodes 62-120 m from a player (out of sight), not only at the far map edge; far wanderers get moved back in
   const minPD = (x, z) => { let m = 1e9; for (const p of getPlayers()) m = Math.min(m, Math.hypot(p.x - x, p.z - z)); return m; };
-  function ringNode() { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > 62 && d < 120) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) { S.safeSkip = (S.safeSkip || 0) + 1; continue; } /* AQG-89: fewer spawns around a player at a lit campfire or in their safehouse */ return [x, z]; } return null; }
+  function ringNode(lo = 62, hi = 120) { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > lo && d < hi) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) { S.safeSkip = (S.safeSkip || 0) + 1; continue; } /* AQG-89: fewer spawns around a player at a lit campfire or in their safehouse */ return [x, z]; } return null; }
   function ringSpawn() { const p = ringNode(); if (!p) return edgeSpawn(); const c = make(p[0], p[1]); c.node = -1; pickNode(c); return c; }
-  let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || z.horde || z.nite || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
+  let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; if (tuned) { let gone = 0; for (const z of zs.slice()) { if (gone >= 3) break; if (!z.pkO || z.dead || z.st === 'chase' || z.horde || z.nite || z.mission || z.boss) continue; const q = z.root.position; if (minPD(q.x, q.z) > 175 && !inView(q.x, q.z)) { dropZ(z); gone++; } } } /* AQG-124: a pack that wandered far beyond the fog is recycled (a fresh one spawns near the players) */ for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || z.horde || z.nite || z.pkO || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
   out.ringSpawn = ringSpawn; out._relocate = relocate;
   function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
+  // -------- AQG-124 packs: 4-7 zombies spawn tight together, share a leader and wander the streets as one group --------
+  const capNow = () => (tuned && out.mpCap) ? out.mpCap(nightMul) : Math.round(target * nightMul);
+  const pkLead = (pk) => { for (const m of pk.m) if (!m.dead && m.root && m.root.parent && !m.air) return m; return null; };
+  function packAt(x, z, n, kind) { const pk = { id: packId++, m: [] };
+    for (let k = 0; k < n; k++) { let px = x, pz = z, ok = false; for (let a = 0; a < 8 && !ok; a++) { const r = k ? R(.8, 3.2) : 0, an = R(0, 6.283); px = x + Math.cos(an) * r; pz = z + Math.sin(an) * r; ok = !col.hit(px, pz, .4) && !(out.noSpawn && out.noSpawn(px, pz)); } if (!ok) continue; /* never inside / next to the Keem Family Farm (Safe Haven) */
+      const c = make(px, pz, kind && !k ? { kind } : {}); if (!c) continue; c.node = -1; pickNode(c); c.pkO = pk; c.off = [R(-1.7, 1.7), R(-1.7, 1.7)]; pk.m.push(c); }
+    S.packs = (S.packs || 0) + (pk.m.length ? 1 : 0); S.packSizes = (S.packSizes || []).concat(pk.m.length).slice(-12); return pk.m; }
+  function seedPacks() { const cap = capNow(); let n = 0, tries = 0; while (n < cap && tries++ < 400) { const e = graph[Math.floor(rnd() * graph.length)]; const f = rnd(); const nb = graph[e.n[Math.floor(rnd() * e.n.length)]]; const x = e.x + (nb.x - e.x) * f + R(-2, 2), z = e.z + (nb.z - e.z) * f + R(-2, 2); if (Math.abs(x) > 100 || Math.abs(z) > 70 || !farFromPlayers(x, z, 30) || col.hit(x, z, .4)) continue; const k = Math.min(cap - n, Math.round(R(TU.packMin, TU.packMax))); if (k < 3 && n) break; n += packAt(x, z, k).length; } }
+  /** keep-up spawner: a whole pack out of sight (52-100 m from every player, never inside the view, never within 6 m of the farm) instead of single zombies */
+  function packSpawn(deficit) { const night = nightMul > 1.2; const n = Math.min(deficit, Math.round(R(TU.packMin, TU.packMax) + (night ? .6 : 0)), TU.packMax); if (n < 3) return null;
+    for (let k = 0; k < 6; k++) { const p = ringNode(TU.packLo, TU.packHi); if (!p) break; if (out.inSafe && out.inSafe(p[0], p[1])) continue; const m = packAt(p[0], p[1], n); if (m.length) return m; } return null; }
+  /** host: wake the pack (and loose zombies within alertR) when one of them notices a player, is hit or hears a shot */
+  function alertPack(z, why) { if (!tuned || !authority || !z || !z.root) return 0; const p = z.root.position, R2 = TU.alertR * TU.alertR; let n = 0;
+    for (const q of zs) { if (q === z || q.dead || q.air || !q.sid || q._keepBody || q.victim || q.home || q.st === 'chase' || q.st === 'prey' || q.st === 'feed') continue; const same = !!(z.pkO && q.pkO === z.pkO); if (!same) { const dx = q.root.position.x - p.x, dz = q.root.position.z - p.z; if (dx * dx + dz * dz > R2) continue; } q.st = 'chase'; q.lose = 0; n++; }
+    if (n) { S.alerts = (S.alerts || 0) + 1; S.alerted = (S.alerted || 0) + n; } return n; }
+  out.packAt = packAt; out.alertPack = alertPack; out.packs = () => { const m = new Map(); for (const z of zs) if (z.pkO && !z.dead) m.set(z.pkO, (m.get(z.pkO) || 0) + 1); return [...m.values()]; };
+  out.setTune = (on) => { on = !!on; if (tuned === on) return; tuned = on; out.tuned = on; out.snapCap = on ? (hordeOn ? 64 : 56) : (hordeOn ? 40 : 36); };
+  out.capNow = capNow;
+  /** the most zombies this town may hold at once (mission / night-wave spawns respect it too) */
+  out.hardCap = () => hordeOn && out.localCap ? out.localCap() : capNow() + 4;
   if (!deferSeed) seedScatter();
 
   // -------- damage / death --------
@@ -130,7 +158,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const again = (z.hurtT > .12 || z._rx > .12) && /^Hit_/.test(z.curName || '') && dmg < 25; /* rapid light fire (SMG / rifle) keeps the stagger going without restarting the clip every shot */
     z.hurtT = z.tank ? .12 : head ? .52 : dmg >= 25 ? .4 : .26; z.vel.set(dx * k, 0, dz * k); if (again) return k;
     try { z.play(head ? 'Hit_Head' : 'Hit_Chest', { once: true, force: true, speed: head ? 1.25 : 1.4, fade: .06, cb: () => { z.curName = ''; } }); } catch (e) { /* pose */ } return k; }
-  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); if (z.brute) { const key = (o && o.by) || (o && o.player && !o.remote ? 'me' : null); if (key && dmg > 0) { const m = z.dmgBy || (z.dmgBy = {}); m[key] = (m[key] || 0) + Math.min(dmg, Math.max(0, z.hp)); } } z.hp -= dmg; const lethal = z.hp <= 0; try { out.onHitFx && out.onHitFx(z, dmg, dir, o || {}, lethal); } catch (e) { /* fx */ } if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } flinch(z, dir, dmg, o, false); onEvent && onEvent('hurt', z); return false; }
+  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); if (z.brute) { const key = (o && o.by) || (o && o.player && !o.remote ? 'me' : null); if (key && dmg > 0) { const m = z.dmgBy || (z.dmgBy = {}); m[key] = (m[key] || 0) + Math.min(dmg, Math.max(0, z.hp)); } } z.hp -= dmg; const lethal = z.hp <= 0; try { out.onHitFx && out.onHitFx(z, dmg, dir, o || {}, lethal); } catch (e) { /* fx */ } if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (tuned) alertPack(z, 'hit'); if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } flinch(z, dir, dmg, o, false); onEvent && onEvent('hurt', z); return false; }
   function reportHit(z, dmg, dir, o) {
     if (!z) return false;
     if (o && o.predictOnly) { creditIfFatal(z, dmg, o); return false; }
@@ -208,7 +236,8 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   out.near = (x, z, r) => { for (const q of zs) { if (q.dead) continue; const p = q.root.position; if ((p.x - x) ** 2 + (p.z - z) ** 2 < r * r) return true; } return false; };
   out.list = () => zs.filter(q => q.sid).map(q => ({ id: q.sid, x: q.root.position.x, z: q.root.position.z, ry: q.root.rotation.y, hp: q.hp, dead: !!q.dead, kind: q.kind, anim: q.curName || '' }));
   // noise (door breaking, swings, smashed windows): wanderers within `r` walk over to look
-  out.noise = (x, z, r) => { for (const q of zs) { if (q.dead || q.st === 'chase') continue; const p = q.root.position, d = Math.hypot(p.x - x, p.z - z); if (d < r) { q.st = 'look'; q.look = [x, z]; q.lookT = 8; } } onNoise && onNoise(x, z, r); };
+  out.noise = (x, z, r) => { const pk = tuned ? new Set() : null; for (const q of zs) { if (q.dead || q.st === 'chase') continue; const p = q.root.position, d = Math.hypot(p.x - x, p.z - z); if (d < r) { q.st = 'look'; q.look = [x, z]; q.lookT = 8; if (pk && q.pkO) pk.add(q.pkO); } }
+    if (pk && pk.size) for (const q of zs) { if (q.dead || q.st === 'chase' || !q.pkO || !pk.has(q.pkO)) continue; q.st = 'look'; q.look = [x, z]; q.lookT = 10; S.packHeard = (S.packHeard || 0) + 1; } /* AQG-124: the whole pack heads for the sound */ onNoise && onNoise(x, z, r); };
   // persistent corpses from the map (k:'h' human victim, k:'z' dead zombie)
   for (const [bi, b] of bodies.entries()) { const hum = b.k === 'h'; // human victims always wear the story NPC human rigs (genm / genf, never the zombie rig or zombie skin); fixed seed per body so they look the same every run
     const look = Object.assign(randomLook(5000 + bi * 131, !hum), hum ? { grime: .35, blood: .75, zed: false, lo: true } : { grime: 1, blood: 1 }); /* lo: lighter head mesh for map corpses (v1.9.172 perf) */ if (hum) { if (!look.rig || !/^gen[mf]$/.test(look.rig) || !lib.rigs[look.rig]) look.rig = lib.rigs.genm ? 'genm' : null; look.zed = false; } const c = new Char(lib, look, 1); c.root.position.set(b.x, 0, b.z); c.root.rotation.y = b.ry || 0; scene.add(c.root);
@@ -225,15 +254,19 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const n = z.curName || (z.dead ? 'Death01' : z.st === 'chase' ? (z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') : 'Walk_Loop');
     return ANIM_N[n] != null ? ANIM_N[n] : 0;
   }
-  function snapshot() {
-    const rows = [];
+  let snapSeq = 0;
+  function snapshot(seq) {
+    const rows = []; const sq = seq != null ? seq | 0 : -1; const compact = tuned && sq >= 0;
     for (const z of zs) {
       if (!z.sid || !z.root || z._keepBody || z.victim) continue;
       if (z.dead && z.deadT > (z.brute ? 9 : 1.35)) continue;
       const p = z.root.position;
-      rows.push([z.sid, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(z.root.rotation.y * 100), animOf(z), Math.max(0, Math.round(z.hp)), (z.dead ? 1 : 0) | (z.air ? 2 : 0) | (z.st === 'chase' ? 4 : 0), KIND_N[z.kind] || 0, z.lseed | 0, z.bid || 0, z.packI == null ? -1 : z.packI]);
+      const row = [z.sid, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(z.root.rotation.y * 100), animOf(z), Math.max(0, Math.round(z.hp)), (z.dead ? 1 : 0) | (z.air ? 2 : 0) | (z.st === 'chase' ? 4 : 0)];
+      /* AQG-124: the static part (kind, look seed, building / pack ids) only rides with every 3rd snapshot of a zombie (7 numbers instead of 11 the rest of the time) */
+      if (!compact || ((z.sid + sq) % 3 === 0) || z.bid) row.push(KIND_N[z.kind] || 0, z.lseed | 0, z.bid || 0, z.packI == null ? -1 : z.packI);
+      rows.push(row);
     }
-    const snapCap = out.snapCap || 36; if (rows.length > snapCap) {
+    const snapCap = out.snapCap || 36; S.snapRows = rows.length; if (rows.length > snapCap) {
       const ps = (getPlayers && getPlayers()) || [];
       rows.sort((a, b) => {
         const da = ps.reduce((m, p) => Math.min(m, Math.hypot(p.x - a[1] / 10, p.z - a[2] / 10)), 1e9);
@@ -250,10 +283,11 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const seen = new Set();
     for (const r of rows) {
       if (!r || r[0] == null) continue;
-      const sid = r[0] | 0, x = r[1] / 10, z = r[2] / 10, ry = r[3] / 100, anim = r[4] | 0, hp = r[5] | 0, flags = r[6] | 0, kind = KIND_S[r[7] | 0] || 'walker', lseed = r[8] | 0, bid = r[9] || 0, packI = r[10];
+      const sid = r[0] | 0, x = r[1] / 10, z = r[2] / 10, ry = r[3] / 100, anim = r[4] | 0, hp = r[5] | 0, flags = r[6] | 0, full = r.length > 7, kind = KIND_S[r[7] | 0] || 'walker', lseed = r[8] | 0, bid = r[9] || 0, packI = r[10];
       const dead = !!(flags & 1);
       seen.add(sid);
       let q = zs.find(w => w.sid === sid);
+      if (!q && !full) continue; /* AQG-124: a short row for a zombie we have not seen yet: its full row follows within 3 snapshots */
       if (!q && out.localCap && !dead) { let live = 0; for (const w of zs) if (w.sid && !w.dead && !w._keepBody && !w.victim) live++; if (live >= out.localCap()) continue; /* AQG-96: this phone's own zombie cap */ }
       if (!q) {
         q = make(x, z, { sid, kind, lseed, hp, maxHp: kind === 'brute' && out.bruteMax ? out.bruteMax() : undefined, chase: !!(flags & 4), home: false, nite: kind === 'brute' || kind === 'nrunner' });
@@ -302,7 +336,10 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     return true;
   }
   /** AQG-96 horde night: only the nearest N zombies are drawn (each skinned zombie is ~40 draw calls); the rest keep simulating but are not rendered */
-  function drawBudget() { if (!hordeOn || !out.drawCap) return; const cap = out.drawCap(); let n = 0; for (const z of zs) if (z.sid && !z.dead && z.root.visible && !z._keepBody && !z.victim) n++; if (n <= cap) return; const vz = []; for (const z of zs) if (z.sid && !z.dead && z.root.visible && !z._keepBody && !z.victim) vz.push(z); vz.sort((a, b) => a._nd - b._nd); for (let i = cap; i < vz.length; i++) vz[i].root.visible = false; S.drawCulled = vz.length - cap; }
+  function drawBudget() { if (!(hordeOn || tuned) || !out.drawCap) return; const cap = out.drawCap(); const vz = []; for (const z of zs) if (z.sid && !z.dead && !z._keepBody && !z.victim && !z.air && z._nd != null && z._nd < fogFar - 1) vz.push(z);
+    if (vz.length <= cap) { S.drawCulled = 0; for (const z of vz) z._cull = false; return; }
+    /* AQG-124: the nearest N stay drawn and animated (a culled zombie is hidden before the next frame's mixer tick); 4 m hysteresis stops flicker */
+    vz.sort((a, b) => (a._nd - (a._cull ? 0 : 4)) - (b._nd - (b._cull ? 0 : 4))); for (let i = 0; i < vz.length; i++) { const cull = i >= cap; vz[i]._cull = cull; if (cull) vz[i].root.visible = false; } S.drawCulled = vz.length - cap; }
   function updateClient(dt) {
     const P = (getPlayers && getPlayers()) || [];
     const p0 = P[0] || { x: 0, z: 0 };
@@ -324,7 +361,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       }
       if (z._kv) { const dk = Math.pow(.85, dt * 60); z._kv.x *= dk; z._kv.z *= dk; z._kd.x += z._kv.x * dt; z._kd.z += z._kv.z * dt; pp.x += z._kd.x; pp.z += z._kd.z; const dm = Math.exp(-dt * 2.6); z._kd.x *= dm; z._kd.z *= dm; if (Math.abs(z._kv.x) + Math.abs(z._kv.z) + Math.abs(z._kd.x) + Math.abs(z._kd.z) < .004) { z._kv = null; z._kd = null; } }
       const nd = P.length ? Math.min(...P.map(p => Math.hypot(p.x - pp.x, p.z - pp.z))) : 0; z._nd = nd;
-      z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5);
+      z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5) && !(tuned && z._cull);
       if (z.dead) {
         dead++; z.deadT = (z.deadT || 0) + dt;
         if (z.mixer && z.root.visible) try { z.mixer.update(dt); } catch (e) { /* mix */ }
@@ -386,22 +423,22 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       alive++; let near = null, nd = 1e9, ni = 0; P.forEach((p, k) => { const d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < nd) { nd = d; near = p; ni = k; } });
       let calm = false; if (z.nite && out.inSafe && near) { /* AQG-116: night packs go for players OUTSIDE the family farm; when everyone is inside they lose interest and drift off (never camp the fence) */ let bn = null, bd = 1e9, bi = 0; P.forEach((p, k) => { if (out.inSafe(p.x, p.z)) return; const d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < bd) { bd = d; bn = p; bi = k; } }); if (bn) { near = bn; nd = bd; ni = bi; } else calm = true; }
       const wasVis = z.root.visible; z._nd = nd;
-      z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5); // hysteresis, and only vanish once ~90% fogged (no pop in view)
+      z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5) && !(tuned && z._cull); // hysteresis, and only vanish once ~90% fogged (no pop in view)
       const far = nd > fogFar * .7; // far from everyone: cheap AI (no neighbor push / LOS cars)
       const vis = z.root.visible; // still tick walk clips while on-screen, or mid-fog zombies stay in the bind T-pose
       const appeared = vis && !wasVis;
-      if (hordeOn && z.horde && far && !vis) { /* AQG-96: beyond the fog nobody can see them: cheap AI, one real step every 3rd frame */ z._ad = (z._ad || 0) + dtAll; z._fk = ((z._fk | 0) + 1) % 3; if (z._fk) continue; dt = z._ad; z._ad = 0; }
+      if (((hordeOn && z.horde) || tuned) && far && !vis && !z.boss && !z.nite) { /* AQG-96: beyond the fog nobody can see them: cheap AI, one real step every 3rd frame */ z._ad = (z._ad || 0) + dtAll; z._fk = ((z._fk | 0) + 1) % 3; if (z._fk) continue; dt = z._ad; z._ad = 0; }
       if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(Math.pow(.85, dt * 60)); if (vis) { if (z.fz > 0) z.fz -= dt; else { z.mixer.update(dt); zBones(z); } } continue; } }
       // state: notice / lose
-      if (!near) continue; const det = calm ? 0 : z.nite ? (z.brute ? 62 : 80) : (near.crouch ? 7 : 14); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
+      if (!near) continue; const det = calm ? 0 : z.nite ? (z.brute ? 62 : 80) : tuned ? (near.crouch ? TU.detCrouch : TU.det) : (near.crouch ? 7 : 14); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
       // AQG-84 wildlife (Z.prey from wildlife.js): a nearby player always wins over a deer; getting hurt also breaks off the hunt
       const PY = out.prey;
       if (PY && (z.st === 'prey' || z.st === 'feed')) { if ((nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) || (z._preyHp != null && z.hp < z._preyHp)) { PY.release(z); z._preyHp = null; z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
       else if (PY && !z.mission && !z.boss && !z.home && !z.bid && (z.st === 'wander' || z.st === 'look') && ((z.preyT = (z.preyT || 0) - dt) <= 0)) { z.preyT = .5 + rnd() * .4; if (!(nd < det)) { const o = PY.find(pp.x, pp.z, 18, z); if (o) { z.st = 'prey'; z.prey = o; z._preyHp = z.hp; } } }
-      if (z.st === 'look') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
-      if (z.st === 'wander') { if (near && nd < det && (nd < 5 || z.nite || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
-      else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : 2.2) && !z.horde && !z.nite) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
-      let dx, dz, sp = z.speed * (z.boss ? 1 : 1 + (nightMul - 1) * .45), move = true; /* AQG-89: night speed applies live (also to zombies that spawned by day) */
+      if (z.st === 'look') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); if (tuned) alertPack(z, 'notice'); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
+      if (z.st === 'wander') { if (near && nd < det && (nd < 5 || z.nite || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); if (tuned) alertPack(z, 'notice'); } }
+      else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : tuned ? TU.loseK : 2.2) && !z.horde && !z.nite) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
+      let dx, dz, sp = z.speed * (z.boss ? 1 : 1 + (nightMul - 1) * .45) * ((tuned && z.st === 'chase' && !z.boss) ? (z.nrunner ? 1 : z.runner ? TU.runChase : TU.chase) : 1), move = true; /* AQG-89: night speed applies live (also to zombies that spawned by day) */
       if (z.st === 'chase' && (z.tank || z.spitter)) {
         const toP = new THREE.Vector3(near.x - pp.x, 0, near.z - pp.z);
         const handled = tickSpecialZed(z, dt, { d: nd, toP, zp: pp, pp: { x: near.x, y: 0, z: near.z }, driving: !!near.drv, scene, audio: aud,
@@ -415,7 +452,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         const tx = near.x - pp.x, tz = near.z - pp.z; let d = nd;
         const twz = W.towerAt ? (W.towerAt(pp.x, pp.z) || W.towerAt(near.x, near.z)) : null; const twk = twz && Math.hypot(twz.x - pp.x, twz.z - pp.z) < twz.R0 + 14 ? twz : null; /* AQG-93: lighthouse stairs */
         if (twk && Math.abs((z.ly != null ? z.ly : twk.y0) - (near.ly != null ? near.ly : twk.y0)) > 1.1) d = 99;
-        if (d < (z.brute ? 1.9 : 1.05) && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = z.brute ? R(1.9, 2.5) : R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: z.brute ? .6 : .9, cb: () => { z.curName = ''; } }); z.hitAt = z.brute ? .6 : .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
+        if (d < (z.brute ? 1.9 : 1.05) && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = z.brute ? R(1.9, 2.5) : tuned ? R(TU.cdLo, TU.cdHi) : R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: z.brute ? .6 : tuned ? 1.0 : .9, cb: () => { z.curName = ''; } }); z.hitAt = z.brute ? .6 : tuned ? TU.wind : .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
         else { const sg = out.siege ? out.siege(z, near, pp.x, pp.z) : null; /* AQG-89: the target is hiding in a safehouse: go for a doorway, or the boards */
           if (sg) { const ex = sg[0] - pp.x, ez = sg[1] - pp.z, dd = Math.hypot(ex, ez) || 1e-3; if (sg[2] && dd < .8) { move = false; z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 6); if ((z.cd -= dt) <= 0) { z.cd = R(1.1, 1.7); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); } if (!z.oneShot) z.play('Idle_Loop'); } else { dx = ex / dd; dz = ez / dd; } }
           else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); } if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } else if (W.shellAt) { const st = shellSteer(W, pp, near); if (st) { dx = st[0]; dz = st[1]; } } } }
@@ -429,9 +466,10 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         }
         z.homeT -= dt; const ex = z.hx - pp.x, ez = z.hz - pp.z, d = Math.hypot(ex, ez) || 1; dx = ex / d; dz = ez / d; sp *= z.tank ? .7 : .55; if (z.runner) sp *= .45;
       } else { // wander along the road graph
-        if (z.node < 0) pickNode(z); const n = graph[z.node]; const wx = n.x + z.off[0], wz = n.z + z.off[1]; const ex = wx - pp.x, ez = wz - pp.z, d = Math.hypot(ex, ez); if (d < 2) { pickNode(z); } dx = ex / (d || 1); dz = ez / (d || 1); sp *= z.tank ? .85 : .7; if (z.runner) sp *= .4;
+        let pkK = 1; if (tuned && z.pkO) { const L = pkLead(z.pkO); if (L && L !== z) { z.node = L.node; z.prev = L.prev; const ld = Math.hypot(L.root.position.x - pp.x, L.root.position.z - pp.z); pkK = ld > 3.2 ? Math.min(2.4, 1 + (ld - 3.2) * .3) : ld < 1.6 ? .8 : 1; } } /* AQG-124: followers walk the leader's route and keep the pack tight */
+        if (z.node < 0) pickNode(z); const n = graph[z.node]; const wx = n.x + z.off[0], wz = n.z + z.off[1]; const ex = wx - pp.x, ez = wz - pp.z, d = Math.hypot(ex, ez); if (d < 2 && !(tuned && z.pkO && pkLead(z.pkO) !== z)) { pickNode(z); } dx = ex / (d || 1); dz = ez / (d || 1); sp *= z.tank ? .85 : (tuned ? .9 : .7); if (z.runner) sp *= tuned ? .5 : .4; sp *= pkK; /* AQG-124: livelier patrols (+28% walk pace) */
       }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < (z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11, { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < (z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(tuned ? (z.brute ? TU.bdmg : z.nrunner ? TU.ndmg : TU.dmg) : (z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11), { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
       if (move && !z.oneShot) {
         // separate from neighbours
         let sx = dx * sp * dt, sz = dz * sp * dt; if (!far) for (let j = 0; j < zs.length; j++) { if (j === i) continue; const o = zs[j]; if (o.dead) continue; const q = o.root.position; const ex = pp.x - q.x, ez = pp.z - q.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
@@ -444,7 +482,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     }
     dt = dtAll; S.alive = alive; S.dead = dead; drawBudget();
     // keep the count up: spawn at a road end when nobody can see it
-    if (!hordeOn && alive < Math.round(target * nightMul) && (spawnT -= dt) <= 0) { spawnT = 3; ringSpawn(); } relocate(dt);
+    if (tuned) { if (!hordeOn && alive < capNow() && (spawnT -= dt) <= 0) { const df = capNow() - alive; spawnT = df > 12 ? .9 : 1.4; packSpawn(df); } /* AQG-124: brisk respawns, a new pack every 0.9-1.4 s while the town is under its cap */ } else if (!hordeOn && alive < Math.round(target * nightMul) && (spawnT -= dt) <= 0) { spawnT = 3; ringSpawn(); } relocate(dt);
     // bodies stay a little while, then the farthest are disposed so long sessions cannot fill iPhone memory
     if ((deadT -= dt) <= 0) { deadT = 1; const ds = zs.filter(z => z.dead);
       ds.forEach(z => { z._d = Math.hypot(z.root.position.x - p0.x, z.root.position.z - p0.z); });
@@ -474,7 +512,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   out.spawnAt = (x, z, o = {}) => { if (!authority && !(o && o.force)) return null; if (col.hit(x, z, .4) && !o.home) return null; const c = make(x, z, o); c.node = -1; pickNode(c); if (o.home) c.home = o.home; if (o.bid) c.bid = o.bid; if (o.packI != null) c.packI = o.packI; if (o.chase !== false) { c.st = 'chase'; c.lose = 0; } else { c.st = 'wander'; c.lose = 0; } c.mission = o.mission || null; return c; };
   out.setNight = k => { nightMul = k; };
   // ---------- AQG-96 horde night ----------
-  out.setHorde = (on) => { on = !!on; if (hordeOn === on) return; hordeOn = on; out.hordeOn = on; if (!on) { for (const q of zs) if (q.horde) { q.horde = false; } } out.snapCap = on ? 40 : 36; };
+  out.setHorde = (on) => { on = !!on; if (hordeOn === on) return; hordeOn = on; out.hordeOn = on; if (!on) { for (const q of zs) if (q.horde) { q.horde = false; } } out.snapCap = tuned ? (on ? 64 : 56) : (on ? 40 : 36); };
   out.hordeOn = false;
   out.hordeAlive = () => { let n = 0; for (const q of zs) if (q.horde && !q.dead) n++; return n; };
   function hordeNode(tp) { const c = []; for (const n of graph) { const d = Math.hypot(n.x - tp.x, n.z - tp.z); if (d > 58 && d < 112) c.push(n); }

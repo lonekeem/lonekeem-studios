@@ -15,7 +15,14 @@ export const TIERS = [
   { name: 'MASSIVE HORDE NIGHT', waves: [8, 10, 12, 14, 16, 18, 22], gap: 50, tank: [0, 1, 1, 2, 2, 3, 3], reward: 700 },
 ];
 /** active zombies (all kinds, whole town) this device will simulate / draw at once */
-export const CAPS = { low: 20, med: 28, high: 34, ultra: 40 };
+export const CAPS = { low: 30, med: 40, high: 48, ultra: 56 }; // AQG-124: was 20 / 28 / 34 / 40
+/** AQG-124 multiplayer free roam: how many zombies the town holds at once. Day 30 (+2 per extra player, max 36), night 44 (+3 per extra player, max 52), both held under the device cap (day <= 80% of it). nightK 0..1 = how dark it is. */
+export function zombieCaps(q = 'med', players = 1, nightK = 0, scale = 1) {
+  const horde = Math.max(12, Math.round((CAPS[q] || CAPS.med) * scale)), n = Math.max(1, players | 0) - 1;
+  const day = Math.max(10, Math.min(36, 30 + 2 * n, Math.round(horde * .8))), night = Math.max(day, Math.min(52, 44 + 3 * n, horde));
+  const k = Math.max(0, Math.min(1, nightK)); return { day, night, horde, now: Math.round(day + (night - day) * k) };
+}
+export const HORDE_MUL = 1.6; // AQG-124: horde nights bring 1.6x the infected (waves stream in at 2-3 per tick)
 /** zombies drawn at once during a horde night (nearest first); each skinned zombie is ~40 draw calls */
 export const DRAWS = { low: 14, med: 20, high: 26, ultra: 34 };
 export const WARN_P = .66, START_P = .78, DAWN_P = .25, FIRST_HORDE = 3;
@@ -31,7 +38,7 @@ export function hordeNightFor(n) {
   if ((n - 1) % 3 !== pos) return null;
   return { block: b, tier: b % 3 };
 }
-export const tierTotal = (t, players = 1) => { const T = TIERS[t] || TIERS[0]; const k = 1 + .25 * Math.min(3, Math.max(0, players - 1)); return Math.round(T.waves.reduce((a, b) => a + b, 0) * k); };
+export const tierTotal = (t, players = 1) => { const T = TIERS[t] || TIERS[0]; const k = 1 + .25 * Math.min(3, Math.max(0, players - 1)); return Math.round(T.waves.reduce((a, b) => Math.round(a) + Math.round(b * HORDE_MUL), 0) * k); };
 
 const CSS = `#hzBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 100px);transform:translate(-50%,-6px);z-index:9;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;color:#ffe3d6;font:800 14px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #000;max-width:min(78vw,520px)}
 #hzBanner.on{opacity:1;transform:translate(-50%,0)}
@@ -95,9 +102,9 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
       if (p >= DAWN_P && p < .6) { setMode(MODE.DAWN); return; }
       if (ST.mode === MODE.WAVES) {
         ST.timer += dt; const T0 = T();
-        if (ST.wave < T0.waves.length && ST.timer >= ST.wave * T0.gap) { const k = 1 + .25 * Math.min(3, players() - 1); const n = Math.round(T0.waves[ST.wave] * k); ST.rem += n; tanksLeft += Math.min(n, T0.tank[ST.wave] | 0); ST.wave++; if (ST.wave > 1) { banner('WAVE ' + ST.wave + ' OF ' + T0.waves.length, n + ' more are coming in.', 4); try { aud && aud.hordeSiren && ST.wave === T0.waves.length && siren('start'); } catch (e) { /* sfx */ } } }
+        if (ST.wave < T0.waves.length && ST.timer >= ST.wave * T0.gap) { const k = 1 + .25 * Math.min(3, players() - 1); const n = Math.round(T0.waves[ST.wave] * HORDE_MUL * k); ST.rem += n; tanksLeft += Math.min(n, T0.tank[ST.wave] | 0); ST.wave++; if (ST.wave > 1) { banner('WAVE ' + ST.wave + ' OF ' + T0.waves.length, n + ' more are coming in.', 4); try { aud && aud.hordeSiren && ST.wave === T0.waves.length && siren('start'); } catch (e) { /* sfx */ } } }
         spawnAcc += dt; const alive = (Z.stats && Z.stats().alive) || 0, cap = capNow();
-        if (spawnAcc >= .7 && ST.rem > 0) { spawnAcc = 0; let can = Math.min(cap - alive, alive < cap * .5 ? 2 : 1); while (can-- > 0 && ST.rem > 0) { const wi = Math.max(0, ST.wave - 1); let kind = 'walker'; const r = Math.random(); if (tanksLeft > 0 && r < tanksLeft / Math.max(1, ST.rem)) { kind = 'tank'; tanksLeft--; } else if (r < .12 + .05 * wi) kind = 'runner'; else if (wi >= 3 && r > .94) kind = 'spitter'; if (Z.hordeSpawn(kind)) ST.rem--; else break; } }
+        if (spawnAcc >= .7 && ST.rem > 0) { spawnAcc = 0; let can = Math.min(cap - alive, alive < cap * .5 ? 3 : 2); /* AQG-124: 3 / 2 per tick (was 2 / 1) */ while (can-- > 0 && ST.rem > 0) { const wi = Math.max(0, ST.wave - 1); let kind = 'walker'; const r = Math.random(); if (tanksLeft > 0 && r < tanksLeft / Math.max(1, ST.rem)) { kind = 'tank'; tanksLeft--; } else if (r < .22 + .05 * wi) kind = 'runner'; else if (wi >= 3 && r > .94) kind = 'spitter'; if (Z.hordeSpawn(kind)) ST.rem--; else break; } }
         if (ST.wave >= T0.waves.length && ST.rem <= 0 && Z.hordeAlive() === 0) { setMode(MODE.CLEAR); }
       }
     } else if (ST.mode === MODE.DAWN) { dawnT += dt; if (dawnT > 30) setMode(MODE.NONE); }
