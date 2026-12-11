@@ -19,6 +19,10 @@
       "backgroundColor": "#050b08",
       "style": "DARK",
       "overlaysWebView": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_atq",
+      "iconColor": "#3DDC84"
     }
   }
 }

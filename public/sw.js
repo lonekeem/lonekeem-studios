@@ -45,3 +45,11 @@ self.addEventListener('fetch', event => {
     }
   })());
 });
+// AQG-122: tapping a notification shown through the service worker (Android Chrome) brings the game tab back.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) { try { c.postMessage({ atqNotifyTap: event.notification.data || {} }); } catch (e) { /* ignore */ } return c.focus(); } }
+    return self.clients.openWindow ? self.clients.openWindow(self.registration.scope) : null;
+  }));
+});
