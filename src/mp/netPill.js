@@ -112,7 +112,10 @@ export function attachNetPill({ getTransport = () => null, local = false } = {})
   function paintTip() { tip.dataset.s = S.state; tip.querySelector('.npt').textContent = detail(); }
 
   // ---- placement: just under the rank badge (#rkHud, top-left under the health bar); flips / nudges if anything is in the way ----
-  const AVOID = ['#rkHud', '#hpb', '#pfp', '#mini', '#hudTop', '#obj', '#vcBar', '#hudr', '#hudr2', '#wbHud', '#wbBanner', '#frChip', '#mpNetBanner', '#touch button', '#touch #stickBase', '#mpt .chatui', '#hpTxt', '#ammoTxt', '#wbar'];
+  // HUD overlap fix: the Medkit button (#medBtn, the health / heal button) also sits just under the rank badge, so the pill must
+  // treat it as an obstacle (it used to land exactly on top of it and hide it). While the Medkit is there the pill goes to the
+  // right of the rank badge / health bar column instead.
+  const AVOID = ['#medBtn', '#rkHud', '#hpb', '#pfp', '#mini', '#hudTop', '#obj', '#vcBar', '#hudr', '#hudr2', '#wbHud', '#wbBanner', '#frChip', '#mpNetBanner', '#touch button', '#touch #stickBase', '#mpt .chatui', '#hpTxt', '#ammoTxt', '#wbar'];
   const vis = e => { if (!e) return null; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return null; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };
   const hit = (a, b, pad = 3) => !(a.right + pad <= b.left || b.right + pad <= a.left || a.bottom + pad <= b.top || b.bottom + pad <= a.top);
   let placedKey = '';
