@@ -1,0 +1,94 @@
+// "What's New" update screen (Lone Keem Studios). Shows ONCE automatically after a player opens a new version of After the Quiet,
+// remembered per version in localStorage 'atq.whatsNew.lastSeen'. Also opens anytime from Settings -> "What's New".
+// - Brand-new players (no save yet, Starter Pack not claimed) never get it on top of the Welcome Starter Pack + Tutorial: the current
+//   version is just recorded as seen, so they see it from their first real update.
+// - It waits until the title screen is clear (age gate, intro, Starter Pack, Tutorial offer, Daily Rewards, Online, rejoin prompt...)
+//   for a few seconds in a row, and Daily Rewards / the Starter Pack wait while it is open, so popups never stack.
+// - Skipped for automated browsers / test URLs (navigator.webdriver, ?noprologue=1, ?step=, ?god, ?prologue, ?nowhatsnew); ?whatsnew=1 forces it.
+// Keep HIGHLIGHTS short and update them when a release adds something big.
+export const WN_KEY = 'atq.whatsNew.lastSeen';
+export const HIGHLIGHTS = [
+  { ic: '👥', b: '1-Tap Join Friend', s: 'A green Join button drops you straight into a friend’s Quiet Falls room' },
+  { ic: '🎁', b: 'New Player Starter Pack', s: '$500, a 9mm Pistol + ammo, a Medkit and the “Day One Survivor” title' },
+  { ic: '🔢', b: '4-Digit Friend Room Codes', s: 'Make a private room and share the code with your crew' },
+  { ic: '🌙', b: 'Nightfall Hordes', s: 'Night Runners and an Armored Brute boss roam Quiet Falls after dark' },
+  { ic: '🔧', b: 'Workbench + Farm Storage', s: 'Upgrade guns and stash gear at Keem Family Farm (Safe Haven)' },
+  { ic: '🪂', b: 'Supply Drops + Weekly Titles', s: 'Air-dropped crates with rare guns, weekly challenges and unlockable titles' },
+];
+const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const curVer = () => { try { return String(window.ATQ_VER || '').trim(); } catch (e) { return ''; } };
+export const lastSeen = () => { try { return LSo().getItem(WN_KEY) || ''; } catch (e) { return ''; } };
+export function markSeen() { const v = curVer(); if (v) { try { LSo().setItem(WN_KEY, v); } catch (e) { /* private mode */ } } }
+/** True for a player with no history at all (fresh install): no save and no Starter Pack claim yet. */
+function brandNew() { try { const L = LSo(); return !L.getItem('atq3_save') && !L.getItem('atq3_save.bak') && !L.getItem('atq.welcome.v1'); } catch (e) { return false; } }
+
+let panel = null;
+function ensurePanel() {
+  if (panel) return panel;
+  panel = document.createElement('div'); panel.id = 'whatsNew'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', "What's New");
+  document.body.appendChild(panel);
+  panel.addEventListener('click', e => { const t = e.target && e.target.closest ? e.target.closest('button') : null; if (t && t.id === 'wnGotIt') { e.preventDefault(); closeWhatsNew(); } else if (e.target === panel) closeWhatsNew(); });
+  return panel;
+}
+function render() {
+  if (!panel) return;
+  const v = curVer();
+  panel.innerHTML = `<div class="wnCard"><div class="wnHead"><div class="wnTitle"><h2>What’s New</h2><span class="wnBy">After the Quiet · Lone Keem Studios</span></div>${v ? `<span class="wnVer" id="wnVer">v${esc(v)}</span>` : ''}</div>
+    <ul class="wnList">${HIGHLIGHTS.map(h => `<li><i aria-hidden="true">${h.ic}</i><div><b>${esc(h.b)}</b><span>${esc(h.s)}</span></div></li>`).join('')}</ul>
+    <div class="wnFoot"><span class="wnMsg">Thanks for playing! Find this anytime in Settings → What’s New.</span><button type="button" class="wnGot" id="wnGotIt">Got it</button></div></div>`;
+}
+export function openWhatsNew() { ensurePanel(); render(); panel.classList.add('on'); markSeen(); try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('open'); } catch (e) { /* sfx */ } }
+export function closeWhatsNew() { if (panel) panel.classList.remove('on'); markSeen(); }
+export const whatsNewOpen = () => !!(panel && panel.classList.contains('on'));
+
+const CSS = `
+#whatsNew{position:fixed;inset:0;z-index:97;display:none;align-items:center;justify-content:center;background:rgba(2,8,4,.86);padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));box-sizing:border-box}
+#whatsNew.on{display:flex}
+#whatsNew .wnCard{width:min(720px,96vw);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:9px;background:linear-gradient(170deg,rgba(14,34,22,.98),rgba(8,20,13,.98));border:1px solid #7fd49a;border-radius:14px;padding:12px 16px;box-sizing:border-box;color:var(--tx,#e6efe8);box-shadow:0 0 0 1px #0008,0 10px 36px #000b,0 0 24px #7fd49a22}
+#whatsNew .wnHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#whatsNew .wnTitle{display:flex;flex-direction:column;gap:1px;min-width:0}
+#whatsNew h2{margin:0;color:#9be37a;letter-spacing:.05em;font:800 20px/1.15 system-ui,sans-serif;text-transform:uppercase}
+#whatsNew .wnBy{font:600 11.5px/1.2 system-ui,sans-serif;color:#c9a227;letter-spacing:.04em}
+#whatsNew .wnVer{flex:none;padding:5px 12px;border-radius:999px;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 14px system-ui,sans-serif;border:1px solid #ffd34a;box-shadow:0 0 12px #ffd34a44}
+#whatsNew .wnList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#whatsNew .wnList li{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:10px;background:rgba(0,0,0,.3);border:1px solid #2f6b45;min-width:0}
+#whatsNew .wnList li:first-child{border-color:#9be37a;background:rgba(47,107,69,.32)}
+#whatsNew .wnList i{flex:none;font-style:normal;font-size:22px;line-height:1;width:30px;text-align:center}
+#whatsNew .wnList div{display:flex;flex-direction:column;gap:1px;min-width:0}
+#whatsNew .wnList b{font:800 13.5px/1.2 system-ui,sans-serif;color:#ffd34a}
+#whatsNew .wnList span{font:11.5px/1.25 system-ui,sans-serif;opacity:.88}
+#whatsNew .wnFoot{display:flex;align-items:center;gap:10px}
+#whatsNew .wnMsg{flex:1;font:12px/1.35 system-ui,sans-serif;opacity:.85}
+#whatsNew .wnGot{min-height:46px;padding:6px 30px;border-radius:10px;border:1px solid #9be37a;background:linear-gradient(#8ee07a,#3f9a55);color:#06200f;font:800 16px system-ui,sans-serif;cursor:pointer;margin:0;width:auto;white-space:nowrap;box-shadow:0 0 14px #7fd49a55}
+@media (max-height:430px){#whatsNew .wnCard{padding:8px 14px;gap:6px}#whatsNew h2{font-size:17px}#whatsNew .wnList{gap:5px}#whatsNew .wnList li{padding:5px 8px}#whatsNew .wnList i{font-size:19px;width:26px}#whatsNew .wnList b{font-size:12.5px}#whatsNew .wnList span{font-size:11px}#whatsNew .wnGot{min-height:44px}}
+@media (max-width:620px){#whatsNew .wnList{grid-template-columns:1fr}}`;
+
+const visible = el => { if (!el || el.classList.contains('hidden')) return false; try { const c = getComputedStyle(el); return c.display !== 'none' && c.visibility !== 'hidden'; } catch (e) { return true; } };
+const qsHas = re => { try { return re.test(location.search); } catch (e) { return false; } };
+const BLOCKERS = ['#gateIntro', '#gateAge', '#gateAgree', '#gateKids', '#warning', '#accountGate', '#charSel', '#prof', '#mpc', '#online', '#tutOffer', '#mpRejoin', '#stage:not(.hidden)', '#welcomePack.on', '#loginRw.on', '#settings:not(.hidden)'];
+let autoDone = false, clear = 0;
+function autoOpen() {
+  if (autoDone || whatsNewOpen()) return;
+  const force = qsHas(/[?&]whatsnew=1\b/);
+  if (!force) {
+    if (typeof navigator !== 'undefined' && navigator.webdriver) { autoDone = true; return; }
+    if (qsHas(/[?&](nowhatsnew|noprologue|prologue|step|god)\b/)) { autoDone = true; return; }
+    const v = curVer(); if (!v || lastSeen() === v) { autoDone = true; return; }
+    if (!lastSeen() && brandNew()) { markSeen(); autoDone = true; return; } // fresh install: Starter Pack + Tutorial come first; next update shows it
+  }
+  if (!visible(document.getElementById('title'))) { clear = 0; return; }
+  if (BLOCKERS.some(q => visible(document.querySelector(q))) || document.querySelector('.gate:not(.hidden), #gate:not(.hidden)')) { clear = 0; return; }
+  if (++clear < 3) return; // title has been clear for ~3 s (lets the Starter Pack / Daily Rewards / Tutorial claim the screen first)
+  autoDone = true; openWhatsNew();
+}
+
+export function initWhatsNew() {
+  if (document.getElementById('wn-css')) return;
+  const st = document.createElement('style'); st.id = 'wn-css'; st.textContent = CSS; document.head.appendChild(st);
+  const b = document.getElementById('btnWhatsNew'); if (b) b.addEventListener('click', () => openWhatsNew());
+  const ai = setInterval(() => { autoOpen(); if (autoDone) clearInterval(ai); }, 1000);
+  if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    window.__atqWhatsNew = { open: openWhatsNew, close: closeWhatsNew, isOpen: whatsNewOpen, lastSeen, reset: () => LSo().removeItem(WN_KEY), HIGHLIGHTS };
+  }
+}
