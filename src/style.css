@@ -1283,3 +1283,22 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
 /* AQG-121 Cosmetics Shop entry points: a half-width tile in the Multiplayer pane (fills the free cell next to Daily Rewards, no extra title height); Armory header button */
 #shop .cosShopBtn{width:auto;align-self:flex-start;margin:2px 0 4px;min-height:36px;padding:4px 14px;border-radius:9px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 13px system-ui,sans-serif;cursor:pointer}
 #shop.town-overlay .cosShopBtn{flex:none;min-height:32px;margin:0}
+/* Keem t1064u: [CLAN] tags + Clan Leaderboard (weekly / all-time points) */
+#online .wtr.cpts,#online .wtr.wth.cpts{grid-template-columns:34px minmax(0,1fr) 54px 62px 70px}
+#online .wtr.cpts .wnm{gap:6px}
+#online .wtr.cpts .wnm .ctag{flex:0 0 auto;font-size:12px}
+#online .wtr.cpts .cpw{font-weight:700;color:#eaffef}
+#online .wtr.cpts .cpa{color:#cfe3d5}
+#online .wtr.cpts.me .cpw{color:#ffe08a}
+#online .wtr .cyours{flex:0 0 auto;font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:#2f6b45;color:#eafff0;border-radius:6px;padding:2px 6px}
+#online .wtr .wnm>.ctag{flex:0 0 auto}
+#online .cptsnote{margin:6px 2px 0;opacity:.8}
+#online .cstats .cpt b{color:#ffe08a}
+#online .ctagedit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+#online .ctagedit label{display:flex;align-items:center;gap:6px;font-size:13px}
+#online .ctagedit input{width:84px;text-transform:uppercase;font-weight:700;letter-spacing:.06em}
+#online .wppl{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font-size:12px;color:#cfe3d5;min-width:0}
+#online .wpp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+#online .wpp .ctag{font-size:11px}
+#online .wpp.more{opacity:.75}
+@media (max-width:900px) and (orientation:landscape){#online .wtr.cpts,#online .wtr.wth.cpts{grid-template-columns:30px minmax(0,1fr) 46px 56px 62px}}

@@ -124,6 +124,69 @@ export function myClanBrief() {
   return { id: m.clan.id, name: m.clan.name, tag: m.clan.tag, banner: m.clan.banner, role: m.role };
 }
 
+
+// ---------- Clan points (weekly + all-time Clan Leaderboard, Keem t1064u) ----------
+// Gameplay code fires window 'atq:clanpts' events ({ kind: 'kill' | 'drop' | 'night' | 'boss', n }); we batch them and send
+// one clan_award_points RPC every few seconds. Guests / clanless players send nothing (the server would award 0 anyway).
+export const CLAN_POINTS = { kill: 1, drop: 10, night: 15, boss: 50 };
+const ptsQ = { kills: 0, drops: 0, nights: 0, bosses: 0 };
+let ptsTimer = 0, ptsSending = false;
+export const clanPtsStats = { queued: 0, sent: 0, awarded: 0, last: null, err: null };
+async function clanAwardRpc(b) { return call('clan_award_points', { p_kills: b.kills, p_drops: b.drops, p_nights: b.nights, p_bosses: b.bosses }); }
+export async function flushClanPoints(why) {
+  if (ptsTimer) { clearTimeout(ptsTimer); ptsTimer = 0; }
+  if (ptsSending) return null;
+  if (!(ptsQ.kills || ptsQ.drops || ptsQ.nights || ptsQ.bosses)) return null;
+  const b = { kills: Math.min(ptsQ.kills, 60), drops: Math.min(ptsQ.drops, 2), nights: Math.min(ptsQ.nights, 2), bosses: Math.min(ptsQ.bosses, 2) };
+  ptsQ.kills -= b.kills; ptsQ.drops -= b.drops; ptsQ.nights -= b.nights; ptsQ.bosses -= b.bosses;
+  ptsSending = true;
+  try {
+    const mine = cache.mine || await refreshMine(false);
+    if (!mine || !mine.signed_in || !mine.clan) return null; // guest or no clan: nothing to send
+    const r = await clanAwardRpc(b); clanPtsStats.sent++; clanPtsStats.last = r; clanPtsStats.err = null;
+    if (r && r.awarded > 0) {
+      clanPtsStats.awarded += r.awarded;
+      try { if (cache.mine && cache.mine.clan) { cache.mine.clan.weekly_points = r.weekly_points; cache.mine.clan.total_points = r.total_points; } } catch (e) { /* cache */ }
+      try { dispatchEvent(new CustomEvent('atq:clanpts-awarded', { detail: Object.assign({ why: why || '' }, r) })); } catch (e) { /* event */ }
+    }
+    return r;
+  } catch (e) { clanPtsStats.err = e.message; return null; }
+  finally { ptsSending = false; if (ptsQ.kills || ptsQ.drops || ptsQ.nights || ptsQ.bosses) schedulePts(4000); }
+}
+function schedulePts(ms) { if (!ptsTimer) ptsTimer = setTimeout(() => { ptsTimer = 0; flushClanPoints('timer'); }, ms); }
+export function addClanPoints(kind, n = 1) {
+  n = Math.max(0, Math.floor(+n || 0)); if (!n) return;
+  const k = { kill: 'kills', drop: 'drops', night: 'nights', boss: 'bosses' }[kind]; if (!k) return;
+  ptsQ[k] = Math.min(ptsQ[k] + n, k === 'kills' ? 600 : 6); clanPtsStats.queued += n;
+  schedulePts(kind === 'kill' ? 8000 : 1500);
+}
+if (typeof window !== 'undefined' && !window.__atqClanPtsBound) {
+  window.__atqClanPtsBound = true;
+  addEventListener('atq:clanpts', e => { try { const d = e.detail || {}; addClanPoints(d.kind, d.n == null ? 1 : d.n); } catch (err) { /* ignore */ } });
+  addEventListener('pagehide', () => { flushClanPoints('hide'); });
+  try { document.addEventListener('visibilitychange', () => { if (document.hidden) flushClanPoints('hide'); }); } catch (e) { /* no document */ }
+}
+/** fire-and-forget helper for gameplay code */
+export function clanPts(kind, n = 1) { try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind, n } })); } catch (e) { /* ignore */ } }
+
+// user id -> clan tag (for chat lines and anything else that only knows the account id)
+const tagCache = new Map(); let tagWant = new Set(), tagT = 0; const tagWaiters = [];
+export function cachedTagFor(uid) { const v = uid && tagCache.get(uid); return v && v.tag ? v.tag : ''; }
+export function lookupTags(uids) {
+  const ids = (uids || []).filter(u => u && /^[0-9a-f-]{36}$/i.test(u) && !tagCache.has(u));
+  if (!ids.length) return Promise.resolve();
+  ids.forEach(u => tagWant.add(u));
+  return new Promise(res => {
+    tagWaiters.push(res);
+    if (!tagT) tagT = setTimeout(async () => {
+      tagT = 0; const list = [...tagWant].slice(0, 60); tagWant = new Set(); const w = tagWaiters.splice(0);
+      try { const rows = await clanTags(list); list.forEach(u => tagCache.set(u, { tag: '' })); for (const r of (rows || [])) if (r && r.user_id) tagCache.set(r.user_id, { tag: cleanClanTag(r.tag), name: r.name }); }
+      catch (e) { /* offline: try again next time */ }
+      w.forEach(f => f());
+    }, 250);
+  });
+}
+
 if (typeof window !== 'undefined' && isLocal()) {
-  window.__atqClans = { clanMine, clanSearch, clanBoard, clanCreate, clanUpdate, refreshMine, cachedMine, cleanClanName, cleanClanTag, cleanBanner, CLAN_CREATE_PRICE, money, sharedCash, applySharedCash };
+  window.__atqClans = { __testMine: m => { cache = { at: Date.now() + 1e9, mine: m }; }, clanPts, addClanPoints, flushClanPoints, clanPtsStats, CLAN_POINTS, lookupTags, cachedTagFor, clanMine, clanSearch, clanBoard, clanCreate, clanUpdate, refreshMine, cachedMine, cleanClanName, cleanClanTag, cleanBanner, CLAN_CREATE_PRICE, money, sharedCash, applySharedCash };
 }

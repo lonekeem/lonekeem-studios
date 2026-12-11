@@ -80,7 +80,7 @@ export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked,
     banner('ARMORED BRUTE DOWN', who + (names && names.length ? ' took it down.' : ' brought it down.') + (pot ? ' $' + pot + ' shared.' : ''), 8, true);
     sfx('coins', .5);
     try { announce && announce('<i>BRUTE DOWN</i><b>' + String(who).replace(/[<>&]/g, '').slice(0, 40) + '</b>' + (pot ? ' · $' + pot : '')); } catch (e) { /* feed */ }
-    if (mine) { try { reward && reward({ cash: mine[1], brute: true, ammo: 30, medkit: 1, grenade: 1, why: 'Armored Brute bounty' }); } catch (e) { /* wallet */ } }
+    if (mine) { try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind: 'boss', n: 1 } })); } catch (e) { /* clan points */ } try { reward && reward({ cash: mine[1], brute: true, ammo: 30, medkit: 1, grenade: 1, why: 'Armored Brute bounty' }); } catch (e) { /* wallet */ } }
     bar.style.display = 'none';
   }
   function finishBoss(z) {

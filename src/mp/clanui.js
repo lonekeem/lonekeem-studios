@@ -120,6 +120,7 @@ function bindBannerActions(root, ctx) {
   }).catch(() => {});
 }
 
+const fmtPts = n => Math.max(0, Math.floor(+n || 0)).toLocaleString('en-US');
 export function attachClans(root, ctx) {
   const q = s => root.querySelector(s);
   const { esc: E, avatarHTML, flash, requireSignIn, profile } = ctx;
@@ -148,7 +149,7 @@ export function attachClans(root, ctx) {
   let view = 'home'; // home | create | browse | clan | board
   let browsing = [];
   let mine = null;
-  let boardSort = 'kills';
+  let boardSort = 'weekly'; // Keem t1064u: Clan Leaderboard sorts by Weekly or All-Time clan points
   let boardKind = 'players';
 
   const signed = () => !!(mine && mine.signed_in) || (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !!window.__atqClanProofSignIn);
@@ -185,7 +186,7 @@ export function attachClans(root, ctx) {
       <div class="wact cacts">
         <button type="button" class="primary wbig" id="cCreate">Create a Clan · ${money(CLAN_CREATE_PRICE)}</button>
         <button type="button" class="wbig" id="cBrowse">Find a Clan</button>
-        <button type="button" class="wbig" id="cBoardBtn">Clan Board</button>
+        <button type="button" class="wbig" id="cBoardBtn">Clan Leaderboard</button>
       </div>
       ${(mine && mine.my_request) ? `<div class="cnote">Request pending for <b>${escX(mine.my_request.name)}</b> [${escX(mine.my_request.tag)}] <button type="button" id="cCancelReq">Cancel</button></div>` : ''}
       ${!signed() ? '<p class="wsub small">You can browse clans as a guest. Creating, joining and inviting needs a Google sign-in.</p>' : ''}`;
@@ -319,7 +320,7 @@ export function attachClans(root, ctx) {
       ${c.banner_hidden ? '<p class="small wsub cwarn">This clan drawing is hidden pending review. The preset banner still shows.</p>' : ''}
       ${bannerActions(c, null)}
       <div class="clbl">Members</div>
-      <div class="clist">${members.map(m => memberRow(m, null)).join('') || '<div class="wempty small">No members listed.</div>'}</div>
+      <div class="clist">${members.map(m => memberRow(m, null, c.tag)).join('') || '<div class="wempty small">No members listed.</div>'}</div>
     </div>`;
     q('#cBack').onclick = () => { view = 'browse'; render(); loadBrowse(q('#cFind') ? q('#cFind').value : ''); };
     const rq = q('#cReq'); if (rq) rq.onclick = () => act(() => clanRequest(c.id), 'Request sent.');
@@ -327,12 +328,12 @@ export function attachClans(root, ctx) {
     bindBannerActions(main, { flash, reload });
   }
 
-  function memberRow(m, role) {
+  function memberRow(m, role, tag) {
     const canLead = role === 'leader', canOff = role === 'leader' || role === 'officer';
     const me = !!(mine && mine.signed_in && profile && profile().then); // filled below with data-id compare in renderClan
     return `<div class="cmem" data-id="${m.id}">
       ${avatarHTML ? avatarHTML(m.name, m.avatar, 'wav sm') : ''}
-      <div class="cmeta"><b>${escX(m.name)}</b>${checkSlot(m.id)} <span class="crole ${escX(m.role)}">${escX(m.role)}</span>
+      <div class="cmeta"><b>${tag ? `<span class="ctag">[${escX(tag)}]</span> ` : ''}${escX(m.name)}</b>${checkSlot(m.id)} <span class="crole ${escX(m.role)}">${escX(m.role)}</span>
         <span class="small">${m.kills || 0} kills · best wave ${m.wave || 0}</span></div>
       ${canLead && m.role !== 'leader' ? `<button type="button" data-pro="${m.id}" data-role="${m.role === 'officer' ? 'member' : 'officer'}">${m.role === 'officer' ? 'Demote' : 'Officer'}</button>` : ''}
       ${canLead && m.role !== 'leader' ? `<button type="button" data-xfer="${m.id}">Leader</button>` : ''}
@@ -351,11 +352,12 @@ export function attachClans(root, ctx) {
         <div class="cmeta">
           <h3>${escX(c.name)} <span class="ctag">[${escX(c.tag)}]</span></h3>
           <span class="small">${c.members}/${MAX_MEMBERS} members · ${c.join_mode === 'invite' ? 'Invite only' : 'Ask to join'}</span>
-          <div class="cstats"><span><b>${c.score_kills || 0}</b> kills</span><span><b>${c.score_wave || 0}</b> best wave</span><span><b>${c.score_hs || 0}</b> headshots</span></div>
+          <div class="cstats"><span class="cpt"><b>${fmtPts(c.weekly_points)}</b> pts this week</span><span class="cpt"><b>${fmtPts(c.total_points)}</b> all-time</span><span><b>${c.score_kills || 0}</b> kills</span><span><b>${c.score_wave || 0}</b> best wave</span><span><b>${c.score_hs || 0}</b> headshots</span></div>
           ${c.banner_hidden ? '<p class="small wsub cwarn">Drawing hidden pending review. Edit the banner to submit a new one, or wait for a review.</p>' : ''}
         </div>
       </div>
       ${bannerActions(c, role)}
+      ${role === 'leader' ? `<div class="ctagedit"><label>Clan tag <input id="cTagEdit" maxlength="5" value="${escX(c.tag)}" autocomplete="off" class="ctagin" aria-label="Clan tag, 2 to 5 letters or numbers"></label><button type="button" id="cTagSave">Save tag</button><span class="small">Shows as [${escX(c.tag)}] next to every member's name</span></div>` : ''}
       ${role === 'leader' ? `<div class="cform inline">
         <div class="wseg wsort" id="cJoinEdit"><button data-j="request"${c.join_mode !== 'invite' ? ' class="sel"' : ''}>Ask to join</button><button data-j="invite"${c.join_mode === 'invite' ? ' class="sel"' : ''}>Invite only</button></div>
       </div>` : ''}
@@ -365,16 +367,19 @@ export function attachClans(root, ctx) {
         <button type="button" class="primary" data-racc="${r.id}">Accept</button><button type="button" data-rdec="${r.id}">Decline</button></div>`).join('')}</div>` : ''}
       ${outbox.length ? `<div class="clbl">Pending invites</div><div class="clist">${outbox.map(i => `<div class="cmem"><div class="cmeta"><b>${escX(i.name)}</b></div><button type="button" data-ic="${i.id}">Cancel</button></div>`).join('')}</div>` : ''}
       <div class="clbl">Members</div>
-      <div class="clist">${members.map(m => memberRow(m, role)).join('')}</div>
+      <div class="clist">${members.map(m => memberRow(m, role, c.tag)).join('')}</div>
       <div class="cacts2">
         ${role === 'leader' ? '<button type="button" id="cDisband" class="danger">Disband clan</button>' : '<button type="button" id="cLeave">Leave clan</button>'}
-        <button type="button" id="cToBoard">Clan board</button>
+        <button type="button" id="cToBoard">Clan Leaderboard</button>
       </div>
     </div>`;
     fillCheckSlots(main, staffBadges);
     requestAnimationFrame(() => paintPreview(q('#cMineBan'), c.banner));
     const edit = q('#cEditMineBan');
     if (edit) edit.onclick = () => openBannerBuilder({ banner: c.banner, onSave: bn => act(() => clanUpdate(c.id, { banner: bn }), 'Banner saved.') });
+    const tagIn = q('#cTagEdit'), tagSave = q('#cTagSave');
+    if (tagIn) tagIn.oninput = () => { const v = cleanClanTag(tagIn.value); if (tagIn.value !== v) tagIn.value = v; };
+    if (tagSave) tagSave.onclick = () => { const v = cleanClanTag(tagIn.value); if (v.length < 2) { flash('Tag needs 2–5 letters or numbers.', true); return; } if (v === c.tag) { flash('That is already your tag.'); return; } act(() => clanUpdate(c.id, { tag: v }), 'Tag saved: [' + v + ']'); };
     const join = q('#cJoinEdit');
     if (join) join.querySelectorAll('button').forEach(b => b.onclick = () => act(() => clanUpdate(c.id, { join: b.dataset.j }), 'Join setting updated.'));
     const inv = q('#cInvGo');
@@ -430,6 +435,20 @@ export function attachClans(root, ctx) {
       throw e;
     }
   }
+  // ---- Clan Leaderboard (weekly + all-time clan points) ----
+  const PTS_NOTE = 'Clan points: zombie kill +1 · supply drop +10 · night survived +15 · Brute kill +50. Weekly resets Monday.';
+  function clanRowsHTML(rows, clickable) {
+    if (!rows.length) return '<div class="wempty">No clans yet.<br><span class="small">Create a clan and it will show up here.</span></div>';
+    const head = `<div class="wtr wth cth cpts"><span class="wrk">#</span><span class="wnm">Clan</span><span>Members</span><span class="${boardSort !== 'total' ? 'on' : ''}">Weekly</span><span class="${boardSort === 'total' ? 'on' : ''}">All-Time</span></div>`;
+    return head + rows.map(r => `<div class="wtr cpts${r.me ? ' me' : ''}${clickable ? ' crow-ban' : ''}" data-id="${escX(r.id)}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span>
+      <span class="wnm">${bannerHTML(r.banner, 28, 34)}<span class="ctag">[${escX(r.tag)}]</span><b>${escX(r.name)}</b>${r.me ? '<i class="cyours">Your clan</i>' : ''}</span>
+      <span>${r.members | 0}</span><span class="cpw">${fmtPts(r.weekly_points)}</span><span class="cpa">${fmtPts(r.total_points)}</span></div>`).join('');
+  }
+  function clanMeHTML(m) {
+    return m
+      ? `<div class="wstat"><b>#${m.rank}</b><span>[${escX(m.tag)}] rank</span></div><div class="wstat"><b>${fmtPts(m.weekly_points)}</b><span>Weekly pts</span></div><div class="wstat"><b>${fmtPts(m.total_points)}</b><span>All-time pts</span></div><div class="wstat"><b>${m.members | 0}</b><span>Members</span></div>`
+      : `<div class="wstat wide"><span>Join or create a clan to earn clan points: kills, supply drops, nights survived and Brute kills in Quiet Falls.</span></div>`;
+  }
   function renderClanBoard(d) {
     const main = q('#cMain');
     const rows = (d && d.rows) || [];
@@ -437,19 +456,13 @@ export function attachClans(root, ctx) {
     main.innerHTML = `<div class="cboard">
       <div class="csearch"><button type="button" id="cBoardBack">‹ Back</button>
         <div class="wseg wsort" id="cBoardSort">
-          <button data-s="kills"${boardSort === 'kills' ? ' class="sel"' : ''}>Kills</button>
-          <button data-s="wave"${boardSort === 'wave' ? ' class="sel"' : ''}>Best Wave</button>
-          <button data-s="hs"${boardSort === 'hs' ? ' class="sel"' : ''}>Headshots</button>
+          <button data-s="weekly"${boardSort !== 'total' ? ' class="sel"' : ''}>Weekly</button>
+          <button data-s="total"${boardSort === 'total' ? ' class="sel"' : ''}>All-Time</button>
         </div>
       </div>
-      <div class="wme" id="cBoardMe">${me
-        ? `<div class="wstat"><b>#${me.rank}</b><span>Your clan</span></div><div class="wstat"><b>${me.score_kills}</b><span>Kills</span></div><div class="wstat"><b>${me.score_wave}</b><span>Best wave</span></div><div class="wstat"><b>${me.score_hs}</b><span>Headshots</span></div>`
-        : `<div class="wstat wide"><span>Join or create a clan to see your rank here. Scores are the real Survival totals of every member.</span></div>`}</div>
-      <div class="wtable">${rows.length ? `<div class="wtr wth cth"><span class="wrk">#</span><span class="wnm">Clan</span><span class="${boardSort === 'kills' ? 'on' : ''}">Kills</span><span class="${boardSort === 'wave' ? 'on' : ''}">Wave</span><span class="${boardSort === 'hs' ? 'on' : ''}">Head</span></div>`
-        + rows.map(r => `<div class="wtr${r.me ? ' me' : ''} crow-ban" data-id="${r.id}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span>
-          <span class="wnm">${bannerHTML(r.banner, 28, 34)}<b>${escX(r.name)}</b> <span class="ctag">[${escX(r.tag)}]</span></span>
-          <span>${r.score_kills}</span><span>${r.score_wave}</span><span>${r.score_hs}</span></div>`).join('')
-        : '<div class="wempty">No clans yet.<br><span class="small">Create one and it will show up here.</span></div>'}</div>
+      <div class="wme" id="cBoardMe">${clanMeHTML(me)}</div>
+      <div class="wtable cptable">${clanRowsHTML(rows, true)}</div>
+      <p class="small wsub cptsnote">${PTS_NOTE}</p>
     </div>`;
     q('#cBoardBack').onclick = () => { view = 'home'; render(); };
     q('#cBoardSort').querySelectorAll('button').forEach(b => b.onclick = () => { boardSort = b.dataset.s; loadClanBoard(); });
@@ -504,22 +517,21 @@ export function attachClans(root, ctx) {
     });
   }
 
+  addEventListener('atq:clanpts-awarded', () => { try { if (view === 'board' && q('#cBoardSort') && root.offsetParent !== null && !root.classList.contains('hidden')) loadClanBoard(); } catch (e) { /* board */ } ctx.onClanPoints && ctx.onClanPoints(); });
+
   return {
     show, reload, render, boardKind: () => boardKind, setBoardKind: k => { boardKind = k; },
     loadClanBoardInto(rowsEl, meEl, sort) {
-      boardSort = sort || boardSort;
+      if (sort === 'weekly' || sort === 'total') boardSort = sort;
+      if (boardSort !== 'total') boardSort = 'weekly';
       return clanBoard(boardSort, 50).then(d => {
-        const rows = d.rows || [];
-        const head = `<div class="wtr wth cth"><span class="wrk">#</span><span class="wnm">Clan</span><span class="${boardSort === 'kills' ? 'on' : ''}">Kills</span><span class="${boardSort === 'wave' ? 'on' : ''}">Wave</span><span class="${boardSort === 'hs' ? 'on' : ''}">Head</span></div>`;
-        rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${bannerHTML(r.banner, 28, 34)}<b>${escX(r.name)}</b> <span class="ctag">[${escX(r.tag)}]</span></span><span>${r.score_kills}</span><span>${r.score_wave}</span><span>${r.score_hs}</span></div>`).join('')
-          : '<div class="wempty">No clans yet.<br><span class="small">Create a clan and it will show up here.</span></div>';
-        const m = d.me;
-        meEl.innerHTML = m
-          ? `<div class="wstat"><b>#${m.rank}</b><span>Your clan</span></div><div class="wstat"><b>${m.score_kills}</b><span>Kills</span></div><div class="wstat"><b>${m.score_wave}</b><span>Best wave</span></div><div class="wstat"><b>${m.score_hs}</b><span>Headshots</span></div>`
-          : `<div class="wstat wide"><span>Join or create a clan to see your rank. Scores are real member Survival totals.</span></div>`;
+        rowsEl.innerHTML = clanRowsHTML(d.rows || [], false);
+        rowsEl.classList.add('cptable');
+        meEl.innerHTML = clanMeHTML(d.me);
         return d;
       });
     },
+    clanSort: () => boardSort,
     forget: forgetMine, brief: myClanBrief,
   };
 }
