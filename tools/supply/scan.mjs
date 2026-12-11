@@ -1,0 +1,11 @@
+import { mkClients, boot, enter } from './lib.mjs';
+const PORT = 4827; const { pages: [p], close } = await mkClients(1, 852, 393);
+p.on('pageerror', e => console.log('PAGEERR', e.message));
+await boot(p, PORT); await enter(p, 'test-scan-' + Date.now().toString(36), 'Scan', null);
+await p.waitForFunction(() => window.__mpTown && window.__mpTown.PV, null, { timeout: 240000 });
+console.log('in');
+const town = await p.evaluate(() => { const t = window.__mpTown; const W = t.W; const col = W.col; const out = [];
+  const roadHit = (x, z) => { const R = 5 + 7; return [-136, -72, -24, 24, 72, 136].some(z0 => Math.abs(z - z0) < R) || [-168, -104, -24, 24, 104, 168].some(x0 => Math.abs(x - x0) < R); };
+  for (let x = -190; x <= 190; x += 4) for (let z = -150; z <= 150; z += 4) { if (roadHit(x, z)) continue; if (col.hit(x, z, 9)) continue; out.push([x, z]); } return out; });
+console.log('town open pads r9:', town.length, JSON.stringify(town.slice(0, 400)));
+await close();

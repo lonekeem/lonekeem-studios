@@ -1,0 +1,16 @@
+import { mkClients, boot, enter } from './lib.mjs';
+const PORT = 4827, OUT = '/workspace/atq-supplydrop-proof/s1-';
+const { pages: [p], close } = await mkClients(1, 852, 393);
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' || /supply/i.test(m.text())) errs.push('c: ' + m.text().slice(0, 200)); });
+await boot(p, PORT); await enter(p, 'test-sd1-' + Date.now().toString(36), 'Solo Host', null);
+await p.waitForFunction(() => window.__mpTown && window.__mpTown.SD, null, { timeout: 240000 });
+await p.evaluate(() => { const t = window.__mpTown; t.setDay(.5); for (const z of t.Z.zombies) { z.hp = 0; z.dead = true; z.root.visible = false; } window.__MP_DTCAP = .5; t.setPos(-40, 30); t.me.ry = 0; t.setCam && t.setCam(0, .12); });
+await p.waitForTimeout(3000);
+const id = await p.evaluate(() => window.__mpTown.SD.spawn(1));
+console.log('spawned', id, await p.evaluate(() => document.getElementById('toast')?.textContent));
+await p.waitForTimeout(5000); await p.screenshot({ path: OUT + '1-fall.png' });
+await p.waitForTimeout(9000); await p.screenshot({ path: OUT + '2-landing.png' });
+await p.waitForTimeout(6000); await p.screenshot({ path: OUT + '3-flare.png' });
+console.log(JSON.stringify(await p.evaluate(() => { const S = window.__mpTown.SD; return { live: [...S.live.values()].map(c => ({ id: c.id, x: c.x, z: c.z, y: c.y, landed: S.debug.landed(c) })), stats: S.stats, next: S.nextIn() }; })));
+console.log('errs', JSON.stringify(errs.slice(0, 8)));
+await close();
