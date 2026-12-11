@@ -1,3 +1,17 @@
+# v1.9.202 — Weekly Challenges names + Weekly Champion bonus + unlockable player titles (AQG-118, versionCode 230)
+
+`#touch` unchanged (test:ctl ALL OK, 23 OK / 0 FAIL), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
+
+- Weekly Challenges (`src/ui/weeklyCore.js`, `src/ui/weekly.js`): every challenge has a name (Zombie Purge, Town Scavenger, Night Watch, Headhunter Pro, Dance Floor, Smooth Driver, ...). New lighter goals can be drawn: Town Runner (finish 3 town jobs or loot 5 containers) and Night Survivor (survive 2 nights or play 10 minutes in Quiet Falls).
+- Weekly Champion bonus: finish 3 weekly challenges -> claim an extra $500 once per week, which unlocks the Weekly Champion title.
+- Titles tab in the Weekly Challenges panel: Quiet Survivor (start), Deadshot (10 headshots), Night Hunter (survive 2 nights), Town Legend (3 town jobs or 15 containers), Farm Protector (10 zombies at Keem Family Farm), Weekly Champion, plus "No title". Titles and lifetime stats carry over each week and ride in the cloud save (`mergeWeekly` merges titles).
+- Name tags (`src/mp/clanBanner.js`, `src/mp/town/town.js`): the equipped title is drawn as a small gold line above the player's name for other players in Quiet Falls; the title rides the existing hello look (`wtitle`), so no new message types. Changing the title updates it for others.
+- Fix: titles/lifetime stats were not saved because `load()` re-reads storage and a stale object was written back.
+- Proof: `/workspace/atq-weekly-proof/` (852x393, 915x412, 1024x471: challenges, all done + champion, champion claimed, Titles tab, title equipped, two-player local town, town pause/panel). Name-tag render check: `/workspace/atq-weekly-notes/tagvis/3-A-cam-pos.png` shows "Weekly Champion" in gold above "Jessie" over the other player. ctl: `/workspace/atq-weekly-notes/ctl2.log`.
+- Notes: the first two-player proof used two pages in one browser context, so player B's page reset the shared storage; its town-panel shots show 0 progress for that reason (a test artifact, not a game bug). The later separate-context proof could not pair the two players because BroadcastChannel does not cross browser contexts, so its name-tag shots show "Solo · Players 1".
+- Known issue: on the shorter iPhone landscape (852x393), the top row of challenge cards is partly cut off at the top of the panel's scroll area after claiming (still scrollable).
+Not tested: real phones, the real online lobby / live network (titles over names were checked only in a local two-player BroadcastChannel town).
+
 # v1.9.195 — HUD overlaps: GPS route pill + Bag title clear of Chat / Say / Dance (versionCode 223)
 
 Keem (pt1033u) approved: "Yes fix it" (GPS route banner covers the Dance button; open Bag title sits partly behind Say / Dance). `#touch` unchanged (test:ctl ALL OK), Chat/Say/Dance bar and minimap untouched, `#btnLobby` and "Play as Keem" kept, Kemy untouched.
