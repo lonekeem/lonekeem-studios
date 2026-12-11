@@ -102,6 +102,7 @@ const CSS = `#wbPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-
 
 export function createWorkbenchUI({ bag, toast, save, sv }) {
   let panel = null, sel = null, open = false;
+  const onKey = (e) => { if (open && (e.key === 'Escape' || e.key === 'Esc')) { e.preventDefault(); e.stopPropagation(); close(); } };
   const S = () => { try { return sv(); } catch (e) { return null; } };
   const carried = () => Object.keys(bag.items || {}).filter(id => WEAPONS[id] && WEAPONS[id].type === 'gun' && bag.count(id) > 0);
   function ensure() {
@@ -139,7 +140,7 @@ export function createWorkbenchUI({ bag, toast, save, sv }) {
       return `<div class="card ${full ? 'max' : ''}"><div class="t"><b>${WB[k].icon} ${WB[k].name}</b><span class="pips">${pips}</span></div><div class="st">${full ? `<u>${esc(now)}</u> · MAX` : `${esc(now)} → <u>${esc(next)}</u>`}</div><div class="nt">${k === 'ws' ? `Shot sound -70% · zombies hear ${SIL_NOISE} m, not 46 m` : (full ? 'Fully upgraded' : (lvl ? 'Tier ' + (lvl + 1) + ' of ' + mx : 'Tier 1 of ' + mx))}</div>${full ? '<button disabled>Fitted</button>' : `<button data-a="b" data-id="${sel}" data-k="${k}" ${cash < price ? 'disabled' : ''}>${cash < price ? 'Need $' + price : 'Buy · $' + price}</button>`}</div>`; }).join('');
     panel.innerHTML = head + `<div class="bd"><div class="guns">${gl}</div><div class="main"><div class="gn"><b>${esc(w.name)}</b><span>Mag ${w.mag} · ${w.dmg}${w.pellets ? '×' + w.pellets : ''} dmg · reload ${w.reload}s (base)</span></div><div class="cards">${cards}</div></div></div>`;
   }
-  function openUI() { ensure(); open = true; panel.style.display = 'flex'; render(); }
-  function close() { open = false; if (panel) panel.style.display = 'none'; }
+  function openUI() { ensure(); open = true; panel.style.display = 'flex'; document.addEventListener('keydown', onKey, true); render(); }
+  function close() { open = false; document.removeEventListener('keydown', onKey, true); if (panel) panel.style.display = 'none'; }
   return { open: openUI, close, isOpen: () => open, render, buy, dispose() { close(); try { panel && panel.remove(); } catch (e) { /* p */ } panel = null; } };
 }
