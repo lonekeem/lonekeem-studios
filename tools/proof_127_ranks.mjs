@@ -19,7 +19,7 @@ async function toTitle(p) {
 }
 const rank = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('atq3_save') || 'null'); return { live: window.__atqRank.myRank(), stored: s && s.rank, cash: s && s.cash, liveCash: window.__atq.save && window.__atq.save.cash }; });
 const banner = p => p.evaluate(() => { const e = document.getElementById('rkUp'); if (!e) return null; const r = e.getBoundingClientRect(); return { on: e.classList.contains('on'), text: e.innerText.replace(/\s+/g, ' '), box: [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0], vw: innerWidth }; });
-const hudBox = p => p.evaluate(() => { const e = document.getElementById('rkHud'); if (!e || !e.classList.contains('on')) return null; const r = e.getBoundingClientRect(); const hit = []; for (const b of document.querySelectorAll('#touch *')) { const q = b.getBoundingClientRect(); if (!q.width || getComputedStyle(b).visibility === 'hidden' || !b.offsetParent) continue; if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hit.push(b.id || b.className); } const hp = document.getElementById('hpb').getBoundingClientRect(); return { box: [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0], text: e.innerText, touchOverlap: hit, hpb: [hp.left | 0, hp.top | 0, hp.right | 0, hp.bottom | 0] }; });
+const hudBox = p => p.evaluate(() => { const e = document.getElementById('rkHud'); if (!e || !e.classList.contains('on')) return null; const r = e.getBoundingClientRect(); const hit = []; for (const b of document.querySelectorAll('#touch *')) { const q = b.getBoundingClientRect(); if (!q.width || getComputedStyle(b).visibility === 'hidden' || !b.offsetParent) continue; if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hit.push(b.id || b.className); } const hp = document.getElementById('hpb').getBoundingClientRect(); const mm = document.getElementById('mini'); const m = mm && mm.offsetParent ? mm.getBoundingClientRect() : null; if (m && m.width && m.left < r.right && m.right > r.left && m.top < r.bottom && m.bottom > r.top) hit.push('MINIMAP'); return { box: [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0], text: e.innerText, touchOverlap: hit, hpb: [hp.left | 0, hp.top | 0, hp.right | 0, hp.bottom | 0] }; });
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ARGS });
 for (const [W, H] of SIZES) {
   const tag = W + 'x' + H; const ua = W === 852 ? devices['iPhone 14'].userAgent : devices['Pixel 7'].userAgent;
@@ -73,7 +73,7 @@ for (const [W, H] of SIZES) {
     const k = await p.evaluate(async () => { const g = window.__atq.game; const before = window.__atqRank.myRank().xp; const z = (g.zombies || []).find(z => !z.dead); if (!z) return { err: 'no zombie', before }; z.playerHit = true; g.killZ(z, null, { head: true }); await new Promise(r => setTimeout(r, 300)); return { before, after: window.__atqRank.myRank().xp }; });
     ok(tag + ' Survival: real headshot kill = +15 career XP', k.after - k.before === 15, k);
     await p.waitForTimeout(900);
-    const hb = await hudBox(p); ok(tag + ' Survival HUD rank chip under health bar, clear of #touch', hb && /Lv 5/.test(hb.text) && hb.touchOverlap.length === 0 && hb.box[1] >= hb.hpb[3], hb);
+    const hb = await hudBox(p); ok(tag + ' Survival HUD rank chip under health bar, clear of #touch + minimap', hb && /Lv 5/.test(hb.text) && hb.touchOverlap.length === 0 && hb.box[1] >= hb.hpb[3], hb);
     await p.screenshot({ path: `${OUT}/${tag}-06-survival-hud.png` });
     await p.evaluate(() => { try { window.__atq.toTitle ? window.__atq.toTitle() : window.__atq.game.leave(); } catch (e) {} });
     await p.goto(BASE + '?noprologue=1', { waitUntil: 'domcontentloaded' }); await toTitle(p); await p.waitForTimeout(800);
@@ -86,50 +86,52 @@ for (const [W, H] of SIZES) {
       await pg.waitForFunction(() => !!window.__mpTown, null, { timeout: 240000 });
       await pg.evaluate(() => { for (const id of ['title', 'warning', 'loading']) { const e = document.getElementById(id); if (e) { e.classList.add('hidden'); } } const T = window.__mpTown; try { T.ACT && T.ACT.TUT && T.ACT.TUT.skip(); } catch (e) {} try { T.setWeather('clear', true); T.setDay(0.42); } catch (e) {} }); };
     await enter(p, 'Keem');
-    const q = await ctx.newPage(); q.on('pageerror', e => errs.push('B: ' + String(e.message).slice(0, 200)));
-    await q.goto(BASE + '?noprologue=1', { waitUntil: 'domcontentloaded' }); await toTitle(q); await enter(q, 'Tilly');
-    // B shows up as a different-rank player: Veteran Lv 23 (rides the hello)
-    await q.evaluate(() => { const T = window.__mpTown; T.net.me.rk = 23; T.net.me.name = 'Tilly'; T.net.hello(null, true); const A = { x: 0, z: 0 }; });
+    // a second player, fed through the real Net.recv() path in this tab (local test room only; never the real lobby / Supabase): Tilly, Veteran Lv 23
     const me = await p.evaluate(() => ({ x: window.__mpTown.me.x, z: window.__mpTown.me.z, ry: window.__mpTown.me.ry, rk: window.__mpTown.net.me.rk }));
     ok(tag + ' town: my hello carries my rank level', me.rk === 5, me);
-    await q.evaluate(m => { const T = window.__mpTown; T.setPos(m.x + Math.sin(m.ry) * 3.2, m.z + Math.cos(m.ry) * 3.2); }, me);
-    await p.waitForFunction(() => [...window.__mpTown.remotes.values()].some(r => r.tag && r.tag.userData.rk === 23), null, { timeout: 30000 }).catch(() => {});
+    await p.evaluate(m => { const T = window.__mpTown; const look = JSON.parse(JSON.stringify(T.net.me.look)); look.name = 'Tilly';
+      const px = m.x + Math.sin(m.ry) * 3.4, pz = m.z + Math.cos(m.ry) * 3.4; window.__rkPeer = { rk: 23, px, pz };
+      T.net.recv({ k: 'hello', id: 'rkpeer', name: 'Tilly', look, rk: 23 });
+      window.__rkPeerIv = setInterval(() => { const P = window.__rkPeer; T.net.recv({ k: 'st', id: 'rkpeer', s: { x: P.px, z: P.pz, ry: m.ry + Math.PI, sp: 0, spd: 0, f: 0 }, ts: performance.timeOrigin + performance.now() }); if ((window.__rkHi = (window.__rkHi || 0) + 1) % 25 === 0) T.net.recv({ k: 'hello', id: 'rkpeer', name: 'Tilly', lk: 1, rk: P.rk }); }, 100); }, me);
+    await p.waitForFunction(() => [...window.__mpTown.remotes.values()].some(r => r.tag && r.tag.userData.rk === 23), null, { timeout: 60000 }).catch(() => {});
     const rt = await p.evaluate(() => [...window.__mpTown.remotes.values()].map(r => ({ name: r.name, rk: r.tag && r.tag.userData.rk, vis: r.tag && r.tag.visible })));
     ok(tag + ' town: remote overhead tag has Lv 23 badge', rt.some(r => r.rk === 23), rt);
-    await p.evaluate(() => { const T = window.__mpTown; try { T.setCam((T.me.ry || 0) + Math.PI + 0.25, 0.2, 4.2); } catch (e) {} });
-    await p.waitForTimeout(1800);
+    await p.evaluate(() => { const T = window.__mpTown; try { T.setCam((T.me.ry || 0) + Math.PI, 0.12, 5.2); } catch (e) {} });
+    await p.waitForTimeout(2500);
+    const tagPos = () => p.evaluate(() => { const T = window.__mpTown; const r = [...T.remotes.values()].find(r => r.tag); if (!r) return null; const v = r.tag.position.clone().project(T.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, vis: r.tag.visible }; });
     await p.screenshot({ path: `${OUT}/${tag}-07-town-overhead-tag.png` });
-    // zoomed crop of the tag
-    const tb = await p.evaluate(() => { const T = window.__mpTown; const r = [...T.remotes.values()].find(r => r.tag); if (!r) return null; const v = r.tag.position.clone().project(T.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
-    if (tb) await p.screenshot({ path: `${OUT}/${tag}-08-town-tag-zoom.png`, clip: { x: Math.max(0, tb.x - 110), y: Math.max(0, tb.y - 45), width: 220, height: 80 } });
-    // chat: B says hi (rank from its hello), A says hi (own rank)
-    await q.evaluate(() => window.__mpTown.net.evt({ t: 'chat', id: null, name: 'Tilly', text: 'gg nice shot', uid: null, rk: 23 }));
+    const tb = await tagPos(); console.log('tag at', JSON.stringify(tb));
+    if (tb && tb.vis) await p.screenshot({ path: `${OUT}/${tag}-08-town-tag-zoom.png`, clip: { x: Math.max(0, tb.x - 110), y: Math.max(0, tb.y - 45), width: 220, height: 80 } });
+    // chat: Tilly says hi (rank from her hello), I say thanks (own rank)
+    await p.evaluate(() => window.__mpTown.net.recv({ k: 'ev', id: 'rkpeer', e: { t: 'chat', id: null, name: 'Tilly', text: 'gg nice shot', uid: null } }));
     await p.evaluate(() => { const f = document.querySelector('#mpt .chatform'); f.querySelector('input').value = 'thanks!'; f.requestSubmit(); });
     await p.waitForTimeout(600);
     const ch = await p.evaluate(() => [...document.querySelectorAll('#mpt .chatlog > div')].map(d => d.innerText.replace(/\s+/g, ' ')));
     ok(tag + ' town chat: rank badges next to names', ch.some(x => /Lv 23 Tilly: gg nice shot/.test(x)) && ch.some(x => /Lv 5 Keem: thanks!/.test(x)), ch);
+    await p.screenshot({ path: `${OUT}/${tag}-08b-town-chat.png` });
     // real town zombie kill (headshot) -> +15 XP
     const tk = await p.evaluate(async () => { const T = window.__mpTown; await new Promise(r => setTimeout(r, 1000)); const before = window.__atqRank.myRank().xp; const z = T.Z.zombies.filter(z => !z.dead).sort((a, b) => Math.hypot(a.root.position.x - T.me.x, a.root.position.z - T.me.z) - Math.hypot(b.root.position.x - T.me.x, b.root.position.z - T.me.z))[0]; if (!z) return { err: 'no zombie' }; const dir = { x: 0, y: 0, z: 1, clone() { return this; }, setY() { return this; }, lengthSq() { return 1; }, normalize() { return this; } }; T.Z.hurt(z, 9999, dir, { head: true }); await new Promise(r => setTimeout(r, 1500)); return { before, after: window.__atqRank.myRank().xp }; });
     ok(tag + ' town: real headshot zombie kill = +15 career XP', tk.after - tk.before === 15, tk);
-    // supply drop + PvP + boss window events
     const ev = await p.evaluate(async () => { const x0 = window.__atqRank.myRank().xp; dispatchEvent(new CustomEvent('atq:supply')); const x1 = window.__atqRank.myRank().xp; dispatchEvent(new CustomEvent('atq:pvpkill')); const x2 = window.__atqRank.myRank().xp; dispatchEvent(new CustomEvent('atq:boss')); const x3 = window.__atqRank.myRank().xp; return [x1 - x0, x2 - x1, x3 - x2]; });
     ok(tag + ' supply drop +75, PvP takedown +50, boss +250', ev[0] === 75 && ev[1] === 50 && ev[2] === 250, ev);
-    // level up inside Quiet Falls: cash goes into the town bag, my tag + hello update
+    // send budget: hello with rank, no extra messages
+    const nb = await p.evaluate(async () => { const N = window.__mpTown.net; const a = N.stats.sent; await new Promise(r => setTimeout(r, 5000)); return { perSec: (N.stats.sent - a) / 5 }; });
+    ok(tag + ' net send rate stays under 24 msg/s', nb.perSec < 24, nb);
+    // level up inside Quiet Falls: cash goes into the town bag, my hello rank updates
     const bag0 = await p.evaluate(() => window.__mpTown.bag.count('cash'));
     const need = await p.evaluate(() => { const R = window.__atqRank; const r = R.myRank(); return R.totalFor(r.lv + 1) - r.xp; });
     await p.evaluate(n => window.__atqWeekly.bump('jobs', Math.ceil(n / 40)), need); await p.waitForTimeout(500);
     const up = await p.evaluate(() => ({ lv: window.__atqRank.myRank().lv, bag: window.__mpTown.bag.count('cash'), rk: window.__mpTown.net.me.rk, save: window.__atq.save.cash, banner: document.getElementById('rkUp').innerText.replace(/\s+/g, ' ') }));
     ok(tag + ' town level-up: Rank Up toast, +$100 in town bag + save, hello rank updated', up.lv === 6 && up.bag - bag0 === 100 && up.save === up.bag && up.rk === 6 && /Level 6/.test(up.banner), { bag0, ...up });
-    const hb = await hudBox(p); ok(tag + ' town HUD rank chip under health bar, clear of #touch', hb && /Lv 6/.test(hb.text) && hb.touchOverlap.length === 0, hb);
+    const hb = await hudBox(p); ok(tag + ' town HUD rank chip under health bar, clear of #touch + minimap', hb && /Lv 6/.test(hb.text) && hb.touchOverlap.length === 0, hb);
     await p.screenshot({ path: `${OUT}/${tag}-09-town-rankup-hud.png` });
-    // B ranks up -> A re-draws only B's nametag
-    await q.evaluate(() => { const T = window.__mpTown; T.net.me.rk = 31; T.net.hello(); });
+    // Tilly ranks up to Elite Lv 31 -> her next keep-alive hello re-draws only her nametag
+    await p.evaluate(() => { window.__rkPeer.rk = 31; });
     await p.waitForFunction(() => [...window.__mpTown.remotes.values()].some(r => r.tag && r.tag.userData.rk === 31), null, { timeout: 15000 }).catch(() => {});
-    ok(tag + ' remote rank-up re-tags (Lv 31 Elite) without new messages', await p.evaluate(() => [...window.__mpTown.remotes.values()].some(r => r.tag && r.tag.userData.rk === 31)));
-    const st = await p.evaluate(() => window.__mpTown.net.stats || null); console.log('net stats A', JSON.stringify(st));
-    await p.waitForTimeout(3600); await p.screenshot({ path: `${OUT}/${tag}-10-town-elite-tag.png` });
-    if (tb) { const tb2 = await p.evaluate(() => { const T = window.__mpTown; const r = [...T.remotes.values()].find(r => r.tag); const v = r.tag.position.clone().project(T.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }); await p.screenshot({ path: `${OUT}/${tag}-11-town-elite-tag-zoom.png`, clip: { x: Math.max(0, tb2.x - 110), y: Math.max(0, tb2.y - 45), width: 220, height: 80 } }); }
-    await q.close();
+    ok(tag + ' remote rank-up re-tags (Lv 31 Elite) from the keep-alive hello', await p.evaluate(() => [...window.__mpTown.remotes.values()].some(r => r.tag && r.tag.userData.rk === 31)));
+    await p.waitForTimeout(3800); await p.screenshot({ path: `${OUT}/${tag}-10-town-elite-tag.png` });
+    const tb2 = await tagPos(); if (tb2 && tb2.vis) await p.screenshot({ path: `${OUT}/${tag}-11-town-elite-tag-zoom.png`, clip: { x: Math.max(0, tb2.x - 110), y: Math.max(0, tb2.y - 45), width: 220, height: 80 } });
+    await p.evaluate(() => clearInterval(window.__rkPeerIv));
   }
   ok(tag + ' no page errors', errs.length === 0, errs);
   await ctx.close();

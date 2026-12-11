@@ -21,8 +21,8 @@ const CSS = BADGE_CSS + `
 #rkUp.tier .rkUpH{color:#5a0f00}
 .rkCard{display:flex;align-items:center;gap:8px;margin-top:4px;min-width:0}.rkCard .rkBar{flex:1;min-width:60px;max-width:150px;height:7px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
 .rkCard .rkBar i{display:block;height:100%;background:linear-gradient(90deg,var(--rkd),var(--rk));border-radius:4px}.rkCard .rkXp{font:700 11px system-ui,sans-serif;color:#cfd8e2;white-space:nowrap}
-#rkHud{position:fixed;z-index:31;pointer-events:none;display:none;align-items:center;gap:5px;padding:2px 7px 2px 3px;border-radius:10px;background:rgba(0,0,0,.5);font:800 11px/1.2 system-ui,sans-serif;color:#fff}
-#rkHud.on{display:flex}#rkHud .rkB{margin:0;box-shadow:none}#rkHud .rkHb{width:54px;height:5px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}#rkHud .rkHb i{display:block;height:100%;background:var(--rk)}
+#rkHud{position:fixed;z-index:31;pointer-events:none;display:none;flex-direction:column;align-items:stretch;gap:2px;font:800 11px/1.2 system-ui,sans-serif;color:#fff}
+#rkHud.on{display:flex}#rkHud .rkB{margin:0}#rkHud .rkHb{height:4px;border-radius:2px;background:rgba(0,0,0,.55);overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.35)}#rkHud .rkHb i{display:block;height:100%;background:var(--rk)}
 #rkHud.pop .rkB{animation:rkPop .5s}@keyframes rkPop{40%{transform:scale(1.25)}}
 `;
 
