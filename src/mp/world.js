@@ -170,10 +170,26 @@ async function joinRoom(room, title, ui, opts = {}) {
     if (!test && !codeOfRoom(room)) { // AQG-112: friend rooms are never listed in the public lobby
       try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, ctag: (clan && clan.tag) || '', char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null, rk: myLv() || undefined }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
-    const tw = await import('./town/town.js');
-    // 1-Tap Join Friend: let my accepted friends see this room (signed-in only, never test rooms) until I leave it
+    // 1-Tap Join Friend: let my accepted friends see this room (signed-in only, never test rooms) until I leave it — started before the waiting room so friends can join while we wait
     try { FRM = await import('./friendRooms.js'); if (!test) FRM.startRoomBeat(room, opts.mission || null); } catch (e) { /* friends optional */ }
-    await tw.enterTown({ look, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
+    // AQG-138: 3D Room Waiting Lobby before the town (rooms that are already running drop straight into Quiet Falls)
+    let playLook = look;
+    if (opts.waitingRoom !== false && (!test || opts.waitingRoom)) {
+      const code = codeOfRoom(room); let RC = null;
+      if (code && !test) { try { RC = await import('./roomcode.js'); RC.holdCode(code); } catch (e) { /* code list optional */ } }
+      const slot = picked.id && picked.id !== 'given' ? picked.id : null;
+      const customize = async () => {
+        const sid = slot || getActiveId(); await openProfileScreen('edit', { slotId: sid });
+        const nl = getPlayLook(sid); return nl ? Object.assign({}, nl, { name: (nl && nl.name) || look.name, clan }) : null;
+      };
+      const WR = await import('./waitingRoom.js');
+      let uid = null; try { const u = await getUser(); uid = (u && u.id) || null; } catch (e) { /* guest */ }
+      const res = await WR.openWaitingRoom({ room, title, look, local: test, created: !!opts.created, mission: opts.mission || null, customize, uid });
+      if (!res || res.action !== 'start') { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } try { RC && RC.releaseCode(); } catch (e) { /* ignore */ } back(); return; }
+      playLook = Object.assign({}, res.look || look, { name: (res.look && res.look.name) || look.name, clan });
+    }
+    const tw = await import('./town/town.js');
+    await tw.enterTown({ look: playLook, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
   } catch (e) { try { FRM && FRM.stopRoomBeat(); } catch (x) { /* ignore */ } if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back("Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
 }
 
@@ -412,8 +428,8 @@ function buildUI() {
     }
     catch (e) { if (reloadIfStale(e)) return; net.textContent = '○ Offline'; net.classList.remove('on'); q('#wRooms').innerHTML = `<div class="wempty">Can't reach the online lobby.<br><span class="small">${esc(e.message || 'Check your connection and try again.')}</span><br><button id="wRetry">Retry</button></div>`; const rb = q('#wRetry'); if (rb) rb.onclick = connect; }
   }
-  q('#btnCreateGame').onclick = async () => { const pick = await pickMode({ title: 'Create Game' }); if (!pick) return; const p = await profile(); const mi = pick.mission ? missionLabel(pick.mission).replace(/^.*· /, '') : ''; joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s " + (mi || 'game'), ui, { mission: pick.mission }); };
-  q('#btnQuickJoin').onclick = async () => { const open = rooms.filter(r => r.players.length < roomMax(r)); if (open.length) { const r = open[0]; joinRoom(r.room, r.title, ui, { mission: r.mission }); } else { const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", ui); } };
+  q('#btnCreateGame').onclick = async () => { const pick = await pickMode({ title: 'Create Game' }); if (!pick) return; const p = await profile(); const mi = pick.mission ? missionLabel(pick.mission).replace(/^.*· /, '') : ''; joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s " + (mi || 'game'), ui, { mission: pick.mission, created: true }); };
+  q('#btnQuickJoin').onclick = async () => { const open = rooms.filter(r => r.players.length < roomMax(r)); if (open.length) { const r = open[0]; joinRoom(r.room, r.title, ui, { mission: r.mission }); } else { const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", ui, { created: true }); } };
   // AQG-112: friend rooms with a 4-digit code
   const codeBox = q('#wCodeBox');
   const closeCode = () => { codeBox.classList.add('hidden'); codeBox.innerHTML = ''; };
@@ -422,7 +438,7 @@ function buildUI() {
     const b = q('#btnFriendRoom'); if (b.disabled) return; b.disabled = true; const old = b.textContent; b.textContent = 'Making code…';
     let code; try { ({ code } = await newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
     b.disabled = false; b.textContent = old;
-    joinRoom(roomOfCode(code), await friendTitle(), ui, { friendCode: code });
+    joinRoom(roomOfCode(code), await friendTitle(), ui, { friendCode: code, created: true });
   };
   q('#btnJoinCode').onclick = () => {
     if (!codeBox.classList.contains('hidden')) { closeCode(); return; }

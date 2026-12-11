@@ -48,6 +48,8 @@ export const listClanInvites = () => call('list_clan_invites');
 export const sendClanInvite = (id) => call('send_clan_invite', { target_uid: id });
 export const respondClanInvite = (inviteId, accept, sw) => call('respond_clan_invite', { invite_id: inviteId, accept: !!accept, p_switch: !!sw });
 export const cancelClanInvite = (inviteId) => call('clan_invite_cancel', { p_invite: inviteId });
+/** AQG-138: invite a friend to the room I am in (waiting room Invite panel). Server: public.send_game_invite (20261211_game_invites.sql). */
+export const sendGameInvite = (id, room, title) => call('send_game_invite', { target_uid: id, p_room: String(room || ''), p_title: title ? String(title).slice(0, 60) : null });
 
 // ---------- badge + presence ----------
 let badge = { friend_requests: 0, clan_invites: 0 };
@@ -116,6 +118,7 @@ function mockCall(pv, name, a) {
     case 'remove_friend': { const id = a.other_uid; S.friends = S.friends.filter(x => x.id !== id); S.outgoing = S.outgoing.filter(x => x.id !== id); S.incoming = S.incoming.filter(x => x.id !== id); return ok({ ok: true, removed: 1 }); }
     case 'send_clan_invite': { if (!meClan) return fail('rejected: join a clan first'); if (!meClan.can_invite) return fail('rejected: officers only'); const p = find(a.target_uid); if (p && p.clan_id && p.clan_id === meClan.id) return fail('rejected: already in your clan'); if (S.clanOut.some(i => i.invitee_id === a.target_uid)) return fail('rejected: already invited'); S.clanOut.unshift({ id: 'ci-' + a.target_uid, invitee_id: a.target_uid, name: p ? p.name : 'Survivor', avatar: null, inviter: 'You', created_at: new Date().toISOString() }); return ok({ ok: true, status: 'pending', tag: meClan.tag }); }
     case 'respond_clan_invite': { const inv = S.clanIn.find(i => i.id === a.invite_id); if (!inv) return fail('rejected: not your invite'); if (a.accept && meClan && meClan.id !== inv.clan_id) { if (meClan.role === 'leader') return fail(`rejected: you lead [${meClan.tag}] - transfer or disband it first`); if (!a.p_switch) return fail(`rejected: switch clans from [${meClan.tag}]`); } S.clanIn = S.clanIn.filter(i => i.id !== a.invite_id); if (a.accept) { S.my_clan = { id: inv.clan_id, name: inv.clan_name, tag: inv.clan_tag, role: 'member', members: (inv.members | 0) + 1, can_invite: false }; S.clanIn = []; } return ok({ ok: true, status: a.accept ? 'accepted' : 'declined' }); }
+    case 'send_game_invite': { if (!find(a.target_uid)) return fail('rejected: no player'); S.gameInvites = S.gameInvites || []; S.gameInvites.push({ to: a.target_uid, room: a.p_room, title: a.p_title }); return ok({ ok: true }); }
     case 'clan_invite_cancel': { S.clanOut = S.clanOut.filter(i => i.id !== a.p_invite); return ok({ ok: true }); }
     default: return fail('unknown ' + name);
   }
