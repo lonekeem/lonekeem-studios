@@ -155,17 +155,17 @@ export function aimRayFrom(g, pellets = 1, exact = false) {
 
 // Gently steers g.cam (yaw/pitch in story convention) toward the best target near the crosshair; optional auto-fire.
 export function stepAimAssist(g, rdt) {
-  const S = g.settings || {}, I = g.input, s = g.state; const str = S.ctl === 'simple' ? Math.max(S.assist || 0, .8) : (S.assist || 0); g._tgt = null; if (I) I.autoAtk = false;
+  const S = g.settings || {}, I = g.input, s = g.state; const str = Math.max(g.assistMin || 0, S.ctl === 'simple' ? Math.max(S.assist || 0, .8) : (S.assist || 0)); g._tgt = null; /* AQG-125: g.assistMin = multiplayer floor (story leaves it undefined = unchanged) */ if (I) I.autoAtk = false;
   if (!(str > 0) || !I || g.paused || g.cut || g.dying || g.dlgCur || (g.truck && g.truck.driving)) return;
   const w = WEAPONS[g.save && g.save.cur]; if (!w || w.type !== 'gun') return;
   const C = g.cam, cp = g.camera.position, firing = I.atk || I.tapFire > 0 || (s && s.aim); const auto = !!S.autoFire; if (!firing && !auto) return;
   g._xhT = (g._xhT || 0) - rdt; if (g._xhT <= 0 || !g._xh) { g._xhT = .5; const xh = g.xhairEl || (typeof document !== 'undefined' && document.getElementById('xhair')); g._xh = xhairNdc(xh, g.renderer && g.renderer.domElement); }
   const th = Math.tan(THREE.MathUtils.degToRad(g.camera.fov) / 2), yo = Math.atan(g._xh.cx * th * g.camera.aspect), po = Math.atan(g._xh.cy * th);
   const cone = (firing ? .22 : .12) + .4 * str, hp = _V3(); let best = null, ba = cone;
-  const zs = (typeof g.alive === 'function' ? g.alive() : g.zombies) || [];
+  let zs = (typeof g.alive === 'function' ? g.alive() : g.zombies) || []; if (typeof g.lockExtra === 'function') { const ex = g.lockExtra(); if (ex && ex.length) zs = zs.concat(ex); } /* AQG-125: hostile players (never clanmates / downed / Safe Haven) */
   for (const z of zs) { if (!z || z.dead || !z.worldOf) continue; z.worldOf('DEF-head', hp); hp.y -= .2 * (z.scale || 1); const f = hp.clone().sub(cp), len = f.length(); if (len < 1.5 || len > Math.min(32, (g.ws && g.ws.range) || 30)) continue;
     const yd = Math.atan2(-f.x, -f.z) + yo, pd = Math.asin(Math.max(-1, Math.min(1, f.y / len))) - po; const ey = Math.abs(((yd - C.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI), ep = Math.abs(pd - C.pitch), a = Math.hypot(ey, ep * .8);
-    if (a < ba) { ba = a; best = { z, yd, pd, a, len }; } }
+    if (a < ba) { if (g.lockLos && !g.lockLos(cp, hp, len)) continue; ba = a; best = { z, yd, pd, a, len }; } }
   if (!best) return; g._tgt = best; const ul = Math.min(1, (I.lastLook || 0) * 45);
   const rate = (firing ? 4 + 9 * str : 1.2 + 2 * str) * (1 - ul * .85); const dy = ((best.yd - C.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
   C.yaw += dy * Math.min(1, rdt * rate); C.pitch = _clamp(C.pitch + (best.pd - C.pitch) * Math.min(1, rdt * rate), -1.1, .9);
