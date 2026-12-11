@@ -8,8 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.224 update
-  { ic: '📲', b: 'New "Get the App" Button on the Home Screen', s: 'Tap the Get the App button on the Home Screen for step-by-step instructions to install After the Quiet on your phone. iPhone: open it in Safari, tap Share, then Add to Home Screen. Android: open it in Chrome, tap the ⋮ menu, then Install app or Add to Home screen, or download the Android APK' },
+export const HIGHLIGHTS = [ // v1.9.225 update
+  { ic: '📲', b: 'New "Get the App" Button on the Home Screen', s: 'Tap the Get the App button on the Home Screen for step-by-step instructions to install After the Quiet on your phone. iPhone: open it in Safari, Chrome, or Edge, tap Share, then Add to Home Screen. Android: open it in Chrome, Samsung Internet, Edge, or Brave, open the browser menu, then tap Install app or Add to Home screen, or download the Android APK' },
   { ic: '🛡️', b: 'Easier Create Clan Screen', s: 'Clan tags are now a short 2–3 letters or numbers, and the tag box fills itself in from your clan name (Quiet1 becomes QUI). Creating a clan now costs $10,000 in-game cash, and the Create Clan screen fits cleanly on phones held sideways, with the tag box and join options fully visible' },
   { ic: '💊', b: 'Dead Zombies Drop Ammo & Health in Online Multiplayer', s: 'In Online Multiplayer, some dead zombies now drop ammo, health or a med kit, just like Story Mode. Walk over a drop to collect it, and drops that are left behind disappear after about 26 seconds' },
   { ic: '🧪', b: 'Slower, Fairer Spitter Zombies', s: 'Spitter zombies now spit more slowly, about every 5 seconds instead of every 4, and take longer to get ready before their first spit. Their wind-up is easier to see and the acid glob flies slower, so you have more time to dodge. Applies to Online Multiplayer, Story and Survival' },
