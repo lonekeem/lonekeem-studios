@@ -1,3 +1,15 @@
+# v1.9.206 — New Player Welcome Starter Pack (AQG-120, versionCode 234)
+
+`#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
+
+- New `src/ui/welcomePack.js`: one-time "Welcome to Quiet Falls! — New Player Starter Pack" popup (z-index 98, above the tutorial offer) on the title screen once the age gate / intro / sign-in are out of the way. Rewards: **$500 cash** (`save.cash`, the shared wallet), **9mm Pistol** (`WEAPONS.pistol`, added to `save.owned`, full 12-round mag in `save.mags.pistol`, equipped when `save.cur` is fists) + **48 light rounds** (`save.ammo.light`), **+1 Medkit** (`save.meds`; the town bag mirrors it via `seedLoadout`), and the **Day One Survivor** title.
+- Title: `weeklyCore.js` TITLES gets `day_one` (AQG-118 system); `weekly.js` `grantTitle(id, auto)` unlocks it and auto-equips it only when the player never picked a title (equipped is nothing or the untouched default Quiet Survivor; `eqAt = 1` so any real choice on any device still wins). It rides the existing hello look (`wtitle`) so others see it in gold above the name.
+- One-time guard: `localStorage atq.welcome.v1` + `save.welcomePackClaimed` (cloud save; `mp/savemerge.js` keeps it true on every device). The flag is written before anything is paid and the claim re-reads storage, so refresh / double tap / second tab can't pay twice. `isThinSave` ignores the pack so a fresh install still loads the account's cloud save. Existing players see it once as well. No server migration needed (the pack lives in the existing save/profile JSON; the cash guard allows +$500).
+- Never shown to automated runs: skipped for webdriver, `?noprologue=1`, `?step=`, `?prologue`, `?god`, `?nowelcome`; `?welcome=1` forces it for proofs. Daily Rewards waits while the pack is open; hardware Back = Later.
+- Story note: owning the pistol from the pack means Chapter 1's lockbox pickup is skipped for those players (existing behaviour when the pistol is already owned).
+- Proof: `/home/box/atq-work/atq-welcome-gift-proof/` (`tools/proof_120_welcome.mjs`, ALL OK at 852x393, 915x412, 1024x471: popup auto-opens, fits without scrolling, claim pays once, inventory/title checks, reload does not re-show, wiped save keeps the device flag, test URLs never show it). `npm run test:ctl` ALL OK.
+Not tested: real phones, real Android APK install, live Google sign-in / cloud sync of the claim.
+
 # v1.9.205 — Admin Players & Testers list (AQG-119, versionCode 233)
 
 `#touch` unchanged (test:ctl ALL OK before release), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched (its admin New Members list was read for the look only).
