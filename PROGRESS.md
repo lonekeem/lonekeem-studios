@@ -1118,3 +1118,9 @@ PWA (Chrome on Android, so Keem can add the site to the home screen):
 - Dad refuses during horde night (HD.active / DN.hordeLock); dusk horde held off while a run is on. FARM.onHurt wired from town hurt(): Mom runs to the gate and heals inside the fence.
 - camcol.js: tag 'fdblock' is low cover (1.1 m) so shots/camera clear it.
 - Proof: /workspace/atq-aqg98-proof2/d-*.png (iPhone, Pixel 7, 1024x471). Not verified: real phones, real two-player lobby (co-op via injected events), audio, driver-side crash damage over the network, long real-time drives. No new voice lines (ElevenLabs not used).
+
+## v1.9.196 (versionCode 224) — AQG-115 online air-dropped supply crates
+- New src/mp/town/supplyDrop.js, wired in town.js (acts, minimap overlay, update, dispose, net events) and worldmap.js (pulsing crate icon + label).
+- Host (lowest player id) drops a crate every 3-4 min (first ~2.5 min) at one of 9 open town zones, all outside the Keem Family Farm safe zone; parachute fall ~18 s, orange/gold smoke flare for 4 min (blinks last 20 s). Hold interact 1.5 s; host picks the first opener. Loot rolled from crate id: $300-$600, ammo, 2 medkits, 3 bandages, 2-3 grenades, one unowned high-tier gun + ammo. Late joiners get one sdsync. No automatic GPS waypoint (tap the crate on the world map instead).
+- Proof: /workspace/atq-supplydrop-proof/{852x393,915x412,1024x471}-*.png, two private test clients (Supabase blocked), exactly 1 winner at each size. test:ctl ALL OK (/workspace/atq-supplydrop-notes/ctl.log).
+- Not verified: real phones, real online lobby / real network.
