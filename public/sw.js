@@ -1,8 +1,8 @@
-/* After the Quiet PWA — v1.9.219
+/* After the Quiet PWA — v1.9.220
    Network-first so a new Pages deploy is not stuck behind a cache.
    version.json and HTML documents are never cached and always fetched with no-store.
    The cache name is bumped every release so activate() drops old caches. */
-const CACHE = 'atq-1.9.219';
+const CACHE = 'atq-1.9.220';
 const noStore = (url) => {
   try {
     const u = new URL(url);
