@@ -1,9 +1,11 @@
 // AQG-142 Equippable Med kits in online Quiet Falls (free roam + co-op). Lone Keem Studios — original code.
-// · Hotbar: "Med kit" sits in the bottom weapon bar (ui/weaponBar.js). Pick it and the first-aid case goes in your right hand;
-//   everyone else sees it in your hand too (it rides the existing held-item id in the 10 Hz state, g:'medkit').
-// · HIT with the case in hand: if a wounded player is within reach (2.8 m) you patch THEM up (+50 HP, 1.8 s, they must stay close),
-//   otherwise you heal yourself (+50 HP over 1.6 s). Either way you keep walking / running the whole time — nothing freezes you.
-//   The interact button shows "Heal NAME" next to a wounded player while the case is in your hand.
+// · AQG-154: the Med kit is NOT in the gun loadout bar any more. It has its own Medkit button (top left under the health bar,
+//   ui/medButton.js) plus the H key / health-bar tap / D-pad down. quick() pulls the first-aid case into your right hand (everyone
+//   else sees it in your hand too: it rides the existing held-item id in the 10 Hz state, g:'medkit'), heals right away and, when
+//   the heal is done, puts the case away so your gun / melee is back in your hand.
+// · quick(): if you are hurt you heal yourself (+50 HP over 1.6 s); if you are at full health and a wounded player is within reach
+//   (2.8 m) you patch THEM up (+50 HP, 1.8 s, they must stay close). You keep walking / running the whole time — nothing freezes you.
+//   Holding the case and pressing HIT / the "Heal NAME" interact still works (prefers the teammate).
 // · Network: your health now rides the 10 Hz state as `hp` (one small int). A teammate heal is one tiny 'medheal' event
 //   (sent twice, de-duplicated by key) — the healed player adds the HP on their own phone, gets a green flash and a toast.
 // · World pickups: glowing first-aid cases beside furniture in the hospital, stores, school and houses, plus outdoor supply spots.
@@ -39,7 +41,7 @@ export function attachMedkit(ctx) {
   const { scene, me, bag } = ctx; const net = ctx.net || null;
   let held = false, heal = null; const seen = new Set(); let target = null, tag = null; let spots = []; let built = false, upd = 0;
   const count = () => (bag.count ? bag.count('medkit') : 0) | 0;
-  const isHeld = () => held && count() > 0;
+  const isHeld = () => held && (count() > 0 || !!heal); /* a self heal spends the last kit the moment it starts: keep it in hand until the heal is done */
   function setHeld(on, silent) {
     const want = !!on && count() > 0; if (on && !want && !silent) ctx.toast('No first-aid kits'); if (want === held) return held; held = want;
     if (held && !silent) { ctx.toast('Med kit · tap HIT to heal', 1.4, 'wep'); try { ctx.aud.play('cloth', { vol: .4 }); } catch (e) { /* aud */ } }
@@ -59,12 +61,23 @@ export function attachMedkit(ctx) {
   function startMate(T) {
     heal = { mate: T.id, name: T.name, t: 0, dur: MED.MATE, amt: MED.HP }; medSound(ctx.aud, 'start'); medProgress(0, 'Healing ' + T.name);
     try { dispatchEvent(new CustomEvent('atq:medkit', { detail: { mode: 'town', mate: T.id } })); } catch (e) { /* hooks */ } return true; }
+  /** AQG-154: stop a heal and put the case away (gun / melee back in hand) */
+  function endHeal() { heal = null; medHide(); if (held) setHeld(false, true); }
+  /** AQG-154: the Medkit button / H / health-bar tap: case out, heal now, gun back afterwards */
+  function quick() {
+    if (me.dead > 0 || heal) return false; if (ctx.canAct && !ctx.canAct()) return false;
+    if (held) { setHeld(false, true); return true; } // case in hand, nothing started: put it away
+    if (!count()) { ctx.toast('No first-aid kits'); return false; }
+    const T = me.hp < 100 ? null : woundedNear(me.x, me.z, MED.REACH);
+    if (me.hp >= 100 && !T) { ctx.toast('Health is full'); return false; }
+    setHeld(true, true); try { ctx.aud.play('cloth', { vol: .4 }); } catch (e) { /* aud */ }
+    const ok = T ? startMate(T) : startSelf(); if (!ok) setHeld(false, true); return ok; }
   /** HIT (or the "Heal NAME" interact) with the case in hand */
   function hit() {
     if (!isHeld() || heal || me.dead > 0) return false; if (ctx.canAct && !ctx.canAct()) return false;
     const T = woundedNear(me.x, me.z, MED.REACH); if (T) return startMate(T); return startSelf(); }
   function finishMate(C) {
-    if (!count()) { ctx.toast('No first-aid kits'); return; }
+    if (!count()) { ctx.toast('No first-aid kits'); if (held) setHeld(false, true); return; }
     bag.remove('medkit', 1); try { ctx.syncBag && ctx.syncBag(); } catch (e) { /* save */ }
     const k = (net && net.id ? net.id : 'me') + ':' + Date.now().toString(36) + ':' + Math.floor(Math.random() * 1e6).toString(36);
     const m = { t: MK.EVT, to: C.mate, n: C.amt, by: ctx.myName ? ctx.myName() : 'A survivor', k };
@@ -94,7 +107,7 @@ export function attachMedkit(ctx) {
   function takeSpot(s) {
     const got = bag.add('medkit', 1); if (!got) { if (!s.full) { s.full = 1; ctx.toast('Too heavy to carry another first-aid kit'); } return; }
     s.gone = MK.RESPAWN; s.full = 0; if (s.mesh) s.mesh.visible = false; try { ctx.aud.pickup(); } catch (e) { /* aud */ }
-    ctx.toast('+1 First-aid kit · ' + count() + ' total (pick Med kit in the weapon bar)', 2); try { ctx.syncBag && ctx.syncBag(); } catch (e) { /* save */ } }
+    ctx.toast('+1 First-aid kit · ' + count() + ' total (tap the Medkit button)', 2); try { ctx.syncBag && ctx.syncBag(); } catch (e) { /* save */ } }
   function tickSpots(dt) {
     buildSpots(); upd += dt; const t = performance.now() / 1000; const near = me.dead <= 0 && !me.drv && !me.ride;
     for (const s of spots) {
@@ -115,16 +128,16 @@ export function attachMedkit(ctx) {
     target = isHeld() && !heal && me.dead <= 0 ? woundedNear(me.x, me.z, MED.REACH + 1.2) : null; const tg = tagSprite();
     if (target && target.r) { const k = .5 + .5 * Math.sin(performance.now() / 160); tg.visible = true; tg.position.set(target.r.x, (target.r.y || 0) + 2.25, target.r.z); tg.scale.setScalar(.45 + k * .15); } else tg.visible = false;
     const C = heal; if (!C) return;
-    if (me.dead > 0) { heal = null; medHide(); return; }
+    if (me.dead > 0) { endHeal(); return; }
     C.t += dt; const k = Math.min(1, C.t / C.dur);
     if (C.mate) {
       const r = ctx.remotes && ctx.remotes.get(C.mate); const p = net && net.peers && net.peers.get(C.mate);
-      if (!r || !p || (((p.s && p.s.f) | 0) & 64) || Math.hypot(r.x - me.x, r.z - me.z) > MED.KEEP) { heal = null; medHide(); ctx.toast('Heal cancelled · stay close to ' + (C.name || 'them'), 1.6); return; }
-      medProgress(k, 'Healing ' + C.name); if (k >= 1) { heal = null; medHide(); finishMate(C); }
+      if (!r || !p || (((p.s && p.s.f) | 0) & 64) || Math.hypot(r.x - me.x, r.z - me.z) > MED.KEEP) { endHeal(); ctx.toast('Heal cancelled · stay close to ' + (C.name || 'them'), 1.6); return; }
+      medProgress(k, 'Healing ' + C.name); if (k >= 1) { endHeal(); finishMate(C); }
       return; }
     const want = C.amt * k, step = want - C.given; if (step > 0) { me.hp = Math.min(100, me.hp + step); C.given = want; }
-    medProgress(k, 'Healing'); if (k >= 1) { heal = null; medHide(); medFlash(); medSound(ctx.aud, 'done'); ctx.toast('+' + C.amt + ' health', 1.4); try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'heals', n: 1 } })); } catch (e) { /* stats */ } }
+    medProgress(k, 'Healing'); if (k >= 1) { endHeal(); medFlash(); medSound(ctx.aud, 'done'); ctx.toast('+' + C.amt + ' health', 1.4); try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'heals', n: 1 } })); } catch (e) { /* stats */ } }
   }
   function dispose() { heal = null; medHide(); try { for (const s of spots) if (s.mesh) scene.remove(s.mesh); if (tag) scene.remove(tag); } catch (e) { /* gl */ } spots = []; tag = null; built = false; }
-  return { MK, isHeld, setHeld, hit, acts, onEvt, update, dispose, woundedNear, get healing() { return heal; }, get spots() { return spots; }, get target() { return target; }, count, takeSpot };
+  return { MK, isHeld, setHeld, hit, quick, acts, onEvt, update, dispose, woundedNear, get healing() { return heal; }, get spots() { return spots; }, get target() { return target; }, count, takeSpot };
 }

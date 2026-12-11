@@ -1,6 +1,7 @@
 // Always-visible in-game weapon bar: icons, short names, ammo, tap / 1-9 / wheel.
 import { WEAPONS, WEAPON_ORDER } from '../game/data.js';
-import { MED_ICON } from './medkitUi.js'; // AQG-142 Med kit slot
+import { MED_ICON } from './medkitUi.js';
+import { setMedButtonAdapter, syncMedButton } from './medButton.js'; // AQG-154: the Medkit has its own button, NOT a slot in this gun / melee bar
 
 export const SHORT = {
   fists: 'Fists', pan: 'Pan', bat: 'Bat', machete: 'Mach', axe: 'Axe', chainsaw: 'Saw',
@@ -193,10 +194,11 @@ function refreshAmmo() {
   if (txt != null) node.textContent = txt;
 }
 
-export function syncWeaponBar(force) { render(!!force); refreshAmmo(); }
+export function syncWeaponBar(force) { render(!!force); refreshAmmo(); try { syncMedButton(!!force); } catch (e) { /* medkit button */ } }
 
 export function setWeaponBarAdapter(next, name) {
   adapter = next;
+  try { setMedButtonAdapter(next && next.medBtn ? next.medBtn : null); } catch (e) { /* medkit button */ }
   kind = next ? name : null;
   lastSig = '';
   barOpen = false;
@@ -224,20 +226,19 @@ function gameSlots(g) {
       ammo = have ? 'Melee' : '';
     }
     return { id, owned: have, eq: eq && !g.medHeld, ammo, empty, name: w && w.name };
-  }).concat([medSlot((s.meds | 0), !!g.medHeld)]);
+  });
 }
-/** AQG-142: the Med kit hotbar slot (owned while you carry at least one; the count shows where the ammo goes) */
-function medSlot(n, held) { return { id: 'medkit', owned: n > 0, eq: !!held && n > 0, ammo: n > 0 ? 'x' + n : '', empty: false, name: 'Med kit' }; }
 
 export function attachGameWeaponBar(game) {
   if (!game) return;
   setWeaponBarAdapter({
     slots: () => gameSlots(game),
-    cur: () => (game.medHeld ? 'medkit' : game.save && game.save.cur),
+    cur: () => game.save && game.save.cur, // AQG-154: the med kit is never part of the gun loadout cycle
+    medBtn: { count: () => (game.save && game.save.meds) | 0, active: () => !!(game.medHeld || game.medCh), use: () => game.heal && game.heal(), blocked: () => !!(game.paused || game.cut || game.dying) },
     equip: (id) => { if (game.equip) game.equip(id); },
     ammoLabel: () => {
       const s = game.save, w = s && WEAPONS[s.cur];
-      if (game.medHeld && s) return `Med kit  ·  x${s.meds | 0}  ·  Tap HIT to heal +50`;
+      if (game.medHeld && s) return game.medCh ? `Med kit  ·  x${s.meds | 0}  ·  Healing +50` : `Med kit  ·  x${s.meds | 0}  ·  Tap HIT to heal +50`;
       if (!w) return '';
       return w.type === 'gun' ? `${w.name}  ·  Ammo : ${s.mags[s.cur] || 0} / ${s.ammo[w.ammo] || 0}${game.state && game.state.reload > 0 ? '  (reloading)' : ''}` : w.name;
     },
@@ -267,11 +268,12 @@ export function attachTownWeaponBar(ctx) {
         ammo = have ? 'Melee' : '';
       }
       return { id, owned: have, eq: eq && !(med && med.held()), ammo, empty, name: (it && it.n) || (w && w.name) || id };
-    }).filter(Boolean).concat(med ? [medSlot(bag.count('medkit') | 0, med.held())] : []),
-    cur: () => (med && med.held() ? 'medkit' : bag.pref || 'fists'),
+    }).filter(Boolean),
+    cur: () => bag.pref || 'fists', // AQG-154: gun / melee only; the med kit has its own button
+    medBtn: med ? { count: () => bag.count('medkit') | 0, active: () => !!(med.held() || (med.healing && med.healing())), use: () => med.use && med.use(), blocked: () => !!(pauseOpen && pauseOpen()) } : null,
     equip: (id) => equipWeapon && equipWeapon(id),
     ammoLabel: () => {
-      if (med && med.held()) return `Med kit  ·  x${bag.count('medkit') | 0}  ·  Tap HIT to heal +50`;
+      if (med && med.held()) return `Med kit  ·  x${bag.count('medkit') | 0}  ·  ${med.healing && med.healing() ? 'Healing +50' : 'Tap HIT to heal +50'}`;
       const p = bag.pref || 'fists';
       const gun = p !== 'fists' && ITEMS[p] && ITEMS[p].gun && bag.count(p) ? ITEMS[p].gun : null;
       if (gun && WPN[gun]) return `${WPN[gun].name}  ·  Ammo : ${(GS.mag && GS.mag[gun]) || 0} / ${ammoCount ? ammoCount(gun) : 0}${GS.rl > 0 ? '  (reloading)' : ''}`;

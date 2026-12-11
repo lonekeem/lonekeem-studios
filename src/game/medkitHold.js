@@ -1,8 +1,10 @@
 // AQG-142 Equippable Med kit for Story / Survival. Lone Keem Studios — original code.
-// Pick "Med kit" in the bottom weapon bar (or press its number key): the first-aid case goes in your right hand (third person +
-// first-person viewmodel). Tap HIT (attack) to use one: it is used up right away and your health climbs +50 over 1.6 s while you
-// keep walking, running, jumping or rolling — you are never frozen in place. The heal keeps running even if you swap weapons
-// mid-heal. Out of med kits = your weapon comes back automatically. The old shortcuts (tap your health bar, H, D-pad down) still work.
+// AQG-154: the Med kit is NOT part of the gun loadout any more (no slot in the weapon bar, no number key, no wheel / swap cycle).
+// It has its own Medkit button (top left, under the health bar — ui/medButton.js). Tap it (or press H / tap your health bar / D-pad
+// down) and the first-aid case goes in your right hand (third person + first-person viewmodel) and heals right away: one med kit
+// is used up and your health climbs +50 over 1.6 s while you keep walking, running, jumping or rolling — you are never frozen in
+// place. When the heal is done the case goes away and your gun is back in your hand. The heal keeps running even if you swap
+// weapons mid-heal. Tap the button again before you heal (no health to heal) to put the case away.
 import { buildWeapon } from './gear.js';
 import { mountHeld } from './hands.js';
 import { setViewWeapon } from './viewmodel.js';
@@ -46,6 +48,19 @@ export function useHeldMed(g) {
   return true;
 }
 
+/** AQG-154: the one-tap Medkit button / H / health-bar tap / D-pad down. Pull the case out, heal at once, gun comes back after. */
+export function medQuick(g) {
+  if (!g || !g.save || g.dying || g.paused || g.cut) return false;
+  if (g.medCh) return false; // already healing
+  if (g.medHeld) return holdMed(g, false, true); // case in hand but not used: put it away
+  if ((g.save.meds | 0) <= 0) { g.toast('No med kits'); return false; }
+  if (g.hp >= g.maxHp) { g.toast('Health is full'); return false; }
+  if (g.isDriving && g.isDriving()) { g.save.meds--; g.hp = Math.min(g.maxHp, g.hp + MED.HP); g.toast('+' + MED.HP + ' health'); try { g.audio.pickup(); } catch (e) { /* audio */ } return true; } // behind the wheel: no hands free, instant
+  holdMed(g, true, true);
+  if (!useHeldMed(g)) { holdMed(g, false, true); return false; }
+  return true;
+}
+
 /** per-frame heal-over-time; never touches movement speed */
 export function tickMed(g, dt) {
   const C = g.medCh;
@@ -55,7 +70,7 @@ export function tickMed(g, dt) {
       C.t += dt; const k = Math.min(1, C.t / C.dur); const want = C.amt * k, step = want - C.given;
       if (step > 0) { g.hp = Math.min(g.maxHp, g.hp + step); C.given = want; }
       medProgress(k, 'Healing');
-      if (k >= 1) { g.medCh = null; medHide(); medFlash(); medSound(g.audio, 'done'); try { g.floatText('+' + Math.round(C.amt) + ' health', '#8f8'); } catch (e) { g.toast('+' + Math.round(C.amt) + ' health'); }
+      if (k >= 1) { g.medCh = null; medHide(); medFlash(); if (g.medHeld) holdMed(g, false, true); /* AQG-154: case away, gun back */ medSound(g.audio, 'done'); try { g.floatText('+' + Math.round(C.amt) + ' health', '#8f8'); } catch (e) { g.toast('+' + Math.round(C.amt) + ' health'); }
         try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'heals', n: 1 } })); } catch (e) { /* stats */ } }
     }
   }
