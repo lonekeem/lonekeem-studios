@@ -8,6 +8,7 @@
 import { sb, getUser } from './online.js';
 import { titleName } from '../ui/weeklyCore.js';
 import { getActiveId, getPlayLook } from './chars.js';
+import { landCss } from '../ui/landCss.js';
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
@@ -91,7 +92,7 @@ const CSS = `
 `;
 
 let hooks = {}, css = false, root = null, cur = null, stageOff = null, bound = false;
-function ensureCss() { if (css) return; css = true; const s = document.createElement('style'); s.id = 'pcardCss'; s.textContent = CSS; document.head.append(s); }
+function ensureCss() { if (css) return; css = true; const s = document.createElement('style'); s.id = 'pcardCss'; s.textContent = landCss(CSS); /* v1.9.209 QA: rotated-portrait copy, see landCss.js */ document.head.append(s); }
 
 async function rpc(name, args) {
   const c = await sb(); if (!c) throw new Error('You are offline. Check your connection and try again.');

@@ -6,6 +6,7 @@
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
 import { grantTitle } from './weekly.js';
 import { PASS_KEY, PASS_TIERS, XP, XP_SRC, REWARDS, PASS_TITLES, CLAIM_ALL_CASH_CAP, tierAt, tierCost, tierOf, progress, freshPass, cleanPass, mergePass, readyTiers, rewardText, MAX_XP } from './survivorPassCore.js';
+import { landCss } from './landCss.js';
 
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -242,7 +243,7 @@ function injectButtons() {
 
 export function initPass() {
   if (document.getElementById('sp-css')) return;
-  const st = document.createElement('style'); st.id = 'sp-css'; st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.id = 'sp-css'; st.textContent = landCss(CSS); /* v1.9.209 QA: rotated-portrait copy, see landCss.js */ document.head.appendChild(st);
   injectButtons(); setTimeout(injectButtons, 1500);
   addEventListener('atq:wkbump', onWeeklyBump);
   addEventListener('atq:supplydrop', () => addXp(XP.supply, 'supply drop'));

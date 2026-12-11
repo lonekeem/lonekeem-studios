@@ -5,6 +5,7 @@
 // re-read from storage first, and merged into the Google cloud save so it stays claimed on every device). No server writes of its own.
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
 import { ACH, ACH_BY_ID, ACH_KEY, ACH_TOTAL, STATS, normAch, syncAch, progOf, readyIds } from './achCore.js';
+import { landCss } from './landCss.js';
 
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,7 +217,7 @@ function watchTown() {
 
 export function initAchievements() {
   if (document.getElementById('ach-css')) return;
-  const st = document.createElement('style'); st.id = 'ach-css'; st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.id = 'ach-css'; st.textContent = landCss(CSS); /* v1.9.209 QA: rotated-portrait copy, see landCss.js */ document.head.appendChild(st);
   injectButtons(); backfill(); render();
   // counters shared with Weekly Challenges (kills, headshots, nights, loot, jobs) and one-off town events (drops, revives, bounties, bosses, farm)
   addEventListener('atq:stat', ev => { const x = (ev && ev.detail) || {}; try { achBump(x.type, x.n, x.max != null ? { max: x.max } : {}); } catch (e) { /* ach */ } });
