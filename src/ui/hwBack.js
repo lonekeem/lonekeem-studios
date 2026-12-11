@@ -25,6 +25,7 @@ export function handleHardwareBack() {
   // Highest overlays first.
   if (vis('#charSel')) return click('#charSelCancel');
   if (document.querySelector('#cosShop.on')) return click('#csClose'); // AQG-121 Cosmetics Shop (above the Armory / pause menu)
+  if (document.querySelector('#pcard.on')) return click('#pcard .pcX'); // AQG-130 Player Profile card
   if (document.querySelector('#welcomePack.on')) return click('#wpLater'); // AQG-120 Starter Pack popup (back = Later, not claimed)
   if (document.querySelector('#whatsNew.on')) return click('#wnGotIt'); // What's New card (back = Got it)
   if (vis('#tutOffer')) return click('#tutSkip') || click('#tutMenu') || click('#tutStay') || click('#tutStart');
