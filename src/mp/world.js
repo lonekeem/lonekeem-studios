@@ -154,10 +154,15 @@ export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
   if (!ok) return false;
   const ui = UI || openOnline('games'); if (!ui) return false;
   const code = codeOfRoom(room); const who = String(name || 'Friend').slice(0, 20);
-  joinRoom(room, who + (code ? "'s friend room" : "'s game"), ui, code ? { mission, friendCode: code } : { mission });
+  const o = code ? { mission, friendCode: code } : { mission };
+  // one tap: players who already have a profile go in as their current character (no picker); new players still get profile + picker
+  try { const PR = await profiles(); if (PR.hasProfile()) { const id = getActiveId(); const look = getPlayLook(id); if (look) { o.look = look; o.charId = id; } } } catch (e) { /* picker fallback */ }
+  joinRoom(room, who + (code ? "'s friend room" : "'s game"), ui, o);
   return true;
 }
-export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnlineBlock(); return null; } if (!UI) UI = buildUI(); UI.open(tab); watchTitle(); return UI; }
+export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnlineBlock(); return null; } if (!UI) { UI = buildUI(); hookFriendJoin(); } UI.open(tab); watchTitle(); return UI; }
+// 1-Tap Join Friend: green Join buttons on Friends rows for friends who are in a Quiet Falls room right now
+function hookFriendJoin() { const root = document.getElementById('online'); if (root) import('./friendJoin.js').then(m => m.installFriendJoin(root, { onJoin: f => joinFriendRoom(f) })).catch(e => console.warn('[world] friend join off', e && e.message)); }
 function buildUI() {
   const root = document.createElement('div'); root.id = 'online'; root.className = 'screen hidden';
   root.innerHTML = `<div class="panel wpanel">
