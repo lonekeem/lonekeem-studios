@@ -76,6 +76,7 @@ export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked,
     if (!kid || kid === paidKid) return; paidKid = kid; lsWrite(); kidAt = performance.now();
     ST.kid = kid; ST.pay = pay || []; ST.names = names || []; ST.pot = pot | 0;
     const mine = (pay || []).find(r => r[0] === myId());
+    if (mine) try { dispatchEvent(new CustomEvent('atq:boss', { detail: { kind: 'brute', kid } })); } catch (e) { /* AQG-SP Survivor Pass XP */ }
     const who = (names || []).length ? names.join(' & ') : 'The town';
     banner('ARMORED BRUTE DOWN', who + (names && names.length ? ' took it down.' : ' brought it down.') + (pot ? ' $' + pot + ' shared.' : ''), 8, true);
     sfx('coins', .5);

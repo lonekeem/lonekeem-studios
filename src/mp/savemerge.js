@@ -3,17 +3,18 @@
 // the other copy can only ADD progress: furthest chapter, finished flags, level/xp, kills, everything bought or unlocked, upgrade tiers.
 // The server applies the same floor (supabase/migrations/20261123_cloud_save_guard.sql), so progress can never go backwards.
 import { mergeWeekly } from '../ui/weeklyCore.js';
+import { mergePass } from '../ui/survivorPassCore.js';
 import { mergeLogin } from '../ui/loginCore.js';
 import { mergeSafehouse } from './town/safehouseCore.js';
 import { mergeFarmStash } from './town/farmStashCore.js';
 import { mergeDone } from './coop/storyCore.js';
-const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags'];
+const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags', 'passClaimed']; // AQG-SP: claimed Survivor Pass tiers never un-claim
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
 export function mergeSave(newer, older) {
   if (!older || typeof older !== 'object') return clone(newer); if (!newer || typeof newer !== 'object') return clone(older);
   const m = clone(newer);
-  for (const k of ['maxCh', 'kills']) if (num(older[k]) > num(m[k])) m[k] = older[k];
+  for (const k of ['maxCh', 'kills', 'passXp']) if (num(older[k]) > num(m[k])) m[k] = older[k]; // AQG-SP: Survivor Pass XP only goes up
   if (num(older.level) > num(m.level) || (num(older.level) === num(m.level) && num(older.xp) > num(m.xp))) { m.level = older.level; m.xp = older.xp; }
   for (const k of ['done', 'done2', 'played', 'welcomePackClaimed']) if (older[k] === true) m[k] = true;
   // Keep the furthest story position and the larger wallet. A reinstall's empty "newer"
@@ -50,6 +51,7 @@ export function mergePayload(local, cloud) {
   { const a = local.town && local.town.storyDone, b = cloud.town && cloud.town.storyDone; if (a || b) { m.town = Object.assign({}, m.town || {}); m.town.storyDone = mergeDone(a, b); } } // AQG-97: finished story missions only ever add up
   { const a = local.town && local.town.farmChest, b = cloud.town && cloud.town.farmChest; if (a || b) { m.town = Object.assign({}, m.town || {}); m.town.farmChest = mergeFarmStash(a, b); } } // AQG-113: the Farm Storage Chest changed most recently wins (own 'at' stamp)
   if (local.login || cloud.login) m.login = mergeLogin(local.login, cloud.login); // AQG-106: Daily Login claims never undone
+  if (local.pass || cloud.pass) m.pass = mergePass(local.pass, cloud.pass); // AQG-SP Survivor Pass: XP only goes up, a claimed tier stays claimed
   if (local.weekly || cloud.weekly) m.weekly = mergeWeekly(local.weekly, cloud.weekly); // v1.9.164: a claimed weekly challenge stays claimed on every device
   return m;
 }

@@ -191,7 +191,7 @@ export function attachPvp(ctx) {
     if (!mine) { feedAdd({ a: kname, b: vname, me: 0, bounty: ks >= BOUNTY.MIN }); return; }
     stats.kills++; feedAdd({ a: kname, b: vname, me: 1, bounty: ks >= BOUNTY.MIN });
     const last = lastKilled.get(from); lastKilled.set(from, now);
-    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; noteStreak(); } // hitting the same player again within 2 minutes does not grow the streak
+    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; noteStreak(); try { dispatchEvent(new CustomEvent('atq:pvpkill', { detail: { ks } })); } catch (er) { /* AQG-SP Survivor Pass XP (not for re-killing the same player within 2 min) */ } } // hitting the same player again within 2 minutes does not grow the streak
     let bonus = 0; if (ks >= BOUNTY.MIN && now - (paidFrom.get(from) || -1e9) > BOUNTY.PAY_COOLDOWN_MS) { bonus = bountyValue(ks); paidFrom.set(from, now); }
     if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } ctx.toast('You took down ' + vname + ' · bounty +$' + bonus, 3); try { ctx.aud.pickup(); } catch (er) { /* aud */ } } else ctx.toast('You took down ' + vname, 2);
   }
