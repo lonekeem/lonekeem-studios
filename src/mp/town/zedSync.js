@@ -24,7 +24,11 @@ export function attachZedSync({ net, Z, onPunch, dn, hd, nb, wb }) {
   let hostId = net.id, acc = 0, seq = 0, bytes = 0, bw = 0, bwT = 0, chkT = 0, lastRows = null;
   let lastZedFrom = null, lastZedAt = 0, startedAt = performance.now();
   Z.syncOn = () => !!(net.peers && net.peers.size);
-  Z.onClientHit = (h) => { if (h && h.i) net.evt({ t: 'zh', i: h.i, d: h.d, x: h.x, z: h.z, h: !!h.h, f: !!h.f, c: !!h.c }); };
+  /* AQG-149: a guest's hits to the same zombie within 60 ms ride as ONE event with the summed damage (a shotgun used to send one realtime message per pellet,
+     an SMG / rifle one per bullet: with the 8 Hz snapshots + 10 Hz state that could pass the room's messages-per-second limit and drop the connection). */
+  let hitBuf = new Map(), hitT = 0;
+  const flushHits = () => { hitT = 0; const b = hitBuf; hitBuf = new Map(); for (const e of b.values()) { try { net.evt(e); } catch (err) { /* net */ } } };
+  Z.onClientHit = (h) => { if (!h || !h.i) return; const key = h.i + '|' + (h.h ? 1 : 0) + (h.f ? 1 : 0) + (h.c ? 1 : 0); const cur = hitBuf.get(key); if (cur) { cur.d += h.d; cur.x = h.x; cur.z = h.z; } else hitBuf.set(key, { t: 'zh', i: h.i, d: h.d, x: h.x, z: h.z, h: !!h.h, f: !!h.f, c: !!h.c }); if (!hitT) hitT = setTimeout(flushHits, 60); };
 
   function isFresh(id) {
     if (!id) return false;

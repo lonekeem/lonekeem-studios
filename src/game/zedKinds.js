@@ -95,6 +95,9 @@ function mats() {
   const megaCore = new THREE.SphereGeometry(.05, 12, 10);
   const megaHorn = new THREE.ConeGeometry(.035, .2, 8);
   _mats = { megaArmor, megaGlow, megaHalo, megaCore, megaHorn, scrapOrange, scrapBlue, scrapGrey, rubber, eyeGlow, eyeHalo, eyesGeo, slab, bucket, spike, tireRing, strap, armor, rust, belly, glob, puddle, ring, flare, plate, pauldron, bracer, helm, bellyGeo, globGeo, puddleGeo, ringGeo, cloth, clothDirty, rag, ragOlive, ragGray, bandage, wrap, flap, patch };
+  /* AQG-149: EVERY kit geometry / material / texture is shared by all zombies. They are flagged so disposeChar / disposeTree never free them when one body is removed
+     (that used to blank the eye-halo / flare / puddle textures for good: 'texSubImage2D' errors) and the body sink never fades them (it made every armoured zombie's plates transparent). */
+  for (const v of Object.values(_mats)) for (const o of (Array.isArray(v) ? v : [v])) { if (!o) continue; if (o.isBufferGeometry) o.userData.shared = 1; else if (o.isMaterial) { o.userData.shared = 1; o.userData.kit = 1; for (const k in o) { const t = o[k]; if (t && t.isTexture) t.userData.shared = 1; } } }
   return _mats;
 }
 

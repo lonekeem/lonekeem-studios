@@ -436,7 +436,7 @@ if (typeof window !== 'undefined') window.__atqArms = { clipHasArmTracks, armAbd
 // Free a character's GPU meshes without disposing shared rig/library geometry.
 export function collectGeomKeep(root, K = new WeakSet()) {
   if (!root) return K;
-  const add = (o) => { if (!o) return; const r = o.scene || o; if (!r || !r.traverse) return; r.traverse(x => { if (x.geometry) K.add(x.geometry); const ms = Array.isArray(x.material) ? x.material : (x.material ? [x.material] : []); for (const m of ms) if (m) K.add(m); }); };
+  const add = (o) => { if (!o) return; const r = o.scene || o; if (!r || !r.traverse) return; r.traverse(x => { if (x.geometry) K.add(x.geometry); const ms = Array.isArray(x.material) ? x.material : (x.material ? [x.material] : []); for (const m of ms) if (m) { K.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) K.add(v); } /* AQG-149: the rig's own skin / emissive textures are shared by every zombie cloned from it: disposeChar must never free them (the town drops their CPU copy after upload, so the next zombie of that rig re-uploaded an empty stub: 'texSubImage2D' errors + a blank skin) */ const u = m.userData && m.userData.u; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture) K.add(v); } } }); };
   if (Array.isArray(root)) root.forEach(add);
   else if (root instanceof Map) root.forEach(add);
   else if (root && typeof root === 'object' && !root.traverse && !root.scene && !root.isObject3D) Object.values(root).forEach(add);
@@ -452,7 +452,7 @@ export function disposeChar(c, scene, keep) {
     const skel = new Set();
     root.traverse(o => {
       if (o.isSkinnedMesh && o.skeleton && !skel.has(o.skeleton)) { skel.add(o.skeleton); try { o.skeleton.dispose(); } catch (e) { /* ignore */ } }
-      if (o.geometry && o.geometry.dispose && !(keep && keep.has(o.geometry))) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
+      if (o.geometry && o.geometry.dispose && !(keep && keep.has(o.geometry)) && !(o.geometry.userData && o.geometry.userData.shared)) { try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
       for (const m of ms) {
         if (!m || (m.userData && m.userData.shared) || (keep && keep.has(m))) continue;
