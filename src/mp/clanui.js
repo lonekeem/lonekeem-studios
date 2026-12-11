@@ -3,13 +3,14 @@ import {
   clanMine, clanSearch, clanBoard, clanCreate, clanUpdate, clanDisband, clanLeave, clanTransfer,
   clanKick, clanPromote, clanInviteByName, clanInviteRespond, clanInviteCancel, clanRequest,
   clanRequestRespond, clanReportBanner, clanAdminResetBanner, refreshMine, forgetMine, myClanBrief, cleanClanName, cleanClanTag, MAX_MEMBERS,
-  CLAN_CREATE_PRICE, money, sharedCash,
+  CLAN_CREATE_PRICE, money, sharedCash, CLAN_CREATE_MIN_LV, clanLockMsg, myClanLevel, canCreateClan,
 } from './clans.js';
 import { SHAPES, PATTERNS, EMBLEMS, TRIMS, COLORS, DEFAULT_BANNER, cleanBanner, drawBanner, bannerCanvas } from './clanBanner.js';
 import { mountDrawTools } from './clanDraw.js';
 import { getUser, signInGoogle, googleEnabled, getRole } from './online.js';
 import { staffBadges } from './mod.js';
 import { checkSlot, fillCheckSlots } from './badges.js';
+import { rkSlot } from './rankSlots.js'; // AQG-134 everyone's level
 
 const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -181,16 +182,17 @@ export function attachClans(root, ctx) {
     main.innerHTML = `
       <div class="cintro">
         ${bannerHTML(DEFAULT_BANNER, 64, 80)}
-        <div><h3>Clans</h3><p class="small">Create a clan for ${money(CLAN_CREATE_PRICE)} in-game cash, design a banner, and climb the clan board. Joining someone else's clan is free. Up to ${MAX_MEMBERS} members. Scores are the real Survival totals of everyone in the clan.</p></div>
+        <div><h3>Clans</h3><p class="small">Create a clan (Lv. ${CLAN_CREATE_MIN_LV}+) for ${money(CLAN_CREATE_PRICE)} in-game cash, design a banner, and climb the clan board. Joining someone else's clan is free and open at any level. Up to ${MAX_MEMBERS} members. Scores are the real Survival totals of everyone in the clan.</p></div>
       </div>
       <div class="wact cacts">
-        <button type="button" class="primary wbig" id="cCreate">Create a Clan · ${money(CLAN_CREATE_PRICE)}</button>
+        <button type="button" class="primary wbig${canCreateClan() ? '' : ' clock'}" id="cCreate"${canCreateClan() ? '' : ' disabled aria-disabled="true"'}>${canCreateClan() ? '' : '🔒 '}Create a Clan · ${canCreateClan() ? money(CLAN_CREATE_PRICE) : 'Lv. ' + CLAN_CREATE_MIN_LV}</button>
         <button type="button" class="wbig" id="cBrowse">Find a Clan</button>
         <button type="button" class="wbig" id="cBoardBtn">Clan Leaderboard</button>
       </div>
+      ${canCreateClan() ? '' : `<p class="cneed clockmsg" id="cLockMsg">${escX(clanLockMsg(myClanLevel()))}</p>`}
       ${(mine && mine.my_request) ? `<div class="cnote">Request pending for <b>${escX(mine.my_request.name)}</b> [${escX(mine.my_request.tag)}] <button type="button" id="cCancelReq">Cancel</button></div>` : ''}
       ${!signed() ? '<p class="wsub small">You can browse clans as a guest. Creating, joining and inviting needs a Google sign-in.</p>' : ''}`;
-    q('#cCreate').onclick = () => { view = 'create'; render(); };
+    q('#cCreate').onclick = () => { if (!canCreateClan()) { flash(clanLockMsg(myClanLevel()), true); return; } view = 'create'; render(); };
     q('#cBrowse').onclick = () => { view = 'browse'; render(); loadBrowse(); };
     q('#cBoardBtn').onclick = () => { view = 'board'; render(); loadClanBoard(); };
     const cr = q('#cCancelReq'); if (cr) cr.onclick = () => act(() => clanRequestRespond(mine.my_request.id, false), 'Request cancelled.');
@@ -198,6 +200,10 @@ export function attachClans(root, ctx) {
 
   function renderCreate() {
     const main = q('#cMain');
+    if (!canCreateClan()) { // AQG-134 level gate (defensive: the home button is already locked)
+      main.innerHTML = `<div class="ccreate"><p class="cneed clockmsg" id="cLockMsg">${escX(clanLockMsg(myClanLevel()))}</p><div class="cacts2"><button type="button" id="cCreateBack">Back</button><button type="button" id="cBrowse2" class="primary">Find a Clan</button></div></div>`;
+      q('#cCreateBack').onclick = () => { view = 'home'; render(); }; q('#cBrowse2').onclick = () => { view = 'browse'; render(); loadBrowse(); }; return;
+    }
     const draft = { name: '', tag: '', join: 'request', banner: cleanBanner(DEFAULT_BANNER) };
     main.innerHTML = `<div class="ccreate">
       <div class="cban-prev slim"><canvas id="cDraftBan"></canvas><button type="button" id="cEditBan">Design banner</button></div>
@@ -253,6 +259,7 @@ export function attachClans(root, ctx) {
         // The red button and #cCashNeed already state this; a toast would cover the header on a phone.
         return;
       }
+      if (!canCreateClan()) { flash(clanLockMsg(myClanLevel()), true); return; }
       if (!signed()) return askSignIn();
       const ok = confirm('Creating a clan costs ' + money(CLAN_CREATE_PRICE) + ' in-game cash. Joining someone else\'s clan is free.\n\nCreate ' + draft.name + ' [' + draft.tag + '] for ' + money(CLAN_CREATE_PRICE) + '?');
       if (!ok) return;
@@ -333,7 +340,7 @@ export function attachClans(root, ctx) {
     const me = !!(mine && mine.signed_in && profile && profile().then); // filled below with data-id compare in renderClan
     return `<div class="cmem" data-id="${m.id}">
       ${avatarHTML ? avatarHTML(m.name, m.avatar, 'wav sm') : ''}
-      <div class="cmeta"><b>${tag ? `<span class="ctag">[${escX(tag)}]</span> ` : ''}${escX(m.name)}</b>${checkSlot(m.id)} <span class="crole ${escX(m.role)}">${escX(m.role)}</span>
+      <div class="cmeta"><b>${rkSlot(m.id)}${tag ? `<span class="ctag">[${escX(tag)}]</span> ` : ''}${escX(m.name)}</b>${checkSlot(m.id)} <span class="crole ${escX(m.role)}">${escX(m.role)}</span>
         <span class="small">${m.kills || 0} kills · best wave ${m.wave || 0}</span></div>
       ${canLead && m.role !== 'leader' ? `<button type="button" data-pro="${m.id}" data-role="${m.role === 'officer' ? 'member' : 'officer'}">${m.role === 'officer' ? 'Demote' : 'Officer'}</button>` : ''}
       ${canLead && m.role !== 'leader' ? `<button type="button" data-xfer="${m.id}">Leader</button>` : ''}
@@ -402,7 +409,7 @@ export function attachClans(root, ctx) {
         const [fl, ci] = await Promise.all([fm.listFriends(), fm.listClanInvites()]);
         const pending = new Set(((ci && ci.outgoing) || []).map(i => i.invitee_id));
         const fr = ((fl && fl.friends) || []).filter(f => !(f.clan_id && f.clan_id === c.id));
-        box.innerHTML = fr.length ? `<div class="clbl">Invite a friend</div>` + fr.map(f => `<div class="cmem">${avatarHTML ? avatarHTML(f.name, f.avatar, 'wav sm') : ''}<div class="cmeta"><b>${escX(f.name)}</b>${f.clan_tag ? ` <span class="ctag">[${escX(f.clan_tag)}]</span>` : ''}<span class="small">${escX(fm.lastSeenText(f))}</span></div>
+        box.innerHTML = fr.length ? `<div class="clbl">Invite a friend</div>` + fr.map(f => `<div class="cmem">${avatarHTML ? avatarHTML(f.name, f.avatar, 'wav sm') : ''}<div class="cmeta"><b>${rkSlot(f.id)}${escX(f.name)}</b>${f.clan_tag ? ` <span class="ctag">[${escX(f.clan_tag)}]</span>` : ''}<span class="small">${escX(fm.lastSeenText(f))}</span></div>
           ${pending.has(f.id) ? '<button type="button" disabled>Invited ✓</button>' : `<button type="button" class="primary" data-finv="${escX(f.id)}">Invite</button>`}</div>`).join('')
           : '<div class="wempty small">No friends to invite yet. Add friends from the Friends tab.</div>';
         box.querySelectorAll('[data-finv]').forEach(b => b.onclick = async () => {

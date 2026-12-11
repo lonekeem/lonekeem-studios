@@ -1,3 +1,15 @@
+# Unreleased (feat/ranks-1000, AQG-134) — Level 1000 ranks, Legend tiers, clan-creation level gate, everyone's level visible
+
+`#touch` unchanged, `#btnLobby` / "Play as Keem" / "Keem Family Farm (Safe Haven)" / Auto-Mod / Notifications kept, Kemy untouched.
+
+- Levels 1–1000. Lv 1–99 and their XP are exactly as before (nobody loses a level); from Lv 99 the XP per level grows by only +10 (Lv 99→100 = 4,070 XP, Lv 999→1000 = 13,070 XP; Lv 1000 = 7,926,390 career XP). `levelOf` is a binary search.
+- Tiers: Rookie 1 · Scout 5 · Survivor 10 · Hunter 15 · Veteran 20 · Elite 30 · Legend 40 · **Grand Legend 100 · Mythic Legend 250 · Immortal Legend 500 · Eternal Legend 750 · Apex Legend 1000**, each with its own emblem + colour; $100 per level, tier bonus $300 (up to Legend) / $1,000 / $2,500 / $5,000 / $10,000 / $25,000.
+- Rank guide (tap the rank card in Inventory / Online profile): every tier, XP and bonus, your next tier.
+- Supabase (applied): `career_ranks_1000` (CHECK lv 1..1000 + `lb_rank_submit` clamp 1000), `rank_levels_lookup` (`rank_levels(uuid[])`, read-only). NOT applied yet: `20261211_clan_create_min_level.sql` (clan_create needs career Lv 10) — apply at release together with this client.
+- Clans: creating (buying) a clan needs Lv 10 (Survivor); browsing, requesting and accepting invites stay open at any level. The client syncs the rank right before `clan_create`.
+- Everyone's level: lobby presence (hosts and browsers) carries `rk` and re-tracks on level-up; "Who's in the lobby" list + a badge for every player in each room card; badges in friends list, clan members and player cards (`src/mp/rankSlots.js`).
+- Proof: `tools/proof_134_ranks1000.mjs` (844x390, 390x844, 1280x800).
+
 # v1.9.209 — Combined fast bundle: 15 features in one APK (versionCode 237)
 
 `#touch` unchanged (test:ctl ALL OK, 0 page errors, 0 404s), `#btnLobby` and "Play as Keem" kept, "Keem Family Farm (Safe Haven)" kept, v1.9.208 Auto-Mod + v1.9.207 Notifications kept, Kemy untouched.

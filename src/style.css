@@ -855,6 +855,8 @@ body.photo #hud,body.photo #touch,body.photo #wp,body.photo #prompt,body.photo #
 #online .cwallet{margin:0;font:700 15px system-ui;color:#d9f5e0}
 #online .cneed{margin:0;color:#f3b4b4;font:600 13px system-ui;line-height:1.35}
 #online #cCreateGo.needcash,#online #cCreate.needcash{background:#4a1e1e;border-color:#7a3030;color:#ffd0c8}
+#online #cCreate.clock{background:#2a2616;border-color:#6b5a1d;color:#f3d27a;opacity:.85;cursor:not-allowed}
+#online .clockmsg{color:#f3d27a;background:rgba(255,211,77,.08);border:1px solid rgba(255,211,77,.3);border-radius:10px;padding:8px 10px;margin:8px 0}
 #online .ccreate-foot{position:sticky;bottom:0;z-index:4;background:#08160e;padding:4px 0 6px;display:flex;flex-direction:column;gap:4px}
 #online:has(#cCreateGo) .wflash{bottom:auto;top:8px;z-index:8}
 @media (min-aspect-ratio:4/3) and (max-height:560px){
@@ -1306,3 +1308,20 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
 #online .wtr .wnm .rkB{flex:none;margin:0 -2px 0 0}#online .wrn b .rkB{margin-right:6px;transform:translateY(-1px)}#online .wpn .rkCard{margin-top:3px}
 #mpt .chatlog .rkB{font-size:10px;padding:0 5px 0 2px;margin-right:3px}#mpt .chatlog .rkB .rkEm{width:11px;height:11px}
 #invStats .rkCard{margin-top:6px}
+
+/* AQG-134 everyone's level: lobby roster, per-player badges in room cards, slots in friends / clan / player cards */
+#online .wpp .rkB{margin:0 3px 0 0;font-size:10px;padding:0 5px 0 2px}
+#online .wwho{margin-top:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+#online .wwhoH{font:800 13px system-ui;color:#e9eef5;margin-bottom:6px}#online .wwhoH .small{font-weight:600;color:#9fb0c2}
+#online .wwhoL{display:flex;flex-wrap:wrap;gap:6px 10px;max-height:150px;overflow:auto;-webkit-overflow-scrolling:touch}
+#online .wwp{display:inline-flex;align-items:center;min-width:0;max-width:100%;font:600 12px system-ui;color:#dfe8f1;white-space:nowrap}
+#online .wwp .rkB{margin:0 4px 0 0}#online .wwp .wwn{overflow:hidden;text-overflow:ellipsis;max-width:130px}#online .wwp.more{opacity:.75}
+.rkSlot:empty{display:none}.rkSlot .rkB{margin:0 4px 0 0}
+#pcard .pcSub .rkB{margin:0}
+#online .wwp .ctag{margin-right:4px}
+@media (max-width:900px) and (orientation:landscape){#online #wProf .rkB .rkTn{display:none}#online #wProf .rkCard{max-width:100%}}
+@media (min-aspect-ratio:4/3) and (max-height:560px){#online #wGames .wwho{grid-column:2;grid-row:3}#online .wwhoL{max-height:96px}}
+@media (max-width:900px) and (orientation:landscape){#online #wProf .rkCard{overflow:hidden;gap:3px 6px}#online #wProf .rkCard .rkXp{display:none}#online #wProf .rkCard .rkBar{flex:1 1 40px;min-width:40px}#online #wProf .rkB{margin-right:0}#online #wProf button.rkGBtn{min-height:22px!important;padding:2px 7px;font-size:10px}}
+@media (max-width:900px) and (orientation:landscape){#online #wProf .rkCard .rkBar,#online #wProf .rkCard .rkGBtn{display:none}#online #wProf .rkB{font-size:10px;padding:0 4px 0 2px;gap:2px}#online #wProf .rkB .rkEm{width:11px;height:11px}}
+.rkCard[data-rkguide]{cursor:pointer}
+@media (max-width:900px) and (orientation:portrait){#online .wprof{flex-wrap:wrap}#online .wprof .wpn{flex:1 1 120px}#online .wprof .wpb{flex:1 1 100%;flex-wrap:wrap}}

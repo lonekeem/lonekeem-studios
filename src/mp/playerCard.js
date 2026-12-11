@@ -8,6 +8,7 @@
 import { sb, getUser } from './online.js';
 import { titleName } from '../ui/weeklyCore.js';
 import { getActiveId, getPlayLook } from './chars.js';
+import { badgeHTML, myLevel } from '../ui/ranks.js'; import { netLv } from '../ui/rankCore.js'; import { rkSlot } from './rankSlots.js'; // AQG-134 everyone's level
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isUuid = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
@@ -230,7 +231,9 @@ function paint(d, skel) {
   const R = root.querySelector('.pcR'); const v = d.viewer || {}; const self = !!(d.self || v.self);
   const title = titleName(d.title);
   const roleTxt = d.role === 'admin' ? '<span class="pcRole adm">Admin</span>' : d.role === 'moderator' ? '<span class="pcRole mod">Moderator</span>' : '';
-  const sub = [d.clan && d.clan.tag ? `<span class="pcTag" title="${esc(d.clan.name || '')}">[${esc(d.clan.tag)}]</span>` : '', d.level ? `<span class="pcLvl">Level ${fmt(d.level)}</span>` : '', roleTxt,
+  const liveRk = (() => { try { if (self) return myLevel(); const T = window.__mpTown; if (T && T.remotes) for (const r of T.remotes.values()) if (r && ((d.id && r.uid === d.id) || (r.name && r.name === d.name)) && netLv(r.rk)) return netLv(r.rk); } catch (e) { /* town */ } return 0; })();
+  const rkBadge = liveRk ? badgeHTML(liveRk) : (d.id && d.found !== false && !skel ? rkSlot(d.id) : '');
+  const sub = [rkBadge, d.clan && d.clan.tag ? `<span class="pcTag" title="${esc(d.clan.name || '')}">[${esc(d.clan.tag)}]</span>` : '', d.level ? `<span class="pcLvl">Level ${fmt(d.level)}</span>` : '', roleTxt,
     d.kind === 'guest' ? '<span>Guest player</span>' : '', !skel && d.found && d.kind === 'player' && !self ? (d.online ? '<span class="pcOn">● Online</span>' : '<span class="pcOff">○ Offline</span>') : '', self ? '<span class="pcOn">This is you</span>' : ''].filter(Boolean).join('');
   root.querySelector('.pcCharNm').innerHTML = d.char_name ? `Online character · <b>${esc(d.char_name)}</b>` : (skel ? '' : 'Online character');
   R.innerHTML = `<div class="pcHead">${avHTML(d.name, d.avatar, 'pcAv')}<div class="pcWho"><div class="pcName"><span class="nm">${esc(d.name || 'Survivor')}</span>${checkSVG(d.role, 20)}</div>
