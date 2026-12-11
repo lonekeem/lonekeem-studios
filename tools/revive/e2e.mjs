@@ -71,7 +71,9 @@ ok('S3 kill feed on both', (await B.evaluate(() => document.querySelectorAll('#p
 await shot(B, A, OUT + 's3-2-timeout-death.png', { wait: 200 });
 await B.waitForFunction(() => window.__mpTown.me.dead <= 0, null, { timeout: 60000 }).catch(() => {}); await B.waitForTimeout(300);
 // ---------- S4: an enemy finishes a downed player ----------
-await A.evaluate(() => { window.__mpTown.PV.boxes.clear && 0; }); await place(); await B.evaluate(() => { const t = window.__mpTown; t.me.prot = 0; t.bag.give('pistol', 1); t.bag.add('food', 2); t.RV.RV.NOMATE_GRACE = 60; t.hurt(100); }); await B.waitForTimeout(500); s = await st(B); ok('S4 downed', s.down, s);
+await A.evaluate(() => { window.__mpTown.PV.boxes.clear && 0; }); await place(); await B.evaluate(() => { const t = window.__mpTown; t.me.prot = 0; t.bag.give('pistol', 1); t.bag.add('food', 2); t.RV.RV.NOMATE_GRACE = 60; t.RV.RV.DOWN_T = 60; t.hurt(100); }); await B.waitForTimeout(500); s = await st(B); ok('S4 downed', s.down, s);
+// far-away clanmate: the downed player must show as a pulsing green cross on A's minimap / rim
+await A.evaluate(() => { const t = window.__mpTown; t.setPos(-17, 21.5); t.me.ry = Math.PI / 2; }); await A.waitForTimeout(2500); await shot(A, B, OUT + 's4-A-minimap-far-marker.png', { wait: 400 }); ok('S4 far clanmate marker present', (await A.evaluate(() => window.__mpTown.RV.tags.size)) === 1);
 await B.evaluate(() => { const q = [...window.__mpTown.net.peers.values()][0]; q.clan = { id: 'qa-clan-enemy', name: 'Enemy', tag: 'ENM' }; }); // in Blue's eyes Red is now a foe
 await A.evaluate(() => { const t = window.__mpTown; const b = [...t.net.peers.keys()][0]; t.net.evt({ t: 'pvph', to: b, d: 25 }); }); await B.waitForTimeout(900); s = await st(B); ok('S4 enemy hit finishes downed player (normal death + box)', !s.down && s.dead > 0 && s.boxes >= 1, { dead: s.dead, boxes: s.boxes });
 await B.waitForFunction(() => window.__mpTown.me.dead <= 0, null, { timeout: 60000 }).catch(() => {}); await B.evaluate(() => { const q = [...window.__mpTown.net.peers.values()][0]; q.clan = { id: 'qa-clan-red', name: 'Red Test', tag: 'RED' }; window.__mpTown.RV.RV.NOMATE_GRACE = 1.5; });
