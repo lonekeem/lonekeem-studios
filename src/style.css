@@ -1279,3 +1279,7 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
   #online .fcols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
   #online .fclan .fcb{display:none}
 }
+
+/* AQG-121 Cosmetics Shop entry points: a half-width tile in the Multiplayer pane (fills the free cell next to Daily Rewards, no extra title height); Armory header button */
+#shop .cosShopBtn{width:auto;align-self:flex-start;margin:2px 0 4px;min-height:36px;padding:4px 14px;border-radius:9px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 13px system-ui,sans-serif;cursor:pointer}
+#shop.town-overlay .cosShopBtn{flex:none;min-height:32px;margin:0}

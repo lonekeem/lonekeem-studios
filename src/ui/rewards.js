@@ -4,6 +4,8 @@
 import { WEAPONS } from '../game/data.js';
 import { getDailies, dayKey } from './dailies.js';
 import { CATALOG, BY_ID, KINDS, DEFAULT_EQ } from './rewardsCatalog.js';
+import { applyWeaponSkin } from '../game/weaponSkins.js'; // AQG-121 Cosmetics Shop weapon skins (drawn over the finish)
+import { eqSkinId } from '../game/cosItems.js';
 
 const KEY = 'atq.rewards.v1';
 const $ = s => document.querySelector(s);
@@ -313,7 +315,9 @@ function applyTint(mat, base, paint) {
 export function paintLocalWeapon(root) {
   if (!root) return;
   paintWeapon(root, (load().equipped.finish) || 'wf_stock');
+  try { applyWeaponSkin(root, eqSkinId(cosSave())); } catch (e) { /* skin is cosmetic */ }
 }
+function cosSave() { try { return (window.__atq && window.__atq.save) || JSON.parse(LS().getItem('atq3_save') || 'null'); } catch (e) { return null; } }
 if (typeof window !== 'undefined') window.__atqPaintWeapon = (m) => { try { paintLocalWeapon(m); } catch (e) { /* ignore */ } };
 
 function shouldPaintGame(g) { return !!(g && g.survival); }
@@ -326,6 +330,9 @@ function paintOpenWeapons() {
       Object.values(meshes).forEach(m => m && paintWeapon(m, id));
       if (g.vmMesh) paintWeapon(g.vmMesh, id);
       if (g.hand) paintWeapon(g.hand, id);
+      // AQG-121: the Cosmetics Shop skin shows in Survival (and online); Story weapons keep the factory look
+      const sk = shouldPaintGame(g) ? eqSkinId(cosSave()) : null;
+      try { Object.values(meshes).forEach(m => m && applyWeaponSkin(m, sk)); if (g.vmMesh) applyWeaponSkin(g.vmMesh, sk); if (g.hand) applyWeaponSkin(g.hand, sk); } catch (e) { /* skin */ }
     }
   } catch (e) { /* ignore */ }
   try {
