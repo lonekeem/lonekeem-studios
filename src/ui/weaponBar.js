@@ -1,12 +1,13 @@
 // Always-visible in-game weapon bar: icons, short names, ammo, tap / 1-9 / wheel.
 import { WEAPONS, WEAPON_ORDER } from '../game/data.js';
+import { MED_ICON } from './medkitUi.js'; // AQG-142 Med kit slot
 
 export const SHORT = {
   fists: 'Fists', pan: 'Pan', bat: 'Bat', machete: 'Mach', axe: 'Axe', chainsaw: 'Saw',
   pistol: '9mm', revolver: '.44', smg: 'SMG', shotgun: 'Shotty', rifle: 'Rifle', saw: 'SAW',
   lever: '.30-30', auto12: 'Auto-12', handcannon: '.50', harpoon: 'Harpoon', minigun: 'Mini',
   katana: 'Katana', tomahawk: 'Hawk', longsword: 'Sword', crossbow: 'Xbow', flamer: 'Flame',
-  launcher: 'M32', sniper: 'Sniper', crowbar: 'Crow',
+  launcher: 'M32', sniper: 'Sniper', crowbar: 'Crow', medkit: 'Med kit',
 };
 
 const $ = (s) => document.querySelector(s);
@@ -19,6 +20,7 @@ const C = (cx, cy, r, f, w = 1.6) => `<circle cx="${cx}" cy="${cy}" r="${r}" fil
 const R = (x, y, w, h, rx, f, sw = 1.6) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" stroke="#1a1410" stroke-width="${sw}"/>`;
 
 const ICONS = {
+  medkit: () => MED_ICON,
   fists: () => svg(S('M16 36c0-6 4-10 9-10 2 0 3 1 4 2 1-3 4-6 8-6 5 0 8 4 8 9v2c2-2 5-3 8-1 4 2 5 8 2 14-3 7-10 12-20 12-9 0-17-6-19-14-1-4 0-6 0-6z', '#e8c4a0') + C(24, 30, 3.2, '#e8c4a0') + C(34, 26, 3.2, '#e8c4a0') + C(44, 30, 3, '#e8c4a0')),
   pan: () => svg(C(28, 34, 16, '#6a6e74', 2.2) + C(28, 34, 11, '#3a3d42', 0) + S('M42 30h18c2 0 3 2 2 4l-2 3c-1 1-2 1-3 1H42', '#c9a227', 2)),
   bat: () => svg(S('M12 50c2-2 4-3 7-3 3 0 6 2 8 4 8-10 22-28 29-38 2-3-1-6-4-4C44 18 28 36 18 46c0-2-2-5-6-6-3 0-5 3-3 6 1 2 3 4 3 4z', '#c4a36a') + S('M48 10l6 5', '#d8c08a', 2)),
@@ -221,18 +223,21 @@ function gameSlots(g) {
     } else {
       ammo = have ? 'Melee' : '';
     }
-    return { id, owned: have, eq, ammo, empty, name: w && w.name };
-  });
+    return { id, owned: have, eq: eq && !g.medHeld, ammo, empty, name: w && w.name };
+  }).concat([medSlot((s.meds | 0), !!g.medHeld)]);
 }
+/** AQG-142: the Med kit hotbar slot (owned while you carry at least one; the count shows where the ammo goes) */
+function medSlot(n, held) { return { id: 'medkit', owned: n > 0, eq: !!held && n > 0, ammo: n > 0 ? 'x' + n : '', empty: false, name: 'Med kit' }; }
 
 export function attachGameWeaponBar(game) {
   if (!game) return;
   setWeaponBarAdapter({
     slots: () => gameSlots(game),
-    cur: () => game.save && game.save.cur,
+    cur: () => (game.medHeld ? 'medkit' : game.save && game.save.cur),
     equip: (id) => { if (game.equip) game.equip(id); },
     ammoLabel: () => {
       const s = game.save, w = s && WEAPONS[s.cur];
+      if (game.medHeld && s) return `Med kit  ·  x${s.meds | 0}  ·  Tap HIT to heal +50`;
       if (!w) return '';
       return w.type === 'gun' ? `${w.name}  ·  Ammo : ${s.mags[s.cur] || 0} / ${s.ammo[w.ammo] || 0}${game.state && game.state.reload > 0 ? '  (reloading)' : ''}` : w.name;
     },
@@ -241,7 +246,7 @@ export function attachGameWeaponBar(game) {
 }
 
 export function attachTownWeaponBar(ctx) {
-  const { bag, ITEMS, WEAPONS: WPN, GS, ammoCount, equipWeapon, pauseOpen } = ctx;
+  const { bag, ITEMS, WEAPONS: WPN, GS, ammoCount, equipWeapon, pauseOpen, med } = ctx; // med (AQG-142): { held(), count() }
   const order = ['fists', ...WEAPON_ORDER.filter(id => id !== 'fists')];
   for (const k in ITEMS) if ((ITEMS[k].gun || ITEMS[k].melee) && !order.includes(k)) order.push(k);
   setWeaponBarAdapter({
@@ -261,11 +266,12 @@ export function attachTownWeaponBar(ctx) {
       } else {
         ammo = have ? 'Melee' : '';
       }
-      return { id, owned: have, eq, ammo, empty, name: (it && it.n) || (w && w.name) || id };
-    }).filter(Boolean),
-    cur: () => bag.pref || 'fists',
+      return { id, owned: have, eq: eq && !(med && med.held()), ammo, empty, name: (it && it.n) || (w && w.name) || id };
+    }).filter(Boolean).concat(med ? [medSlot(bag.count('medkit') | 0, med.held())] : []),
+    cur: () => (med && med.held() ? 'medkit' : bag.pref || 'fists'),
     equip: (id) => equipWeapon && equipWeapon(id),
     ammoLabel: () => {
+      if (med && med.held()) return `Med kit  ·  x${bag.count('medkit') | 0}  ·  Tap HIT to heal +50`;
       const p = bag.pref || 'fists';
       const gun = p !== 'fists' && ITEMS[p] && ITEMS[p].gun && bag.count(p) ? ITEMS[p].gun : null;
       if (gun && WPN[gun]) return `${WPN[gun].name}  ·  Ammo : ${(GS.mag && GS.mag[gun]) || 0} / ${ammoCount ? ammoCount(gun) : 0}${GS.rl > 0 ? '  (reloading)' : ''}`;

@@ -34,6 +34,7 @@ import { diffOf, diffId, loadRun, saveRun, newRun } from './difficulty.js';
 import { onDialogueLine, tickDialogueFace, endDialogueFace, resetDialogueFace } from './dialogueFace.js';
 import { hitChar, capsOf, updateAimPose, placeShotFx, muzzleWorld, stepAimAssist } from './aim.js';
 import { attachGameWeaponBar, syncWeaponBar } from '../ui/weaponBar.js';
+import { holdMed, keepMedInHand, useHeldMed, tickMed, resetMed } from './medkitHold.js'; // AQG-142 equippable med kit
 import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading.js';
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
@@ -386,6 +387,7 @@ export class Game {
     try { this.checkpoint(); } catch (e) { /* ignore */ }
     this.paused = true; this.running = false; this.cut = null;
     this.stepTok = (this.stepTok || 0) + 1;
+    try { resetMed(this); } catch (e) { /* AQG-142 */ }
     try { if (this.truck && this.truck.driving) this.exitTruck(); } catch (e) { /* ignore */ }
     try { this.audio && this.audio.stopGameplay && this.audio.stopGameplay(); } catch (e) { /* ignore */ }
   }
@@ -644,6 +646,7 @@ export class Game {
 
   // ---------- inventory / weapons ----------
   ensureHeldWeapon() {
+    if (this.medHeld) { keepMedInHand(this); return; } // AQG-142: med kit in hand
     const id = (this.save && this.save.cur) || 'fists';
     const m = this.weaponMeshes && this.weaponMeshes[id];
     if (!this.hand) return;
@@ -655,7 +658,7 @@ export class Game {
       const b = P.bone(n); if (b && b.scale && (b.scale.x < 0.5 || b.scale.y < 0.5 || b.scale.z < 0.5)) b.scale.set(1, 1, 1);
     }
   }
-  equip(id, silent) { if (!this.save.owned.includes(id)) id = 'fists'; this.save.cur = id; const w = WEAPONS[id] || { name: id, type: 'melee' };
+  equip(id, silent) { if (id === 'medkit') return holdMed(this, true, silent); this.medHeld = false; /* AQG-142 */ if (!this.save.owned.includes(id)) id = 'fists'; this.save.cur = id; const w = WEAPONS[id] || { name: id, type: 'melee' };
     this.hand.clear(); const m = this.weaponMeshes[id] || (id !== 'fists' && buildWeapon(id)); if (m) { this.hand.add(m); if (!this.weaponMeshes[id]) this.weaponMeshes[id] = m; }
     if (m && w.type === 'gun') applySuppressor(m, wbSil(this.save, id)); // AQG-114: small suppressor on the barrel when the Weapon Workbench fitted one
     mountHeld(this.player, this.hand, id);
@@ -719,11 +722,12 @@ export class Game {
   // v1.9.6: kill drops — ~16% ammo for the equipped gun, ~10% health; walk over to collect, gone after 20s, max 8 on the ground
   dropLoot(z) { const r = Math.random(); if (r > .26) return; const n = this.pickups.filter(p => p.l.drop); if (n.length >= 8) this.killPickup(n[0]); const q = z.root.position; const pos = [q.x + rnd(-.4, .4), .3, q.z + rnd(-.4, .4)];
     if (r < .16) { const w = WEAPONS[this.save.cur]; const a = w.type === 'gun' && w.ammo ? w.ammo : 'light'; this.addPickup({ kind: 'ammo', item: a, n: a === 'shell' ? 6 : a === 'rifle' ? 20 : 12, pos, drop: 20 }); }
+    else if (r < .195) this.addPickup({ kind: 'med', pos, drop: 25 }); /* AQG-142: ~3.5% of kills drop a whole med kit */
     else this.addPickup({ kind: 'hp', n: 25, pos, drop: 20 }); }
   killPickup(p) { try { if (p && p.mesh) { this.scene.remove(p.mesh); this.disposeTree(p.mesh); } } catch (e) { /* ignore */ } const i = this.pickups.indexOf(p); if (i >= 0) this.pickups.splice(i, 1); }
   takePickup(p) { const l = p.l, s = this.save; try { this.scene.remove(p.mesh); this.disposeTree(p.mesh); } catch (e) { /* ignore */ } this.pickups.splice(this.pickups.indexOf(p), 1); if (l.id && !l.story) s.loot.push(l.id); this.audio.pickup();
     if (l.kind === 'cash') this.addCash(l.n); else if (l.kind === 'ammo') { const an = Math.max(1, Math.round(l.n * diffOf(this).ammo)); s.ammo[l.item] = (s.ammo[l.item] || 0) + an; this.floatText(`+${an} ${l.item} ammo`, '#d8e8a0'); if (l.drop) this.toast(`+${an} ${l.item} ammo`, 1); }
-    else if (l.kind === 'hp') { this.hp = Math.min(this.maxHp, this.hp + l.n); this.toast(`+${l.n} health`, 1); } else if (l.kind === 'med') { s.meds++; this.floatText('+1 Med kit', '#fff'); } else if (l.kind === 'grenade') { s.grenades += l.n || 1; this.floatText('+Pipe grenade', '#fff'); }
+    else if (l.kind === 'hp') { this.hp = Math.min(this.maxHp, this.hp + l.n); this.toast(`+${l.n} health`, 1); } else if (l.kind === 'med') { const mn = Math.max(1, l.n | 0); s.meds += mn; this.floatText('+' + mn + ' Med kit' + (mn > 1 ? 's' : ''), '#fff'); if (l.medDrop) this.toast('Med drop: +' + mn + ' med kits', 1.6); try { syncWeaponBar(true); } catch (e) { /* bar */ } } else if (l.kind === 'grenade') { s.grenades += l.n || 1; this.floatText('+Pipe grenade', '#fff'); }
     else if (l.kind === 'page') { s.pages.push(l.id); this.toast(`Comic page found (${s.pages.length}/${TOTAL_PAGES}): "${l.text}"`, 3); this.addXP(25); }
     else if (l.kind === 'weapon') { this.give(l.item); if (l.ammo) s.ammo[WEAPONS[l.item].ammo] = (s.ammo[WEAPONS[l.item].ammo] || 0) + l.ammo; }
     else if (l.kind === 'backpack') { s.items.push('backpack'); this.pack.visible = true; this.toast('Backpack on. More room for loot.'); }
@@ -1156,7 +1160,8 @@ export class Game {
     if (!this.rest) { if (I.pressed('jump')) this.jump(); if (I.pressed('roll')) this.roll(); }
     if (I.pressed('use')) this.use();
     if (I.pressed('crouch')) s.crouch = !s.crouch; if (I.pressed('view')) { if (this.truck && this.truck.driving) { this.cam.driveFp = !this.cam.driveFp; } else if (!(this.rest && this.rest.kind === 'bed')) { this.cam.fp = !this.cam.fp; this.settings.fp = this.cam.fp; } }
-    s.aim = I.aim && gun; { const tap = I.pressed('atk'); if (!(this.rest && this.rest.kind === 'bed') && (tap || (I.atk && (!gun || w.auto)) || (gun && I.atk && tap))) this.attack(); }
+    s.aim = I.aim && gun && !this.medHeld; { const tap = I.pressed('atk'); if (this.medHeld) { if (tap && !this.isDriving() && !this.cut) useHeldMed(this); } /* AQG-142: HIT with the med kit in hand heals (you keep moving) */ else if (!(this.rest && this.rest.kind === 'bed') && (tap || (I.atk && (!gun || w.auto)) || (gun && I.atk && tap))) this.attack(); }
+    try { tickMed(this, dt); } catch (e) { /* AQG-142 */ }
     if (this.rest) { s.spd = 0; this.holdRestPose(dt); }
     else { const mvr = stepMove({ P, s, I, set: this.settings, yaw: this.cam.yaw, fp: this.cam.fp, gun, holdId: this.save && this.save.cur, aimTwist: true, slow: this.slowMul, runMul: perk(this.save, 7) ? 1.15 : 1, audio: this.audio, onMeleeHit: () => this.meleeHit(), collide: (p, dx, dz, r) => this.moveCollide(p, dx, dz, r) }, dt); }
     this.releaseMelee(rdt);
@@ -1405,8 +1410,8 @@ export class Game {
   hud() { const s = this.save, w = WEAPONS[s.cur]; try { syncWeaponBar(); } catch (e) { /* ignore */ }
     $('#hpb i').style.width = (this.hp / this.maxHp * 100) + '%'; $('#hpTxt').textContent = `Health : ${Math.ceil(this.hp)}  ·  Lv ${s.level}  ·  $${s.cash}  ·  Med ${s.meds}${s.pages.length ? `  ·  Pages ${s.pages.length}/${TOTAL_PAGES}` : ''}`;
     this.rldSync();
-    $('#ammoTxt').textContent = w.type === 'gun' ? `${w.name}  ·  Ammo : ${s.mags[s.cur] || 0} / ${s.ammo[w.ammo] || 0}${this.state.reload > 0 ? '  (reloading)' : ''}` : w.name;
-    $('#grenN').textContent = s.grenades; { const gn = $('#grenN2'); if (gn) gn.textContent = s.grenades; } $('#tAtk').textContent = w.type === 'gun' ? 'FIRE' : 'HIT'; $('#pages').textContent = '';
+    $('#ammoTxt').textContent = this.medHeld ? `Med kit  ·  x${s.meds | 0}  ·  Tap HIT to heal +50` : w.type === 'gun' ? `${w.name}  ·  Ammo : ${s.mags[s.cur] || 0} / ${s.ammo[w.ammo] || 0}${this.state.reload > 0 ? '  (reloading)' : ''}` : w.name;
+    $('#grenN').textContent = s.grenades; { const gn = $('#grenN2'); if (gn) gn.textContent = s.grenades; } $('#tAtk').textContent = w.type === 'gun' && !this.medHeld ? 'FIRE' : 'HIT'; /* AQG-142: med kit in hand = the usual HIT label (layout untouched) */ $('#pages').textContent = '';
     $('#lowhp').style.opacity = this.dying ? 1 : clamp(1 - this.hp / this.maxHp * 2.2, 0, .9); const cb = $('#combo'); if (this.state.combo >= 2) { cb.textContent = `x${this.state.combo} COMBO`; cb.classList.add('on'); } else cb.classList.remove('on');
     try { document.body.classList.toggle('atq-rest', !!this.rest); } catch (e) { /* hud */ } const n = this.nearUse(); $('#prompt').textContent = n && !this.cut ? `${useGlyph()} ${n.label}` : (this.isDriving() ? 'GAS / BRAKE + ◀ ▶ · W/S + A/D · RT/LT' : '');
     if (this.boss) { $('#boss').classList.remove('hidden'); $('#bossb i').style.width = Math.max(0, this.boss.hp / (this.boss.maxHp || 1) * 100) + '%'; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { medDrop, survivalMeds } from './medkitHold.js'; // AQG-142
 import { V, PI, rnd, dist2, $q, follow, goto, afterBoss, clearThen, fam, dadGun, dadTick, boss, raiders, rnd2, bindStory, ensureAllyGun } from './chapters/helpers.js';
 import { runPrologue } from './prologue.js';
 import { NEW_STEPS, NEW_LOOT, SPEAKER_NAMES as NEW_SPEAKERS, CHAPTER_LIST } from './chapters/index.js';
@@ -391,13 +392,13 @@ export const STORY = [
           if (ck && ck.wave >= 1) { try { g.applySurvCk(ck); } catch (e) {} resumeAt = ck.wave | 0; D.wave = Math.max(0, resumeAt - 1); D.clear = true; D.gap = 1.6; }
         }
       } catch (e) { /* ignore */ }
-      g.toast(resumeAt ? ('Resuming Survival — wave ' + resumeAt) : ('SURVIVAL — Best: wave ' + D.best), 2.5); },
+      g.toast(resumeAt ? ('Resuming Survival — wave ' + resumeAt) : ('SURVIVAL — Best: wave ' + D.best), 2.5); try { survivalMeds(g); } catch (e) { /* AQG-142 med kits on Main Street */ } },
     update(g, dt) { const D = g.stepData; const al = g.alive().length; const PTS = [[-6, -212], [6, -214], [-20, -222], [18, -220], [0, -200], [-14, -250], [14, -252]];
       if (D.left > 0) { D.sp -= dt; const zCap = (g.Q && g.Q.maxZ) || 14; if (D.sp <= 0 && al < zCap) { D.sp = 1.6; const n = Math.min(D.left, 4, zCap - al); D.left -= n; for (let i = 0; i < n; i++) { const p = PTS[(Math.random() * PTS.length) | 0];
           if (D.wave >= 5 && Math.random() < .12) g.spawnZ(p[0] + rnd(-3, 3), p[1] + rnd(-3, 3), { raider: true, hp: 90 + D.wave * 6, aggro: 99, gun: Math.random() < .5 ? 'smg' : 'rifle' });
           else { const zz = g.spawnZ(p[0] + rnd(-3, 3), p[1] + rnd(-3, 3), { aggro: 99, kind: mixSurvivalKind(D.wave), wave: D.wave }); if (zz && g.dnNight) { zz.maxHp = Math.round((zz.maxHp || zz.hp) * 1.25); zz.hp = Math.round(zz.hp * 1.25); } } } } } // v1.9.52: tougher at night
       if (D.wave > 0 && D.left <= 0 && al === 0 && !D.clear) { D.clear = true; D.gap = 8; const bonus = 20 + D.wave * 15; g.addCash(bonus); g.floatText('Wave ' + D.wave + ' cleared · +$' + bonus, '#9f9');
-        if (D.wave > D.best) { D.best = D.wave; g.LS.setItem('atq3.survBest', String(D.wave)); g.toast('New best: wave ' + D.wave + '!', 2); } try { if (g.noteSurvClear) g.noteSurvClear(D.wave); } catch (e) {} g.checkpoint(); }
+        if (D.wave > D.best) { D.best = D.wave; g.LS.setItem('atq3.survBest', String(D.wave)); g.toast('New best: wave ' + D.wave + '!', 2); } try { if (g.noteSurvClear) g.noteSurvClear(D.wave); } catch (e) {} if (D.wave % 2 === 0) { try { medDrop(g, 2); } catch (e) { /* AQG-142 med supply drop */ } } g.checkpoint(); }
       if (D.left <= 0 && al === 0 && (D.wave === 0 || D.clear)) { D.gap -= dt; if (D.gap <= 0) { D.wave++; D.clear = false; D.left = Math.round((5 + D.wave * 3) * (g.dnNight ? 1.3 : 1)); if (g.dnNight) g.toast('Night wave: more of them, and tougher.', 2.4); D.sp = 0; try { g.saveSurvCk && g.saveSurvCk(); } catch (e) {} g.audio.roar && g.audio.roar(); } }
       const txt = 'Survival · Wave ' + D.wave + ' · ' + (D.wave && !D.clear ? (al + D.left) + ' left' : 'next wave in ' + Math.ceil(Math.max(0, D.gap)) + 's') + ' · Best ' + D.best; if (txt !== D.lt) { D.lt = txt; g.objective(txt, 'Pause → Armory to buy guns, ammo & upgrades with your cash.'); } } },
 ];
