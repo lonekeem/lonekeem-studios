@@ -18,6 +18,7 @@ import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
 import { initPass } from './ui/survivorPass.js'; // AQG-SP Free Survivor Pass
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
 import { initWhatsNew } from './ui/whatsNew.js'; // What's New update screen (once per version + Settings)
+import { installGetApp } from './ui/getApp.js'; // AQG-158 Get the App install guide (Home Screen)
 import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Skins Shop
 import { initRanks, rankCardHTML } from './ui/ranks.js'; // AQG-127 Rank Levels & Prestige Badges
 import { initRewards, attachRewards } from './ui/rewards.js';
@@ -313,38 +314,10 @@ function installRotateButton() {
 }
 
 function installPwaPrompt() {
-  if (isIOS() || isNativeApp() || isStandalonePwa()) return;
-  if (!isAndroid()) return;
-  const btn = document.getElementById('btnInstall');
-  const hint = document.getElementById('installHint');
-  if (!btn) return;
-  let deferred = null;
-  const showBtn = () => { btn.classList.remove('hidden'); };
-  const hideAll = () => { btn.classList.add('hidden'); if (hint) hint.classList.add('hidden'); };
-  if (isInAppBrowser()) {
-    if (hint) hint.classList.remove('hidden');
-    showBtn();
-  } else {
-    showBtn();
-  }
-  addEventListener('beforeinstallprompt', e => {
-    e.preventDefault();
-    deferred = e;
-    if (hint) hint.classList.add('hidden');
-    showBtn();
-  });
-  addEventListener('appinstalled', hideAll);
-  btn.addEventListener('click', async () => {
-    if (deferred) {
-      try { deferred.prompt(); await deferred.userChoice; } catch (e) {}
-      deferred = null;
-      return;
-    }
-    if (hint) {
-      hint.textContent = isInAppBrowser() ? 'Open in Chrome to install' : 'In Chrome, tap the menu (⋮) and choose Install app or Add to Home screen';
-      hint.classList.remove('hidden');
-    }
-  });
+  // AQG-158: the old Android-only "Install app" pill is now the always-visible "Get the App" guide
+  // (iPhone + Android steps, Chrome Install Now, direct APK). src/ui/getApp.js owns the button and
+  // captures beforeinstallprompt itself, so nothing here shows or hides it anymore.
+  installGetApp();
 }
 async function play(step, o = {}) {
   try { audio.cancelSting && audio.cancelSting(); } catch (e) {}

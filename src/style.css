@@ -1498,3 +1498,76 @@ body:has(#dmModal:not(.hidden)) #btnRotate{display:none !important} /* v1.9.209 
 #drive #carHp .chNum { min-width: 24px; text-align: right; font-variant-numeric: tabular-nums; }
 #drive #carHp.hit { animation: carHpHit .38s ease-out; }
 @keyframes carHpHit { 0% { background: rgba(255,90,40,.75); border-color: #ff7a3a; } 100% { background: rgba(10,12,16,.58); border-color: rgba(255,255,255,.2); } }
+
+/* ===== AQG-158: "Get the App" pill on the Home Screen + iPhone / Android install guide ===== */
+/* The old Android-only "Install app" pill (#btnInstall) becomes a small top-right pill, same look as Messages (top-left). */
+#title #btnInstall.atq-install{position:absolute;z-index:4;top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px),var(--atq-safe-right,0px));left:auto;margin:0;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px 6px 11px;border-radius:999px;font:700 14px/1 system-ui,sans-serif;letter-spacing:.04em;color:#eafff0;background:rgba(4,12,8,.78);border:1px solid var(--g);box-shadow:0 0 14px rgba(127,212,154,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;opacity:1;white-space:nowrap}
+#title #btnInstall.atq-install:hover,#title #btnInstall.atq-install:active{background:rgba(40,90,60,.92)}
+#title #btnInstall.atq-install .gaIco{font-size:16px;line-height:1}
+#title #btnInstall.atq-install.hidden{display:none!important}
+@media (max-height:560px){#title #btnInstall.atq-install{min-height:36px;padding:5px 12px 5px 9px;font-size:13px}}
+
+.getApp{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:rgba(2,6,4,.8);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e6efe8;-webkit-user-select:none;user-select:none}
+.getApp.hidden{display:none!important}
+.getApp .gaCard{position:relative;display:flex;flex-direction:column;width:min(560px,100%);max-height:100%;box-sizing:border-box;border-radius:18px;background:linear-gradient(180deg,rgba(9,26,16,.98),rgba(4,12,8,.98));border:1px solid rgba(127,212,154,.55);box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 24px rgba(127,212,154,.18);overflow:hidden}
+.getApp .gaHead{flex:none;display:flex;align-items:flex-start;gap:10px;padding:14px 14px 8px 18px}
+.getApp .gaHeadTxt{flex:1;min-width:0}
+.getApp .gaKicker{font:600 10.5px system-ui,sans-serif;letter-spacing:.32em;color:#7fd49a;opacity:.85}
+.getApp h2{margin:2px 0 2px;font:800 24px/1.15 system-ui,sans-serif;letter-spacing:.02em;color:#eafff0}
+.getApp .gaSub{font:500 13px/1.35 system-ui,sans-serif;color:#b9d6c3}
+.getApp .gaX{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(127,212,154,.5);background:rgba(255,255,255,.05);color:#eafff0;font:400 26px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.getApp .gaX:hover,.getApp .gaX:active{background:rgba(40,90,60,.9)}
+.getApp .gaInstalled{flex:none;margin:2px 18px 8px;padding:7px 11px;border-radius:10px;background:rgba(127,212,154,.14);border:1px solid rgba(127,212,154,.45);color:#d6f5e0;font:600 12.5px/1.35 system-ui,sans-serif}
+.getApp .hidden{display:none!important}
+.getApp .gaTabs{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 18px 8px;padding:4px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid rgba(47,107,69,.6)}
+.getApp .gaTab{min-height:40px;border-radius:9px;border:1px solid transparent;background:transparent;color:#b9d6c3;font:700 15px system-ui,sans-serif;letter-spacing:.06em;cursor:pointer}
+.getApp .gaTab.on{color:#06210f;background:linear-gradient(180deg,#8fe3a8,#4fae72);border-color:#a8f0be;box-shadow:0 0 14px rgba(127,212,154,.35)}
+.getApp .gaBody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 18px 6px}
+.getApp .gaSteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.getApp .gaSteps li{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(47,107,69,.45);font:500 15px/1.4 system-ui,sans-serif;color:#e6efe8}
+.getApp .gaSteps li b{color:#bff3cf;font-weight:700}
+.getApp .gaSteps li small{font-size:12.5px;color:#9fbfae}
+.getApp .gaN{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(72,158,104,.98),rgba(28,90,56,.98));border:1px solid var(--g);color:#eafff0;font:800 14px system-ui,sans-serif}
+.getApp .gaShare{vertical-align:-4px;color:#8fe3a8;margin:0 1px}
+.getApp .gaNote{margin:10px 2px 4px;font:500 13px/1.4 system-ui,sans-serif;color:#b9d6c3}
+.getApp .gaOpt{padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid rgba(47,107,69,.55)}
+.getApp .gaOpt + .gaOpt{margin-top:10px}
+.getApp .gaOptH{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 8px;font:700 15px system-ui,sans-serif;color:#eafff0}
+.getApp .gaOptH small{font-weight:500;color:#9fbfae}
+.getApp .gaOptTag{padding:2px 8px;border-radius:999px;background:rgba(127,212,154,.18);border:1px solid rgba(127,212,154,.5);color:#bff3cf;font:800 11px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.getApp .gaBtn{display:flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-height:44px;padding:9px 16px;border-radius:11px;font:700 15px system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;cursor:pointer;border:1px solid var(--g)}
+.getApp .gaPrimary{width:100%;margin:0 0 8px;color:#06210f;background:linear-gradient(180deg,#8fe3a8,#4fae72);box-shadow:0 0 16px rgba(127,212,154,.35)}
+.getApp .gaApk{width:100%;color:#eafff0;background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));box-shadow:0 0 14px rgba(127,212,154,.25)}
+.getApp .gaInApp{margin:0 0 8px;padding:7px 10px;border-radius:9px;background:rgba(201,162,39,.14);border:1px solid rgba(201,162,39,.5);color:#f3e3b0;font:600 12.5px/1.35 system-ui,sans-serif}
+.getApp .gaFoot{flex:none;display:flex;justify-content:center;padding:8px 18px 14px;border-top:1px solid rgba(47,107,69,.45)}
+.getApp .gaGot{min-width:160px;color:#eafff0;background:linear-gradient(180deg,rgba(72,158,104,.98),rgba(28,90,56,.98));box-shadow:0 0 16px rgba(127,212,154,.3)}
+/* Phone landscape: tighten spacing so all steps + the Android options fit with little or no scrolling */
+@media (max-height:480px){
+  .getApp .gaHead{padding:8px 10px 6px 14px}
+  .getApp h2{font-size:19px}
+  .getApp .gaSub{font-size:12px}
+  .getApp .gaX{width:36px;height:36px;font-size:24px}
+  .getApp .gaInstalled{margin:0 14px 6px;padding:5px 9px;font-size:12px}
+  .getApp .gaTabs{margin:0 14px 6px}
+  .getApp .gaTab{min-height:34px;font-size:14px}
+  .getApp .gaBody{padding:2px 14px 4px}
+  .getApp .gaSteps{gap:5px}
+  .getApp .gaSteps li{padding:6px 9px;font-size:13.5px}
+  .getApp .gaN{width:23px;height:23px;font-size:13px}
+  .getApp .gaNote{margin:6px 2px 2px;font-size:12px}
+  .getApp .gaOpt{padding:7px 10px}
+  .getApp .gaOpt + .gaOpt{margin-top:7px}
+  .getApp .gaOptH{margin-bottom:6px;font-size:14px}
+  .getApp .gaBtn{min-height:38px;font-size:14px;padding:7px 14px}
+  .getApp .gaFoot{padding:6px 14px 8px}
+}
+@media (max-width:420px){
+  .getApp .gaHead{padding:12px 10px 6px 14px}
+  .getApp h2{font-size:21px}
+  .getApp .gaTabs{margin:0 12px 8px}
+  .getApp .gaBody{padding:2px 12px 6px}
+  .getApp .gaSteps li{font-size:14.5px}
+}
+/* AQG-158: narrow portrait windows (tall, under 560px wide) — top is filled by the title art and the left by Messages / World Chat,
+   so the pill sits at the right edge in the gap above the menu buttons. */
+@media (orientation:portrait) and (max-width:560px){html:not(.atq-css-land) #title #btnInstall.atq-install{right:max(12px,env(safe-area-inset-right,0px),var(--atq-safe-right,0px));left:auto;top:46%;bottom:auto}}
