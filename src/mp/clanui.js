@@ -8,6 +8,8 @@ import {
 import { SHAPES, PATTERNS, EMBLEMS, TRIMS, COLORS, DEFAULT_BANNER, cleanBanner, drawBanner, bannerCanvas } from './clanBanner.js';
 import { mountDrawTools } from './clanDraw.js';
 import { getUser, signInGoogle, googleEnabled, getRole } from './online.js';
+import { staffBadges } from './mod.js';
+import { checkSlot, fillCheckSlots } from './badges.js';
 
 const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -330,7 +332,7 @@ export function attachClans(root, ctx) {
     const me = !!(mine && mine.signed_in && profile && profile().then); // filled below with data-id compare in renderClan
     return `<div class="cmem" data-id="${m.id}">
       ${avatarHTML ? avatarHTML(m.name, m.avatar, 'wav sm') : ''}
-      <div class="cmeta"><b>${escX(m.name)}</b> <span class="crole ${escX(m.role)}">${escX(m.role)}</span>
+      <div class="cmeta"><b>${escX(m.name)}</b>${checkSlot(m.id)} <span class="crole ${escX(m.role)}">${escX(m.role)}</span>
         <span class="small">${m.kills || 0} kills · best wave ${m.wave || 0}</span></div>
       ${canLead && m.role !== 'leader' ? `<button type="button" data-pro="${m.id}" data-role="${m.role === 'officer' ? 'member' : 'officer'}">${m.role === 'officer' ? 'Demote' : 'Officer'}</button>` : ''}
       ${canLead && m.role !== 'leader' ? `<button type="button" data-xfer="${m.id}">Leader</button>` : ''}
@@ -369,6 +371,7 @@ export function attachClans(root, ctx) {
         <button type="button" id="cToBoard">Clan board</button>
       </div>
     </div>`;
+    fillCheckSlots(main, staffBadges);
     requestAnimationFrame(() => paintPreview(q('#cMineBan'), c.banner));
     const edit = q('#cEditMineBan');
     if (edit) edit.onclick = () => openBannerBuilder({ banner: c.banner, onSave: bn => act(() => clanUpdate(c.id, { banner: bn }), 'Banner saved.') });

@@ -1,3 +1,4 @@
+import { drawCheck } from './badges.js';
 // Clan banner: preset parts only (no uploads). Original cartoon emblems, Lone Keem Studios.
 // Used by the banner builder, clan screens, the clan leaderboard, nametags and the back-patch flag.
 export const SHAPES = [
@@ -403,27 +404,7 @@ export function attachClanBadge(av, clan, THREE) {
 }
 
 // Head nametag canvas: name plus optional [TAG] and a tiny banner.
-function drawStaffBadge(g, x, y, role) {
-  const admin = role === 'admin';
-  g.save(); g.translate(x, y);
-  g.fillStyle = admin ? '#f0c14b' : '#c5d0dc';
-  g.strokeStyle = admin ? '#8a5a12' : '#5b6570';
-  g.lineWidth = 1.2;
-  if (admin) {
-    // small crown
-    g.beginPath();
-    g.moveTo(-8, 6); g.lineTo(-8, -1); g.lineTo(-4, 3); g.lineTo(0, -6); g.lineTo(4, 3); g.lineTo(8, -1); g.lineTo(8, 6);
-    g.closePath(); g.fill(); g.stroke();
-    g.beginPath(); g.arc(0, -7, 1.6, 0, Math.PI * 2); g.fill();
-  } else {
-    // small shield
-    g.beginPath();
-    g.moveTo(0, -7); g.lineTo(7, -4); g.lineTo(6, 3); g.lineTo(0, 8); g.lineTo(-6, 3); g.lineTo(-7, -4);
-    g.closePath(); g.fill(); g.stroke();
-  }
-  g.restore();
-}
-
+// AQG-126: staff get a verified-style check right after the name (red = Admin, blue = Moderator).
 export function drawNameTag(g, w, h, name, clan, role) {
   g.clearRect(0, 0, w, h);
   const tag = clan && String(clan.tag || '').slice(0, 5);
@@ -439,14 +420,18 @@ export function drawNameTag(g, w, h, name, clan, role) {
     if (clan.banner) {
       g.save(); g.translate(16, y0 + 10); drawBanner(g, clan.banner, 28, 36); g.restore();
     }
-    if (staff) drawStaffBadge(g, w - 26, y0 + hh / 2, role);
     g.fillStyle = '#d9b44a'; g.font = '700 22px system-ui,sans-serif'; g.fillText('[' + tag + ']', w / 2 + 10, y0 + 24);
-    g.fillStyle = role === 'admin' ? '#f6d36a' : (role === 'moderator' ? '#d5e4f2' : '#fff');
-    g.font = '600 26px system-ui,sans-serif'; g.fillText(nm, w / 2 + 10, y0 + 50);
+    g.fillStyle = '#fff';
+    g.font = '600 26px system-ui,sans-serif';
+    const cx = staff ? w / 2 + 10 - 12 : w / 2 + 10;
+    g.fillText(nm, cx, y0 + 50);
+    if (staff) drawCheck(g, Math.min(w - 22, cx + g.measureText(nm).width / 2 + 19), y0 + 50, 12, role);
   } else {
-    if (staff) drawStaffBadge(g, 28, y0 + hh / 2, role);
-    g.fillStyle = role === 'admin' ? '#f6d36a' : (role === 'moderator' ? '#d5e4f2' : '#fff');
-    g.font = '600 28px system-ui,sans-serif'; g.fillText(nm, w / 2 + shift, y0 + hh / 2 + 1);
+    g.fillStyle = '#fff';
+    g.font = '600 28px system-ui,sans-serif';
+    const cx = w / 2 - shift;
+    g.fillText(nm, cx, y0 + hh / 2 + 1);
+    if (staff) drawCheck(g, Math.min(w - 22, cx + g.measureText(nm).width / 2 + 20), y0 + hh / 2 + 1, 13, role);
   }
 }
 

@@ -10,7 +10,8 @@ import { getActiveId, getPlayLook, getChar, KEEM_ID } from './chars.js';
 import { pickMode, missionLabel, COOP_MAX } from './coop/picker.js';
 import { attachClans } from './clanui.js';
 import { attachStaff } from './modui.js';
-import { myStatus, isStaffRole, formatBan } from './mod.js';
+import { myStatus, isStaffRole, formatBan, staffBadges } from './mod.js';
+import { checkHTML, fillCheckSlots } from './badges.js';
 import { refreshMine, myClanBrief } from './clans.js';
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse } from './roomcode.js';
 const roomMax = r => (r && r.mission ? COOP_MAX : MAX_PLAYERS);
@@ -39,6 +40,7 @@ export async function profile() {
   const g = guest(); return { kind: 'guest', id: g.id, name: cleanName(lp.name || g.name) || '', avatar: null };
 }
 async function setName(p, n) { n = cleanName(n); if (!n) return; const PR = await profiles(); PR.saveProfile(Object.assign({}, PR.getProfile() || {}, { name: n })); }
+const fillChecks = box => fillCheckSlots(box, staffBadges); // AQG-126 red / blue checks for lists that only know a user id
 const avatarHTML = (name, url, cls = 'wav') => url ? `<img class="${cls}" src="${esc(url)}" alt="" referrerpolicy="no-referrer">` : `<span class="${cls} wini" style="background:hsl(${[...String(name || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) * 47 % 360} 35% 32%)">${esc((String(name || '?').trim()[0] || '?').toUpperCase())}</span>`;
 
 // ---------- leaderboard ----------
@@ -98,7 +100,7 @@ async function lobbyChannel() {
       if (isTestRoom(m.room, m)) continue;
       people++; if (!m.room) continue;
       const r = rooms.get(m.room) || { room: m.room, players: [], at: Infinity, host: '', avatar: null };
-      r.players.push(m.name || 'Survivor'); if ((m.at || 0) < r.at) { r.at = m.at || 0; r.host = m.name || 'Survivor'; r.avatar = m.avatar || null; r.title = m.title || ''; r.mission = m.mission || null; }
+      r.players.push(m.name || 'Survivor'); if ((m.at || 0) < r.at) { r.at = m.at || 0; r.host = m.name || 'Survivor'; r.hostUid = m.uid || null; r.avatar = m.avatar || null; r.title = m.title || ''; r.mission = m.mission || null; }
       rooms.set(m.room, r);
     }
     L.rooms = [...rooms.values()].sort((a, b) => b.players.length - a.players.length || a.at - b.at); L.people = people; L.onChange && L.onChange();
@@ -136,7 +138,7 @@ async function joinRoom(room, title, ui, opts = {}) {
     const look = Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor', clan });
     let L = null;
     if (!test && !codeOfRoom(room)) { // AQG-112: friend rooms are never listed in the public lobby
-      try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
+      try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
     const tw = await import('./town/town.js');
     await tw.enterTown({ look, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
@@ -330,7 +332,8 @@ function buildUI() {
   function renderRooms(rooms) {
     const el = q('#wRooms');
     if (!rooms.length) { el.innerHTML = `<div class="wempty">No open games right now.<br><span class="small">Tap <b>Create Game</b> and others can join you.</span></div>`; return; }
-    el.innerHTML = rooms.map(r => { const n = r.players.length, mx = roomMax(r), full = n >= mx; return `<div class="wroom">${avatarHTML(r.host, r.avatar)}<div class="wrn"><b>${esc(r.title || r.host + "'s game")}</b><span class="small">${esc(missionLabel(r.mission))}</span></div><span class="wcnt${full ? ' full' : ''}">${n}/${mx}</span><button data-room="${esc(r.room)}" ${full ? 'disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`; }).join('');
+    el.innerHTML = rooms.map(r => { const n = r.players.length, mx = roomMax(r), full = n >= mx; return `<div class="wroom">${avatarHTML(r.host, r.avatar)}<div class="wrn"><b>${esc(r.title || r.host + "'s game")}</b>${r.hostUid ? `<span class="vchkslot" data-huid="${esc(r.hostUid)}"></span>` : ''}<span class="small">${esc(missionLabel(r.mission))}</span></div><span class="wcnt${full ? ' full' : ''}">${n}/${mx}</span><button data-room="${esc(r.room)}" ${full ? 'disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`; }).join('');
+    fillChecks(el);
     el.querySelectorAll('button[data-room]').forEach(b => b.onclick = () => { const r = rooms.find(x => x.room === b.dataset.room); joinRoom(r.room, r.title, ui, { mission: r.mission }); });
   }
   let rooms = [];
@@ -451,7 +454,7 @@ function buildUI() {
         const d = await topLife(sort === 'hs' ? 'hs' : 'kills'); const rows = d.rows || [];
         const n = (d.players | 0) || rows.length;
         const head = `<div class="wtr wth life"><span class="wrk">#</span><span class="wnm">Player</span><span class="${sort !== 'hs' ? 'on' : ''}">Kills</span><span class="${sort === 'hs' ? 'on' : ''}">Head</span></div>`;
-        rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr life${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b></span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No all-modes scores yet.<br><span class="small">Kills you make in Survival, story, free roam, horde nights or co-op will show up here.</span></div>';
+        rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr life${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b>${checkHTML(r.staff)}</span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No all-modes scores yet.<br><span class="small">Kills you make in Survival, story, free roam, horde nights or co-op will show up here.</span></div>';
         const m = d.me; meEl.innerHTML = m ? `<div class="wstat"><b>#${m.rank}</b><span>Your rank</span></div><div class="wstat"><b>${m.total_kills}</b><span>All-mode kills</span></div><div class="wstat"><b>${m.total_hs}</b><span>Headshots</span></div>` : `<div class="wstat wide"><span>Kills from every mode show up here as you play.</span></div>`;
         boardFoot('all', n, !rows.length);
         pinMeRow(rowsEl);
@@ -460,7 +463,7 @@ function buildUI() {
       const d = await topPlayers(sort); const rows = d.rows || [];
       const n = (d.players | 0) || rows.length;
       const head = `<div class="wtr wth"><span class="wrk">#</span><span class="wnm">Player</span><span class="${sort === 'wave' ? 'on' : ''}">Wave</span><span class="${sort === 'kills' ? 'on' : ''}">Kills</span><span class="${sort === 'hs' ? 'on' : ''}">Head</span></div>`;
-      rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b></span><span>${r.best_wave}</span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No scores yet.<br><span class="small">Finish a Survival run to be the first on the board. Story, free roam, and other modes do not post a Best Wave.</span></div>';
+      rowsEl.innerHTML = rows.length ? head + rows.map(r => `<div class="wtr${r.me ? ' me' : ''}"><span class="wrk">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</span><span class="wnm">${avatarHTML(r.name, r.avatar, 'wav sm')}<b>${esc(r.name)}</b>${checkHTML(r.staff)}</span><span>${r.best_wave}</span><span>${r.total_kills}</span><span>${r.total_hs}</span></div>`).join('') : '<div class="wempty">No scores yet.<br><span class="small">Finish a Survival run to be the first on the board. Story, free roam, and other modes do not post a Best Wave.</span></div>';
       const m = d.me; meEl.innerHTML = m ? `<div class="wstat"><b>#${m.rank}</b><span>Your rank</span></div><div class="wstat"><b>${m.best_wave}</b><span>Best wave</span></div><div class="wstat"><b>${m.total_kills}</b><span>Kills</span></div><div class="wstat"><b>${m.total_hs}</b><span>Headshots</span></div>` : `<div class="wstat wide"><span>Play Survival and your kills, best wave and headshots show up here.</span></div>`;
       boardFoot('players', n, !rows.length);
       pinMeRow(rowsEl);

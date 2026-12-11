@@ -1125,3 +1125,27 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
   #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wseg:not(.wsort){grid-column:2;grid-row:1;align-self:center}
   #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wbody{grid-row:2/4}
 }
+
+/* AQG-126 Auto-Mod reports, live staff badges, one-tap Make Mod, verified checks */
+#online .stbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:5px;border-radius:999px;background:#e0283c;color:#fff;font:800 11px/1 system-ui;font-style:normal;vertical-align:1px;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+#online .stchip.stauto{background:#7a1fd1;color:#fff}
+#online .stchip.stprep{background:#2b5fa8;color:#e4efff}
+#online .stchip.stsev{background:#e0283c;color:#fff}
+#online .stchip.stwarn{background:#d98a1c;color:#2a1600}
+#online .stchip.stkicked{background:#8a2a2a;color:#ffd6d6}
+#online .stchip.stnotk{background:#3a4a40;color:#d6eadc}
+#online .strep.auto{border-color:#5d2aa0;background:rgba(60,20,90,.28)}
+#online .stquote.blocked{border-left-color:#e0283c}
+#online .stacts button.stk{background:#7a3b12;border-color:#c46a2a;color:#fff}
+#online .stacts button.stm{background:#5a4a1d;border-color:#a88a32;color:#fff}
+#online .stacts button.stb{background:#8a2a2a;border-color:#d85a5a;color:#fff}
+#online .stacts button.str{background:#2fbf71;border-color:#2fbf71;color:#04210f}
+#online .stmodbtn{min-height:36px;padding:4px 10px;font:700 13px system-ui;border-radius:10px;background:#123a5c;border:1px solid #1d9bf0;color:#e4f3ff;white-space:nowrap}
+#online .stmodbtn.on{background:#1d9bf0;color:#fff}
+#online .rsact .stmodbtn{min-width:96px}
+#stAlert{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:99999;display:flex;align-items:center;gap:8px;max-width:min(94vw,520px);padding:7px 8px 7px 12px;border-radius:12px;background:rgba(20,10,34,.95);border:1px solid #9b5cf0;color:#f2eaff;font:13px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#stAlert .staltx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stAlert button{min-height:32px;padding:4px 10px;border-radius:9px;font:700 12px system-ui;border:1px solid #9b5cf0;background:#7a1fd1;color:#fff}
+#stAlert .stalx{background:transparent;border-color:transparent;padding:4px 6px}
+#online .rsact:has(.stmodbtn){flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;max-width:230px}
+#online .rsact:has(.stmodbtn) .rswhy{width:100%;text-align:right}

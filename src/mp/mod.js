@@ -1,5 +1,7 @@
 // Staff (admin / moderator) API. Every write goes through a server RPC; the client never trusts a local role flag.
 import { sb, getUser, getRole } from './online.js';
+import { chatSeverity, AUTOKICK_NOTICE } from './filter.js';
+export { chatSeverity, AUTOKICK_NOTICE };
 
 const FAKE = () => (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) ? window.__MP_FAKE_AUTH : null;
 
@@ -62,7 +64,19 @@ export async function staffBadges(ids) {
 
 export const searchPlayers = (q, limit = 20) => call('mp_admin_search', { p_q: q, p_limit: limit });
 export const listStaff = () => call('mp_admin_list_staff');
-export const setRole = (user, role) => call('mp_admin_set_role', { p_user: user, p_role: role });
+export async function setRole(user, role) {
+  const f = FAKE();
+  if (f && f.preview) {
+    if (f.role !== 'admin') throw new Error('rejected: admin only');
+    const pv = f.preview; const all = [...((pv.roster && pv.roster.rows) || []), ...(pv.players || []), ...(pv.staff || [])];
+    const hit = all.filter(x => (x.user_id || x.id) === user); if (!hit.length) throw new Error('rejected: no player');
+    if (hit.some(x => x.role === 'admin')) throw new Error('rejected: cannot moderate the admin');
+    hit.forEach(x => { x.role = role; });
+    const nm = hit[0].name; pv.staff = (pv.staff || []).filter(x => x.user_id !== user); if (role === 'moderator') pv.staff.push({ user_id: user, name: nm, role });
+    return { user_id: user, name: nm, role };
+  }
+  return call('mp_admin_set_role', { p_user: user, p_role: role });
+}
 // AQG-119 admin Players & Testers roster (server checks the caller is the admin on every call)
 export async function adminRoster() {
   const f = FAKE();
@@ -89,11 +103,16 @@ export const resetName = (user) => call('mp_mod_reset_name', { p_user: user });
 export const resetClanBanner = (id) => call('mp_mod_reset_clan_banner', { p_id: id });
 export const resetClanName = (id) => call('mp_mod_reset_clan_name', { p_id: id });
 export const listReports = (status = 'open', limit = 50) => call('mp_mod_reports', { p_status: status, p_limit: limit });
-export const resolveReport = (id, status) => call('mp_mod_resolve_report', { p_id: id, p_status: status });
+export async function resolveReport(id, status) {
+  const f = FAKE();
+  if (f && f.preview && f.preview.reports) { const r = f.preview.reports.find(x => x.id === id); if (r) r.status = status; return { ok: true, id, status }; }
+  return call('mp_mod_resolve_report', { p_id: id, p_status: status });
+}
 export const deleteChat = (id) => call('mp_mod_delete_chat', { p_id: id });
 export const sendChat = (room, text, name) => call('mp_chat_send', { p_room: room, p_text: text, p_name: name || null });
 export const recentChat = (room, limit = 12) => call('mp_chat_recent', { p_room: room, p_limit: limit });
-export const fileReport = (opts) => call('mp_report', {
+export const fileReport = (opts) => fileReportRaw(opts).then(d => { emitStaff({ t: 'report' }); return d; });
+const fileReportRaw = (opts) => call('mp_report', {
   p_type: opts.type,
   p_reason: opts.reason || '',
   p_user: opts.user || null,
@@ -102,10 +121,53 @@ export const fileReport = (opts) => call('mp_report', {
   p_detail: opts.detail || null,
 });
 
-// A small client-side copy of the worst terms so offline / guest chat is filtered too.
-// The server still uses atq_mp.clan_is_bad and is the real gate when signed in.
-const BAD = /nigger|nigga|faggot|kike|tranny|retard|rape|rapist|pedo|paedo|molest|nazi|hitler|kkk|onlyfans|porn|pussy|blowjob/i;
-export function chatNotAllowed(text) { return BAD.test(String(text || '').replace(/[^a-z0-9]/gi, '')); }
+// AQG-126 Auto-Mod: the same word lists run here (offline / guest chat) and on the server (atq_mp.chat_severity),
+// which is the real gate when signed in: it blocks the line, files an Auto-Mod report and may auto-kick.
+export function chatNotAllowed(text) { return !!chatSeverity(text); }
+
+// Local preview (localhost + __MP_FAKE_AUTH.preview) mirrors the server: strike 1 = warn, severe or strike 2 = kick.
+function fakeFlag(f, room, text, sev) {
+  const pv = f.preview || (f.preview = {});
+  pv.strikes = (pv.strikes | 0) + 1;
+  const kicked = f.role !== 'admin' && f.role !== 'moderator' && (sev === 'severe' || pv.strikes >= 2);
+  const id = 'am-' + Date.now().toString(36) + pv.strikes;
+  (pv.reports || (pv.reports = [])).unshift({ id, type: 'chat', reason: sev === 'severe' ? 'Auto-Mod: severe language' : 'Auto-Mod: inappropriate language', detail: 'strike ' + pv.strikes, status: 'open', at: new Date().toISOString(), source: 'automod', automod: true, severity: sev, auto_kicked: kicked, room, flagged_text: String(text).slice(0, 80), reporter: 'Auto-Mod', target_user: f.id || 'fake-user', target_name: f.name || 'Survivor', target_role: f.role || 'player', target_chat: null, chat: null });
+  if (kicked) { f.kicked = true; f.kick_reason = AUTOKICK_NOTICE; f.kick_room = room; }
+  return { blocked: true, severity: sev, strikes: pv.strikes, kicked, report_id: id, notice: kicked ? AUTOKICK_NOTICE : 'That message is not allowed' };
+}
+
+// Send a chat line through Auto-Mod. Resolves to the stored row ({id,text,...}) or {blocked:true, kicked, notice}.
+export async function sendChatChecked(room, text, name) {
+  const sev = chatSeverity(text);
+  const f = FAKE();
+  if (f && f.preview) {
+    if (sev) return fakeFlag(f, room, text, sev);
+    return { id: 'fk-' + Date.now().toString(36), room, user_id: f.id || 'fake-user', name: name || 'Survivor', text, role: f.role === 'admin' || f.role === 'moderator' ? f.role : null };
+  }
+  let row;
+  try { row = await sendChat(room, text, name); } catch (e) { if (sev) return { blocked: true, severity: sev, kicked: false, notice: 'That message is not allowed' }; throw e; }
+  if (row && row.blocked) return row;
+  if (sev) return { blocked: true, severity: sev, kicked: false, notice: 'That message is not allowed' }; // never broadcast what the client flags
+  return row;
+}
+// Lines that never touch mp_chat_send (offline rooms) still get logged when signed in; the server re-checks the text.
+export async function flagChat(room, text) {
+  const sev = chatSeverity(text); if (!sev) return { blocked: false };
+  const f = FAKE();
+  if (f && f.preview) return fakeFlag(f, room, text, sev);
+  try { const u = await getUser(); if (!u) return { blocked: true, severity: sev, kicked: false, notice: 'That message is not allowed' }; return await call('mp_chat_flag', { p_room: room, p_text: text }); }
+  catch (e) { return { blocked: true, severity: sev, kicked: false, notice: 'That message is not allowed' }; }
+}
+// Open report count for the Staff badge / new-report banner (staff only; others get null).
+export async function reportCount() {
+  const f = FAKE();
+  if (f && f.preview && f.preview.reports) {
+    const open = f.preview.reports.filter(r => (r.status || 'open') === 'open');
+    const last = open[0];
+    return { open: open.length, automod: open.filter(r => r.automod).length, player: open.filter(r => !r.automod).length, latest_at: last && last.at, latest_id: last && last.id, latest_automod: !!(last && last.automod), latest_name: last && last.target_name };
+  }
+  try { return await call('mp_mod_report_count'); } catch (e) { return null; }
+}
 
 // Global staff broadcast (kick / chat delete). Clients still confirm kicks with mp_my_status.
 let staffCh = null, staffClient = null, staffHandlers = new Set();

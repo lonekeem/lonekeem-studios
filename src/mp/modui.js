@@ -3,8 +3,9 @@ import {
   isStaffRole, friendlyModError, myStatus, searchPlayers, listStaff, setRole, auditLog,
   mutePlayer, unmutePlayer, banPlayer, unbanPlayer, kickPlayer, resetName,
   resetClanBanner, resetClanName, listReports, resolveReport, deleteChat, emitStaff,
-  adminRoster, setTester,
+  adminRoster, setTester, reportCount, listenStaff,
 } from './mod.js';
+import { checkHTML, ensureCheckCss } from './badges.js';
 import { getRole, onAuthChange } from './online.js';
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,6 +72,7 @@ export function attachStaff(root, ctx) {
     const st = isStaffRole(role);
     signed = st;
     showTab(st);
+    if (st) startPoll(); else stopPoll();
     const mods = q('#stModsTab'), log = q('#stLogTab');
     if (mods) mods.classList.toggle('hidden', role !== 'admin');
     const ros = q('#stRosterTab'); if (ros) ros.classList.toggle('hidden', role !== 'admin');
@@ -86,6 +88,58 @@ export function attachStaff(root, ctx) {
     return st;
   }
 
+  // ---- AQG-126 live report badge + new-report banner (admin & moderators only) ----
+  ensureCheckCss();
+  const SEEN_KEY = 'atq.staff.seenReport';
+  let pollIv = null, lastCount = null, staffOffFn = null, pollBusy = false;
+  const seenId = () => { try { return localStorage.getItem(SEEN_KEY) || ''; } catch (e) { return ''; } };
+  function markSeen(rows) { const top = rows && rows[0]; if (top && top.id) try { localStorage.setItem(SEEN_KEY, top.id); } catch (e) { /* ls */ } hideAlert(); }
+  function setBadge(node, n) {
+    if (!node) return;
+    let i = node.querySelector('.stbadge');
+    if (!n) { if (i) i.remove(); return; }
+    if (!i) { i = document.createElement('i'); i.className = 'stbadge'; node.append(i); }
+    i.textContent = n > 99 ? '99+' : String(n);
+  }
+  function hideAlert() { const a = document.getElementById('stAlert'); if (a) a.remove(); }
+  function showAlert(c) {
+    hideAlert();
+    const a = document.createElement('div'); a.id = 'stAlert'; a.setAttribute('role', 'status');
+    a.innerHTML = `<span class="stalic">${c.latest_automod ? '🛡️' : '🚩'}</span><span class="staltx"><b>${c.latest_automod ? 'Auto-Mod flag' : 'New player report'}</b> ${esc(c.latest_name || 'A player')} · ${c.open | 0} open</span><button type="button" class="stalgo">Review</button><button type="button" class="stalx" aria-label="Dismiss">✕</button>`;
+    document.body.append(a);
+    a.querySelector('.stalx').onclick = () => { try { localStorage.setItem(SEEN_KEY, c.latest_id || ''); } catch (e) { /* ls */ } hideAlert(); };
+    a.querySelector('.stalgo').onclick = () => {
+      hideAlert();
+      const tab = q('#wStaffTab'); const vis = root.offsetParent !== null || getComputedStyle(root).display !== 'none';
+      if (tab && vis) { tab.click(); setView('reports'); } else flash('Open Online → Staff → Reports to review.');
+    };
+    clearTimeout(showAlert.tm); showAlert.tm = setTimeout(hideAlert, 12000);
+  }
+  async function pollReports() {
+    if (!isStaffRole(role) || pollBusy) return;
+    pollBusy = true;
+    try {
+      const c = await reportCount();
+      if (!c || !isStaffRole(role)) return;
+      const n = c.open | 0;
+      setBadge(q('#wStaffTab'), n);
+      setBadge(q('#stViews button[data-v="reports"]'), n);
+      if (n && c.latest_id && c.latest_id !== seenId() && !(view === 'reports' && q('#wStaff') && !q('#wStaff').classList.contains('hidden'))) showAlert(c);
+      if (lastCount != null && n !== lastCount && view === 'reports' && q('#wStaff') && !q('#wStaff').classList.contains('hidden')) render();
+      lastCount = n;
+    } finally { pollBusy = false; }
+  }
+  function startPoll() {
+    if (pollIv) return;
+    pollReports();
+    pollIv = setInterval(() => { if (!document.hidden) pollReports(); }, 20000);
+    if (!staffOffFn) listenStaff(m => { if (m && (m.t === 'report' || m.t === 'kick')) setTimeout(pollReports, 600); }).then(off => { staffOffFn = off; }).catch(() => {});
+  }
+  function stopPoll() {
+    if (pollIv) clearInterval(pollIv); pollIv = null; lastCount = null;
+    setBadge(q('#wStaffTab'), 0); setBadge(q('#stViews button[data-v="reports"]'), 0); hideAlert();
+  }
+
   function setView(v) {
     picked = true;
     if (v === 'mods' || v === 'log' || v === 'roster') { if (role !== 'admin') v = 'reports'; }
@@ -98,7 +152,7 @@ export function attachStaff(root, ctx) {
   function playerRow(p, extra = '') {
     const flags = [p.role && p.role !== 'player' ? roleChip(p.role) : '', p.banned ? roleChip('banned') : '', p.muted ? roleChip('muted') : ''].join('');
     return `<div class="strow" data-id="${esc(p.user_id)}">
-      <div class="stnm"><b>${esc(p.name || 'Survivor')}</b>${flags}</div>
+      <div class="stnm"><b>${esc(p.name || 'Survivor')}</b>${checkHTML(p.role)}${flags}</div>
       <div class="stacts">${extra}</div>
     </div>`;
   }
@@ -115,29 +169,51 @@ export function attachStaff(root, ctx) {
     return `${p.muted ? `<button type="button" data-act="unmute" data-id="${esc(p.user_id)}">Unmute</button>` : mute}
       <button type="button" data-act="kick" data-id="${esc(p.user_id)}">Kick</button>
       ${p.banned ? `<button type="button" data-act="unban" data-id="${esc(p.user_id)}">Unban</button>` : ban}
-      <button type="button" data-act="rname" data-id="${esc(p.user_id)}">Reset name</button>`;
+      <button type="button" data-act="rname" data-id="${esc(p.user_id)}">Reset name</button>${modButton(p.user_id, p.role)}`;
+  }
+  // AQG-126: one-tap Make Mod / Remove Mod, rendered for the admin only (the server also refuses everyone else).
+  function modButton(uid, r) {
+    if (role !== 'admin' || !uid || r === 'admin') return '';
+    return r === 'moderator'
+      ? `<button type="button" class="stmodbtn on" data-act="demote" data-id="${esc(uid)}">Remove Mod</button>`
+      : `<button type="button" class="stmodbtn" data-act="promote" data-id="${esc(uid)}">Make Mod</button>`;
   }
 
   async function renderReports() {
     const main = q('#stMain'); main.innerHTML = '<p class="small">Loading reports…</p>';
-    const rows = (preview() && preview().reports) || await run(() => listReports('open')) || [];
-    if (!rows.length) { main.innerHTML = '<p class="small">No open reports.</p>'; return; }
+    const rows = (preview() && preview().reports && preview().reports.filter(r => (r.status || 'open') === 'open')) || await run(() => listReports('open')) || [];
+    markSeen(rows);
+    if (!rows.length) { main.innerHTML = '<p class="small">No open reports. Auto-Mod flags and player reports show up here.</p>'; return; }
     main.innerHTML = rows.map(r => {
+      const auto = !!(r.automod || r.source === 'automod');
+      const tr = r.target_role || 'player';
+      const canPunish = r.target_user && tr !== 'admin' && !(tr === 'moderator' && role !== 'admin');
+      const kind = auto ? `<span class="stchip stauto">Auto-Mod</span>${r.severity === 'severe' ? '<span class="stchip stsev">Severe</span>' : '<span class="stchip stwarn">Strike</span>'}` : '<span class="stchip stprep">Player report</span>';
+      const kicked = auto ? (r.auto_kicked ? '<span class="stchip stkicked">Auto-kicked</span>' : '<span class="stchip stnotk">Warned · not kicked</span>') : '';
       const clan = r.clan ? `<div class="small">Clan [${esc(r.clan.tag || '')}] ${esc(r.clan.name || '')}${r.clan.banner_hidden ? ' · hidden' : ''}</div>` : '';
-      const chat = r.chat ? `<div class="stquote"><b>${esc(r.chat.name)}:</b> ${esc(r.chat.text)}${r.chat.deleted ? ' <i>(removed)</i>' : ''}</div>` : '';
+      const said = auto ? r.flagged_text : (r.chat && r.chat.text);
+      const quote = said ? `<div class="stquote${auto ? ' blocked' : ''}"><b>${esc(auto ? (r.target_name || 'Player') : r.chat.name)}${checkHTML(tr)}:</b> “${esc(said)}”${auto ? ' <i>(blocked, never sent)</i>' : (r.chat && r.chat.deleted ? ' <i>(removed)</i>' : '')}</div>` : '';
       const acts = [];
-      if (r.type === 'chat' && r.target_chat && !(r.chat && r.chat.deleted)) acts.push(`<button type="button" data-act="dchat" data-id="${esc(r.target_chat)}">Remove chat</button>`);
-      if (r.target_user) acts.push(`<button type="button" data-act="rname" data-id="${esc(r.target_user)}">Reset name</button>`);
+      if (canPunish) {
+        acts.push(`<button type="button" class="stk" data-act="kick" data-id="${esc(r.target_user)}">Kick</button>`);
+        acts.push(r.target_muted ? `<button type="button" data-act="unmute" data-id="${esc(r.target_user)}">Unmute</button>` : `<button type="button" class="stm" data-act="mute" data-mins="60" data-id="${esc(r.target_user)}">Mute 1h</button>`);
+        acts.push(r.target_banned ? `<button type="button" data-act="unban" data-id="${esc(r.target_user)}">Unban</button>` : `<button type="button" class="stb" data-act="ban" data-mins="1440" data-id="${esc(r.target_user)}">Ban 24h</button>`);
+      }
+      if (r.type === 'chat' && r.target_chat && !(r.chat && r.chat.deleted)) acts.push(`<button type="button" data-act="dchat" data-id="${esc(r.target_chat)}">Delete Chat</button>`);
+      else if (auto) acts.push('<button type="button" disabled title="Auto-Mod already blocked it">Chat blocked</button>');
+      if (r.target_user && !auto && canPunish) acts.push(`<button type="button" data-act="rname" data-id="${esc(r.target_user)}">Reset name</button>`);
       if (r.target_clan) {
         acts.push(`<button type="button" data-act="rbanner" data-id="${esc(r.target_clan)}">Reset banner</button>`);
         if (r.type === 'clan_name' || r.type === 'banner') acts.push(`<button type="button" data-act="rclan" data-id="${esc(r.target_clan)}">Reset name</button>`);
       }
-      acts.push(`<button type="button" data-act="resolve" data-id="${esc(r.id)}" data-src="${esc(r.source || 'reports')}">Done</button>`);
+      acts.push(`<button type="button" class="str" data-act="resolve" data-id="${esc(r.id)}" data-src="${esc(r.source || 'reports')}">Resolve</button>`);
       acts.push(`<button type="button" data-act="dismiss" data-id="${esc(r.id)}">Dismiss</button>`);
-      return `<div class="strep">
-        <div class="stnm"><b>${esc((r.type || '').replace('_', ' '))}</b> · ${esc(r.reason || '')} <span class="small">from ${esc(r.reporter || 'Player')}</span></div>
-        <div class="small">${esc(r.target_name || '')} ${esc(r.detail || '')}</div>
-        ${chat}${clan}
+      const who = esc(r.target_name || (r.type || '').replace('_', ' '));
+      const when = r.at ? new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      return `<div class="strep${auto ? ' auto' : ''}">
+        <div class="stnm">${kind}${kicked}<b>${who}</b>${checkHTML(tr)}<span class="small">${auto ? 'flagged by Auto-Mod' : 'from ' + esc(r.reporter || 'Player')}${r.room ? ' · ' + esc(r.room) : ''}${when ? ' · ' + esc(when) : ''}</span></div>
+        <div class="small">${esc(auto ? (r.reason || '') + (r.detail ? ' · ' + r.detail : '') : [(r.type || '').replace('_', ' '), r.reason, r.detail].filter(Boolean).join(' · '))}</div>
+        ${quote}${clan}
         <div class="stacts">${acts.join('')}</div>
       </div>`;
     }).join('');
@@ -169,7 +245,7 @@ export function attachStaff(root, ctx) {
       <div id="stStaff" class="stlist"><p class="small">Loading…</p></div>`;
     const staff = (preview() && preview().staff) || await run(() => listStaff()) || [];
     q('#stStaff').innerHTML = staff.length
-      ? staff.map(p => playerRow(p, p.role === 'admin' ? '<span class="small">You · cannot be demoted</span>' : `<button type="button" data-act="demote" data-id="${esc(p.user_id)}">Remove mod</button>`)).join('')
+      ? staff.map(p => playerRow(p, p.role === 'admin' ? '<span class="small">You · cannot be demoted</span>' : `<button type="button" class="stmodbtn on" data-act="demote" data-id="${esc(p.user_id)}">Remove Mod</button>`)).join('')
       : '<p class="small">No staff listed.</p>';
     bindActs(q('#stStaff'));
     q('#stModSearch').onsubmit = async ev => {
@@ -181,8 +257,8 @@ export function attachStaff(root, ctx) {
       const rows = await run(() => searchPlayers(qv)) || [];
       box.innerHTML = rows.length
         ? rows.map(p => playerRow(p, p.role === 'admin' ? '<span class="small">Admin</span>' : p.role === 'moderator'
-          ? `<button type="button" data-act="demote" data-id="${esc(p.user_id)}">Remove mod</button>`
-          : `<button type="button" data-act="promote" data-id="${esc(p.user_id)}">Make moderator</button>`)).join('')
+          ? `<button type="button" class="stmodbtn on" data-act="demote" data-id="${esc(p.user_id)}">Remove Mod</button>`
+          : `<button type="button" class="stmodbtn" data-act="promote" data-id="${esc(p.user_id)}">Make Moderator</button>`)).join('')
         : '<p class="small">No players by that name.</p>';
       bindActs(box);
     };
@@ -217,11 +293,11 @@ export function attachStaff(root, ctx) {
     return `<div class="rsrow${r.is_tester ? ' istest' : ''}" data-id="${esc(r.id)}">
       <span class="rsav" style="background:hsl(${hue(name)} 35% 32%)">${esc((name.trim()[0] || '?').toUpperCase())}</span>
       <div class="rsmeta">
-        <div class="rsnm"><b>${esc(name)}</b>${chips}</div>
+        <div class="rsnm"><b>${esc(name)}</b>${checkHTML(r.role)}${chips}</div>
         <div class="rssub">${esc(where)}</div>
         <div class="rswhen">Joined ${esc(day(r.first_seen))} · Active ${esc(ago(r.last_seen))}${who ? ' · ' + esc(who) : ''}</div>
       </div>
-      <div class="rsact"><button type="button" class="rstog${r.is_tester ? ' on' : ''}" data-tog="${esc(r.id)}" aria-pressed="${r.is_tester ? 'true' : 'false'}">${r.is_tester ? '✓ Tester' : '+ Tester'}</button>${why ? `<span class="rswhy">${esc(why)}</span>` : ''}</div>
+      <div class="rsact">${modButton(r.user_id || (r.kind === 'google' ? r.id : null), r.role)}<button type="button" class="rstog${r.is_tester ? ' on' : ''}" data-tog="${esc(r.id)}" aria-pressed="${r.is_tester ? 'true' : 'false'}">${r.is_tester ? '✓ Tester' : '+ Tester'}</button>${why ? `<span class="rswhy">${esc(why)}</span>` : ''}</div>
     </div>`;
   }
   function rosterList() {
@@ -256,6 +332,15 @@ export function attachStaff(root, ctx) {
       main.querySelector('#rsRefresh').onclick = () => loadRoster(true);
       main.querySelector('#rsPills').onclick = ev => { const b = ev.target.closest('button[data-rf]'); if (!b) return; rFilter = b.dataset.rf; paintRoster(); };
       main.querySelector('#rsList').onclick = async ev => {
+        const mb = ev.target.closest('button[data-act="promote"],button[data-act="demote"]');
+        if (mb && !mb.disabled) {
+          const uid = mb.dataset.id, up = mb.dataset.act === 'promote';
+          const rr = ((roster && roster.rows) || []).filter(x => (x.user_id || (x.kind === 'google' ? x.id : null)) === uid);
+          mb.disabled = true;
+          const res = await run(() => setRole(uid, up ? 'moderator' : 'player'), up ? `${(rr[0] && rr[0].name) || 'Player'} is now a moderator.` : `${(rr[0] && rr[0].name) || 'Player'} is no longer a moderator.`);
+          if (res) rr.forEach(x => { x.role = up ? 'moderator' : 'player'; });
+          paintRoster(); return;
+        }
         const b = ev.target.closest('button[data-tog]'); if (!b || b.disabled) return;
         const r = ((roster && roster.rows) || []).find(x => x.id === b.dataset.tog); if (!r) return;
         b.disabled = true;
@@ -321,7 +406,8 @@ export function attachStaff(root, ctx) {
         else if (act === 'promote') ok = await run(() => setRole(id, 'moderator'), 'Promoted to moderator.');
         else if (act === 'demote') ok = await run(() => setRole(id, 'player'), 'Moderator removed.');
         b.disabled = false;
-        if (ok) render();
+        if (ok && (act === 'promote' || act === 'demote') && roster) (roster.rows || []).forEach(x => { if ((x.user_id || (x.kind === 'google' ? x.id : null)) === id) x.role = act === 'promote' ? 'moderator' : 'player'; });
+        if (ok) { render(); pollReports(); }
       };
     });
   }
@@ -342,6 +428,7 @@ export function attachStaff(root, ctx) {
     refresh: refreshRole,
     isStaff: () => isStaffRole(role),
     role: () => role,
+    pollReports,
   };
   const stopAuth = onAuthChange((event) => {
     if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED' || event === 'SIGNED_OUT') refreshRole();
