@@ -7,7 +7,7 @@ import { loadBase, Avatar } from './avatar.js';
 import { dress } from './dress.js';
 import { animate } from './anim.js';
 import * as K from './look.js';
-import { applySel, ALL_PARTS } from './storeLook.js';
+import { applySel, ALL_PARTS, LEGACY_HAIR } from './storeLook.js';
 import { getProfile, saveProfile, hasProfile, pullProfile, DEFAULT_SEL } from './profile.js';
 import { upsertChar, setActiveId, getChar, KEEM_ID } from './chars.js';
 import { keemDefaultLook, KEEM_DEFAULT_SEL, isDefaultKeemDress, isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom, selFromKeemLook } from './keemCustom.js';
@@ -50,7 +50,7 @@ const CSS = `
 #prof .welcome h1{margin:0;font-size:28px;color:#9fe0b4}#prof .welcome p{margin:0 0 6px;color:#9fb3a6;max-width:420px}
 #prof .welcome button{width:min(340px,90%);border-radius:14px;padding:14px;font-size:16px;font-weight:700;background:#1d2b23;border:1px solid #2f4a3a}
 #prof .welcome .g{background:#fff;color:#222;border-color:#fff}#prof .welcome .pri{background:#3d8f5c;border-color:#5fc086}#prof .welcome .note{font-size:12.5px;color:#7f998a}
-#prof .subs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}#prof .subs button{background:#14201a;border:1px solid #2a3e32;border-radius:999px;padding:5px 10px;font-size:12px;color:#b9cbbf}#prof .subs button.on{background:#3d8f5c;border-color:#5fc086;color:#fff;font-weight:700}
+#prof .subs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}#prof .subs button{background:#14201a;border:1px solid #2a3e32;border-radius:999px;padding:5px 10px;font-size:12px;color:#b9cbbf}#prof .subs button.on{background:#3d8f5c;border-color:#5fc086;color:#fff;font-weight:700}#prof .hairsubs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}#prof .hairsubs::-webkit-scrollbar{display:none}#prof .hairsubs button{flex:0 0 auto;white-space:nowrap}#prof .hairlen{margin-top:-2px}
 @media (orientation:portrait){#prof .main{flex-direction:column}#prof .stage{flex:0 0 40%}#prof .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
 @media (orientation:landscape) and (max-height:520px){#prof .top{padding:4px 10px 2px}#prof .top h2{font-size:16px}#prof .cash{padding:4px 10px;font-size:13px}#prof .x{padding:5px 10px}#prof .steps{padding:0 10px 4px}#prof .steps button{padding:5px 10px;font-size:12px}#prof .main{gap:6px;padding:0 8px 4px}#prof .side h3{padding:4px 10px 0;font-size:14px}#prof .side .sub{padding:0 10px 2px;font-size:11px;line-height:1.25}#prof .body{padding:0 10px 6px}#prof .sw{width:28px;height:28px}#prof .sws{gap:6px}#prof .grid{grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:5px}#prof .card{min-height:34px;padding:5px 6px}#prof .card b{font-size:12px}#prof .foot{padding:6px 10px}#prof .foot button{padding:7px;font-size:13px}#prof .foot .matchBtn{padding:7px 10px;font-size:12px}#prof .lbl{margin:5px 2px 3px;font-size:11px}}
 #prof .foot .matchBtn{flex:0 1 auto;min-width:0;white-space:nowrap;margin:0;border-radius:12px;padding:11px 12px;font-weight:700;font-size:13px;background:#1d2b23;border:1px solid #2f4a3a;color:#eef2ee}#prof .foot .matchBtn.on{background:#3d8f5c;border-color:#5fc086;color:#fff}
@@ -142,7 +142,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
       const swatches = (key, arr, part) => el('div', { cls: 'sws' }, arr.map(c => el('button', { cls: 'sw' + (sel[key] === c ? ' on' : ''), style: 'background:' + c, title: c, on: { click: () => set(part, () => { sel[key] = c; }) } })));
       const owned = (o) => !o.price || ((wallet().outfits || []).includes(o.id));
       sel.parts = sel.parts || {};
-      let clothSub = 'top', accSub = 'hat', faceSub = 'shape', hairSub = 'all';
+      let clothSub = 'top', accSub = 'hat', faceSub = 'shape', hairSub = 'all', hairLen = 'any';
       const buyPiece = (id) => { const W = wallet(); if (COS.ownedCosmetic(W, id)) return true; const p = COS.priceOf(id); if ((W.cash | 0) < p) { toast(`You need $${p}. Earn cash in Story, Survival or Online.`); return false; } if (!confirm(`Buy ${COS.itemName(id)} for $${p} (in-game cash)?`)) return false; COS.buyCosmetic(W, id); saveProfile({ cash: W.cash, cosmetics: W.cosmetics }, { silent: true }); try { window.__atq.audio.pickup(); } catch (e) { /* ignore */ } return true; };
       let previewId = null;
       const isUnpaid = (id) => !!(id && id !== 'none' && COS.priceOf(id) > 0 && !COS.ownedCosmetic(wallet(), id));
@@ -196,12 +196,17 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
               el('div', { cls: 'lbl' }, 'Mustache'), el('div', { cls: 'grid' }, C.STACHES.map(s => card(s[1], { on: (sel.stache || (sel.beard === 'mustache' ? 'chevron' : 'none')) === s[0], click: () => set('face', () => { sel.stache = s[0]; if (s[0] !== 'none' && (!sel.beard || sel.beard === 'none')) sel.beard = 'mustache'; }) })))],
           };
           return [el('div', { cls: 'subs' }, tabs.map(([k, n]) => el('button', { cls: faceSub === k ? 'on' : '', on: { click: () => { faceSub = k; render(); } } }, n))), ...section[faceSub]()]; },
-        hair: () => { // AQG-137: 21 classic styles + 30 new ones (short / medium / long, every texture) with filter pills so the list is easy to browse on a phone
-          const list = [...Object.entries(HAIRS).map(([k, n]) => [k, n, HAIR_KIND[k] || 'su', 0]), ...C.HAIR_NEW.map(h => [h[0], h[1], h[3] + h[2], 1])];
-          const ok = ([, , kd, nw]) => hairSub === 'all' || (hairSub === 'new' ? !!nw : hairSub === 'men' ? kd[1] !== 'f' : hairSub === 'women' ? kd[1] !== 'm' : kd[0] === hairSub);
-          return [el('div', { cls: 'lbl' }, 'Colour'), swatches('hairColor', HAIR_COLORS, 'hair'), el('div', { cls: 'lbl' }, 'Style'),
-            el('div', { cls: 'subs hairsubs' }, [['all', 'All ' + list.length], ['new', 'New 30'], ['s', 'Short'], ['m', 'Medium'], ['l', 'Long'], ['men', "Men's"], ['women', "Women's"]].map(([k, n]) => el('button', { cls: hairSub === k ? 'on' : '', title: k, on: { click: () => { hairSub = k; render(); } } }, n))),
-            el('div', { cls: 'grid' }, list.filter(ok).map(([k, n, , nw]) => { const b = card(n, { on: sel.hair === k, tag: nw ? 'NEW' : null, tagCls: 'own', click: () => set('hair', () => { sel.hair = k; }) }); b.dataset.hair = k; return b; }))]; },
+        hair: () => { // AQG-137 v2: 21 classic story styles + every v2 style (Keem's newest sheets first). Two compact filter rows (who / length) that scroll sideways on phones
+          const legacy = new Set(Object.values(LEGACY_HAIR)); const v2 = C.HAIR_ALL.filter(h => !legacy.has(h[0]));
+          const list = [...Object.entries(HAIRS).map(([k, n]) => [k, n, HAIR_KIND[k] || 'su', 0]), ...v2.filter(h => h[4] === 2), ...v2.filter(h => h[4] === 1), ...v2.filter(h => !h[4])].map(h => h.length === 4 ? h : [h[0], h[1], h[3] + h[2], h[4]]);
+          const who = ([, , kd, nw]) => hairSub === 'all' || (hairSub === 'new' ? nw === 2 : hairSub === 'men' ? kd[1] !== 'f' : kd[1] !== 'm');
+          const len = ([, , kd]) => hairLen === 'any' || kd[0] === hairLen; const shown = list.filter(h => who(h) && len(h));
+          const pill = (cur, k, n, fn) => el('button', { cls: cur === k ? 'on' : '', title: k, on: { click: () => { fn(k); render(); } } }, n);
+          const cnt = f => list.filter(h => f(h) && len(h)).length;
+          return [el('div', { cls: 'lbl' }, 'Colour'), swatches('hairColor', HAIR_COLORS, 'hair'), el('div', { cls: 'lbl' }, 'Style · ' + shown.length + ' shown'),
+            el('div', { cls: 'subs hairsubs' }, [['all', 'All'], ['men', "Men's"], ['women', "Women's"], ['new', 'New']].map(([k, n]) => pill(hairSub, k, n + ' ' + cnt(h => (k === 'all' || (k === 'new' ? h[3] === 2 : k === 'men' ? h[2][1] !== 'f' : h[2][1] !== 'm'))), v => { hairSub = v; }))),
+            el('div', { cls: 'subs hairsubs hairlen' }, [['any', 'Any length'], ['s', 'Short'], ['m', 'Medium'], ['l', 'Long']].map(([k, n]) => pill(hairLen, k, n, v => { hairLen = v; }))),
+            shown.length ? el('div', { cls: 'grid' }, shown.map(([k, n, , nw]) => { const b = card(n, { on: sel.hair === k, tag: nw === 2 ? 'NEW' : null, tagCls: 'own', click: () => set('hair', () => { sel.hair = k; }) }); b.dataset.hair = k; return b; })) : el('div', { cls: 'lbl' }, 'No styles match — try another filter.')]; },
         outfit: () => { const W = wallet(); const sorted = [...OUTFITS].sort((a, b) => (owned(b) - owned(a)) || ((a.price || 0) - (b.price || 0)));
           return [el('div', { cls: 'grid' }, sorted.map(o => { const own = owned(o), lockLv = !own && o.lvl && (W.level || 1) < o.lvl, wear = sel.outfit === o.id && !Object.keys(sel.parts || {}).length;
             return card(o.name, { on: wear, lock: !own, chips: [o.jacket || o.shirt, o.shirt, o.pants, o.shoes], tag: wear ? 'Wearing' : own ? 'Owned' : lockLv ? '🔒 Level ' + o.lvl : '$' + o.price, tagCls: wear ? 'wear' : own ? 'own' : lockLv ? 'lockt' : 'price',

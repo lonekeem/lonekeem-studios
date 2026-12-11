@@ -12,8 +12,9 @@ const lum = (h) => { const n = parseInt(h.slice(1), 16); return ((n >> 16) * .3 
 const hex = (h) => (h && h.length === 4 ? '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3] : h);
 const shade = (h, k) => { const n = parseInt(hex(h).slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
 
+export const LEGACY_HAIR = {}; // filled below: classic story hair key -> v2 style id (the profile creator hides the v2 duplicates)
 const HAIR = { crop: 'crew', hightop: 'curlfade', afro: 'afro', curls: 'curlcrop', puffs: 'afropuffs', braids: 'braids2', cornrows: 'cornrows', locs: 'dreads', waves: 'waves', buzz: 'buzz',
-  pixie: 'pixie', wavy: 'longwave', curly: 'longcurl', short: 'messy', slick: 'slickback', long: 'longstr', bun: 'manbun', ponytail: 'ponylow', mohawk: 'mohawk', balding: 'receding', bald: 'bald' };
+  pixie: 'pixie', wavy: 'longwave', curly: 'longcurl', short: 'messy', slick: 'slickback', long: 'longstr', bun: 'manbun', ponytail: 'ponylow', mohawk: 'mohawk', balding: 'receding', bald: 'bald' }; Object.assign(LEGACY_HAIR, HAIR);
 // face presets: [morph overrides, eye preset, brow preset, nose preset, mouth preset, age]
 const FACE = { // v1.9.28: gentle morphs (strong values made tall egg-shaped heads); the eye / brow / nose / mouth presets carry the difference
   keem: [{ jaw: .1, faceW: .05 }, 0, 3, 2, 1, 0], soft: [{ jaw: -.2, cheekFull: .3 }, 1, 0, 1, 3, 0],
@@ -58,7 +59,7 @@ export function applySel(M, L, parts, OUTFIT) {
   M.morph = M.morph || {}; M.acc = M.acc || {};
   if (has('outfit') && OUTFIT[L.outfit]) { const w = outfitWorn(OUTFIT[L.outfit]); M.worn = w.worn; M.acc.hat = w.hat; M.mask = w.mask; M.acc.neck = w.neck; M.acc.belt = w.belt; M._og = w.goggles; M._obag = w.bag;
     if (w.goggles) M.acc.glasses = w.goggles; else if (!L.glasses) M.acc.glasses = null; if (w.bag) M.acc.bag = w.bag; else if (!L.pack) M.acc.bag = null; }
-  if (has('hair')) { const hc = L.hairColor || '#0b0807'; M.hair = { id: HAIR[L.hair] || (C.HAIR_NEW.some(h => h[0] === L.hair) ? L.hair : 'crew'), c: hc, c2: shade(hc, 1.35), hl: .25 }; if (M.beard) M.beard.c = null; if (M.stache) M.stache.c = null; M.brows.col = null; }
+  if (has('hair')) { const hc = L.hairColor || '#0b0807'; M.hair = { id: HAIR[L.hair] || (C.HAIR.some(h => h[0] === L.hair) ? L.hair : 'crew'), c: hc, c2: shade(hc, 1.35), hl: .25 }; if (M.beard) M.beard.c = null; if (M.stache) M.stache.c = null; M.brows.col = null; }
   if (has('face')) { const f = FACE[L.face] || FACE.keem; for (const g of Object.values(K.MORPH_KEYS)) for (const k of g) if (!/muscle|weight|chest|shoulders|hips|legs|neck/.test(k)) delete M.morph[k]; Object.assign(M.morph, f[0]);
     M.eyes = { ...M.eyes, s: L.eyeShape != null ? L.eyeShape : f[1] }; M.brows = { ...M.brows, s: L.browStyle != null ? L.browStyle : f[2] }; M.nose = { s: L.noseStyle != null ? L.noseStyle : f[3] }; M.mouth = { ...M.mouth, s: L.mouthStyle != null ? L.mouthStyle : f[4] }; M.skinx = { ...M.skinx, age: f[5] };
     if (L.eyeSize != null) M.eyes.size = L.eyeSize;
