@@ -8,13 +8,15 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.209 big update
-  { ic: '🎟️', b: 'Free Survivor Pass', s: '20 tiers of cash, ammo, medkits and titles. Earn XP in Story, Survival and Quiet Falls' },
-  { ic: '🏆', b: 'Achievements + Rank Levels', s: 'Milestone trophies to claim, rank levels and prestige badges next to your name' },
-  { ic: '🎨', b: 'Cosmetics & Weapon Skins', s: 'New outfits, gear and gun skins in the Cosmetics Shop, paid with in-game cash' },
-  { ic: '👥', b: 'Friends, Clans + Messages', s: 'Friends list, clan invites + tags, weekly clan board, private messages, 1-tap Join' },
-  { ic: '💀', b: 'World Boss + Most Wanted', s: 'Timed world boss events, bounties, tougher swarms, item drops and safe trading' },
-  { ic: '💇', b: '30 New Hairstyles', s: 'Fresh 3D hairstyles for men and women in the character creator' },
+export const HIGHLIGHTS = [ // v1.9.210 update
+  { ic: '🏠', b: '3D Waiting Lobby', s: 'See everyone in 3D before a match: levels, clan tags, dances, invites and a 3-2-1 start' },
+  { ic: '🎙️', b: 'Voice Chat', s: 'Talk to your squad in multiplayer: mic on/off, push-to-talk, mute, block or report' },
+  { ic: '⭐', b: 'Level 1000 Ranks', s: 'Climb to Lv 1000 with new legend tiers. Everyone’s level shows in lobbies. Clans unlock at Lv 10' },
+  { ic: '🩹', b: 'Equip Med Kits', s: 'Hold a med kit, heal while running, heal teammates, and find med kits and medical air drops' },
+  { ic: '🪵', b: 'Board Up Doors & Windows', s: 'Nail planks on doors and windows in Quiet Falls. Zombies break them, you rebuild' },
+  { ic: '🧱', b: 'Walls Block Zombies', s: 'No more spit or bites through walls. Crouch behind cover to stay hidden' },
+  { ic: '💇', b: '128 Reworked Hairstyles', s: '72 men’s and 56 women’s 3D styles, with filters in the character creator' },
+  { ic: '📱', b: 'Smoother Phone Screens', s: 'Cleaner menus on small and rotated phones, and friendlier offline messages' },
 ];
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
