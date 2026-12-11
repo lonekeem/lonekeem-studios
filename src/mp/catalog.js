@@ -60,8 +60,26 @@ export const HAIR = [
   ['boxlong', 'Long box braids', 'u', 'l', 1], ['boxpony', 'Box braid ponytail', 'f', 'l', 1], ['fulani', 'Fulani braids', 'f', 'l', 1], ['twistout', 'Twist-out', 'u', 'm', 1], ['silkpress', 'Silk press', 'f', 'l', 1],
   ['aline', 'A-line bob', 'f', 'm', 1], ['feathered', 'Feathered layers', 'f', 'm', 1], ['beachwaves', 'Long beach waves', 'f', 'l', 1], ['ringlets', 'Curly ringlets', 'f', 'l', 1], ['halfbuns', 'Half-up space buns', 'f', 'l', 1],
   ['sidepony', 'Side ponytail', 'f', 'l', 1], ['crownbraid', 'Braided crown', 'f', 'm', 1], ['bubblepony', 'Bubble ponytail', 'f', 'l', 1], ['sidesweep', 'Side-swept waves', 'f', 'l', 1], ['sideshave', 'Side-shave pixie', 'f', 's', 1],
+  // AQG-137 v2 (hairstyles v2): Keem's reference sheets — flag 2 = newest. Men's
+  ['slickpart', 'Slick side part fade', 'm', 's', 2], ['flowback', 'Swept-back flow', 'm', 'm', 2], ['texcrop', 'Textured crop fade', 'm', 's', 2], ['curlytopmid', 'Curly top mid fade', 'm', 's', 2],
+  ['skinline', 'Line-up skin fade', 'm', 's', 2], ['layeredflow', 'Wavy layered flow', 'm', 'm', 2], ['undercutbun', 'Undercut man bun', 'm', 'm', 2], ['curlfringe', 'Curly fringe fade', 'm', 's', 2],
+  ['sharpfro', 'Lined-up short Afro', 'm', 's', 2], ['wavymullet', 'Wavy modern mullet', 'm', 'm', 2], ['pompburst', 'Pompadour burst fade', 'm', 's', 2], ['sidetaper', 'Side-swept taper', 'm', 's', 2],
+  ['kstyle', 'Two-block curtains', 'm', 'm', 2], ['quiffback', 'Swept-back quiff', 'm', 's', 2], ['messyquiff', 'Messy quiff fade', 'm', 's', 2], ['messymid', 'Messy middle part', 'm', 'm', 2],
+  ['waves360', '360 waves', 'm', 's', 2], ['crownlocs', 'Crown locs', 'u', 'm', 2], ['rowsneat', 'Straight-back cornrows', 'u', 's', 2],
+  // Women's
+  ['curtainblow', 'Curtain-bang blowout', 'f', 'm', 2], ['layeredwaves', 'Long layered waves', 'f', 'l', 2], ['sidebob', 'Side-swept volume bob', 'f', 'm', 2], ['crochet', 'Bouncy crochet curls', 'f', 'm', 2],
+  ['sleekbangs', 'Sleek + blunt bangs', 'f', 'l', 2], ['halfknot', 'Half-up top knot', 'f', 'l', 2], ['ponyvol', 'Voluminous high pony', 'f', 'l', 2], ['messytopbun', 'Messy top bun', 'f', 'm', 2],
+  ['flipshoulder', 'Flipped shoulder bob', 'f', 'm', 2], ['choppypixie', 'Choppy pixie', 'f', 's', 2], ['bigafro', 'Big round Afro', 'u', 'm', 2], ['bigperm', 'Big curly perm', 'f', 'm', 2],
+  ['retrowaves', 'Retro finger waves', 'f', 's', 2], ['lowsidepony', 'Low side ponytail', 'f', 'l', 2],
 ];
-export const HAIR_NEW = HAIR.filter(h => h[4] === 1);
+export const HAIR_NEW = HAIR.filter(h => h[4] >= 1); // every v2 style the profile creator lists next to the 21 classic story styles (flag 1 = AQG-137, flag 2 = hairstyles v2)
+// AQG-137 v2: length (s/m/l) for the original v2 styles (they predate the length column) so every style can be filtered
+const HAIR_LEN0 = { buzz: 's', crew: 's', caesar: 's', lowfade: 's', midfade: 's', highfade: 's', waves: 's', curlcrop: 's', curlfade: 's', afro: 'm', afromini: 's', sidepart: 's', slickback: 's', quiff: 's', pomp: 's', undercut: 's', messy: 's', spiky: 's', mohawk: 's', receding: 's', bowl: 's',
+  manbun: 'm', ponylow: 'l', ponyhigh: 'l', bunhigh: 'm', bunlow: 'm', spacebuns: 'm', afropuffs: 'm', pigtails: 'l', braids2: 'l', braidpony: 'l', cornrows: 's', bob: 'm', lob: 'm', pixie: 's', shoulder: 'm', longstr: 'l', longwave: 'l', longcurl: 'l', curtain: 'l', dreads: 'm', twists: 's',
+  mullet: 'm', shag: 'm', wolf: 'm', halfup: 'l', topknot: 's', bantu: 's', curlybob: 'm', sidebang: 'l', bluntbangs: 'l', hime: 'l', flipbob: 'm', pageboy: 's', longlocs: 'l', coils: 's', messybun: 'm', fringepony: 'l', curlypony: 'l', braidedbun: 'm', pineapple: 'm', doublepony: 'l', frenchbraid: 'l', softcurl: 'm', layers: 'l' };
+export const hairLen = h => h[3] || HAIR_LEN0[h[0]] || 's';
+// every hairstyle the creators can show: [id, name, gender m/f/u, length s/m/l, flag] (classic v2 styles included, so the picker has the full range)
+export const HAIR_ALL = HAIR.filter(h => h[0] !== 'bald').map(h => [h[0], h[1], h[2], hairLen(h), h[4] || 0]);
 export const BEARDS = [ // [id, name, kind]
   ['none', 'None', -1], ['stubble', 'Stubble', -2], ['full', 'Full beard', 1], ['boxed', 'Short boxed', 2], ['lumber', 'Big beard', 11], ['goatee', 'Goatee', 3], ['circle', 'Circle beard', 8], ['soul', 'Soul patch', 4], ['strap', 'Chin strap', 5], ['curtain', 'Chin curtain', 6],
 ];
