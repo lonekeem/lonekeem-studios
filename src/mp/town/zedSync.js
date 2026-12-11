@@ -19,7 +19,7 @@ export function electHost(net, maxAge = 4000) {
   return m;
 }
 
-export function attachZedSync({ net, Z, onPunch, dn, hd, nb }) {
+export function attachZedSync({ net, Z, onPunch, dn, hd, nb, wb }) {
   if (!Z || !net) return { tick() {}, refresh() {}, hostId: null, bw: () => 0 };
   let hostId = net.id, acc = 0, seq = 0, bytes = 0, bw = 0, bwT = 0, chkT = 0, lastRows = null;
   let lastZedFrom = null, lastZedAt = 0, startedAt = performance.now();
@@ -61,6 +61,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd, nb }) {
     if (dn && dn.phase) { try { msg.dn = Math.round(dn.phase() * 1e5) / 1e5; } catch (e) { /* clock */ } } // AQG-89 host-authoritative time of day
     if (hd && hd.snap) { try { msg.hz = hd.snap(); } catch (e) { /* horde */ } } // AQG-96 host-owned horde night state
     if (nb && nb.snap) { try { msg.nb = nb.snap(); } catch (e) { /* AQG-116 nightfall pack */ } }
+    if (wb && wb.snap) { try { msg.wb = wb.snap(); } catch (e) { /* AQG-142 world boss */ } }
     lastRows = rows;
     let n = 24 + rows.length * 18;
     try { n = JSON.stringify(msg).length + 16; } catch (e) { /* approx */ }
@@ -89,6 +90,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd, nb }) {
     if (dn && dn.follow && typeof payload.dn === 'number') { try { dn.follow(payload.dn); } catch (e) { /* clock */ } }
     if (hd && hd.apply && payload.hz) { try { hd.apply(payload.hz); } catch (e) { console.warn('[zed] horde', e); } }
     if (nb && nb.apply && payload.nb) { try { nb.apply(payload.nb); } catch (e) { console.warn('[zed] nightboss', e); } }
+    if (wb && wb.apply && payload.wb) { try { wb.apply(payload.wb); } catch (e) { console.warn('[zed] worldboss', e); } }
     if (payload.d && Z.wildApply) { try { Z.wildApply(payload.d); } catch (e) { console.warn('[zed] wildlife', e); } }
   }
 

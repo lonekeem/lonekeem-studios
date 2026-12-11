@@ -194,7 +194,7 @@ function render() {
   if (tab === 'ti') tt.innerHTML = `<div class="wkTPrev">Shown above your name in online town: <b>${pt.equipped ? esc(titleName(pt.equipped)) : 'no title'}</b></div>` + TITLES.map(t => {
     const un = pt.unlocked.includes(t.id), on = pt.equipped === t.id;
     const act = on ? '<span class="wkClaimed">✓ Equipped</span>' : un ? `<button type="button" class="wkEquip" data-equip="${esc(t.id)}">Equip</button>` : '<span class="wkLock">🔒 Locked</span>';
-    return `<div class="wkTRow${un ? '' : ' locked'}${on ? ' on' : ''}"><div class="wkMain"><div class="wkTName">${esc(t.name)}</div><div class="wkMeta">${esc(t.how)}${un ? '' : ' · ' + esc(titleProg(t, pt))}</div></div><div class="wkAct">${act}</div></div>`;
+    return `<div class="wkTRow${un ? '' : ' locked'}${on ? ' on' : ''}${t.rare ? ' rare' : ''}"><div class="wkMain"><div class="wkTName">${t.rare ? '<span class="wkRare">RARE</span> ' : ''}${esc(t.name)}</div><div class="wkMeta">${esc(t.how)}${un ? '' : ' · ' + esc(titleProg(t, pt))}</div></div><div class="wkAct">${act}</div></div>`;
   }).join('') + `<div class="wkTRow"><div class="wkMain"><div class="wkTName">No title</div><div class="wkMeta">Show only your name</div></div><div class="wkAct">${pt.equipped ? '<button type="button" class="wkEquip" data-equip="">Use</button>' : '<span class="wkClaimed">✓</span>'}</div></div>`;
 }
 function champRow(d) {
@@ -225,6 +225,9 @@ const CSS = `
 #weekly .wkTRow{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid #1d3a28;min-width:0}
 #weekly .wkTRow.on{border-color:#ffd34a;background:rgba(120,92,20,.22)}
 #weekly .wkTRow.locked{opacity:.62}
+#weekly .wkTRow.rare{border-color:#c9a227;background:linear-gradient(160deg,rgba(90,70,10,.42),rgba(0,0,0,.28))}
+#weekly .wkTRow.rare .wkTName,#weekly .wkTRow.rare.on .wkTName{color:#ffd34a;text-shadow:0 0 6px rgba(255,200,60,.35)}
+#weekly .wkRare{display:inline-block;font:800 9px/1 system-ui;letter-spacing:.08em;color:#2a1c00;background:linear-gradient(180deg,#ffe17a,#d9a520);border-radius:4px;padding:2px 4px;vertical-align:1px}
 #weekly .wkTName{font:750 13px/1.2 system-ui;color:#eafff0}
 #weekly .wkTRow.on .wkTName{color:#ffe9a8}
 #weekly .wkEquip{min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid var(--g,#7fd49a);background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));color:#eafff0;font:750 12px system-ui;cursor:pointer;margin:0;width:auto}

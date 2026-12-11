@@ -124,7 +124,7 @@ export function zVoiceProfile(look, o = {}) {
   const boss = !!(o.boss || (look && look.boss));
   const kind = o.kind || (look && look.kind) || '';
   if (!boss && (kind === 'runner' || kind === 'nrunner')) return 'runner';
-  if (!boss && (kind === 'tank' || kind === 'brute')) return 'tank';
+  if (!boss && (kind === 'tank' || kind === 'brute' || kind === 'mega')) return 'tank';
   if (!boss && kind === 'spitter') return 'spitter';
   if (boss) return (fem || rig === 'zombie_office') ? 'boss_f' : 'boss_m';
   const build = (look && look.build) || 1, height = (look && look.height) || 1, seed = (look && look.seed) || 0;
