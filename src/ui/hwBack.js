@@ -29,6 +29,8 @@ export function handleHardwareBack() {
   if (document.querySelector('#welcomePack.on')) return click('#wpLater'); // AQG-120 Starter Pack popup (back = Later, not claimed)
   if (document.querySelector('#whatsNew.on')) return click('#wnGotIt'); // What's New card (back = Got it)
   if (vis('#tutOffer')) return click('#tutSkip') || click('#tutMenu') || click('#tutStay') || click('#tutStart');
+  if (document.querySelector('#vcReport.on')) return click('#vcReport .cancel'); // AQG voice report picker
+  if (document.querySelector('#vcPanel.on')) return click('#vcPanel .x'); // AQG voice drawer
   if (vis('#layEdit')) return click('#layEdit #leDone, #layEdit .back');
   if (vis('#dmPhoto')) return click('#dmPhoto .dmx'); // AQG-121 Edit Profile Photo
   if (vis('#dmModal')) return click('#dmModal .dmback'); // AQG-121 Private Messages
