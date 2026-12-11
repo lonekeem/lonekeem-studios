@@ -1,5 +1,5 @@
 // AQG-158: "Get the App" on the Home Screen — a small pill that opens a step-by-step install guide
-// for iPhone (Safari → Share → Add to Home Screen) and Android (Chrome install, or the direct APK).
+// for iPhone (Safari, Chrome or Edge → Share → Add to Home Screen) and Android (any browser install, or the direct APK).
 // Reuses the existing #btnInstall pill and the beforeinstallprompt capture in main.js (no duplicates).
 
 const APK_URL = 'https://github.com/lonekeem/lonekeem-studios/releases/latest';
@@ -60,21 +60,21 @@ function build() {
       <div class="gaBody" id="getAppBody">
         <div class="gaPane" id="getAppPaneIos" role="tabpanel" aria-labelledby="getAppTabIos" data-pane="ios">
           <ol class="gaSteps">
-            <li><span class="gaN">1</span><span>Open this page in <b>Safari</b> <small>(if you opened a link from TikTok, Instagram, or Messages, tap the Safari icon first)</small>.</span></li>
-            <li><span class="gaN">2</span><span>Tap the <b>Share</b> button ${SHARE_ICO} <small>(the square with an arrow pointing up)</small> at the bottom of Safari.</span></li>
+            <li><span class="gaN">1</span><span>Open this page in <b>Safari</b>, <b>Chrome</b>, or <b>Edge</b> <small>(if you opened a link inside TikTok, Instagram, or Messages, tap the browser icon to open it there first)</small>.</span></li>
+            <li><span class="gaN">2</span><span>Tap the <b>Share</b> button ${SHARE_ICO} <small>(the square with an arrow pointing up)</small> — at the <b>bottom</b> in Safari, or <b>top-right</b> in Chrome.</span></li>
             <li><span class="gaN">3</span><span>Scroll down and tap <b>Add to Home Screen</b>, then tap <b>Add</b>.</span></li>
           </ol>
           <p class="gaNote">After the Quiet will appear right on your Home Screen and launch full-screen like a real app.</p>
         </div>
         <div class="gaPane" id="getAppPaneAndroid" role="tabpanel" aria-labelledby="getAppTabAndroid" data-pane="android">
           <div class="gaOpt">
-            <div class="gaOptH"><span class="gaOptTag">Option 1</span> Add from Chrome <small>(fastest)</small></div>
+            <div class="gaOptH"><span class="gaOptTag">Option 1</span> Add from your browser <small>(fastest)</small></div>
             <button type="button" class="gaBtn gaPrimary hidden" id="getAppInstallNow">⬇ Install Now</button>
-            <p class="gaInApp hidden" id="getAppInApp">Opened inside another app? Tap the <b>⋮</b> menu and choose <b>Open in Chrome</b> first.</p>
+            <p class="gaInApp hidden" id="getAppInApp">Opened inside another app? Tap the <b>⋮</b> menu and choose <b>Open in browser</b> (or <b>Open in Chrome</b>) first.</p>
             <ol class="gaSteps">
-              <li><span class="gaN">1</span><span>Open this page in <b>Chrome</b>.</span></li>
-              <li><span class="gaN">2</span><span>Tap the <b>⋮ menu</b> in the top-right corner.</span></li>
-              <li><span class="gaN">3</span><span>Tap <b>Install app</b> (or <b>Add to Home screen</b>) and confirm <b>Install</b>.</span></li>
+              <li><span class="gaN">1</span><span>Open this page in <b>Chrome</b>, <b>Samsung Internet</b>, <b>Edge</b>, or <b>Brave</b>.</span></li>
+              <li><span class="gaN">2</span><span>Tap the browser <b>menu</b> — <b>⋮</b> top-right in Chrome/Brave, or <b>≡</b> bottom-right in Samsung Internet.</span></li>
+              <li><span class="gaN">3</span><span>Tap <b>Install app</b> or <b>Add to Home screen</b> <small>(in Samsung Internet: <b>Add page to → Home screen</b>)</small>, then confirm <b>Install</b> / <b>Add</b>.</span></li>
             </ol>
           </div>
           <div class="gaOpt">
