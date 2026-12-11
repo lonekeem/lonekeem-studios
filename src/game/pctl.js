@@ -23,23 +23,27 @@ export function stepMove(C, dt) {
     if (s.atk > 0) { s.atk -= dt; if (s.atkHit > 0) { s.atkHit -= dt; if (s.atkHit <= 0) C.onMeleeHit(); } }
     // v2.0 smooth movement: ease toward the target velocity (same top speeds), roll/stun stay instant; animation speed follows real ground speed
     const MV = s.mv || (s.mv = { x: 0, z: 0 }); if (!set.smoothMove || s.roll > 0 || s.stun > 0 || dt <= 0) { MV.x = dx; MV.z = dz; } else { const ex = dx - MV.x, ez = dz - MV.z, el = Math.hypot(ex, ez), acc = ((dx * dx + dz * dz) > (MV.x * MV.x + MV.z * MV.z) ? 34 : 46) * dt; if (el <= acc) { MV.x = dx; MV.z = dz; } else { MV.x += ex / el * acc; MV.z += ez / el * acc; } }
-    const p = P.root.position; const px0 = p.x, pz0 = p.z; C.collide(p, MV.x * dt, MV.z * dt, 0.35); if (dt > 0) s.spd = lerp(s.spd || 0, Math.hypot(p.x - px0, p.z - pz0) / dt, Math.min(1, dt * 14));
+    const p = P.root.position; const px0 = p.x, pz0 = p.z;
+    // AQG-146: collision knows how high your feet are, so a low fence / crate / car top stops blocking once you are above it (tall walls never do)
+    const air0 = isAirborne(s); if (s.climb) stepClimb(C, dt); else C.collide(p, MV.x * dt, MV.z * dt, 0.35, (s.y || 0) + (air0 ? STEP_AIR : STEP_GND));
+    // airborne and pushing into a waist/chest-high ledge -> grab it and mantle / vault (the jump already lifted you most of the way)
+    if (!s.climb && air0 && C.climbables && mag > .3 && dt > 0) { const want = Math.hypot(MV.x, MV.z) * dt, got = Math.hypot(p.x - px0, p.z - pz0); if (want > 1e-4 && got < want * .7) { const l = Math.hypot(MV.x, MV.z); const L = findLedge(C, p.x, p.z, MV.x / l, MV.z / l, s.y || 0, .6, 1.05); if (L) startClimb(C, L); } } if (dt > 0) s.spd = lerp(s.spd || 0, Math.hypot(p.x - px0, p.z - pz0) / dt, Math.min(1, dt * 14));
     // turn toward travel. v1.9.26: when a wall deflects the move (sliding along it), face the way he actually goes so the walk cycle matches
     // the motion instead of stepping into the wall while gliding sideways
     if (mag > .08 && !faceAim && s.atk <= 0 && s.roll <= 0) { let tgt = s.faceTo; const mx = p.x - px0, mz = p.z - pz0, ml = Math.hypot(mx, mz), want = Math.hypot(MV.x, MV.z) * dt;
       if (ml > want * .25 && ml < want * .97) { const am = Math.atan2(mx, mz); let df = ((am - tgt + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; if (Math.abs(df) > .3) tgt = am; }
       P.root.rotation.y = angLerp(P.root.rotation.y, tgt, Math.min(1, dt * (set.smoothMove ? 16 : 12))); }
     // vertical
-    if (s.y > 0 || s.vy > 0) { s.vy -= 14 * dt; s.y = Math.max(0, s.y + s.vy * dt); if (s.y === 0) { s.vy = 0; C.audio.land && C.audio.land(); P.play('Jump_Land', { once: true, force: true, speed: 1.6, cb: () => P.curName = '' }); } } p.y = s.y;
+    stepVertical(C, dt); p.y = s.y;
     // locomotion anims — v1.9.26: the legs are driven by the ground speed actually covered this frame (after collisions), in any direction, for
     // the classic and the smooth control schemes alike. The old classic path picked Walk/Jog from stick size at a fixed rate, so a half-pushed
     // stick (up to 2.6 m/s on a 1.1 m/s walk clip) or wall-sliding made Keem glide with barely-moving legs, and short pushes could stay in Idle.
     const inst = dt > 0 ? Math.hypot(p.x - px0, p.z - pz0) / dt : 0; s.aspd = lerp(s.aspd || 0, inst < 14 ? inst : 0, Math.min(1, dt * 18));
     const moving = (mag > .08 && !(s.stun > 0)) || inst > .15 || (P.locoOn && s.aspd > .2);
-    if (P._emote && (moving || s.y > 0 || s.atk > 0 || s.roll > 0 || s.crouch || (s.aim && gun))) {
+    if (P._emote && (moving || isAirborne(s) || s.atk > 0 || s.roll > 0 || s.crouch || (s.aim && gun))) {
       const cb = P._onEmoteStop, eid = P._emoteId; P._emote = ''; P._emoteId = ''; P._onEmoteStop = null; if (cb) try { cb('move', eid); } catch (e) { /* emote */ }
     }
-    if (!P.oneShot) { if (s.y > 0) P.play('Jump_Loop');
+    if (!P.oneShot) { if (isAirborne(s)) P.play('Jump_Loop');
       else if (moving) { const asp = Math.max(inst, mag > .08 ? .3 : 0); // pushing into a wall still steps (slowly) instead of freezing mid-stride
         if (s.crouch) P.play('Crouch_Fwd_Loop', { speed: clamp(asp / (P.natSpeed ? P.natSpeed('Crouch_Fwd_Loop') : .7), .4, 2.4) });
         else { const fy = P.root.rotation.y, bk = faceAim && inst > .3 && (Math.sin(fy) * MV.x + Math.cos(fy) * MV.z) < -.5 * Math.hypot(MV.x, MV.z); if (!P.locomote(asp, bk ? -1 : 1, dt, 6.4, Math.max(s.aspd, asp * .5))) P.play(run ? 'Sprint_Loop' : 'Jog_Fwd_Loop'); } }
@@ -49,7 +53,69 @@ export function stepMove(C, dt) {
 }
 export function startRoll(C) { const { P, s, I } = C; s.roll = 0.62; C.audio && C.audio.rollS && C.audio.rollS(); P.play('Roll', { once: true, force: true, speed: 1.35, cb: () => { P.curName = ''; } });
   const mv = I.move; if (mv.lengthSq() > .04) P.root.rotation.y = Math.atan2(mv.x, mv.y) + C.yaw; }
-export function startJump(C) { const { P, s } = C; s.vy = 4.8; C.audio && C.audio.jumpS && C.audio.jumpS(); P.play('Jump_Start', { once: true, force: true, speed: 1.5, cb: () => P.play('Jump_Loop') }); }
+// ---- AQG-146 jumping, landing, climbing and vaulting (Story, Survival, co-op and Online Quiet Falls all share this) ----
+// s.y = feet height above the base ground (terrain), s.gnd = the surface you stand on (0, or the top of a crate / car / table / fence),
+// s.vy = vertical speed, s.climb = an active mantle / vault. C.climbables(x, z, R) -> nearby low boxes {x0,x1,z0,z1,h} you can stand on;
+// C.solidAt(x, z, r, feetY) -> true when something you can NOT pass at that height is there (house walls, closed doors, tall props).
+export const JUMP_V = 5.75, GRAV = 14; // apex = v^2 / 2g ~1.18 m (~1.05 m at a 20 fps frame step), ~0.8 s in the air
+export const CLIMB_UP = 1.75; // highest top you can mantle onto from the ground (shoulder height); taller things stay walls
+export const STEP_GND = .3, STEP_AIR = .06; // curbs/steps you walk up without jumping; air tolerance for clearing a top
+export const isAirborne = (s) => !!s.climb || (s.vy || 0) > 0 || (s.y || 0) > (s.gnd || 0) + .02;
+export const isGrounded = (s) => !isAirborne(s);
+export function resetVertical(s) { s.y = 0; s.vy = 0; s.gnd = 0; s.climb = null; s.jbuf = 0; s.apex = 0; }
+const inBox = (c, x, z, m) => x > c.x0 - m && x < c.x1 + m && z > c.z0 - m && z < c.z1 + m;
+const overlapC = (c, x, z, r) => { const qx = Math.max(c.x0, Math.min(x, c.x1)), qz = Math.max(c.z0, Math.min(z, c.z1)); return (x - qx) * (x - qx) + (z - qz) * (z - qz) < r * r; };
+/** highest climbable top under (x, z) that is no higher than feet + step (0 = the ground) */
+export function groundAt(C, x, z, feet, step) { if (!C.climbables) return 0; let g = 0; for (const c of C.climbables(x, z, .8)) if (c.h > g && c.h <= feet + step && overlapC(c, x, z, .24)) g = c.h; return g; }
+/** look ahead along (dx, dz) for a low obstacle to climb onto / vault over. Returns { top, vault, dist, dx, dz } or null */
+export function findLedge(C, x, z, dx, dz, feet, reach, maxUp) {
+  if (!C.climbables || !C.solidAt) return null; const list = C.climbables(x, z, reach + 4); if (!list.length) return null;
+  const hits = (px, pz, above) => { let best = null; for (const c of list) if (c.h > above && inBox(c, px, pz, 0) && (!best || c.h > best.h)) best = c; return best; };
+  let hit = null, d0 = 0;
+  for (let d = .05; d <= reach + .35; d += .05) { const px = x + dx * d, pz = z + dz * d; const c = hits(px, pz, feet + STEP_AIR); if (c) { hit = c; d0 = d; break; } if (d > .3 && C.solidAt(px, pz, .06, feet + maxUp)) return null; /* a real wall (or something too tall) comes first */ }
+  if (!hit) return null; let top = hit.h; const up = top - feet; if (up > maxUp || up < .22) return null;
+  // walk across the top (neighbouring boxes of about the same height count as one surface) to measure how deep it is
+  let d1 = d0;
+  for (let d = d0; d < d0 + 4; d += .05) { const px = x + dx * d, pz = z + dz * d; const c = hits(px, pz, top - .35); if (!c) break; if (c.h > top + .25) return null; /* a taller step behind: not this one */ top = Math.max(top, c.h); d1 = d; if (C.solidAt(px, pz, .1, top + STEP_AIR)) return null; }
+  const depth = d1 - d0;
+  if (depth < .7) { // thin (fence, rail, low wall, barrier): vault over and land on the far side
+    for (const land of [d1 + .8, d1 + 1.1, d1 + .6]) { const lx = x + dx * land, lz = z + dz * land; const g = groundAt(C, lx, lz, top, 0); if (g > top - .2) continue; let clear = true; for (let d = d1; d <= land; d += .1) if (C.solidAt(x + dx * d, z + dz * d, .3, d < land - .25 ? top + STEP_AIR : g + STEP_GND)) { clear = false; break; } if (clear) return { top, vault: true, dist: land, dx, dz, land: g }; }
+    if (depth < .35) return null; // too thin to stand on and nowhere to land
+  }
+  const stand = Math.min(d0 + .55, d1 - .05), sx = x + dx * stand, sz = z + dz * stand; if (C.solidAt(sx, sz, .3, top + STEP_AIR)) return null;
+  return { top, vault: false, dist: stand, dx, dz };
+}
+export function startClimb(C, L) { const { P, s } = C; const up = Math.max(.3, L.top - (s.y || 0));
+  s.climb = { t: 0, dur: L.vault ? .42 + up * .12 : .3 + up * .2, y0: s.y || 0, y1: L.top, dx: L.dx, dz: L.dz, dist: L.dist, done: 0, vault: L.vault }; s.vy = 0; s.crouch = false; s.roll = 0; s.jbuf = 0;
+  if (P.root && P.root.rotation) P.root.rotation.y = Math.atan2(L.dx, L.dz); if (s.mv) { s.mv.x = 0; s.mv.z = 0; }
+  C.audio && C.audio.jumpS && C.audio.jumpS(); P.play('Jump_Start', { once: true, force: true, speed: L.vault ? 2.1 : 1.8, cb: () => P.play('Jump_Loop') }); }
+const ease = (u) => u * u * (3 - 2 * u);
+function stepClimb(C, dt) { const { P, s } = C; const cl = s.climb, p = P.root.position; cl.t += dt; const u = Math.min(1, cl.t / cl.dur);
+  // vault: up and forward together, top of the arc right over the bar. mantle: lift first, then step forward onto the top
+  const hu = cl.vault ? u : ease(Math.max(0, Math.min(1, (u - .3) / .7))); const want = cl.dist * hu - cl.done;
+  if (want > 0) { const bx = p.x, bz = p.z; C.collide(p, cl.dx * want, cl.dz * want, .35, cl.y1 + STEP_AIR); cl.done += Math.hypot(p.x - bx, p.z - bz) > want * .3 ? want : 0; }
+  if (cl.vault) { const pk = cl.y1 + .18; s.y = u < .5 ? cl.y0 + (pk - cl.y0) * Math.sin(u / .5 * Math.PI / 2) : pk - (u - .5) * .25; }
+  else s.y = cl.y0 + (cl.y1 + .04 - cl.y0) * Math.sin(Math.min(1, u / .55) * Math.PI / 2);
+  s._lean = 1; if (P.root && P.root.rotation) P.root.rotation.x = cl.vault ? -Math.sin(u * Math.PI) * .22 : -Math.sin(Math.min(1, u * 1.4) * Math.PI) * .18; // lean into it
+  if (u >= 1) { if (P.root && P.root.rotation) P.root.rotation.x = 0; s.climb = null;
+    if (cl.vault) { s.vy = -1.2; s.apex = s.y; } else { s.y = cl.y1; s.gnd = cl.y1; s.vy = 0; C.audio && C.audio.land && C.audio.land(); P.play('Jump_Land', { once: true, force: true, speed: 2, cb: () => P.curName = '' }); } } }
+function stepVertical(C, dt) { const { P, s } = C; if (s.climb) return; if (s._lean) { s._lean = 0; if (P.root && P.root.rotation) P.root.rotation.x = 0; } if (s.y == null) s.y = 0; if (s.vy == null) s.vy = 0;
+  const air = isAirborne(s); const g = C.climbables ? groundAt(C, P.root.position.x, P.root.position.z, s.y, air ? STEP_AIR : STEP_GND) : 0;
+  if (s.y > g + .001 || s.vy > 0) { if (!air) s.apex = s.y; s.vy -= GRAV * dt; s.y += s.vy * dt; s.apex = Math.max(s.apex || 0, s.y);
+    if (s.y <= g) { const fell = (s.apex || 0) - g; s.y = g; s.vy = 0; s.apex = 0; if (fell > .25) { C.audio && C.audio.land && C.audio.land(); P.play('Jump_Land', { once: true, force: true, speed: 1.6, cb: () => P.curName = '' }); }
+      if (s.jbuf > 0 && C.onBufferedJump) { s.jbuf = 0; C.onBufferedJump(); } } }
+  else { s.y = g; s.vy = 0; }
+  s.gnd = g; if (s.jbuf > 0) s.jbuf -= dt; }
+export function startJump(C) { const { P, s } = C; s.vy = JUMP_V; s.apex = s.y || 0; s.crouch = false; s.jbuf = 0; C.audio && C.audio.jumpS && C.audio.jumpS(); P.play('Jump_Start', { once: true, force: true, speed: 1.5, cb: () => P.play('Jump_Loop') }); }
+/** the one jump entry point for every mode: never swallows a tap. Mid-air taps are buffered for landing; crouched taps stand you up and jump;
+ *  tapping jump next to a low obstacle you are moving toward (or facing) climbs onto it / vaults over it. Returns 'jump' | 'climb' | 'vault' | 'buffered' | '' */
+export function tryJump(C) { const { P, s, I } = C; if (s.climb) return '';
+  if (isAirborne(s)) { s.jbuf = .22; return 'buffered'; }
+  if (C.uncrouch) C.uncrouch(); s.crouch = false;
+  if (C.climbables && C.solidAt && P.root) { const mv = I && I.move; let dx, dz; if (mv && mv.lengthSq() > .04) { const a = Math.atan2(mv.x, mv.y) + C.yaw; dx = Math.sin(a); dz = Math.cos(a); } else { const ry = P.root.rotation.y; dx = Math.sin(ry); dz = Math.cos(ry); }
+    const L = findLedge(C, P.root.position.x, P.root.position.z, dx, dz, s.y || 0, .9, CLIMB_UP); if (L) { startClimb(C, L); return L.vault ? 'vault' : 'climb'; } }
+  startJump(C); return 'jump'; }
+
 
 // ---- arcade vehicle (extracted verbatim from Game.updateTruck): smoothed speed-sensitive steering, grip, bumps.
 // T: { v, head, st }  (head = heading, steering right turns the vehicle to the player's right)  D: on-screen drive buttons {gas,brake,l,r}

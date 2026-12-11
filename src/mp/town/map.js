@@ -28,17 +28,21 @@ export const BOUNDS = { x: 1400, z: 1220 }; export const ROAD_HALF = 5; const LO
 export class Colliders {
   constructor(cell = 8) { this.cell = cell; this.g = new Map(); this.list = []; this.nav = null; }
   key(i, j) { return i * 4096 + j; }
-  add(x0, x1, z0, z1, tag = '', active = true) { const c = { x0, x1, z0, z1, tag, active: false }; this.list.push(c); const C = this.cell; for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = this.key(i, j); (this.g.get(k) || this.g.set(k, []).get(k)).push(c); } this.set(c, active); return c; }
+  // AQG-146: h = top height (m) of a low obstacle you can jump onto / vault over; undefined = full-height wall (always solid)
+  add(x0, x1, z0, z1, tag = '', active = true, h) { const c = { x0, x1, z0, z1, tag, active: false }; if (h != null) c.h = h; this.list.push(c); const C = this.cell; for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = this.key(i, j); (this.g.get(k) || this.g.set(k, []).get(k)).push(c); } this.set(c, active); return c; }
   set(c, on) { if (c.active === on) return; c.active = on; if (this.nav) this.nav.mark(c, on ? 1 : -1); }
-  push(x, z, r, ignore) { const C = this.cell; let hit = false;
+  // lift (optional) = the player's feet height + step: low obstacles whose top is at or below it do not block (you are above them)
+  push(x, z, r, ignore, lift) { const C = this.cell; let hit = false;
     for (let it = 0; it < 2; it++) for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const L = this.g.get(this.key(i, j)); if (!L) continue;
-      for (const c of L) { if (!c.active || c === ignore) continue; const qx = Math.max(c.x0, Math.min(x, c.x1)), qz = Math.max(c.z0, Math.min(z, c.z1)); const dx = x - qx, dz = z - qz; const d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; hit = true;
+      for (const c of L) { if (!c.active || c === ignore || (lift != null && c.h != null && c.h <= lift)) continue; const qx = Math.max(c.x0, Math.min(x, c.x1)), qz = Math.max(c.z0, Math.min(z, c.z1)); const dx = x - qx, dz = z - qz; const d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; hit = true;
         if (d2 > 1e-8) { const d = Math.sqrt(d2); x = qx + dx / d * r; z = qz + dz / d * r; } else { const l = x - c.x0, rr = c.x1 - x, t = z - c.z0, b = c.z1 - z, m = Math.min(l, rr, t, b); if (m === l) x = c.x0 - r; else if (m === rr) x = c.x1 + r; else if (m === t) z = c.z0 - r; else z = c.z1 + r; } } }
     return [x, z, hit]; }
   hit(x, z, r) { return this.push(x, z, r)[2]; }
   /** AQG-141: exact segment test (the old 1 m point samples stepped straight over .3 m house walls, so zombies saw / spat / bit through them). first blocking t (0..1) or -1 */
   segHit(x0, z0, x1, z1, pad = 0, strict = false) { return segHitGrid(this, x0, z0, x1, z1, pad, strict); }
   los(x0, z0, x1, z1) { return segHitGrid(this, x0, z0, x1, z1, 0) < 0; }
+  /** active colliders whose box comes within R of (x, z) */
+  near(x, z, R) { const C = this.cell, out = new Set(); for (let i = Math.floor((x - R) / C); i <= Math.floor((x + R) / C); i++) for (let j = Math.floor((z - R) / C); j <= Math.floor((z + R) / C); j++) { const L = this.g.get(this.key(i, j)); if (!L) continue; for (const c of L) if (c.active && x > c.x0 - R && x < c.x1 + R && z > c.z0 - R && z < c.z1 + R) out.add(c); } return [...out]; }
 }
 const NDX = [1, -1, 0, 0, 1, -1, 1, -1], NDZ = [0, 0, 1, -1, 1, 1, -1, -1];
 export class Nav { // Counted blockers (doors toggle) and a BFS flow field to the player.

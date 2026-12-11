@@ -25,7 +25,7 @@ import { applySuppressor, wbSil, SIL_AGGRO } from './workbench.js'; // AQG-114
 import { V3, clamp, lerp, rnd, angLerp, bloodTex } from './util.js';
 import { clampHudMarker } from './layout.js';
 import { Input } from './input.js';
-import { stepMove, startRoll, startJump, stepVehicle, stepFollowCam, clampCamToPlayer, CAM } from './pctl.js';
+import { stepMove, startRoll, tryJump, stepVehicle, stepFollowCam, clampCamToPlayer, CAM } from './pctl.js';
 import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from './viewmodel.js';
 import { setCockpitOn, updateCockpit, cockpitEyeWorld } from './cockpit.js';
 import { syncWounds, addWound, bloodyMouth, makePool, tickPools, setHandBlood } from './gore.js';
@@ -1042,7 +1042,13 @@ export class Game {
     s.atkHit = rate * (this.save.cur === 'fists' ? .34 : .38); // v1.9.11: contact lands when the arm/weapon is at full extension (clip peaks ~30% in; was .45)
     P.play(anim, { once: true, force: true, fade: 0, speed: (this.lib.clips[anim].duration / rate) * .8, cb: () => { P.restoreBaseClip ? P.restoreBaseClip() : (P.curName = ''); } }); if (this.save.cur === 'chainsaw' && this.audio.sawMotor) this.audio.sawMotor(); else this.audio.swing(); }
   roll() { const s = this.state; if (s.roll > 0 || this.isDriving() || this.cut) return; startRoll({ P: this.player, s, I: this.input, yaw: this.cam.yaw, audio: this.audio }); }
-  jump() { const s = this.state; if (s.y > 0.01 || this.isDriving() || this.cut) return; startJump({ P: this.player, s, audio: this.audio }); }
+  // AQG-146: shared jump (never swallowed: buffered mid-air, stands you up from a crouch) + climb onto / vault over low obstacles (cars, crates, tables, picket fences)
+  jump() { if (this.isDriving() || this.cut || this.dying) return ''; const r = tryJump(this.moveCtx()); this.lastJump = { r, t: performance.now() }; return r; }
+  climbables(x, z, R) { const out = []; for (const c of this.world.colliders) if (c.h != null && !c.skip && x > c.x0 - R && x < c.x1 + R && z > c.z0 - R && z < c.z1 + R) out.push(c); return out; }
+  solidAt(x, z, r, lift) { for (const c of this.world.colliders) { if (c.skip || (c.h != null && c.h <= lift)) continue; if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true; } return false; }
+  moveCtx() { const P = this.player, s = this.state, I = this.input, w = WEAPONS[this.save.cur], gun = !!w && w.type === 'gun';
+    return { P, s, I, set: this.settings, yaw: this.cam.yaw, fp: this.cam.fp, gun, holdId: this.save && this.save.cur, aimTwist: true, slow: this.slowMul, runMul: perk(this.save, 7) ? 1.15 : 1, audio: this.audio, onMeleeHit: () => this.meleeHit(), collide: (p, dx, dz, r, lift) => this.moveCollide(p, dx, dz, r, lift),
+      climbables: (x, z, R) => this.climbables(x, z, R), solidAt: (x, z, r, lift) => this.solidAt(x, z, r, lift), uncrouch: () => { s.crouch = false; }, onBufferedJump: () => { if (!this.rest) this.jump(); } }; }
   grenade() { if (this.save.grenades <= 0) { this.toast('No grenades'); return; } if (this.isDriving() || this.cut) return; this.save.grenades--; const P = this.player;
     const m = (buildPickup && buildPickup('grenade')) || new THREE.Mesh(this._grenG || new THREE.CylinderGeometry(.05, .05, .2, 8), this._grenM || new THREE.MeshStandardMaterial({ color: '#444' }));
     const start = V3(); const grip = P.hands && P.hands.Right && P.hands.Right.userData && P.hands.Right.userData.grip;
@@ -1166,7 +1172,7 @@ export class Game {
     s.aim = I.aim && gun && !this.medHeld; { const tap = I.pressed('atk'); if (this.medHeld) { if (tap && !this.isDriving() && !this.cut) useHeldMed(this); } /* AQG-142: HIT with the med kit in hand heals (you keep moving) */ else if (!(this.rest && this.rest.kind === 'bed') && (tap || (I.atk && (!gun || w.auto)) || (gun && I.atk && tap))) this.attack(); }
     try { tickMed(this, dt); } catch (e) { /* AQG-142 */ }
     if (this.rest) { s.spd = 0; this.holdRestPose(dt); }
-    else { const mvr = stepMove({ P, s, I, set: this.settings, yaw: this.cam.yaw, fp: this.cam.fp, gun, holdId: this.save && this.save.cur, aimTwist: true, slow: this.slowMul, runMul: perk(this.save, 7) ? 1.15 : 1, audio: this.audio, onMeleeHit: () => this.meleeHit(), collide: (p, dx, dz, r) => this.moveCollide(p, dx, dz, r) }, dt); }
+    else { const mvr = stepMove(this.moveCtx(), dt); }
     this.releaseMelee(rdt);
     }
   // If a melee LoopOnce is still locking locomotion after the swing should have ended (missed
@@ -1192,9 +1198,10 @@ export class Game {
   // Gently steers the camera toward the best target near the crosshair while firing/aiming; optional auto-fire when a visible enemy is under it.
   aimAssist(rdt) { stepAimAssist(this, rdt); }
 
-  moveCollide(p, dx, dz, r) { const C = this.world.colliders; let nx = p.x + dx, nz = p.z + dz;
-    const L = Math.hypot(dx, dz); if (L > r) { const n = Math.ceil(L / r); let hw = false; for (let k = 0; k < n; k++) hw = this.moveCollide(p, dx / n, dz / n, r) || hw; return hw; } // sub-step: no tunnelling through thin props
-    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < C.length; i++) { const c = C[i]; if (c.skip) continue; if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) {
+  // lift (player only, AQG-146) = feet height + step: low obstacles (c.h) at or below it do not block, so you can stand on / cross over them
+  moveCollide(p, dx, dz, r, lift) { const C = this.world.colliders; let nx = p.x + dx, nz = p.z + dz;
+    const L = Math.hypot(dx, dz); if (L > r) { const n = Math.ceil(L / r); let hw = false; for (let k = 0; k < n; k++) hw = this.moveCollide(p, dx / n, dz / n, r, lift) || hw; return hw; } // sub-step: no tunnelling through thin props
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < C.length; i++) { const c = C[i]; if (c.skip || (lift != null && c.h != null && c.h <= lift)) continue; if (nx > c.x0 - r && nx < c.x1 + r && nz > c.z0 - r && nz < c.z1 + r) {
       const ox = Math.min(nx - (c.x0 - r), (c.x1 + r) - nx), oz = Math.min(nz - (c.z0 - r), (c.z1 + r) - nz);
       if (ox < oz) nx = nx - (c.x0 + c.x1) / 2 < 0 ? c.x0 - r : c.x1 + r; else nz = nz - (c.z0 + c.z1) / 2 < 0 ? c.z0 - r : c.z1 + r; } }
     const hitWall = Math.abs(nx - p.x - dx) + Math.abs(nz - p.z - dz) > 1e-4; p.x = nx; p.z = nz; return hitWall; }

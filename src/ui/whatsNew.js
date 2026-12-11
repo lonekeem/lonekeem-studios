@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.212 update
+export const HIGHLIGHTS = [ // v1.9.213 update
+  { ic: '🧗', b: 'Jump Fix & Obstacle Climbing', s: 'Jumping works again in Online Multiplayer, and you can now hop up onto crates, dumpsters, benches and parked cars, then walk off and drop' },
   { ic: '⚙️', b: 'Auto / Low / High Graphics', s: 'Graphics Quality now defaults to Auto, which picks the smoothest setting for your device. Choose Low or High anytime in Settings' },
   { ic: '💬', b: 'World Chat & Quick Team', s: 'A live chat bar on the title screen with World, Friends and Clan tabs, plus open games you can Join, Team Up or Quick Join' },
   { ic: '🏆', b: 'Full-Screen Leaderboard & Endless Survival', s: 'A roomier leaderboard with Best Wave, Kills, Headshots, Level and Clans tabs, and Survival waves that keep going with no wave cap' },

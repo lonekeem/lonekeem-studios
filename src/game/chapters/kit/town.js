@@ -35,7 +35,7 @@ export function house(ctx, x, z, { w = 9, d = 11, h = 5.6, col = '#c9c1ad', roof
 // low white picket fence along z at x, from z0 to z1, with an optional gate gap centred at gz
 export function picket(ctx, x, z0, z1, gz = null, col = '#eeeae0') { const m = M(ctx, col); const a = Math.max(z0, z1), b = Math.min(z0, z1);
   for (let z = a; z > b; z -= .5) { if (gz != null && Math.abs(z - gz) < 1.2) continue; prop(ctx, .08, .9, .1, m, x, .45, z); }
-  const segs = gz == null ? [[a, b]] : [[a, gz + 1.2], [gz - 1.2, b]]; segs.forEach(([p, q]) => { if (p - q < .2) return; prop(ctx, .06, .08, p - q, m, x, .7, (p + q) / 2); prop(ctx, .06, .08, p - q, m, x, .3, (p + q) / 2); ctx.colliders.push({ x0: x - .1, x1: x + .1, z0: q, z1: p }); }); }
+  const segs = gz == null ? [[a, b]] : [[a, gz + 1.2], [gz - 1.2, b]]; segs.forEach(([p, q]) => { if (p - q < .2) return; prop(ctx, .06, .08, p - q, m, x, .7, (p + q) / 2); prop(ctx, .06, .08, p - q, m, x, .3, (p + q) / 2); ctx.colliders.push({ x0: x - .1, x1: x + .1, z0: q, z1: p, h: .95 /* AQG-146: vault the picket fence */ }); }); }
 // a soft round tree (trunk + 3 blobs). solid trunk.
 export function tree(ctx, x, z, s = 1, col = '#2f4a2a') { const T = ctx.THREE; const trunk = M(ctx, '#4a3626'), leaf = M(ctx, col, { roughness: .95 });
   ctx.wallBox(.35 * s, 2.6 * s, .35 * s, trunk, x, 1.3 * s, z, true);
@@ -59,4 +59,4 @@ export function pickup(ctx, x, z, rot = 0, col = '#7a2a22') { const T = ctx.THRE
   add(2, .8, 5.2, b, 0, .85, 0); add(1.9, .8, 1.9, b, 0, 1.65, .6); add(1.92, .55, 1.7, gl, 0, 1.75, .62); add(2.02, .5, 2.2, dk, 0, 1.0, -1.4);
   [[-1, 1.6], [1, 1.6], [-1, -1.6], [1, -1.6]].forEach(([a, c]) => { const wh = new T.Mesh(new T.CylinderGeometry(.42, .42, .3, 14), dk); wh.rotation.z = Math.PI / 2; wh.position.set(a * .95, .42, c); G.add(wh); });
   [-1, 1].forEach(s => { const hl = new T.Mesh(new T.BoxGeometry(.4, .2, .05), new T.MeshStandardMaterial({ color: '#222', emissive: '#fff2c8', emissiveIntensity: 1.6 })); hl.position.set(s * .65, 1.0, 2.62); G.add(hl); });
-  G.position.set(x, 0, z); G.rotation.y = rot; ctx.scene.add(G); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hw = c * 1.05 + s * 2.6, hd = s * 1.05 + c * 2.6; ctx.colliders.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd }); return G; }
+  G.position.set(x, 0, z); G.rotation.y = rot; ctx.scene.add(G); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hw = c * 1.05 + s * 2.6, hd = s * 1.05 + c * 2.6; ctx.colliders.push({ x0: x - hw, x1: x + hw, z0: z - hd, z1: z + hd, h: 1.25 /* AQG-146: climb into the bed / onto the hood */ }); return G; }

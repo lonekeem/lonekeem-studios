@@ -182,7 +182,7 @@ export function createWildlife({ scene, W, Z, net, getPlayers, cars, onSound }) 
     const glow = new THREE.Mesh(new THREE.CircleGeometry(1.6, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff9a40', transparent: true, opacity: .18, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.y = .05; g.add(glow); f.glow = glow;
     scene.add(g); f.g = g; f.placed = true;
     FIRE_LOGS.forEach(([sx, sz], i) => {
-      col.add(x + sx - .35, x + sx + .35, z + sz - .35, z + sz + .35, 'seat', true);
+      col.add(x + sx - .35, x + sx + .35, z + sz - .35, z + sz + .35, 'seat', true, .45);
       const id = 'fire:' + Math.round(x * 10) + ':' + Math.round(z * 10) + ':log:' + i;
       if (!byId(W, id)) addSeat(W, { id, kind: 'log', x: x + sx, z: z + sz, ry: Math.atan2(-sx, -sz), slots: 2, slotGap: .5, back: 0, sitY: f.y, hipY: f.y + .46, reach: 1.55 });
     });

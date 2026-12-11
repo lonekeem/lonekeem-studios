@@ -61,8 +61,8 @@ export function addGas(W) {
   const lm = new THREE.MeshBasicMaterial({ color: '#fff4cf' }); for (const x of [-9, -3, 3, 9]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .5), lm); l.rotation.x = Math.PI / 2; l.position.set(CX + x, 4.52, CZ); root.add(l); }
   // small cartoon props: tyre stack + oil drums by the shop (no collision needed beyond a rect)
   const tyre = (x, z, y) => { const g = new THREE.CylinderGeometry(.42, .42, .26, 14); g.rotateZ(0); g.translate(x, y, z); B.addGeo('dark', g, null, '#202226'); };
-  for (let k = 0; k < 4; k++) tyre(GAS_LOT.x1 - 2, -4, .13 + k * .26); col.add(GAS_LOT.x1 - 2.5, GAS_LOT.x1 - 1.5, -4.5, -3.5, 'prop');
-  for (const [x, z, c] of [[GAS_LOT.x0 + 2, -2.8, '#c8402c'], [GAS_LOT.x0 + 3.1, -2.6, '#2f6fb0']]) { const g = new THREE.CylinderGeometry(.34, .34, .9, 12); g.translate(x, .45, z); B.addGeo('metal', g, null, c); col.add(x - .36, x + .36, z - .36, z + .36, 'prop'); }
+  for (let k = 0; k < 4; k++) tyre(GAS_LOT.x1 - 2, -4, .13 + k * .26); col.add(GAS_LOT.x1 - 2.5, GAS_LOT.x1 - 1.5, -4.5, -3.5, 'prop', true, 1.05);
+  for (const [x, z, c] of [[GAS_LOT.x0 + 2, -2.8, '#c8402c'], [GAS_LOT.x0 + 3.1, -2.6, '#2f6fb0']]) { const g = new THREE.CylinderGeometry(.34, .34, .9, 12); g.translate(x, .45, z); B.addGeo('metal', g, null, c); col.add(x - .36, x + .36, z - .36, z + .36, 'prop', true, .9); }
 }
 
 // ---------------- gameplay helpers (no rendering) ----------------
