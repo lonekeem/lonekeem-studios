@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.217 update
+export const HIGHLIGHTS = [ // v1.9.218 update
+  { ic: '🚗', b: 'Zombies Damage Cars in Online Multiplayer', s: 'In Online Multiplayer, zombies now claw, spit at and slam the car you are sitting in. A car health bar shows while you drive; a badly damaged car smokes, and if it is wrecked you are thrown out and the car recovers on its own' },
   { ic: '🩹', b: 'Separate Medkit Button', s: 'The medkit is no longer in your gun loadout: it has its own Medkit button, top-left under your health bar. Tap it (or press H) to heal +50 with the 3D med kit, and your gun comes straight back. Works in Story, Survival and Online Multiplayer' },
   { ic: '📶', b: 'Live Server Connection Status Pill', s: 'Online Multiplayer shows a small Server pill under your level badge: ● Good, ● Low, ● Bad or ● Offline. Tap it to see your exact ping' },
   { ic: '🎯', b: 'Manual Aim Restored (Auto-Aim Removed)', s: 'Auto-aim and auto-lock are completely gone in Online Multiplayer: guns, melee and the camera now aim exactly where you point, just like before' },
