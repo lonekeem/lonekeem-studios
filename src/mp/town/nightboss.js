@@ -136,13 +136,13 @@ export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked,
   const _v = new THREE.Vector3();
   function updateBar(dt) {
     const z = boss(); let show = false;
-    if (z && !z.dead && z.root && z.root.visible && ST.mode === MODE.ACTIVE) {
+    if (z && !z.dead && z.root && z.root.visible && ST.mode === MODE.ACTIVE && !(banT > 0)) { /* not while a banner is up */
       const me = getMe && getMe(); const d = me ? Math.hypot(z.root.position.x - me.x, z.root.position.z - me.z) : 99;
       if (d < 60 || z.hp < (ST.maxHp || z.maxHp)) { // near, or already hurt: the whole fight has a bar
         _v.set(z.root.position.x, z.root.position.y + 2.15 * (z.scale || 1.9) + .35, z.root.position.z).project(cam);
         if (_v.z > -1 && _v.z < 1) {
           const W = innerWidth, H = innerHeight; let x = (_v.x * .5 + .5) * W, y = (-_v.y * .5 + .5) * H;
-          x = Math.max(70, Math.min(W - 70, x)); y = Math.max(54, Math.min(H - 120, y)); /* keeps clear of the top status bar and the touch buttons */
+          x = Math.max(150, Math.min(W - 290, x)); y = Math.max(108, Math.min(H - 185, y)); /* stays in the middle of the screen: clear of the status bar, Chat / Say / Dance, minimap, joystick and action buttons */
           bar.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; show = true;
           const mx = ST.maxHp || z.maxHp || BRUTE.hp, k = Math.max(0, Math.min(1, z.hp / mx)); barF.style.transform = `scaleX(${k.toFixed(3)})`; barH.textContent = Math.max(0, Math.ceil(z.hp)) + ' / ' + mx;
         }
