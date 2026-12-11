@@ -1,3 +1,15 @@
+# v1.9.205 — Admin Players & Testers list (AQG-119, versionCode 233)
+
+`#touch` unchanged (test:ctl ALL OK before release), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched (its admin New Members list was read for the look only).
+
+- Admin UI (`src/mp/modui.js`, `src/style.css`, `src/mp/world.js`): Online → Staff → **Players & Testers** (first view for the admin, hidden for moderators and players). Counts (Total users / Testers / Active 24h / Active 7d), filters All / Testers / Regular / Recent, search by name or ID, Refresh, one row per person with ADMIN / MOD / TESTER / NEW badges, platform + version + build, joined, last active, sessions/devices, and a one-tap + Tester / ✓ Tester button. On short landscape phones the profile card and "Admin" title fold away while the roster is open so the list gets the room.
+- Check-in (`src/mp/installs.js`, called once from `src/main.js` ~7 s after launch, again after a Google sign-in): random install id (`atq.guest`, same id as the guest leaderboard), in-game name (none for under-13), platform, `ATQ_VER`, channel (debug APK / release / web / dev). Localhost never writes unless `atq.ping.local=1`.
+- Testers: automatic for the debug (test) APK and `?tester=1` links (sticky, `?tester=0` clears); Keem's toggle overrides.
+- Supabase (`supabase/migrations/20261211_app_installs_roster.sql`, applied as `aqg119_app_installs_roster`): `atq_mp.app_installs`, `atq_mp.tester_flags` (RLS on, no policies, no grants), `public.atq_app_ping` (anon + authenticated, own install only, secret-hash checked, 2-minute quiet window, sessions counted after 30 minutes), `public.atq_admin_roster` and `public.atq_admin_set_tester` (authenticated only, `atq_mp.need_admin()` inside, toggles audited in `mod_audit`). Older players (Google accounts, guest leaderboard entries) show up too.
+- Verified on the real project: anon gets permission denied on the admin RPCs, a non-admin signed-in role gets "admin only", the admin call returns the list; the synthetic test install was deleted afterwards (app_installs / tester_flags / tester audit rows back to 0).
+- Proof: `/workspace/atq-admin-roster-proof/` (852x393, 915x412, 1024x471: `*-02-admin-roster-all.png`, `*-03-admin-testers-filter.png`, `*-01-nonadmin-hidden.png`; `proof.log` ALL PASS, `ctl.log` ALL OK). Proofs block all Supabase traffic and use the localhost fake-auth preview data.
+Not tested: real phones, the real Android APK install / check-in from a phone, Keem's real Google sign-in opening the roster.
+
 # v1.9.204 — Downed players lie on the ground (AQG-117 pose fix, versionCode 232)
 
 `#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
