@@ -103,6 +103,7 @@ export function claimWeekly(id) {
 let lastToastAt = 0;
 function bump(type, n = 1, opt = {}) {
   if (!n && !opt.max) return;
+  try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type, n, max: opt.max } })); } catch (e) { /* AQG-139 achievements */ }
   const d = load(); let changed = false;
   for (const it of d.items) {
     const def = defOf(it.id); if (!def || it.done) continue;
@@ -149,11 +150,12 @@ let panel = null, from = null, tab = 'ch';
 function ensurePanel() {
   if (panel) return panel;
   panel = document.createElement('div'); panel.id = 'weekly'; panel.className = 'wkWrap';
-  panel.innerHTML = `<div class="wkPanel" role="dialog" aria-label="Weekly Challenges"><div class="wkHead"><div><h2>Weekly Challenges</h2><p class="wkSub" id="wkReset"></p></div><div class="wkHeadR"><div class="wkTabs" role="tablist"><button type="button" class="wkTab on" data-tab="ch" role="tab">Challenges</button><button type="button" class="wkTab" data-tab="ti" role="tab">Titles<span class="wkTitleNow" id="wkTitleNow"></span></button></div><div class="wkCash" id="wkCash"></div></div></div>
+  panel.innerHTML = `<div class="wkPanel" role="dialog" aria-label="Weekly Challenges"><div class="wkHead"><div><h2>Weekly Challenges</h2><p class="wkSub" id="wkReset"></p></div><div class="wkHeadR"><div class="wkTabs" role="tablist"><button type="button" class="wkTab on" data-tab="ch" role="tab">Challenges</button><button type="button" class="wkTab" data-tab="ti" role="tab">Titles<span class="wkTitleNow" id="wkTitleNow"></span></button><button type="button" class="wkTab wkTrophy" data-achopen="1">🏆 Trophies</button></div><div class="wkCash" id="wkCash"></div></div></div>
     <div class="wkList" id="wkList"></div><div class="wkTitles" id="wkTitles" hidden></div><div class="wkFoot"><span class="wkNote">Rewards go to your shared wallet · Story, Survival and Quiet Falls</span><button type="button" class="back primary" id="wkBack">Back</button></div></div>`;
   document.body.appendChild(panel);
   panel.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-claim]'); if (b) { e.preventDefault(); claimWeekly(b.getAttribute('data-claim')); return; }
+    if (e.target.closest && e.target.closest('[data-achopen]')) { e.preventDefault(); import('./achievements.js').then(m => m.openAch()).catch(() => {}); return; } // AQG-139
     const tb = e.target.closest && e.target.closest('[data-tab]'); if (tb) { e.preventDefault(); tab = tb.getAttribute('data-tab'); render(); return; }
     if (e.target.closest && e.target.closest('[data-champ]')) { e.preventDefault(); claimChampion(); return; }
     const eq = e.target.closest && e.target.closest('[data-equip]'); if (eq) { e.preventDefault(); equipTitle(eq.getAttribute('data-equip') || null); try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('click'); } catch (x) { /* sfx */ } return; }

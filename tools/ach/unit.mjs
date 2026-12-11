@@ -1,0 +1,20 @@
+// AQG-139 achCore unit checks (pure logic)
+import { ACH, ACH_TOTAL, normAch, syncAch, mergeAch, readyIds, freshAch } from '../../src/ui/achCore.js';
+const fails = []; const ok = (n, p, e) => { if (!p) fails.push(n); console.log(p ? 'OK  ' : 'FAIL', n, e != null ? JSON.stringify(e) : ''); };
+ok('12 trophies', ACH.length === 12, ACH.length);
+ok('rewards total $4,050 (under the $3,000+$400/min cloud cash allowance across normal play)', ACH_TOTAL === 4050, ACH_TOTAL);
+const d = freshAch(); d.st.kills = 100; const got = syncAch(d, 5);
+ok('100 kills unlocks First Blood + Zombie Slayer only', got.join() === 'first_blood,zombie_slayer', got);
+ok('ready list', readyIds(d).length === 2);
+d.cl.first_blood = 9;
+const other = freshAch(); other.st.kills = 3; other.st.headshots = 30; syncAch(other, 7);
+const m = mergeAch(d, other);
+ok('merge keeps max stats', m.st.kills === 100 && m.st.headshots === 30, m.st);
+ok('merge keeps claim (never undone)', !!m.cl.first_blood, m.cl);
+ok('merge unlocks from merged stats', !!m.un.sharpshooter && !!m.un.zombie_slayer, m.un);
+ok('merge with null', mergeAch(null, d).cl.first_blood === 9);
+ok('norm drops junk', JSON.stringify(normAch({ st: { kills: -5, x: 9 }, un: { nope: 1 }, cl: { boss_slayer: 3 } })) === JSON.stringify({ st: {}, un: { boss_slayer: 3 }, cl: { boss_slayer: 3 }, at: 0 }));
+const { mergePayload } = await import('../../src/mp/savemerge.js');
+const pm = mergePayload({ save: { cash: 1 }, at: 10, ach: d }, { save: { cash: 2 }, at: 20, ach: other });
+ok('mergePayload carries merged ach', pm.ach && pm.ach.cl.first_blood && pm.ach.st.kills === 100 && pm.ach.st.headshots === 30, pm.ach);
+console.log(fails.length ? 'FAILED ' + fails.length : 'ALL OK'); process.exit(fails.length ? 1 : 0);

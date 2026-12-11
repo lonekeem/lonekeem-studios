@@ -3,6 +3,7 @@
 // the other copy can only ADD progress: furthest chapter, finished flags, level/xp, kills, everything bought or unlocked, upgrade tiers.
 // The server applies the same floor (supabase/migrations/20261123_cloud_save_guard.sql), so progress can never go backwards.
 import { mergeWeekly } from '../ui/weeklyCore.js';
+import { mergeAch } from '../ui/achCore.js';
 import { mergeLogin } from '../ui/loginCore.js';
 import { mergeSafehouse } from './town/safehouseCore.js';
 import { mergeFarmStash } from './town/farmStashCore.js';
@@ -51,5 +52,6 @@ export function mergePayload(local, cloud) {
   { const a = local.town && local.town.farmChest, b = cloud.town && cloud.town.farmChest; if (a || b) { m.town = Object.assign({}, m.town || {}); m.town.farmChest = mergeFarmStash(a, b); } } // AQG-113: the Farm Storage Chest changed most recently wins (own 'at' stamp)
   if (local.login || cloud.login) m.login = mergeLogin(local.login, cloud.login); // AQG-106: Daily Login claims never undone
   if (local.weekly || cloud.weekly) m.weekly = mergeWeekly(local.weekly, cloud.weekly); // v1.9.164: a claimed weekly challenge stays claimed on every device
+  if (local.ach || cloud.ach) m.ach = mergeAch(local.ach, cloud.ach); // AQG-139: a claimed trophy stays claimed on every device (pays once per account)
   return m;
 }

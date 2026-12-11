@@ -193,7 +193,7 @@ export function attachPvp(ctx) {
     const last = lastKilled.get(from); lastKilled.set(from, now);
     if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; noteStreak(); } // hitting the same player again within 2 minutes does not grow the streak
     let bonus = 0; if (ks >= BOUNTY.MIN && now - (paidFrom.get(from) || -1e9) > BOUNTY.PAY_COOLDOWN_MS) { bonus = bountyValue(ks); paidFrom.set(from, now); }
-    if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } ctx.toast('You took down ' + vname + ' · bounty +$' + bonus, 3); try { ctx.aud.pickup(); } catch (er) { /* aud */ } } else ctx.toast('You took down ' + vname, 2);
+    if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'bounties', n: 1 } })); } catch (er) { /* AQG-139 */ }  ctx.toast('You took down ' + vname + ' · bounty +$' + bonus, 3); try { ctx.aud.pickup(); } catch (er) { /* aud */ } } else ctx.toast('You took down ' + vname, 2);
   }
   function onEvt(e, from) {
     if (e.t === 'pvph') return onHit(e, from);

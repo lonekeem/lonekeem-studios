@@ -134,7 +134,7 @@ export function attachSupplyDrop(ctx) {
   }
   function pay(C) {
     const L = rollLoot(C.id, owned()); const parts = [];
-    try { ctx.payCash(L.cash); } catch (e) { /* cash */ } parts.push('$' + L.cash);
+    try { ctx.payCash(L.cash); } catch (e) { /* cash */ } parts.push('$' + L.cash); try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'drops', n: 1 } })); } catch (e) { /* AQG-139 */ } 
     for (const [id, n] of L.items) { if (!ITEMS[id] || !(n > 0)) continue; ctx.bag.give(id, n); if (id === 'medkit' || id === 'grenade') parts.push(n + ' ' + (ITEMS[id].n || id).toLowerCase() + (n > 1 ? 's' : '')); else if (id === L.weapon) parts.push(ITEMS[id].n); }
     try { ctx.syncBag(); } catch (e) { /* bag */ } try { ctx.aud && ctx.aud.pickup && ctx.aud.pickup(); } catch (e) { /* aud */ } C.loot = L;
     try { ctx.toast('📦 Supply drop opened: ' + parts.join(', ') + ' + ammo', 5); } catch (e) { /* toast */ }
