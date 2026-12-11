@@ -9,6 +9,7 @@
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
 export const HIGHLIGHTS = [ // v1.9.219 update
+  { ic: '🧪', b: 'Slower, Fairer Spitter Zombies', s: 'Spitter zombies now spit more slowly, about every 5 seconds instead of every 4, and take longer to get ready before their first spit. Their wind-up is easier to see and the acid glob flies slower, so you have more time to dodge. Applies to Online Multiplayer, Story and Survival' },
   { ic: '🎯', b: 'Normal White Crosshair & Headshot Decapitation in Online Multiplayer', s: 'In Online Multiplayer your gun crosshair now stays the normal white + while you shoot, with no orange flash, and guns aim exactly like Story Mode. Shooting the head off a lower-end zombie (walkers, runners and night runners) pops its head off and kills it instantly; tougher zombies and bosses stay tanky' },
   { ic: '🪦', b: 'Multiplayer Body Cleanup & Memory Fix', s: 'In Online Multiplayer, dead zombies now lie on the ground for about 23 seconds, then sink into the ground and disappear at 25 seconds, just like Survival. Dead players sink away after 9 seconds and come right back when they respawn. Nametags no longer leak memory when players join, leave or rank up' },
   { ic: '🚗', b: 'Zombies Damage Cars in Online Multiplayer', s: 'In Online Multiplayer, zombies now claw, spit at and slam the car you are sitting in. A car health bar shows while you drive; a badly damaged car smokes, and if it is wrecked you are thrown out and the car recovers on its own' },
