@@ -15,7 +15,7 @@ export function mergeSave(newer, older) {
   const m = clone(newer);
   for (const k of ['maxCh', 'kills']) if (num(older[k]) > num(m[k])) m[k] = older[k];
   if (num(older.level) > num(m.level) || (num(older.level) === num(m.level) && num(older.xp) > num(m.xp))) { m.level = older.level; m.xp = older.xp; }
-  for (const k of ['done', 'done2', 'played']) if (older[k] === true) m[k] = true;
+  for (const k of ['done', 'done2', 'played', 'welcomePackClaimed']) if (older[k] === true) m[k] = true;
   // Keep the furthest story position and the larger wallet. A reinstall's empty "newer"
   // save must not rewind chapter, checkpoint, or cash.
   if (num(older.cash) > num(m.cash)) m.cash = older.cash;

@@ -69,10 +69,11 @@ export function hasStoryProgress(s) {
 export function isThinSave(s) {
   if (!s) return true;
   if (hasStoryProgress(s)) return false;
-  if ((s.cash || 0) > 0) return false;
+  const wp = s.welcomePackClaimed === true; // AQG-120: the Starter Pack ($500, 9mm Pistol, 48 rounds, medkit) alone doesn't make a save "real progress" (a fresh install still loads the account)
+  if ((s.cash || 0) > (wp ? 500 : 0)) return false;
   if ((s.level || 1) > 1 || (s.xp || 0) > 0) return false;
   if ((s.kills || 0) > 0) return false;
-  if ((s.owned || []).some(id => id && id !== 'fists')) return false;
+  if ((s.owned || []).some(id => id && id !== 'fists' && !(wp && id === 'pistol'))) return false;
   return true;
 }
 let _afterWrite = null;

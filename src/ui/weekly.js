@@ -43,6 +43,18 @@ export function equipTitle(id) {
   try { applyTitleToNet(); } catch (e) { /* net */ }
   render(); return true;
 }
+/** AQG-120: unlock a title outright (e.g. the Starter Pack's Day One Survivor). `auto` equips it only when the player never picked a title
+ *  themselves (nothing equipped, or still the default Quiet Survivor with no choice recorded); eqAt = 1 so any real choice on any device still wins. */
+export function grantTitle(id, auto = false) {
+  if (!TITLE_BY_ID[id]) return { ok: false };
+  const d = load(); const pt = titles(d); let newly = false, equipped = false;
+  if (!pt.unlocked.includes(id)) { pt.unlocked.push(id); newly = true; }
+  if (auto && (!pt.equipped || (pt.equipped === 'quiet_survivor' && !pt.eqAt))) { pt.equipped = id; pt.eqAt = Math.max(+pt.eqAt || 0, 1); equipped = true; }
+  write(d);
+  try { applyTitleToNet(); } catch (e) { /* net */ }
+  try { render(); } catch (e) { /* panel */ }
+  return { ok: true, newly, equipped, now: pt.equipped };
+}
 /** Put the equipped title on our broadcast look (rides the existing hello look only when it changes; no extra messages). */
 function applyTitleToNet() {
   const T = townApi(); if (!T || !T.net || !T.net.me || !T.net.me.look) return;

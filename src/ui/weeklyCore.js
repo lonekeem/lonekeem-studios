@@ -119,6 +119,7 @@ export const TITLES = [
   { id: 'town_legend', name: 'Town Legend', how: 'Finish 3 town jobs or search 15 containers', any: [['jobs', 3], ['loot', 15]] },
   { id: 'farm_protector', name: 'Farm Protector', how: 'Put down 10 zombies at Keem Family Farm', stat: 'farmKills', need: 10 },
   { id: 'weekly_champion', name: 'Weekly Champion', how: 'Claim the Weekly Champion bonus (finish 3 challenges in one week)', champ: true },
+  { id: 'day_one', name: 'Day One Survivor', how: 'Claim the New Player Starter Pack (AQG-120)', welcome: true }, // unlocked by ui/welcomePack.js (grantTitle), never by stats
 ];
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map(t => [t.id, t]));
 /** Display name for a title id ('' when none / unknown). Sanitised, max 20 chars, so remote data can never inject markup. */
@@ -150,6 +151,7 @@ export function titleProg(d, pt) {
   if (d.stat) return Math.min(+L[d.stat] || 0, d.need) + ' / ' + d.need;
   if (d.any) return d.any.map(([k, n]) => Math.min(+L[k] || 0, n) + ' / ' + n + (k === 'jobs' ? ' jobs' : ' searches')).join(' · ');
   if (d.champ) return (+(pt && pt.champs) || 0) >= 1 ? 'Unlocked' : 'Not yet';
+  if (d.welcome) return 'Claim the Starter Pack';
   return '';
 }
 export function mergeTitles(a, b) {
