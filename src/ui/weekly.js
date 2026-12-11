@@ -363,7 +363,7 @@ function watchTown() {
       if (me.dead > 0 || !S) { K.night = null; K.prevN = null; }
       else { const isN = nk > 0.6;
         if (isN) { if (!K.night && K.prevN === false) K.night = { t: Date.now() }; } // only nights you saw fall count
-        else if (K.night) { if (Date.now() - K.night.t > 20000) bump('nights', 1); K.night = null; }
+        else if (K.night) { if (Date.now() - K.night.t > 20000) { bump('nights', 1); try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind: 'night', n: 1 } })); } catch (e) { /* clan points */ } } K.night = null; }
         K.prevN = isN; }
     } catch (e) { /* night */ }
   }, 400);

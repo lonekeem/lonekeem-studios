@@ -110,6 +110,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     if (!(o && o.player) || o.remote || o.npc || !z || z._lifeCred) return;
     z._lifeCred = true;
     try { noteKill({ hs: !!hs }); } catch (e) { /* ignore */ }
+    try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind: 'kill', n: 1 } })); } catch (e) { /* clan points */ }
     try { out.onMyKill && out.onMyKill(z, { head: !!hs }); } catch (e) { /* AQG-116 night-pack drops */ }
   }
   function creditIfFatal(z, dmg, o) {
