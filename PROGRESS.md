@@ -1133,3 +1133,12 @@ PWA (Chrome on Android, so Keem can add the site to the home screen):
 - Proof: /workspace/atq-workbench-proof/ ({iphone,pixel7,wide471}-prompt/menu-*/sup-*.png, pixel7-sup-held-*.png, story-pistol-sup.png); logs in /workspace/atq-workbench-notes/ (run-*.log, story2-*.log, ctl.log).
 - Known: the bottom row of upgrade cards is partly clipped at the panel's lower edge on 852x393 / 915x412 (Buy buttons still visible). Browser console shows a THREE texSubImage2D warning during the runs.
 - Not verified: real phones, real online lobby / network.
+
+## v1.9.199 (versionCode 227) — AQG-112 4-digit friend room codes for multiplayer
+- World Lobby gets "Create Friend Room" (random 4-digit code; weak codes like 1234/0000 skipped; codes in use avoided via presence channel `atq-roomcodes`) and "Join by Code" (centered code pad with on-screen keypad, digits-only, Join Room enabled at 4 digits, message for unknown codes).
+- Friend rooms use room id `code-NNNN` (channel `atq-mp-code-NNNN`), are never listed in the public lobby, and Quick Join never picks them.
+- In a friend room: "ROOM 4821 · Copy" chip under the top-centre location banner, plus a "Friend room code … Copy Code" row in the pause menu. On short landscape phones the two friend-room buttons share one row.
+- New src/mp/roomcode.js; changes in world.js, town.js, style.css. Rebased over v1.9.196–v1.9.198; exit() conflict resolved keeping supply-drop/revive/workbench cleanup plus the room-code release.
+- `#touch` unchanged (test:ctl ALL OK), `#btnLobby`, "Play as Keem", minimap size and "Keem Family Farm (Safe Haven)" kept.
+- Proof: /workspace/atq-roomcodes-proof/ ({iphone,pixel7,wide471}-lobby-*.png, iso-A/B/C-code-*.png); logs in /workspace/atq-roomcodes-notes/ (iso2.log ISOLATION PASS, ctl.log ALL OK, lobby-*.log).
+- Not verified: real phones, real online network / real Supabase rooms between real players.
