@@ -50,9 +50,9 @@ function geos() {
   const cordG = new THREE.BufferGeometry(); cordG.setAttribute('position', new THREE.Float32BufferAttribute(cords, 3));
   // soft smoke puff + flare gradient textures (tiny canvases)
   const pc = document.createElement('canvas'); pc.width = pc.height = 64; { const x = pc.getContext('2d'); const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.55, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
-  const fc = document.createElement('canvas'); fc.width = 8; fc.height = 128; { const x = fc.getContext('2d'); const g = x.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,150,40,.85)'); g.addColorStop(.35, 'rgba(255,180,60,.5)'); g.addColorStop(.75, 'rgba(255,215,106,.2)'); g.addColorStop(1, 'rgba(255,215,106,0)'); x.fillStyle = g; x.fillRect(0, 0, 8, 128); }
+  const fc = document.createElement('canvas'); fc.width = 8; fc.height = 128; { const x = fc.getContext('2d'); const g = x.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,120,20,.75)'); g.addColorStop(.35, 'rgba(255,150,30,.55)'); g.addColorStop(.75, 'rgba(255,190,70,.25)'); g.addColorStop(1, 'rgba(255,215,106,0)'); x.fillStyle = g; x.fillRect(0, 0, 8, 128); }
   GEO = { crate: new RoundedBoxGeometry(1.15, .85, .85, 3, .09), strap: new RoundedBoxGeometry(.14, .89, .89, 2, .04), plate: new RoundedBoxGeometry(1.0, .07, .72, 2, .03), canopy, cordG, ring: new THREE.RingGeometry(.9, 1.25, 40).rotateX(-Math.PI / 2),
-    plume: new THREE.CylinderGeometry(3.4, 1.0, SD.FLARE_H, 14, 1, true).translate(0, SD.FLARE_H / 2, 0), puff: new THREE.CanvasTexture(pc), grad: new THREE.CanvasTexture(fc), beacon: new THREE.SphereGeometry(.14, 8, 6) };
+    plume: new THREE.CylinderGeometry(3.2, .7, SD.FLARE_H, 14, 1, true).translate(0, 2.2 + SD.FLARE_H / 2, 0), puff: new THREE.CanvasTexture(pc), grad: new THREE.CanvasTexture(fc), beacon: new THREE.SphereGeometry(.14, 8, 6) };
   return GEO;
 }
 const PUFFS = 26;
@@ -66,13 +66,13 @@ function buildCrate(label) {
   const bc = new THREE.Mesh(G.beacon, new THREE.MeshBasicMaterial({ color: '#fff3a8' })); bc.position.set(0, 1.0, 0); crate.add(bc);
   // parachute (canopy + cords), shown while falling
   const chute = new THREE.Group(); chute.position.y = 4.1; g.add(chute);
-  const can = new THREE.Mesh(G.canopy, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide, transparent: true })); can.position.y = 3.3; chute.add(can);
+  const can = new THREE.Mesh(G.canopy, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true })); can.position.y = 3.3; chute.add(can);
   const cords = new THREE.LineSegments(G.cordG, new THREE.LineBasicMaterial({ color: '#4a3a28' })); cords.position.y = 3.3; chute.add(cords);
   // smoke flare: one tall translucent plume + a few rising puffs (Points, CPU-animated)
   const fx = new THREE.Group(); fx.visible = false; g.add(fx);
-  const plume = new THREE.Mesh(G.plume, new THREE.MeshBasicMaterial({ map: G.grad, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, opacity: .9 })); plume.renderOrder = 3; fx.add(plume);
+  const plume = new THREE.Mesh(G.plume, new THREE.MeshBasicMaterial({ map: G.grad, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, opacity: 1 })); plume.renderOrder = 3; fx.add(plume);
   const pg = new THREE.BufferGeometry(); const pp = new Float32Array(PUFFS * 3), pcols = new Float32Array(PUFFS * 4); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('color', new THREE.BufferAttribute(pcols, 4));
-  const puffs = new THREE.Points(pg, new THREE.PointsMaterial({ map: G.puff, size: 9, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, fog: false })); puffs.frustumCulled = false; puffs.renderOrder = 4; fx.add(puffs);
+  const puffs = new THREE.Points(pg, new THREE.PointsMaterial({ map: G.puff, size: 13, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, fog: false })); puffs.frustumCulled = false; puffs.renderOrder = 4; fx.add(puffs);
   const ring = new THREE.Mesh(G.ring, new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: .55, depthWrite: false })); ring.position.y = .05; g.add(ring);
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = 'rgba(16,20,26,.78)'; const rr = 18; x.beginPath(); x.moveTo(rr, 4); x.arcTo(252, 4, 252, 60, rr); x.arcTo(252, 60, 4, 60, rr); x.arcTo(4, 60, 4, 4, rr); x.arcTo(4, 4, 252, 4, rr); x.fill();
   x.fillStyle = '#ffd76a'; x.font = '700 26px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label || 'Supply drop', 128, 33, 236);
@@ -111,9 +111,9 @@ export function attachSupplyDrop(ctx) {
   }
   function announce(C) {
     const dx = C.x - me.x, dz = C.z - me.z, d = Math.round(Math.hypot(dx, dz)); const dir = compass(dx, dz);
-    try { ctx.toast('📦 Supply drop incoming near ' + C.near + '! ' + (d > 40 ? d + ' m ' + dir + ' of you' : 'right next to you'), 5); } catch (e) { /* toast */ }
+    try { ctx.toast('📦 Supply drop incoming near ' + C.near + '! ' + (d > 15 ? d + ' m ' + dir + ' of you' : 'right next to you'), 5); } catch (e) { /* toast */ }
     try { ctx.feed('<i>DROP</i>Supply drop near <b>' + esc(C.near) + '</b> · ' + d + ' m ' + dir, false); } catch (e) { /* feed */ }
-    try { const M = ctx.getMap && ctx.getMap(); if (M && M.setWaypoint && !(M.getWaypoint && M.getWaypoint())) M.setWaypoint({ x: C.x, z: C.z, name: 'Supply drop · ' + C.near }); } catch (e) { /* gps */ }
+    /* GPS: tap the pulsing crate on the world map for a road route (no automatic waypoint: it would hide the flare behind the GPS beacon) */
   }
   // ---------- opening ----------
   function request(C) {
@@ -154,15 +154,15 @@ export function attachSupplyDrop(ctx) {
   function update(dt) {
     t += dt; const n = now(); const run = on();
     if (run && isHost() && n >= nextAt) { if ([...live.values()].filter(c => !c.claimed).length >= SD.MAX_LIVE) nextAt = n + 30000; else spawn(); }
-    // late joiners: the host hands them every live crate once
-    if (run && live.size) for (const id of net.peers.keys()) if (!known.has(id)) { known.add(id); if (isHost()) { const list = []; for (const C of live.values()) if (!C.gone) list.push({ id: C.id, zi: C.zi, fall: C.fall, ttl: C.ttl, el: Math.round((n - C.t0) / 100) / 10, claimed: C.claimed || null }); if (list.length) send({ t: 'sdsync', to: id, list }); } } else known.add(id);
+    // late joiners: the host hands a new player every live crate once (spawn / claim events only reach people already in the room)
+    for (const id of net.peers.keys()) if (!known.has(id)) { known.add(id); if (run && live.size && isHost()) { const list = []; for (const C of live.values()) if (!C.gone && !C.claimed) list.push({ id: C.id, zi: C.zi, fall: C.fall, ttl: C.ttl, el: Math.round((n - C.t0) / 100) / 10 }); if (list.length) send({ t: 'sdsync', to: id, list }); } }
     for (const id of [...known]) if (!net.peers.has(id)) known.delete(id);
     for (const C of [...live.values()]) {
       const age = (n - C.t0) / 1000; const U = C.g.userData; const land = age >= C.fall;
       if (C.pend && n - C.pend > SD.CLAIM_TIMEOUT && !C.claimed) { C.pend = 0; try { ctx.toast('Could not reach the host. Try again', 1.4); } catch (e) { /* toast */ } }
-      if (C.gone) { C.gone -= dt; const k = Math.max(0, C.gone / 1.4); U.crate.scale.setScalar(Math.max(.01, k)); U.sp.visible = false; U.ring.visible = false; U.plume.material.opacity = .9 * k; if (C.gone <= 0) { remove(C); continue; } }
+      if (C.gone) { C.gone -= dt; const k = Math.max(0, C.gone / 1.4); U.crate.scale.setScalar(Math.max(.01, k)); U.sp.visible = false; U.ring.visible = false; U.plume.material.opacity = k; if (C.gone <= 0) { remove(C); continue; } }
       if (!land) { // parachute descent: slow ease-out with a gentle sway
-        const k = Math.min(1, age / C.fall); const e = 1 - Math.pow(1 - k, 1.6); const h = SD.START_H * (1 - e) + 0; U.crate.position.y = h; U.chute.position.y = h + 4.1; U.chute.rotation.z = Math.sin(t * 1.3 + C.zi) * .08; U.chute.rotation.x = Math.cos(t * 1.1) * .06; U.crate.rotation.y = Math.sin(t * .8) * .3;
+        const k = Math.min(1, age / C.fall); const e = 1 - Math.pow(1 - k, 1.35); const h = SD.START_H * (1 - e) + 0; U.crate.position.y = h; U.chute.position.y = h + 4.1; U.chute.rotation.z = Math.sin(t * 1.3 + C.zi) * .08; U.chute.rotation.x = Math.cos(t * 1.1) * .06; U.crate.rotation.y = Math.sin(t * .8) * .3;
         U.chute.visible = true; U.sp.visible = false; U.fx.visible = false; U.ring.visible = true; U.ring.material.opacity = .25 + .2 * Math.sin(t * 4); U.ring.scale.setScalar(1.6);
         U.sp.position.y = h + 1.7;
       } else {
@@ -172,7 +172,7 @@ export function attachSupplyDrop(ctx) {
         if (!C.gone) U.fx.visible = true; U.ring.scale.setScalar(1); U.ring.material.opacity = (.35 + .3 * Math.sin(t * 4)) * (C.claimed ? .3 : 1); U.ring.rotation.y = t * .6;
         const near = Math.hypot(me.x - C.x, me.z - C.z); U.sp.visible = !C.claimed && near < 60; U.sp.position.y = 1.7 + Math.sin(t * 2) * .06;
         // smoke flare: puffs rise and widen over ~7 s, orange at the base to gold higher up, soft fade
-        const pp = U.pp, pc = U.pcols; for (let i = 0; i < PUFFS; i++) { const ph = ((t * .14 + i / PUFFS) % 1); const y = 1.2 + ph * (SD.FLARE_H - 10); const sw = Math.sin(t * .6 + i * 1.7) * (.6 + ph * 5), sx = Math.cos(t * .5 + i * 2.3) * (.6 + ph * 4);
+        const pp = U.pp, pc = U.pcols; for (let i = 0; i < PUFFS; i++) { const ph = ((t * .14 + i / PUFFS) % 1); const y = 2.4 + ph * (SD.FLARE_H - 12); const sw = Math.sin(t * .6 + i * 1.7) * (.6 + ph * 5), sx = Math.cos(t * .5 + i * 2.3) * (.6 + ph * 4);
           pp[i * 3] = sx; pp[i * 3 + 1] = y; pp[i * 3 + 2] = sw; const a = Math.sin(Math.min(1, ph * 6) * Math.PI / 2) * (1 - ph) * .85; pc[i * 4] = 1; pc[i * 4 + 1] = .62 + .25 * ph; pc[i * 4 + 2] = .18 + .3 * ph; pc[i * 4 + 3] = a; }
         U.puffs.geometry.attributes.position.needsUpdate = true; U.puffs.geometry.attributes.color.needsUpdate = true; U.plume.rotation.y = t * .1;
         if (since > C.ttl) { stats.expired++; remove(C); continue; }
