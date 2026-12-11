@@ -1332,3 +1332,119 @@ body:has(#dmModal:not(.hidden)) #btnRotate{display:none !important} /* v1.9.209 
 @media (max-width:900px) and (orientation:landscape){#online #wProf .rkCard .rkBar,#online #wProf .rkCard .rkGBtn{display:none}#online #wProf .rkB{font-size:10px;padding:0 4px 0 2px;gap:2px}#online #wProf .rkB .rkEm{width:11px;height:11px}}
 .rkCard[data-rkguide]{cursor:pointer}
 @media (max-width:900px) and (orientation:portrait){#online .wprof{flex-wrap:wrap}#online .wprof .wpn{flex:1 1 120px}#online .wprof .wpb{flex:1 1 100%;flex-wrap:wrap}}
+
+/* ===== AQG-144: full-screen Leaderboard (Keem t1136u-t1144u) =====
+   One-line header (title + scrollable tab pills + ✕), one thin info line, the rows, and a slim "Your Rank" footer.
+   Uses the whole screen with safe-area padding so landscape phones show 5-6+ rows. */
+#online.boardpage{padding:0}
+#online.boardpage .whead{display:none!important}
+#online.boardpage .wpanel{width:100%;max-width:none;height:100%;border:0;border-radius:0;gap:0;
+  padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background:radial-gradient(120% 80% at 50% 0%,#0f2618 0%,#07120c 55%,#040906 100%)}
+#online.boardpage .wbody#wBoard{gap:6px;min-height:0}
+#online #wBoard .lb2head{flex:none;display:flex;align-items:center;gap:10px;min-height:42px}
+#online #wBoard .lb2title{flex:none;margin:0;display:flex;align-items:center;gap:6px;font:800 16px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--g);white-space:nowrap}
+#online #wBoard .lb2cup{font-size:18px;letter-spacing:0}
+#online #wBoard .lb2tabs{flex:1 1 auto;min-width:0;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0;
+  -webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+#online #wBoard .lb2tabs::-webkit-scrollbar{display:none}
+#online #wBoard .lb2tabs button{flex:none;min-height:34px;padding:6px 14px;border-radius:999px;font:700 13px/1 system-ui,sans-serif;white-space:nowrap;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#cfe3d5;box-shadow:none}
+#online #wBoard .lb2tabs button.sel{background:linear-gradient(180deg,#8fe3aa,#5fbf80);border-color:#a8f0bf;color:#06170c}
+#online #wBoard .lb2tabs button:last-child{margin-right:18px}
+#online #wBoard .lb2x{flex:none;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;font:700 18px/1 system-ui,sans-serif;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#eafff0;display:grid;place-items:center}
+#online #wBoard .lb2bar{flex:none;display:flex;align-items:center;gap:8px;min-height:26px;min-width:0}
+#online #wBoard .lb2scope{flex:none;display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.12)}
+#online #wBoard .lb2scope.hidden{display:none}
+#online #wBoard .lb2scope button{min-height:24px;padding:3px 11px;border-radius:999px;border:0;background:transparent;color:#cfe3d5;font:700 11px/1 system-ui,sans-serif;box-shadow:none}
+#online #wBoard .lb2scope button.sel{background:var(--gd);color:#eafff0}
+#online.boardpage #wBoard #wBoardSub{flex:1 1 auto;min-width:0;padding:0 2px;background:none;font:12px/1.2 system-ui,sans-serif;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#online.boardpage #wBoard #wRows{flex:1 1 auto;min-height:0;display:block;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:2px 0;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06);transition:opacity .15s}
+#online.boardpage #wBoard #wRows.lb2busy{opacity:.55}
+#online.boardpage #wBoard #wRows .wempty{padding:24px 12px}
+#online #wBoard .wtr.lb2r{display:grid;grid-template-columns:44px 38px minmax(0,1fr) auto minmax(64px,auto);align-items:center;gap:10px;
+  padding:5px 14px;min-height:48px;border-bottom:1px solid rgba(255,255,255,.06);border-radius:0;font-size:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#online #wBoard .wtr.lb2r:last-child{border-bottom:0}
+#online #wBoard .wtr.lb2r:active{background:rgba(255,255,255,.06)}
+#online #wBoard .wtr.lb2r>span{text-align:left}
+#online #wBoard .wtr.lb2r.top1{background:linear-gradient(90deg,rgba(255,211,77,.17),rgba(255,211,77,0) 65%)}
+#online #wBoard .wtr.lb2r.top2{background:linear-gradient(90deg,rgba(214,224,235,.13),rgba(214,224,235,0) 65%)}
+#online #wBoard .wtr.lb2r.top3{background:linear-gradient(90deg,rgba(214,140,74,.15),rgba(214,140,74,0) 65%)}
+#online #wBoard .wtr.lb2r.me,#online #wBoard .wtr.lb2r.mine{background:linear-gradient(90deg,rgba(95,191,128,.32),rgba(47,107,69,.12));box-shadow:inset 3px 0 0 var(--g)}
+#online #wBoard .wtr.lb2r .wrk{display:flex;justify-content:center;align-items:center}
+#online #wBoard .lb2no{font:700 14px/1 system-ui,sans-serif;color:#b9cdbf;font-variant-numeric:tabular-nums}
+#online #wBoard .lb2md{position:relative;isolation:isolate;z-index:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  box-shadow:0 2px 6px rgba(0,0,0,.5),inset 0 -2px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.45)}
+#online #wBoard .lb2md::before{content:'';position:absolute;left:50%;bottom:-7px;width:18px;height:11px;transform:translateX(-50%);z-index:-1;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 62%,0 100%);background:var(--rib)}
+#online #wBoard .lb2md b{font:900 14px/1 system-ui,sans-serif;color:var(--mdk);text-shadow:0 1px 0 rgba(255,255,255,.45)}
+#online #wBoard .lb2md1{--rib:#c8352f;--mdk:#5a3b00;background:radial-gradient(circle at 35% 30%,#fff5c4 0%,#ffd34d 42%,#c8930b 100%)}
+#online #wBoard .lb2md2{--rib:#2f5fae;--mdk:#3a4652;background:radial-gradient(circle at 35% 30%,#ffffff 0%,#d6dee6 45%,#8c99a6 100%)}
+#online #wBoard .lb2md3{--rib:#2e7d4f;--mdk:#4a2408;background:radial-gradient(circle at 35% 30%,#ffd9b0 0%,#d98c4a 45%,#8a4a1c 100%)}
+#online #wBoard .wav.lb2pic{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.16);object-fit:cover;font-size:16px;font-weight:800}
+#online #wBoard .top1 .wav.lb2pic{border-color:#ffd34d}#online #wBoard .top2 .wav.lb2pic{border-color:#d6dee6}#online #wBoard .top3 .wav.lb2pic{border-color:#d98c4a}
+#online #wBoard .lb2bw{width:38px;height:38px;display:grid;place-items:center}
+#online #wBoard .lb2ban{width:30px;height:36px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+/* name line: <b> + check + You + rewards tag (rewards.js keeps its tag as a direct child right after <b>), clan line wraps under it */
+#online #wBoard .wtr .wnm.lb2who{display:flex;flex-flow:row wrap;align-items:center;align-content:center;column-gap:6px;row-gap:2px;min-width:0}
+#online #wBoard .lb2who>*{flex:none}
+#online #wBoard .lb2who>b{flex:0 1 auto;font:700 15px/1.15 system-ui,sans-serif;color:#f2fff5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#online #wBoard .lb2who>.rwTag{flex:none;font-size:11px;opacity:.85;white-space:nowrap}
+#online #wBoard .lb2who>.lb2l2{flex:1 0 100%;width:100%;font:12px/1.15 system-ui,sans-serif;color:#a9c4b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#online #wBoard .lb2l2 .ctag{color:#e8c66a;font-weight:800;margin:0}
+#online #wBoard .lb2l2.none{opacity:.45;font-style:italic}
+#online #wBoard .lb2you{flex:none;font:800 9px/1 system-ui,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;background:#2f6b45;color:#eafff0;border-radius:6px;padding:3px 6px}
+#online #wBoard .lb2lv{display:inline-flex;align-items:center;gap:4px;justify-self:end;padding:3px 9px 3px 5px;border-radius:999px;white-space:nowrap;
+  border:1px solid var(--rk);color:var(--rk);background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.6));font:800 12px/1 system-ui,sans-serif}
+#online #wBoard .lb2lv b{font-weight:800}
+#online #wBoard .lb2lv.off{padding:0;border:0;background:none}
+#online #wBoard .lb2lv.rk-legend{background:linear-gradient(180deg,rgba(90,64,0,.85),rgba(0,0,0,.7))}
+#online #wBoard .lb2sc{display:flex;flex-direction:column;align-items:flex-end;justify-self:end;line-height:1.05;min-width:0}
+#online #wBoard .lb2sc b{font:800 18px/1.05 system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+#online #wBoard .lb2sc small{font:700 9.5px/1.2 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#9fbfa9}
+#online #wBoard .top1 .lb2sc b{color:#ffd34d}
+#online #wBoard .lb2me{flex:none;display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 12px;border-radius:12px;white-space:nowrap;overflow:hidden;
+  background:linear-gradient(90deg,rgba(95,191,128,.45),rgba(10,32,18,.96) 70%);border:1px solid rgba(127,212,154,.7);box-shadow:0 -4px 14px rgba(0,0,0,.35);font:13px/1.2 system-ui,sans-serif;color:#eafff0}
+#online #wBoard .lb2me:empty{display:none}
+#online #wBoard .lb2me .wav.lb2mepic{width:28px;height:28px;border-radius:50%;font-size:13px;border:2px solid var(--g)}
+#online #wBoard .lb2me .lb2pic.lb2bw{width:30px;height:30px}#online #wBoard .lb2me .lb2ban{width:24px;height:28px}
+#online #wBoard .lb2mel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#online #wBoard .lb2mel b{color:#fff;font-weight:800}
+#online #wBoard .lb2mel>i{font-style:normal;opacity:.5;margin:0 7px}
+#online #wBoard .lb2mel.dim{opacity:.8}
+#online #wBoard .lb2mel .ctag{color:#e8c66a;font-weight:800}
+/* landscape phones (390 / 375 tall): tighter so 6+ rows fit */
+@media (max-height:460px){
+  #online #wBoard .lb2head{min-height:36px;gap:8px}
+  #online #wBoard .lb2title{font-size:14px}
+  #online #wBoard .lb2tabs button{min-height:30px;padding:5px 12px;font-size:12.5px}
+  #online #wBoard .lb2x{width:34px;min-width:34px;height:34px;min-height:34px;font-size:16px}
+  #online #wBoard .lb2bar{min-height:22px}
+  #online.boardpage .wbody#wBoard{gap:5px}
+  #online #wBoard .wtr.lb2r{min-height:42px;padding:3px 14px;grid-template-columns:40px 34px minmax(0,1fr) auto minmax(60px,auto)}
+  #online #wBoard .wav.lb2pic{width:32px;height:32px;font-size:14px}
+  #online #wBoard .lb2bw{width:32px;height:32px}
+  #online #wBoard .lb2md{width:27px;height:27px}#online #wBoard .lb2md b{font-size:13px}
+  #online #wBoard .lb2who>b{font-size:14px}#online #wBoard .lb2who>.lb2l2{font-size:11.5px}
+  #online #wBoard .lb2sc b{font-size:16px}
+  #online #wBoard .lb2me{min-height:34px;padding:3px 12px}
+  #online #wBoard .lb2me .wav.lb2mepic{width:24px;height:24px}
+}
+/* narrow portrait phones */
+@media (max-width:520px){
+  #online #wBoard .lb2title{font-size:13px;letter-spacing:.05em;gap:4px}#online #wBoard .lb2cup{font-size:16px}
+  #online #wBoard .lb2head{gap:8px}
+  #online #wBoard .wtr.lb2r{grid-template-columns:34px 34px minmax(0,1fr) auto minmax(48px,auto);gap:8px;padding:5px 10px;min-height:52px}
+  #online #wBoard .wav.lb2pic{width:34px;height:34px}
+  #online #wBoard .lb2lv{padding:2px 7px 2px 4px;font-size:11px}
+  #online #wBoard .lb2sc b{font-size:16px}
+  #online #wBoard .lb2me{font-size:12px;padding:4px 10px}
+  #online #wBoard .lb2who>.rwTag{display:none}
+}
+@media (max-width:430px){
+  #online #wBoard .lb2title>span:last-child{display:none}
+  #online #wBoard .lb2cup{font-size:20px}
+  #online #wBoard .lb2mel>i{margin:0 5px}
+}

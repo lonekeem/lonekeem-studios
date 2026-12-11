@@ -332,6 +332,7 @@ function targetFrom(el) {
   const tr = el.closest('#wRows .wtr:not(.wth)');
   if (tr) {
     const rows = tr.parentElement; if (rows && rows.querySelector('.cth')) return null; // clan board rows are clans, not players
+    if (tr.classList.contains('lb2clan')) return null; // AQG-144 clan rows on the full-screen board
     const nm = tr.querySelector('.wnm b'); const name = nm ? nm.textContent.trim() : ''; if (!name) return null;
     if (tr.classList.contains('me') || tr.classList.contains('mepin')) return { self: true, name };
     const mode = on.querySelector('#wBoardMode button.sel'); const img = tr.querySelector('img.wav');

@@ -47,7 +47,7 @@ export function handleHardwareBack() {
   if (document.querySelector('#weekly.on')) return click('#wkBack'); // v1.9.164 Weekly Challenges overlay
   if (vis('#rewards')) return click('#rewards .back');
   if (vis('#dailies')) return click('#dailies .back');
-  if (vis('#online')) return click('#online .wback');
+  if (vis('#online')) return click('#online.boardpage #wBoardClose, #online .wback'); // AQG-144 full-screen board has its own ✕
   if (vis('#shop')) return click('#shop .back');
   if (vis('#inv')) return click('#inv .back');
   if (vis('#custom')) return click('#custom .back');
