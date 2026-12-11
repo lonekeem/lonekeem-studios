@@ -3,6 +3,7 @@ import {
   clanMine, clanSearch, clanBoard, clanCreate, clanUpdate, clanDisband, clanLeave, clanTransfer,
   clanKick, clanPromote, clanInviteByName, clanInviteRespond, clanInviteCancel, clanRequest,
   clanRequestRespond, clanReportBanner, clanAdminResetBanner, refreshMine, forgetMine, myClanBrief, cleanClanName, cleanClanTag, MAX_MEMBERS,
+  cleanNewClanTag, suggestClanTag, CLAN_TAG_MIN, CLAN_TAG_MAX, // AQG-157
   CLAN_CREATE_PRICE, money, sharedCash, CLAN_CREATE_MIN_LV, clanLockMsg, myClanLevel, canCreateClan,
 } from './clans.js';
 import { SHAPES, PATTERNS, EMBLEMS, TRIMS, COLORS, DEFAULT_BANNER, cleanBanner, drawBanner, bannerCanvas } from './clanBanner.js';
@@ -209,9 +210,11 @@ export function attachClans(root, ctx) {
       <div class="cban-prev slim"><canvas id="cDraftBan"></canvas><button type="button" id="cEditBan">Design banner</button></div>
       <div class="cform">
         <div class="cfields">
-          <label>Clan name<input id="cName" maxlength="24" placeholder="Quiet Falls Crew" autocomplete="off"></label>
-          <label>Tag (2–5)<input id="cTag" maxlength="5" placeholder="QFC" autocomplete="off" class="ctagin"></label>
+          <label>Clan name<input id="cName" maxlength="24" placeholder="e.g. Quiet Falls Crew" autocomplete="off"></label>
+          <label class="ctaglbl">Short tag (2–3)<input id="cTag" maxlength="3" placeholder="e.g. QUI" autocomplete="off" autocapitalize="characters" spellcheck="false" class="ctagin" aria-label="Short tag, 2 to 3 letters or numbers" aria-describedby="cTagHint"></label>
         </div>
+        <p class="ctaghint small" id="cTagHint"></p>
+        <p class="cformmsg ctaghint hidden" id="cFormMsg" role="status"></p>
         <div class="clbl">Who can join</div>
         <div class="wseg wsort" id="cJoin"><button data-j="request" class="sel">Ask to join</button><button data-j="invite">Invite only</button></div>
         <div class="ccreate-foot">
@@ -222,9 +225,39 @@ export function attachClans(root, ctx) {
         <p class="small wsub">Creating a clan costs ${money(CLAN_CREATE_PRICE)} in-game cash. Joining a clan is free. Names and tags are unique. Banners use the game's own pieces — no uploads.</p>
       </div>
     </div>`;
-    const name = q('#cName'), tag = q('#cTag'), cv = q('#cDraftBan');
-    const sync = () => { draft.name = cleanClanName(name.value); draft.tag = cleanClanTag(tag.value); if (tag.value !== draft.tag) tag.value = draft.tag; paintPreview(cv, draft.banner); };
-    name.oninput = sync; tag.oninput = sync;
+    const name = q('#cName'), tag = q('#cTag'), cv = q('#cDraftBan'), hint = q('#cTagHint');
+    let tagManual = false; // true once the player types their own tag; reset when they empty the tag box
+    const paintHint = () => {
+      if (!hint) return;
+      const t = draft.tag;
+      const shows = t.length >= CLAN_TAG_MIN
+        ? `Shows as <b>[${esc(t)}]</b> next to your members' names.`
+        : `A short 2–3 letter badge next to your members' names, e.g. <b>[QUI]</b>.`;
+      hint.innerHTML = shows + (tagManual ? ' Clear this box to fill it from the clan name again.' : ' Filled in from your clan name — you can change it.');
+    };
+    const clearMsg = () => { const box = q('#cFormMsg'); if (box && !box.classList.contains('hidden')) { clearTimeout(box._t); box.classList.add('hidden'); box.textContent = ''; if (hint) hint.classList.remove('hidden'); } };
+    const sync = () => {
+      draft.name = cleanClanName(name.value);
+      draft.tag = cleanNewClanTag(tag.value);
+      if (tag.value !== draft.tag) tag.value = draft.tag;
+      paintHint();
+      paintPreview(cv, draft.banner);
+    };
+    name.oninput = () => {
+      clearMsg();
+      if (!tagManual) tag.value = suggestClanTag(name.value);
+      sync();
+    };
+    tag.oninput = () => {
+      clearMsg();
+      tag.value = cleanNewClanTag(tag.value);
+      tagManual = tag.value.length > 0; // emptied: auto-fill resumes, but the box stays empty so the player can type their own tag
+      sync();
+    };
+    tag.onblur = () => { // left empty: put the suggestion back
+      if (!tag.value && !tagManual) { tag.value = suggestClanTag(name.value); sync(); }
+    };
+    sync();
     q('#cJoin').querySelectorAll('button').forEach(b => b.onclick = () => { draft.join = b.dataset.j; q('#cJoin').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); });
     q('#cEditBan').onclick = () => openBannerBuilder({ banner: draft.banner, onSave: bn => { draft.banner = bn; paintPreview(cv, bn); } });
     q('#cCreateBack').onclick = () => { view = 'home'; render(); };
@@ -251,15 +284,15 @@ export function attachClans(root, ctx) {
     paintCash();
     q('#cCreateGo').onclick = async () => {
       sync();
-      if (draft.name.length < 3) { flash('Name needs at least 3 characters.', true); return; }
-      if (draft.tag.length < 2) { flash('Tag needs 2–5 letters or numbers.', true); return; }
+      if (draft.name.length < 3) { cflash('Name needs at least 3 characters.', true); return; }
+      if (draft.tag.length < CLAN_TAG_MIN || draft.tag.length > CLAN_TAG_MAX) { cflash('Tag needs 2–3 letters or numbers.', true); return; }
       paintCash();
       const have = sharedCash();
       if (have < CLAN_CREATE_PRICE) {
         // The red button and #cCashNeed already state this; a toast would cover the header on a phone.
         return;
       }
-      if (!canCreateClan()) { flash(clanLockMsg(myClanLevel()), true); return; }
+      if (!canCreateClan()) { cflash(clanLockMsg(myClanLevel()), true); return; }
       if (!signed()) return askSignIn();
       const ok = confirm('Creating a clan costs ' + money(CLAN_CREATE_PRICE) + ' in-game cash. Joining someone else\'s clan is free.\n\nCreate ' + draft.name + ' [' + draft.tag + '] for ' + money(CLAN_CREATE_PRICE) + '?');
       if (!ok) return;
@@ -485,9 +518,22 @@ export function attachClans(root, ctx) {
     const si = q('#cSignIn'); if (si) si.onclick = askSignIn;
   }
 
+  // AQG-157: on the Create Clan form, messages show inline at the top of the form (the floating toast sat over the profile card on phone landscape).
+  const cflash = (t, warn) => {
+    const box = view === 'create' ? q('#cFormMsg') : null;
+    if (!box) return flash(t, warn);
+    const fl = document.getElementById('wFlash'); if (fl) { fl.classList.add('hidden'); fl.textContent = ''; }
+    const hintEl = q('#cTagHint');
+    box.textContent = t || '';
+    box.classList.toggle('hidden', !t);
+    box.classList.toggle('warn', !!warn);
+    if (hintEl) hintEl.classList.toggle('hidden', !!t);
+    clearTimeout(box._t); box._t = setTimeout(() => { box.classList.add('hidden'); box.textContent = ''; if (hintEl) hintEl.classList.remove('hidden'); }, 6000);
+  };
   async function act(fn, okMsg) {
+    const wasCreate = view === 'create';
     try { await fn(); if (okMsg) flash(okMsg); await reload(true); }
-    catch (e) { flash(e.message || String(e), true); }
+    catch (e) { if (wasCreate && view === 'create') cflash(e.message || String(e), true); else flash(e.message || String(e), true); }
   }
   function confirmAct(msg, fn, okMsg) {
     if (!window.confirm(msg)) return;

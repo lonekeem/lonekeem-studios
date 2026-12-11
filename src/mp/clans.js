@@ -15,7 +15,7 @@ const rpcErr = (error) => {
     [/name not allowed|tag not allowed/i, 'Please pick a different name or tag.'],
     [/tag reserved/i, 'That tag is reserved.'],
     [/name length/i, 'Names need 3–24 letters or numbers.'],
-    [/tag length/i, 'Tags need 2–5 letters or numbers.'],
+    [/tag length/i, 'Tags need 2–5 letters or numbers.'], // server still accepts 2–5 so older app versions keep working; this app asks for 2–3
     [/create limit/i, 'You can only create a few clans per day.'],
     [/already invited|already requested/i, 'That is already pending.'],
     [/clan full/i, 'That clan is full (30 members).'],
@@ -48,7 +48,7 @@ export const CLAN_CREATE_MIN_LV = 10; // AQG-134: Lv 10 (Survivor) to create/buy
 export const clanLockMsg = lv => `Reach Lv. ${CLAN_CREATE_MIN_LV} (Survivor) to create a clan (you're Lv. ${lv}) — you can still join any clan at any level!`;
 export function myClanLevel() { try { return myRank().lv | 0 || 1; } catch (e) { return 1; } }
 export const canCreateClan = () => myClanLevel() >= CLAN_CREATE_MIN_LV;
-export const CLAN_CREATE_PRICE = 2500; // in-game cash; must match atq_mp.clan_create_price()
+export const CLAN_CREATE_PRICE = 10000; // AQG-157: in-game cash (was $2,500); must match atq_mp.clan_create_price()
 export const money = n => '$' + Math.max(0, Math.floor(+n || 0)).toLocaleString('en-US');
 
 export function sharedCash() {
@@ -79,6 +79,21 @@ export function applySharedCash(n) {
 
 export function cleanClanName(n) { return String(n || '').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); }
 export function cleanClanTag(t) { return String(t || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5); }
+// AQG-157: new clan tags are 2–3 letters/numbers. Existing 4–5 char tags stay valid (server + display unchanged).
+export const CLAN_TAG_MIN = 2, CLAN_TAG_MAX = 3;
+export function cleanNewClanTag(t) { return cleanClanTag(t).slice(0, CLAN_TAG_MAX); }
+/** Suggest a short 2–3 char tag from a clan name: "Quiet1" -> "QUI", "Lone Keem" -> "LK", "Quiet Falls Crew" -> "QFC". */
+export function suggestClanTag(name) {
+  const words = String(name || '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+  let s = '';
+  if (words.length >= 2) {
+    s = words.map(w => w[0]).join('').slice(0, CLAN_TAG_MAX);
+    if (s.length < CLAN_TAG_MIN) s = words.join('').slice(0, CLAN_TAG_MAX); // e.g. "A" + something odd
+  } else if (words.length === 1) {
+    s = words[0].slice(0, CLAN_TAG_MAX);
+  }
+  return s.toUpperCase();
+}
 
 export async function clanMine() { return call('clan_mine'); }
 export async function clanGet(id) { return call('clan_get', { p_id: id }); }

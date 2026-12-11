@@ -877,6 +877,46 @@ body.photo #hud,body.photo #touch,body.photo #wp,body.photo #prompt,body.photo #
 }
 
 
+/* ---- AQG-157: Create Clan — short 2–3 tag, inline messages, everything visible on phone landscape ---- */
+#online .cformmsg{margin:0;padding:6px 10px;border-radius:8px;background:rgba(8,22,14,.96);border:1px solid #2a4a34;font:600 13px system-ui;color:#dff5e4;text-align:center}
+#online .cformmsg.warn{color:#f3b4b4;border-color:#7a3030;background:rgba(58,20,20,.92)}
+#online .cform input::placeholder{color:rgba(170,200,180,.38);font-style:italic;opacity:1}
+#online .cform input::-webkit-input-placeholder{color:rgba(170,200,180,.38);font-style:italic}
+#online .cfields{grid-template-columns:minmax(0,1fr) minmax(96px,128px)}
+#online .cfields>label{min-width:0}
+/* .panel label centres its children (align-items:center), which shrank the inputs to ~20ch and centred them; stretch them to fill their column */
+#online .cform .cfields>label{align-items:stretch;justify-content:flex-start}
+#online .cform .cfields input{width:100%;flex:none}
+#online .cform .ctagin{width:100%;text-align:center;letter-spacing:.18em;font-weight:700;text-transform:uppercase}
+#online .cform .ctagin::placeholder{letter-spacing:.02em;font-weight:500;text-transform:none}
+#online .ctaghint{margin:-2px 2px 0;color:#9fbfa8;line-height:1.35}
+#online .cformmsg.ctaghint{margin:-2px 2px 0;text-align:left;padding:2px 8px;line-height:1.35}
+#online .ctaghint.hidden,#online .cformmsg.hidden{display:none}
+#online .ctaghint b{color:#ffd77a;letter-spacing:.04em}
+#online .ccreate .cmain{min-width:0}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  /* the sticky footer used to sit on top of WHO CAN JOIN on short phones; let the form flow and scroll as one piece */
+  #online .ccreate-foot{position:static}
+  #online .cform .cacts2{position:static}
+  #online .ccreate{align-items:start}
+  #online .cform{gap:5px}
+  #online .cform label{gap:2px;font-size:12px}
+  #online .cform input{padding:6px 8px;min-height:36px}
+  #online .cform .clbl{margin:1px 2px 0}
+  #online #cJoin button{min-height:34px;padding:4px 10px}
+  #online .cwallet{font-size:14px}
+  #online .ccreate-foot{padding:0}
+  #online .ccreate-foot .cacts2 button{min-height:38px}
+  #online .ctaghint{font-size:11.5px}
+  #online .cformmsg{padding:3px 8px;font-size:12px}
+  #online .ccreate .cform{gap:4px}
+  #online .ctaghint{line-height:1.25}
+}
+@media (min-aspect-ratio:4/3) and (max-height:420px){
+  #online .cban-prev.slim canvas{width:64px;height:80px}
+  #online .cban-prev.slim button{min-height:32px;font-size:12px;padding:4px 6px}
+}
+
 #cban{z-index:70;background:#050b08d8;display:flex;align-items:stretch;justify-content:center;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
 #cban .cban-panel{width:min(920px,100%);height:100%;display:flex;flex-direction:column;gap:8px;background:#08160e;border:1px solid #1d3a28;border-radius:16px;padding:10px;overflow:hidden;font-family:system-ui,sans-serif;color:#eafff0}
 #cban .cban-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
