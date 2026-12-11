@@ -508,6 +508,15 @@ P.sawMotor = function (o = {}) {
 };
 P.hit = function () { if (!this.play(Math.random() < .5 ? 'punch' : 'bat', { vol: .9 })) O.hit.call(this); this.play('flesh', { vol: .5 }); };
 P.swing = function () { if (!this.play('cloth', { vol: .5, rate: 1.4 })) O.swing.call(this); };
+// v1.9.196 combat feel (existing samples only, no new audio files): a weighty melee contact (fist thump / bat crack / blade slice), a weapon-weight whoosh, and a gun-hit confirm
+P.impact = function (kind = 'fists', o = {}) { const w = o.w || 0, vol = .8 + w * .2, d = o.delay || 0;
+  if (kind === 'blade') { if (!this.play('flesh', { vol: vol * .95, rate: 1.05 - w * .1, delay: d })) O.hit.call(this); this.play('metal', { vol: .2 + w * .1, rate: 1.55, delay: d + .008 }); }
+  else if (kind === 'blunt') { if (!this.play('bat', { vol, rate: .96 - w * .16, delay: d })) O.hit.call(this); this.play('flesh', { vol: .45, delay: d }); }
+  else { if (!this.play('punch', { vol, rate: 1 - w * .12, delay: d })) O.hit.call(this); this.play('flesh', { vol: .4, delay: d }); }
+  if (o.head) this.play('bat', { vol: .55, rate: 1.4, delay: d + .015 }); this.play('squelch', { vol: .22 + (o.head ? .15 : 0), delay: d + .02 }); };
+P.whoosh = function (w = 0, delay = 0) { if (!this.play('cloth', { vol: .42 + w * .3, rate: 1.55 - w * .5, delay })) O.swing.call(this); };
+P.gunHit = function (head, w = 0) { this.play('flesh', { vol: head ? .85 : .55, rate: head ? 1.12 : .96 - w * .1 }); if (head) this.play('bat', { vol: .5, rate: 1.55, delay: .01 }); try { this.tone(head ? 2300 : 1700, .05, 'square', head ? .06 : .035, this.sfx, .002); } catch (e) { /* tick */ } };
+
 P.hurt = function () { O.hurt.call(this); this.play('punch', { vol: .6, rate: .8 }); if (Math.random() < .4) this.shout('keem_hurt'); };
 P._zvoBump = function (kind) { this._zvoN = this._zvoN || {}; this._zvoN[kind] = (this._zvoN[kind] || 0) + 1; };
 P._zvoDrop = function (kind) { if (this._zvoN) this._zvoN[kind] = Math.max(0, (this._zvoN[kind] || 1) - 1); };

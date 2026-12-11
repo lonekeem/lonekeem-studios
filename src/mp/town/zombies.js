@@ -122,20 +122,34 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const boom = !!(o && (o.boom || o.car));
     if (boom) { try { z.play('Death01', { once: true, force: true, speed: 1.6, fade: .12 }); } catch (e) { /* pose */ } if (dir) { z.vel.set(dir.x * 9, 0, dir.z * 9); z.air = true; z.vy = 6; z.spinX = (Math.random() - .5) * 8; z.spinZ = (Math.random() - .5) * 8; } }
     else if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
-    else { z.play('Death01', { once: true, force: true, speed: 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * 2.2, 0, dir.z * 2.2); }
+    else { if (!(z._pk && performance.now() - z._pk < 1500)) z.play('Death01', { once: true, force: true, speed: 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * 2.2, 0, dir.z * 2.2); }
     z.pool = poolMesh(z.root.position.x, z.root.position.z, .5); z.poolGrow = 1; onEvent && onEvent('kill', z); }
-  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); if (z.brute) { const key = (o && o.by) || (o && o.player && !o.remote ? 'me' : null); if (key && dmg > 0) { const m = z.dmgBy || (z.dmgBy = {}); m[key] = (m[key] || 0) + Math.min(dmg, Math.max(0, z.hp)); } } z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
+  // v1.9.196 combat feel: knockback scales with the hit (fist / pistol light, shotgun / bat / axe heavy), headshots snap the head back and stagger longer, and every hit tells the local FX layer (blood burst at the contact point, sparks, sounds)
+  const kbOf = (z, dmg, o) => { let k = (o && o.kb != null) ? o.kb : Math.max(1.3, Math.min(4.6, 1.3 + dmg / 38)); if (o && o.head) k *= 1.25; return z.tank ? k * .4 : k; };
+  function flinch(z, dir, dmg, o, local) { const head = !!(o && o.head); const k = kbOf(z, dmg, o); const dl = Math.hypot(dir.x, dir.z) || 1; const dx = dir.x / dl, dz = dir.z / dl;
+    z.hurtT = z.tank ? .12 : head ? .52 : .4; z.vel.set(dx * k, 0, dz * k);
+    try { z.play(head ? 'Hit_Head' : 'Hit_Chest', { once: true, force: true, speed: head ? 1.25 : 1.4, fade: .06, cb: () => { z.curName = ''; } }); } catch (e) { /* pose */ } return k; }
+  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); if (z.brute) { const key = (o && o.by) || (o && o.player && !o.remote ? 'me' : null); if (key && dmg > 0) { const m = z.dmgBy || (z.dmgBy = {}); m[key] = (m[key] || 0) + Math.min(dmg, Math.max(0, z.hp)); } } z.hp -= dmg; const lethal = z.hp <= 0; try { out.onHitFx && out.onHitFx(z, dmg, dir, o || {}, lethal); } catch (e) { /* fx */ } if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } flinch(z, dir, dmg, o, false); onEvent && onEvent('hurt', z); return false; }
   function reportHit(z, dmg, dir, o) {
     if (!z) return false;
     if (o && o.predictOnly) { creditIfFatal(z, dmg, o); return false; }
     if (authority) return hurt(z, dmg, dir, o);
     creditIfFatal(z, dmg, o);
+    if (!z.dead && !(z._pk && performance.now() - z._pk < 1500)) { /* v1.9.196: the hitter sees the hit at once (host echo comes ~0.2 s later through the 8 Hz snapshot) */
+      let ar = dmg; if (z.armor) ar *= z.armor(o || {}); const lethal = (z.hp - ar) <= 0; try { out.onHitFx && out.onHitFx(z, ar, dir || { x: 0, z: 1 }, o || {}, lethal); } catch (e) { /* fx */ }
+      if (!(o && (o.fly || o.car || o.boom))) { const k = kbOf(z, dmg, o); const dl = Math.hypot(dir.x, dir.z) || 1;
+        if (lethal) { z._pk = performance.now(); try { z.play('Death01', { once: true, force: true, speed: 1.05, fade: .08 }); } catch (e) { /* pose */ } z._kv = { x: dir.x / dl * k * .8, z: dir.z / dl * k * .8 }; z._kd = z._kd || { x: 0, z: 0 }; }
+        else if (!z.tank || (o && o.head) || dmg >= 20) { flinch(z, dir, dmg, o, true); z._rx = z.hurtT; z.hurtT = 0; z._kv = { x: dir.x / dl * k * .8, z: dir.z / dl * k * .8 }; z._kd = z._kd || { x: 0, z: 0 }; } } }
     if (z.sid && out.onClientHit) out.onClientHit({ i: z.sid, d: dmg, x: (dir && dir.x) || 0, z: (dir && dir.z) || 0, h: !!(o && o.head), f: !!(o && o.fly), c: !!(o && o.car) });
     return false;
   }
   out.hurt = (z, dmg, dir, o) => reportHit(z, dmg, dir, o);
-  out.alive = () => zs.filter(z => !z.dead);
+  out.alive = () => { const n = performance.now(); return zs.filter(z => !z.dead && !(z._pk && n - z._pk < 1500)); }; // a zombie the local player just killed (host echo still on its way) no longer soaks up shots
   out.killNear = (x, z, r, dmg, dir0, o = {}) => { const opts = Object.assign({}, o); if (dir0) { if (dir0.player) opts.player = true; if (dir0.remote) opts.remote = true; if (dir0.npc) opts.npc = true; if (dir0.head) opts.head = true; if (dir0.boom) opts.boom = true; if (dir0.predictOnly) opts.predictOnly = true; if (dir0.sever) opts.sever = true; if (dir0.blade) opts.blade = true; } let n = 0; for (const q of zs) { if (q.dead) continue; const p = q.root.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r) { const l = d || 1; reportHit(q, dmg, dir0 || { x: dx / l, z: dz / l }, opts); n++; } } return n; };
+  /** v1.9.196 melee arc (same geometry as the story's meleeHit): everything within `reach` of the attacker's root (+ a little for fat zombies) and in front of the swing (dot >= .5) gets hit.
+   *  Returns the zombies that were struck, nearest first; `pick` lets the caller soft-lock without damaging (dmg = 0). */
+  out.meleeArc = (x, z, fx, fz, reach, dmg, o = {}, pick = false) => { const L = []; for (const q of zs) { if (q.dead || q.air || q._keepBody || q.victim || (q._pk && performance.now() - q._pk < 1500)) continue; const p = q.root.position; let dx = p.x - x, dz = p.z - z; const d = Math.hypot(dx, dz); const lim = reach + Math.max(0, (q.scale || 1) - 1) * .5 + (q.boss ? .5 : 0); if (d > lim) continue; if (d > .01) { dx /= d; dz /= d; } if (d > .45 && (dx * fx + dz * fz) < .5) continue; L.push({ q, d, dx, dz }); }
+    L.sort((a, b) => a.d - b.d); if (pick) return L.map(e => e.q); const hit = []; for (const e of L) { reportHit(e.q, dmg, { x: e.dx || fx, z: e.dz || fz }, Object.assign({ player: true }, o)); hit.push(e.q); } return hit; };
   // hitscan: nearest living zombie within .45 m of the ray (origin ox,oz heading dx,dz unit) inside `range`; returns {t,dead} or null
   out.shoot = (ox, oz, dx, dz, range, dmg) => { let best = null, bt = range; for (const q of zs) { if (q.dead) continue; const p = q.root.position, rx = p.x - ox, rz = p.z - oz, t = rx * dx + rz * dz; if (t < .2 || t >= bt) continue; if (Math.abs(rx * dz - rz * dx) < .45) { best = q; bt = t; } } if (!best) return null; const dead = reportHit(best, dmg, { x: dx, z: dz }); return { t: bt, dead }; };
   out.lastHit = null;
@@ -254,12 +268,12 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       q.hp = hp;
       const air = !!(flags & 2);
       if (dead && !q.dead) kill(q, { x: Math.sin(ry), z: Math.cos(ry) }, air ? { boom: true, car: true } : {});
-      else if (!dead && q.dead) { q.dead = false; q.deadT = 0; q._deadHeld = false; q.air = false; }
+      else if (!dead && q.dead) { q._pk = 0; q.dead = false; q.deadT = 0; q._deadHeld = false; q.air = false; }
       if (air && !q.air && q.dead) { q.air = true; q.vy = q.vy || 6; }
       if (!dead) {
         const name = ANIM_S[anim] || 'Walk_Loop';
-        if (name !== 'Death01' && q.curName !== name && !q.hurtT) {
-          try { q.play(name, { fade: .15, speed: name === 'Jog_Fwd_Loop' ? 1.2 : name === 'Fixing_Kneeling' ? 1.4 : .62 }); } catch (e) { /* anim */ }
+        if (name !== 'Death01' && q.curName !== name && !q.hurtT && !(q._rx > 0) && !(q._pk && now - q._pk < 1400)) {
+          try { q.play(name, { fade: .15, speed: name === 'Jog_Fwd_Loop' ? 1.2 : name === 'Fixing_Kneeling' ? 1.4 : (name === 'Hit_Chest' || name === 'Hit_Head') ? 1.4 : .62 }); } catch (e) { /* anim */ }
         }
         q.st = (flags & 4) ? 'chase' : (q.st === 'chase' ? 'wander' : q.st);
       }
@@ -298,7 +312,8 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (z._keepBody || z.victim) { if (z.mixer) try { /* settled map bodies */ } catch (e) {} continue; }
       const pp = z.root.position;
       if (z.air) { stepAir(z, dt); if (z.dead) dead++; else alive++; continue; }
-      if (z._from && z._to) {
+      if (z._rx > 0) z._rx -= dt;
+      if (z._from && z._to && !(z._pk && now - z._pk < 1200)) {
         const span = 140; // one snapshot interval, phone-safe
         const u = Math.max(0, Math.min(1, (now - z._to.t) / span));
         pp.x = z._from.x + (z._to.x - z._from.x) * u;
@@ -306,6 +321,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         { const tw = W.towerAt && W.towerAt(pp.x, pp.z); const s = tw ? levelAt(tw, pp.x, pp.z, z.ly != null ? z.ly : tw.y0) : null; z.ly = s ? s.y : null; lyApply(z); } /* AQG-93: guests see zombies on the lighthouse stairs */
         z.root.rotation.y += angDiff(z.root.rotation.y, z._from.ry + angDiff(z._from.ry, z._to.ry) * u) * Math.min(1, dt * 14);
       }
+      if (z._kv) { const dk = Math.pow(.85, dt * 60); z._kv.x *= dk; z._kv.z *= dk; z._kd.x += z._kv.x * dt; z._kd.z += z._kv.z * dt; pp.x += z._kd.x; pp.z += z._kd.z; const dm = Math.exp(-dt * 2.6); z._kd.x *= dm; z._kd.z *= dm; if (Math.abs(z._kv.x) + Math.abs(z._kv.z) + Math.abs(z._kd.x) + Math.abs(z._kd.z) < .004) { z._kv = null; z._kd = null; } }
       const nd = P.length ? Math.min(...P.map(p => Math.hypot(p.x - pp.x, p.z - pp.z))) : 0; z._nd = nd;
       z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5);
       if (z.dead) {
@@ -313,8 +329,8 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.mixer && z.root.visible) try { z.mixer.update(dt); } catch (e) { /* mix */ }
         if (z.deadT > (z.brute ? 9.5 : 1.4)) dropZ(z);
       } else {
-        alive++;
-        if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
+        alive++; const frz = z.fz > 0; if (frz) z.fz -= dt;
+        if (z.mixer && z.root.visible && !frz) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
       }
     }
     drawBudget(); S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;
@@ -341,6 +357,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   out.byBid = (bid) => zs.filter(z => z.bid === bid && !z._gone);
   out.dropZ = dropZ;
   out.onClientHit = null;
+  out.onHitFx = null; // (z, dmg, dir, o, lethal) local blood / sparks / sound hook, set by town.js
   out.syncOn = false;
   out.hurtSid = (sid, dmg, dir, o) => { const z = zs.find(q => q.sid === (sid | 0)); if (!z) return false; return hurt(z, dmg, dir, o); };
 
@@ -373,7 +390,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const vis = z.root.visible; // still tick walk clips while on-screen, or mid-fog zombies stay in the bind T-pose
       const appeared = vis && !wasVis;
       if (hordeOn && z.horde && far && !vis) { /* AQG-96: beyond the fog nobody can see them: cheap AI, one real step every 3rd frame */ z._ad = (z._ad || 0) + dtAll; z._fk = ((z._fk | 0) + 1) % 3; if (z._fk) continue; dt = z._ad; z._ad = 0; }
-      if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.85); if (vis) { z.mixer.update(dt); zBones(z); } continue; } }
+      if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(Math.pow(.85, dt * 60)); if (vis) { if (z.fz > 0) z.fz -= dt; else { z.mixer.update(dt); zBones(z); } } continue; } }
       // state: notice / lose
       if (!near) continue; const det = calm ? 0 : z.nite ? (z.brute ? 62 : 80) : (near.crouch ? 7 : 14); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
       // AQG-84 wildlife (Z.prey from wildlife.js): a nearby player always wins over a deer; getting hurt also breaks off the hunt

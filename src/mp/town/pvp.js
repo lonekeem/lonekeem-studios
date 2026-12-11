@@ -127,9 +127,10 @@ export function attachPvp(ctx) {
       if (pick && (!best || tc < best.t)) best = { r: pick.r, t: tc, head: headHit, st: pick.st, mul: headHit ? 1 : PVP.CAR_MUL, car: k }; }
     return best; }
   function hit(r, dmg, kind) { const st = stance(r); if (st === 'clan') { stats.blockedClan++; const n = performance.now(); if (n - ffT > 2500) { ffT = n; ctx.toast('Clanmate — no friendly fire', 1.2); } return false; } if (st !== 'foe') return false; pend.set(r.id, (pend.get(r.id) || 0) + dmg); return true; }
-  function melee(cx, cz, rad, dmg) { let n = 0; for (const r of ctx.remotes.values()) { const st = stance(r); if (!st) continue; const car = carOf(r); const P = r.av.root.position;
-      if (car && (r.drv || r.ride)) { if (ctx.myCar && ctx.myCar() === car) continue; if (Math.abs(car.v || 0) > PVP.CAR_MELEE_V) continue; /* only at a stopped / crawling car: reach in through the window */ if (Math.hypot(r.x - cx, r.z - cz) > rad + .35 + PVP.CAR_HW) continue; if (hit(r, dmg * PVP.CAR_MUL, 'melee')) n++; continue; }
-      if (Math.hypot(P.x - cx, P.z - cz) > rad + .35) continue; if (hit(r, dmg, 'melee')) n++; } return n; }
+  let meleeHit = []; // v1.9.196: who the last melee swing struck (the attacker's screen shows blood + a flinch on them)
+  function melee(cx, cz, rad, dmg) { let n = 0; meleeHit = []; for (const r of ctx.remotes.values()) { const st = stance(r); if (!st) continue; const car = carOf(r); const P = r.av.root.position;
+      if (car && (r.drv || r.ride)) { if (ctx.myCar && ctx.myCar() === car) continue; if (Math.abs(car.v || 0) > PVP.CAR_MELEE_V) continue; /* only at a stopped / crawling car: reach in through the window */ if (Math.hypot(r.x - cx, r.z - cz) > rad + .35 + PVP.CAR_HW) continue; if (hit(r, dmg * PVP.CAR_MUL, 'melee')) { n++; meleeHit.push(r); } continue; }
+      if (Math.hypot(P.x - cx, P.z - cz) > rad + .35) continue; if (hit(r, dmg, 'melee')) { n++; meleeHit.push(r); } } return n; }
   function flush() { for (const [id, d] of pend) { if (d > 0) { net.evt({ t: 'pvph', to: id, d: Math.min(400, Math.round(d)) }); stats.sent++; } } pend.clear(); }
   // ---------- victim side ----------
   /** a grenade / launcher blast from another player: false = ignore (clanmate), true = take the damage */
@@ -217,5 +218,5 @@ export function attachPvp(ctx) {
     for (const id of [...known]) if (!net.peers.has(id)) known.delete(id);
   }
   function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); for (const id of [...marks.keys()]) dropMark(id); try { if (feedEl) feedEl.remove(); } catch (e) { /* dom */ } feedEl = null; streak = 0; }
-  return { BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, setLastHit(v) { lastHit = v || null; }, isOn: on, flush };
+  return { get meleeHit() { return meleeHit; }, BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, setLastHit(v) { lastHit = v || null; }, isOn: on, flush };
 }
