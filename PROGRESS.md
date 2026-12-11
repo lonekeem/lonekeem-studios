@@ -1,3 +1,18 @@
+# v1.9.203 — Realistic combat feel and hit contact in Quiet Falls free roam (AQG-111, versionCode 231)
+
+`#touch` unchanged (test:ctl ALL OK before release), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
+
+- Melee contact timing (`src/mp/town/town.js`): the swing clip is retimed so its full-extension frame lands exactly when the hit resolves (wind-up to contact 0.12-0.26 s by weapon weight, never on frame 0). Nothing takes damage before contact; swinging at air or at someone behind you does nothing. Reach follows how far the weapon visibly gets (story melee reach + 0.15 m), with the story's front-arc test and a soft lock that turns you toward the nearest zombie or enemy player in front.
+- Hit reactions (`src/mp/town/zombies.js`): knockback scales with the hit (fist / pistol light, shotgun / bat / axe heavy), headshots play Hit_Head, snap the head back and stagger longer; light rapid fire no longer restarts the flinch clip. Armored Brute per-player damage tracking (night boss rewards) kept through the rebase.
+- Effects (`src/mp/town/combatFx.js`, new): directional blood burst at the contact point, bullet sparks / dust, small floor splats, camera punch and a short hit-stop on heavy melee; pooled, local-only, reduced by the Still camera and gore settings.
+- PvP (`src/mp/town/pvp.js`, `town.js`): the attacker sees blood and a flinch on players struck by melee; getting hurt adds a camera punch.
+- Client hit prediction: a client sees its zombie hit at once (blood, flinch, predicted death) while the host stays the authority.
+- Audio (`src/audio.js`): weighty melee impacts by weapon type, weapon-weight whoosh, gun hit-confirm tick (higher on headshots), all from existing samples.
+- Rebased onto v1.9.202; conflicts in `town.js` (api getter list) and `zombies.js` (`hurt()`) resolved by keeping main's night-boss additions plus the combat-feel changes.
+- Proof (before release): `/workspace/atq-combat-proof/1024x471-melee-bat-contact-side.png`, `/workspace/atq-combat-proof/915x412-melee-bat-contact-side.png`, `/workspace/atq-combat-check/post/852x393-pvp-melee-attacker.png`; logs `/workspace/atq-combat-check/run2.log` (ctl ALL OK), `run3.log` (915x412, 1024x471 melee contact), `run4.log` (852x393 melee, gun, 2-player PvP melee and headshot).
+- Scope: the changes are in the Quiet Falls town code (solo and online free roam); the Story Mode combat code in `src/game` was not changed.
+Not tested: real phones, the live online lobby over a real network, Story Mode.
+
 # v1.9.202 — Weekly Challenges names + Weekly Champion bonus + unlockable player titles (AQG-118, versionCode 230)
 
 `#touch` unchanged (test:ctl ALL OK, 23 OK / 0 FAIL), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
