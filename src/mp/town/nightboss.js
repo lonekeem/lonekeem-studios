@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { BRUTE } from '../../game/zedKinds.js';
 import { resolveQuality } from '../../game/quality.js';
 
-export const NB = { START_P: .8, DAWN_P: .25, BOSS_DELAY: 7, GAP: 1.5, RUNNERS: 5, PER_EXTRA: 2, MAX_RUNNERS: 11, POT_MIN: 400, POT_MAX: 600, POT_PER_EXTRA: 75, MIN_SHARE: .04, MIN_DMG: 25, KILL_SHOW_S: 14 };
+export const NB = { HP_MUL: 1.5, START_P: .8, DAWN_P: .25, BOSS_DELAY: 7, GAP: 1.1, RUNNERS: 8, PER_EXTRA: 3, MAX_RUNNERS: 16, POT_MIN: 400, POT_MAX: 600, POT_PER_EXTRA: 75, MIN_SHARE: .04, MIN_DMG: 25, KILL_SHOW_S: 14 };
 const MODE = { NONE: 0, ACTIVE: 1, DONE: 2 };
 const LS_KEY = 'atq.nightboss.v1';
 
@@ -60,7 +60,7 @@ export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked,
   const players = () => { try { return Math.max(1, (getPlayers && getPlayers().length) || 1); } catch (e) { return 1; } };
   const sfx = (name, vol = .9) => { try { aud && aud.play && aud.play(name, { vol, flat: true }); } catch (e) { /* sfx */ } };
   const siren = (kind) => { try { aud && aud.hordeSiren && aud.hordeSiren(kind); } catch (e) { /* sfx */ } };
-  const maxRun = () => { let q = 'med'; try { q = resolve().Q.name; } catch (e) { /* default */ } return q === 'low' ? 4 : 5; };
+  const maxRun = () => { let q = 'med'; try { q = resolve().Q.name; } catch (e) { /* default */ } return q === 'low' ? 6 : 8; }; /* AQG-124: was 4 / 5 */
   const boss = () => (ST.sid && Z && Z.bySid) ? Z.bySid(ST.sid) : null;
   const liveRunners = () => { let n = 0; if (Z) for (const z of Z.zombies) if (z.nrunner && !z.dead && z.nite) n++; return n; };
   const active = () => ST.mode === MODE.ACTIVE;
@@ -93,7 +93,7 @@ export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked,
 
   // ---------- host: schedule + spawns ----------
   function start(opts = {}) {
-    ST.n++; lsWrite(); ST.t = 0; ST.maxHp = opts.hp || bruteHpFor(players()); ST.rem = opts.runners != null ? opts.runners : runnerCountFor(players()); ST.sid = 0; bossWant = opts.boss !== false; spawnAcc = 0; ST.kid = 0; ST.pay = []; ST.names = []; ST.pot = 0; forced = opts.at || null;
+    ST.n++; lsWrite(); ST.t = 0; ST.maxHp = opts.hp || Math.round(bruteHpFor(players()) * NB.HP_MUL); /* AQG-124: Brute is 1.5x tougher in multiplayer (1200 solo, 1650 for 2) */ ST.rem = opts.runners != null ? opts.runners : runnerCountFor(players()); ST.sid = 0; bossWant = opts.boss !== false; spawnAcc = 0; ST.kid = 0; ST.pay = []; ST.names = []; ST.pot = 0; forced = opts.at || null;
     setMode(MODE.ACTIVE);
   }
   function hostTick(dt, p) {
