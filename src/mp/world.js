@@ -12,6 +12,7 @@ import { attachClans } from './clanui.js';
 import { attachStaff } from './modui.js';
 import { myStatus, isStaffRole, formatBan } from './mod.js';
 import { refreshMine, myClanBrief } from './clans.js';
+import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse } from './roomcode.js';
 const roomMax = r => (r && r.mission ? COOP_MAX : MAX_PLAYERS);
 const $ = s => document.querySelector(s);
 const LS = (() => { try { localStorage.setItem('__w', 1); localStorage.removeItem('__w'); return localStorage; } catch (e) { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
@@ -134,7 +135,7 @@ async function joinRoom(room, title, ui, opts = {}) {
     const clan = myClanBrief();
     const look = Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor', clan });
     let L = null;
-    if (!test) {
+    if (!test && !codeOfRoom(room)) { // AQG-112: friend rooms are never listed in the public lobby
       try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
     const tw = await import('./town/town.js');
@@ -154,7 +155,8 @@ function buildUI() {
     <div class="wwel hidden" id="wWel"></div>
     <div class="wseg" id="wTabs" role="tablist"><button data-t="games" role="tab">World Lobby</button><button data-t="board" role="tab">Leaderboard</button><button data-t="clans" role="tab">Clans</button><button data-t="staff" role="tab" id="wStaffTab" class="hidden">Staff</button></div>
     <div class="wbody" id="wGames">
-      <div class="wact"><button class="primary wbig" id="btnQuickJoin">Quick Join</button><button class="wbig" id="btnCreateGame">Create Game</button><button class="wbig" id="btnPractice">Practice Alone</button></div>
+      <div class="wact"><button class="primary wbig" id="btnQuickJoin">Quick Join</button><button class="wbig" id="btnCreateGame">Create Game</button><button class="wbig" id="btnPractice">Practice Alone</button><button class="wbig wfriend" id="btnFriendRoom">Create Friend Room</button><button class="wbig wfriend" id="btnJoinCode">Join by Code</button></div>
+      <div class="wcode hidden" id="wCodeBox"></div>
       <div class="wsub small" id="wGamesInfo">Open games from players anywhere in the world</div>
       <div class="wlist" id="wRooms"></div>
     </div>
@@ -353,6 +355,43 @@ function buildUI() {
   }
   q('#btnCreateGame').onclick = async () => { const pick = await pickMode({ title: 'Create Game' }); if (!pick) return; const p = await profile(); const mi = pick.mission ? missionLabel(pick.mission).replace(/^.*· /, '') : ''; joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s " + (mi || 'game'), ui, { mission: pick.mission }); };
   q('#btnQuickJoin').onclick = async () => { const open = rooms.filter(r => r.players.length < roomMax(r)); if (open.length) { const r = open[0]; joinRoom(r.room, r.title, ui, { mission: r.mission }); } else { const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", ui); } };
+  // AQG-112: friend rooms with a 4-digit code
+  const codeBox = q('#wCodeBox');
+  const closeCode = () => { codeBox.classList.add('hidden'); codeBox.innerHTML = ''; q('#wGames').classList.remove('coding'); };
+  const friendTitle = async () => { const p = await profile(); return (p.name || 'Survivor') + "'s friend room"; };
+  q('#btnFriendRoom').onclick = async () => {
+    const b = q('#btnFriendRoom'); if (b.disabled) return; b.disabled = true; const old = b.textContent; b.textContent = 'Making code…';
+    let code; try { ({ code } = await newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
+    b.disabled = false; b.textContent = old;
+    joinRoom(roomOfCode(code), await friendTitle(), ui, { friendCode: code });
+  };
+  q('#btnJoinCode').onclick = () => {
+    if (!codeBox.classList.contains('hidden')) { closeCode(); return; }
+    codeBox.classList.remove('hidden'); q('#wGames').classList.add('coding');
+    codeBox.innerHTML = `<div class="wcodeL"><b>Join a friend's room</b><span class="small">Type the 4-digit code your friend sent you</span>
+        <div class="wcodeDigits" id="wCodeDigits" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <input id="wCodeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="4-digit room code">
+        <div class="wcodeMsg small" id="wCodeMsg" role="status"></div>
+        <div class="wcodeBtns"><button type="button" id="wCodeCancel">Cancel</button><button type="button" class="primary" id="wCodeGo" disabled>Join Room</button></div></div>
+      <div class="wpad" id="wPad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}<button type="button" data-k="del" aria-label="Delete">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="go" class="primary" aria-label="Join room">✓</button></div>`;
+    const inp = codeBox.querySelector('#wCodeIn'), digs = [...codeBox.querySelectorAll('#wCodeDigits span')], go = codeBox.querySelector('#wCodeGo'), msg = codeBox.querySelector('#wCodeMsg');
+    const sync = () => { const v = cleanCode(inp.value); if (inp.value !== v) inp.value = v; digs.forEach((d, i) => { d.textContent = v[i] || ''; d.classList.toggle('on', !!v[i]); d.classList.toggle('cur', i === v.length); }); go.disabled = v.length !== 4; codeBox.querySelector('[data-k="go"]').disabled = v.length !== 4; };
+    const submit = async () => {
+      const v = cleanCode(inp.value); if (v.length !== 4 || go.dataset.busy) return;
+      go.dataset.busy = '1'; msg.textContent = 'Looking for room ' + v + '…'; msg.classList.remove('warn');
+      const used = await fetchCodesInUse();
+      delete go.dataset.busy;
+      if (codeBox.classList.contains('hidden')) return;
+      if (used && !used.has(v)) { msg.textContent = 'No friend room with code ' + v + ' is open right now. Check the code with your friend.'; msg.classList.add('warn'); return; }
+      closeCode(); joinRoom(roomOfCode(v), await friendTitle(), ui, { friendCode: v });
+    };
+    inp.addEventListener('input', sync);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    codeBox.querySelector('#wCodeDigits').onclick = () => inp.focus();
+    codeBox.querySelector('#wPad').addEventListener('click', e => { const k = e.target.closest('button[data-k]'); if (!k) return; const key = k.dataset.k; if (key === 'go') { submit(); return; } let v = cleanCode(inp.value); v = key === 'del' ? v.slice(0, -1) : (v + key).slice(0, 4); inp.value = v; msg.textContent = ''; msg.classList.remove('warn'); sync(); });
+    codeBox.querySelector('#wCodeCancel').onclick = closeCode; go.onclick = submit;
+    sync(); if (!matchMedia('(pointer: coarse)').matches) setTimeout(() => inp.focus(), 50);
+  };
   q('#btnPractice').onclick = async () => {
     const pick = await pickMode({ title: 'Practice Alone', practice: true }); if (!pick) return;
     const PR = await profiles(); if (!PR.hasProfile()) { ui.hide(); const made = await openProfileScreen('auto'); if (!made) { $('#title').classList.remove('hidden'); ui.open('games'); return; } ui.show(); }
