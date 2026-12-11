@@ -1039,32 +1039,30 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
 
 /* AQG-112: 4-digit friend room codes */
 #online .wbig.wfriend{border-color:#3f7fb0;background:linear-gradient(180deg,rgba(46,92,130,.9),rgba(24,56,84,.9));color:#eaf6ff}
-#online .wcode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(8,22,34,.92);border:1px solid #2d5a7a}
+#online .wcode{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;gap:18px;background:rgba(2,8,5,.78);padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))}
 #online .wcode.hidden{display:none!important}
-#online .wcodeL{display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;position:relative;min-width:0}
-#online .wcodeL>b{font-size:16px}
+#online .wcodeL{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;position:relative;min-width:0;max-width:min(360px,60vw);padding:12px 16px;border-radius:14px;background:#081622;border:1px solid #2d5a7a}
+#online .wcodeL>b{font-size:18px}
 #online .wcodeDigits{display:flex;gap:8px;margin:2px 0}
-#online .wcodeDigits span{width:46px;height:54px;border-radius:10px;border:2px solid #3f7fb0;background:#061018;display:flex;align-items:center;justify-content:center;font:800 30px/1 system-ui;color:#fff;letter-spacing:.02em}
+#online .wcodeDigits span{width:50px;height:58px;border-radius:10px;border:2px solid #3f7fb0;background:#061018;display:flex;align-items:center;justify-content:center;font:800 32px/1 system-ui;color:#fff}
 #online .wcodeDigits span.cur{border-color:#8fd0ff;box-shadow:0 0 0 2px rgba(143,208,255,.25)}
-#online #wCodeIn{position:absolute;left:50%;bottom:40px;width:220px;height:54px;transform:translateX(-50%);opacity:0;font-size:16px;border:0;background:transparent;color:transparent;caret-color:transparent}
-#online .wcodeMsg{min-height:16px}#online .wcodeMsg.warn{color:#f0b07a}
-#online .wcodeBtns{display:flex;gap:8px}#online .wcodeBtns button{min-height:44px;min-width:110px}
-#online .wpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px}
-#online .wpad button{min-width:52px;min-height:46px;font:700 20px/1 system-ui;padding:0;border-radius:10px}
+#online #wCodeIn{position:absolute;left:50%;top:50%;width:230px;height:58px;transform:translate(-50%,-50%);opacity:0;font-size:16px;border:0;background:transparent;color:transparent;caret-color:transparent}
+#online .wcodeMsg{min-height:16px;max-width:300px}#online .wcodeMsg.warn{color:#f0b07a}
+#online .wcodeBtns{display:flex;gap:8px}#online .wcodeBtns button{min-height:46px;min-width:120px;font-size:15px}
+#online .wpad{display:grid;grid-template-columns:repeat(3,60px);gap:7px;padding:10px;border-radius:14px;background:#081622;border:1px solid #2d5a7a}
+#online .wpad button{min-width:60px;min-height:50px;font:700 22px/1 system-ui;padding:0;border-radius:10px}
 #online .wpad button:disabled,#online .wcodeBtns button:disabled{opacity:.45}
-@media (min-aspect-ratio:4/3) and (max-height:560px){
-  #online #wGames.coding .wact,#online #wGames.coding .wsub{display:none!important}
-  #online #wGames.coding .wcode{grid-column:1;grid-row:1/3;align-self:stretch;grid-template-columns:minmax(0,1fr);align-content:center}
-  #online #wGames.coding .wlist{grid-column:2}
-  #online .wcodeDigits span{width:40px;height:46px;font-size:26px}
-  #online .wpad{grid-template-columns:repeat(3,48px)}#online .wpad button{min-width:48px;min-height:44px}
+@media (max-height:420px){
+  #online .wcodeL{padding:8px 12px;gap:4px}#online .wcodeL>b{font-size:16px}
+  #online .wcodeDigits span{width:44px;height:48px;font-size:28px}
+  #online .wpad{grid-template-columns:repeat(3,56px);gap:6px;padding:8px}#online .wpad button{min-width:56px;min-height:46px}
 }
-#mpt #frChip{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:7px;padding:3px 4px 3px 11px;border-radius:16px;background:rgba(8,22,34,.82);border:1px solid rgba(143,208,255,.55);color:#eaf6ff;font:600 12px/1 system-ui,sans-serif;pointer-events:auto}
+@media (max-width:560px){#online .wcode{flex-direction:column;gap:10px}}
+#mpt #frChip{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + var(--frTop,52px));transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:7px;padding:2px 3px 2px 11px;border-radius:18px;background:rgba(8,22,34,.86);border:1px solid rgba(143,208,255,.6);color:#eaf6ff;font:600 12px/1 system-ui,sans-serif;pointer-events:auto}
 #mpt #frChip .frlbl{opacity:.8;letter-spacing:.04em;text-transform:uppercase;font-size:10px}
 #mpt #frChip .frcode{font:800 17px/1 system-ui;letter-spacing:.14em;color:#fff}
-#mpt .frcopy{min-height:32px;min-width:52px;padding:4px 10px;border-radius:13px;border:1px solid #3f7fb0;background:rgba(46,92,130,.9);color:#eaf6ff;font:700 12px/1 system-ui;cursor:pointer}
+#mpt .frcopy{min-height:36px;min-width:56px;padding:4px 11px;border-radius:15px;border:1px solid #3f7fb0;background:rgba(46,92,130,.95);color:#eaf6ff;font:700 12px/1 system-ui;cursor:pointer}
 #mpt .frcopy.ok{background:rgba(47,140,80,.95);border-color:#8fe0a8}
-#mpt .frrow{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;padding:5px 8px;border-radius:10px;background:rgba(8,22,34,.9);border:1px solid rgba(143,208,255,.45);color:#eaf6ff}
+#mpt .frrow{display:flex;align-items:center;justify-content:center;gap:10px;padding:5px 8px;border-radius:10px;background:rgba(8,22,34,.9);border:1px solid rgba(143,208,255,.45);color:#eaf6ff;flex:none}
 #mpt .frrow .frlbl{font-size:12px;opacity:.85}#mpt .frrow .frcode{font:800 22px/1 system-ui;letter-spacing:.16em;color:#fff}
 #mpt .frrow .frcopy{min-height:44px;min-width:100px;font-size:13px}
-#mpt .pausep .frrow{order:-1}

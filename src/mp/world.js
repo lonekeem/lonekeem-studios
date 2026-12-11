@@ -357,7 +357,7 @@ function buildUI() {
   q('#btnQuickJoin').onclick = async () => { const open = rooms.filter(r => r.players.length < roomMax(r)); if (open.length) { const r = open[0]; joinRoom(r.room, r.title, ui, { mission: r.mission }); } else { const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", ui); } };
   // AQG-112: friend rooms with a 4-digit code
   const codeBox = q('#wCodeBox');
-  const closeCode = () => { codeBox.classList.add('hidden'); codeBox.innerHTML = ''; q('#wGames').classList.remove('coding'); };
+  const closeCode = () => { codeBox.classList.add('hidden'); codeBox.innerHTML = ''; };
   const friendTitle = async () => { const p = await profile(); return (p.name || 'Survivor') + "'s friend room"; };
   q('#btnFriendRoom').onclick = async () => {
     const b = q('#btnFriendRoom'); if (b.disabled) return; b.disabled = true; const old = b.textContent; b.textContent = 'Making code…';
@@ -367,7 +367,7 @@ function buildUI() {
   };
   q('#btnJoinCode').onclick = () => {
     if (!codeBox.classList.contains('hidden')) { closeCode(); return; }
-    codeBox.classList.remove('hidden'); q('#wGames').classList.add('coding');
+    codeBox.classList.remove('hidden');
     codeBox.innerHTML = `<div class="wcodeL"><b>Join a friend's room</b><span class="small">Type the 4-digit code your friend sent you</span>
         <div class="wcodeDigits" id="wCodeDigits" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         <input id="wCodeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="4-digit room code">
