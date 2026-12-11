@@ -1124,3 +1124,12 @@ PWA (Chrome on Android, so Keem can add the site to the home screen):
 - Host (lowest player id) drops a crate every 3-4 min (first ~2.5 min) at one of 9 open town zones, all outside the Keem Family Farm safe zone; parachute fall ~18 s, orange/gold smoke flare for 4 min (blinks last 20 s). Hold interact 1.5 s; host picks the first opener. Loot rolled from crate id: $300-$600, ammo, 2 medkits, 3 bandages, 2-3 grenades, one unowned high-tier gun + ammo. Late joiners get one sdsync. No automatic GPS waypoint (tap the crate on the world map instead).
 - Proof: /workspace/atq-supplydrop-proof/{852x393,915x412,1024x471}-*.png, two private test clients (Supabase blocked), exactly 1 winner at each size. test:ctl ALL OK (/workspace/atq-supplydrop-notes/ctl.log).
 - Not verified: real phones, real online lobby / real network.
+
+## v1.9.198 (versionCode 226) — AQG-114 Weapon Upgrade Workbench at Keem Family Farm (Safe Haven)
+- New open workshop lean-to (bench, vise, pegboard tools, "WEAPON WORKBENCH · Upgrades · Keem Family Farm" sign) just east of the barn. Walk up and tap the hand (Weapon Workbench) to open; Esc closes.
+- Upgrades for owned guns paid with shared cash: Extended Mag (Tier I +35% rounds, Tier II +50%), Quick Reload (Tier I 25% faster, Tier II 35% faster), Suppressor (one tier, 70% quieter, zombies hear 17 m instead of 46 m, small suppressor on the barrel), Heavy Barrel (Tier I +15% damage, Tier II +25%).
+- New src/game/workbench.js and src/mp/town/farmWorkbench.js; wired in farm.js, town.js, game.js, data.js, audio.js; unit test tools/workbench/unit.mjs.
+- Upgrades saved in the shared save, work in Story Mode and online free roam, and ride along with cloud save merge. `#touch` unchanged (test:ctl ALL OK), `#btnLobby`, "Play as Keem", minimap size and "Keem Family Farm (Safe Haven)" kept.
+- Proof: /workspace/atq-workbench-proof/ ({iphone,pixel7,wide471}-prompt/menu-*/sup-*.png, pixel7-sup-held-*.png, story-pistol-sup.png); logs in /workspace/atq-workbench-notes/ (run-*.log, story2-*.log, ctl.log).
+- Known: the bottom row of upgrade cards is partly clipped at the panel's lower edge on 852x393 / 915x412 (Buy buttons still visible). Browser console shows a THREE texSubImage2D warning during the runs.
+- Not verified: real phones, real online lobby / network.
