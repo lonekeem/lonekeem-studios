@@ -5,13 +5,14 @@ import { V3, rnd, angLerp, clamp, canvasTex } from './util.js';
 import { mulberry } from './looks.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const KIND = { walker: 'walker', runner: 'runner', tank: 'tank', spitter: 'spitter', nrunner: 'nrunner', brute: 'brute' };
+export const KIND = { walker: 'walker', runner: 'runner', tank: 'tank', spitter: 'spitter', nrunner: 'nrunner', brute: 'brute', mega: 'mega' }; // AQG-142: mega = timed World Boss (Mega Brute / Infected Warden)
 
 const COL = {
   runner: { skin: '#8fa86a', shirt: '#8a241c', pants: '#241614', jacket: '#6a1c18', jsleeve: '#4a1410', shoes: '#1a0c0a', hair: '#1a100c' },
   tank: { skin: '#6a7a58', shirt: '#2a3036', pants: '#1a1c20', jacket: '#3a4048', jsleeve: '#2c3238', shoes: '#141210', hair: '#0c0a08' },
   nrunner: { skin: '#b9c6cf', shirt: '#1d2733', pants: '#10151c', jacket: '#26334a', jsleeve: '#1b2536', shoes: '#0b0d11', hair: '#0f1217' },
   brute: { skin: '#7d8668', shirt: '#3c2c24', pants: '#23211d', jacket: '#4b3b2f', jsleeve: '#35291f', shoes: '#14110e', hair: '#0c0a08' },
+  mega: { skin: '#6c6878', shirt: '#1e1c24', pants: '#141318', jacket: '#26232e', jsleeve: '#1b1922', shoes: '#0b0a0d', hair: '#08070a' },
   spitter: { skin: '#c4b25a', shirt: '#4a6a28', pants: '#323e1c', jacket: '#5a7030', jsleeve: '#3e5220', shoes: '#2a2a16', hair: '#3a4a20' },
 };
 
@@ -85,7 +86,15 @@ function mats() {
   const spike = new THREE.ConeGeometry(.026, .13, 6);
   const tireRing = new THREE.TorusGeometry(.085, .028, 6, 12);
   const strap = new THREE.BoxGeometry(.34, .045, .06);
-  _mats = { scrapOrange, scrapBlue, scrapGrey, rubber, eyeGlow, eyeHalo, eyesGeo, slab, bucket, spike, tireRing, strap, armor, rust, belly, glob, puddle, ring, flare, plate, pauldron, bracer, helm, bellyGeo, globGeo, puddleGeo, ringGeo, cloth, clothDirty, rag, ragOlive, ragGray, bandage, wrap, flap, patch };
+  // AQG-142 World Boss kit: dark gunmetal plates with glowing seams (orange-red Mega Brute / toxic green Infected Warden). Plain shapes, no letters or logos.
+  const megaArmor = new THREE.MeshStandardMaterial({ color: '#33363f', metalness: .82, roughness: .3, emissive: '#160a08', emissiveIntensity: .35 }); megaArmor.customProgramCacheKey = () => 'zedMegaArmor';
+  const megaGlow = [new THREE.MeshBasicMaterial({ color: '#ff5a1e', toneMapped: false }), new THREE.MeshBasicMaterial({ color: '#7dff3a', toneMapped: false })]; megaGlow[0].customProgramCacheKey = () => 'zedMegaGlowR'; megaGlow[1].customProgramCacheKey = () => 'zedMegaGlowG';
+  const halo = (a, b) => canvasTex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, a); gr.addColorStop(.4, b); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }, false);
+  const megaHalo = [new THREE.SpriteMaterial({ map: halo('rgba(255,210,150,1)', 'rgba(255,80,20,.55)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }), new THREE.SpriteMaterial({ map: halo('rgba(220,255,170,1)', 'rgba(110,255,40,.55)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })];
+  megaHalo[0].customProgramCacheKey = () => 'zedMegaHaloR'; megaHalo[1].customProgramCacheKey = () => 'zedMegaHaloG';
+  const megaCore = new THREE.SphereGeometry(.05, 12, 10);
+  const megaHorn = new THREE.ConeGeometry(.035, .2, 8);
+  _mats = { megaArmor, megaGlow, megaHalo, megaCore, megaHorn, scrapOrange, scrapBlue, scrapGrey, rubber, eyeGlow, eyeHalo, eyesGeo, slab, bucket, spike, tireRing, strap, armor, rust, belly, glob, puddle, ring, flare, plate, pauldron, bracer, helm, bellyGeo, globGeo, puddleGeo, ringGeo, cloth, clothDirty, rag, ragOlive, ragGray, bandage, wrap, flap, patch };
   return _mats;
 }
 
@@ -132,6 +141,7 @@ const KIND_BUILDS = {
   tank: ['heavy', 'tall', 'average'],
   nrunner: ['skinny', 'tall'],
   brute: ['heavy'],
+  mega: ['heavy'],
   spitter: ['heavy', 'short', 'average'],
 };
 const KIND_OUTFITS = {
@@ -140,6 +150,7 @@ const KIND_OUTFITS = {
   tank: ['work', 'overalls', 'camo', 'hunter', 'fire', 'hazmat', 'survivor', 'trench', 'tactical'],
   nrunner: ['night', 'track', 'street', 'bomber', 'classic'],
   brute: ['work', 'overalls', 'tactical', 'survivor'],
+  mega: ['tactical', 'work'],
   spitter: ['scrubs', 'smock', 'chef', 'hazmat', 'cardigan', 'blouse', 'button', 'overalls', 'classic'],
 };
 const DECAY = [
@@ -172,13 +183,16 @@ export function applyKindLook(look, kind) {
   // Procedural mannequin (no avatar skin) so rolled outfits, hair, skin and builds actually show.
   // Avatar skins hide dressChar parts, which made every rigged walker look the same and left extras floating.
   const HAT = { hunter:1, fire:1, street:1, parka:1, sheriff:1, tactical:1, hazmat:1, hoodie:1, pinkhood:1, night:1, poncho:1, varsity:1 };
-  if (HAT[look.outfit] || kind === 'tank' || kind === 'brute') look.zedExtras.headWrap = false;
+  if (HAT[look.outfit] || kind === 'tank' || kind === 'brute' || kind === 'mega') look.zedExtras.headWrap = false;
   if (kind === 'nrunner') { // AQG-116 Night Runner: lean, tall, pale grey-blue skin, dark clothes, glowing pale eyes (dressKind)
     look.headK = 1.1 + r() * .1; look.rig = null; look.build = .72 + r() * .06; look.height = 1.08 + r() * .05;
     look.decayTint = '#b4c4cf'; look.decayMix = .86; look.grime = .5 + r() * .25; delete look.tint;
   } else if (kind === 'brute') { // AQG-116 Armored Brute: very wide, very tall, big-zombie rig, scrap plates added in dressKind
     look.build = 1.5 + r() * .08; look.height = .98 + r() * .04; look.headK = 1.0 + r() * .06; look.rig = 'zombie_big';
     look.decayTint = '#7d8a66'; look.decayMix = .62; look.zedExtras.helm = false; look.zedExtras.pauldronL = false; look.zedExtras.pauldronR = false; look.zedExtras.flap = false; look.zedExtras.ragArm = false;
+  } else if (kind === 'mega') { // AQG-142 World Boss: the widest, tallest body in the game, big-zombie rig, gunmetal plates + glowing seams in dressKind
+    look.build = 1.66 + r() * .06; look.height = 1.0; look.headK = 1.02; look.rig = 'zombie_big'; look.grime = .7;
+    look.decayTint = '#6c6878'; look.decayMix = .6; delete look.tint; for (const k of Object.keys(look.zedExtras)) look.zedExtras[k] = false;
   } else if (kind === 'runner') {
     look.headK = 1.16 + r() * .12;
     look.rig = null;
@@ -202,11 +216,20 @@ export function applyKindLook(look, kind) {
 
 export const BRUTE = { hp: 800, hpPerExtra: 300, maxExtra: 3, bodyMul: .55, hit: 24, scale: 1.95 };
 export const NRUNNER = { hp: 44, hit: 13 };
+/** AQG-142 World Boss (Mega Brute / Infected Warden): hp 2000 solo, +1200 per extra player (up to +5). Body shots do 45%, headshots / fire / explosions full. Heavy jab + ground slam. */
+export const MEGA = { hp: 2000, hpPerExtra: 1200, maxExtra: 5, bodyMul: .45, hit: 30, slam: 26, slamR: 5.2, slamCd: 6.5, scale: 2.75, reach: 2.75, names: ['Mega Brute', 'Infected Warden'] };
+/** World Boss look variant from its synced look seed: 0 = Mega Brute (orange-red glow), 1 = Infected Warden (toxic green glow). */
+export const megaVariant = (lseed) => ((lseed | 0) >>> 0) % 2;
 export function kindStats(kind, o = {}, wave = 0, look = null) {
   const h = (look && look.height) || 1;
   if (kind === 'nrunner') {
     const hp = o.hp || NRUNNER.hp;
     return { kind, hp, maxHp: hp, speed: o.speed || rnd(5.5, 6.1), scale: o.scale || rnd(1.0, 1.05) * h, runner: true, tank: false, spitter: false, armor: null };
+  }
+  if (kind === 'mega') {
+    const hp = o.hp || MEGA.hp; const maxHp = o.maxHp || hp;
+    return { kind, hp, maxHp, speed: o.speed || rnd(1.75, 1.95), scale: o.scale || MEGA.scale, runner: false, tank: true, spitter: false, brute: true, mega: true,
+      armor: (hit) => (hit && (hit.head || hit.flame || hit.boom)) ? 1 : MEGA.bodyMul };
   }
   if (kind === 'brute') {
     const hp = o.hp || BRUTE.hp; const maxHp = o.maxHp || hp;
@@ -285,8 +308,8 @@ function dressVariety(z, look) {
 
 export function dressKind(z, kind) {
   z.kind = kind;
-  z.runner = kind === 'runner' || kind === 'nrunner'; z.tank = kind === 'tank' || kind === 'brute'; z.spitter = kind === 'spitter';
-  if (kind === 'nrunner') z.nrunner = true; if (kind === 'brute') z.brute = true;
+  z.runner = kind === 'runner' || kind === 'nrunner'; z.tank = kind === 'tank' || kind === 'brute' || kind === 'mega'; z.spitter = kind === 'spitter';
+  if (kind === 'nrunner') z.nrunner = true; if (kind === 'brute' || kind === 'mega') z.brute = true; if (kind === 'mega') z.mega = true;
   const look = z.look || {};
   paint(z, kind, look);
   const M = mats();
@@ -319,6 +342,31 @@ export function dressKind(z, kind) {
     addPlate(z, 'DEF-forearm.R', M.tireRing, M.rubber, [0, .06, 0], [Math.PI / 2, 0, 0], [1.25, 1.25, 1.3]);
     addPlate(z, 'DEF-head', M.bucket, M.scrapGrey, [0, .13, .0], [0.1, 0, 0], [1.25, 1.0, 1.25]);
     addPlate(z, 'DEF-head', M.strap, M.rubber, [0, .06, .14], [0, 0, 0], [.55, .35, .6]);
+  } else if (kind === 'mega') {
+    // AQG-142 World Boss: gunmetal chest / back / shoulder / arm / shin plates, horned helm, glowing eye slit, chest core and seams.
+    // ~20 small meshes on shared geometry + materials, only one boss is ever alive.
+    const v = megaVariant(z.lseed); z.megaV = v; const A = M.megaArmor, G = M.megaGlow[v];
+    addPlate(z, 'DEF-spine003', M.slab, A, [0, .04, .215], [0.22, 0, 0], [1.75, 1.5, 1.25]);
+    addPlate(z, 'DEF-spine003', M.strap, G, [0, -.07, .245], [0.2, 0, 0], [1.1, .28, .5]);
+    addPlate(z, 'DEF-spine003', M.megaCore, G, [0, .07, .25], [0, 0, 0], [1, 1, .6]);
+    const core = new THREE.Sprite(M.megaHalo[v]); core.scale.set(.32, .32, .32); core.position.set(0, .07, .27); attachPart(z, 'DEF-spine003', core); (z._kindMesh = z._kindMesh || []).push(core); z._megaCore = core;
+    addPlate(z, 'DEF-spine002', M.slab, A, [0, .02, -.21], [-0.15, 0, 0], [1.7, 1.4, 1.2]);
+    for (const [k, y] of [[0, .14], [1, .03], [2, -.08]]) addPlate(z, 'DEF-spine002', M.megaHorn, k === 1 ? G : A, [0, y, -.25], [-1.2, 0, 0], [1.3, 1.1, 1.3]);
+    for (const s of [1, -1]) {
+      const arm = s > 0 ? 'DEF-upper_arm.L' : 'DEF-upper_arm.R', fore = s > 0 ? 'DEF-forearm.L' : 'DEF-forearm.R', shin = s > 0 ? 'DEF-shin.L' : 'DEF-shin.R';
+      addPlate(z, arm, M.pauldron, A, [s * .02, .13, .04], [0, 0, s * .5], [2.15, 1.9, 2.0]);
+      addPlate(z, arm, M.strap, G, [s * .02, .1, .13], [0, 0, s * .5], [.55, .3, .3]);
+      addPlate(z, arm, M.megaHorn, A, [s * .05, .24, .04], [0, 0, s * .55], [1.2, 1.2, 1.2]);
+      addPlate(z, arm, M.megaHorn, A, [s * .01, .23, -.05], [-.4, 0, s * .45], [1, 1, 1]);
+      addPlate(z, fore, M.bracer, A, [0, .05, 0], [0, 0, 0], [1.7, 1.25, 1.7]);
+      addPlate(z, fore, M.tireRing, G, [0, .11, 0], [Math.PI / 2, 0, 0], [1.25, 1.25, .45]);
+      addPlate(z, shin, M.bracer, A, [0, .06, .02], [0, 0, 0], [1.75, 1.5, 1.75]);
+    }
+    addPlate(z, 'DEF-head', M.helm, A, [0, .11, .01], [0.15, 0, 0], [1.6, 1.15, 1.6]);
+    addPlate(z, 'DEF-head', M.megaHorn, A, [.13, .2, .0], [0, 0, -.85], [1.1, 1.5, 1.1]);
+    addPlate(z, 'DEF-head', M.megaHorn, A, [-.13, .2, .0], [0, 0, .85], [1.1, 1.5, 1.1]);
+    addPlate(z, 'DEF-head', M.strap, G, [0, .055, .125], [0, 0, 0], [.5, .38, .5]);
+    const eye = new THREE.Sprite(M.megaHalo[v]); eye.scale.set(.3, .13, .13); eye.position.set(0, .055, .15); attachPart(z, 'DEF-head', eye); (z._kindMesh = z._kindMesh || []).push(eye);
   } else if (kind === 'spitter') {
     const bs = look.bellyS || 1;
     const belly = addPlate(z, 'DEF-spine.001', M.bellyGeo, M.belly, [0, .05, .05], [0.42, 0, 0], [1.45 * bs, .36 * bs, .62 * bs]);
@@ -570,6 +618,7 @@ export function kindMinimapColor(z) {
 
 export function kindKillXP(z, o = {}) {
   if (z.boss) return 400;
+  if (z.mega) return 600;
   if (z.brute) return 220;
   if (z.nrunner) return o.head ? 24 : 16;
   if (z.tank) return o.head ? 36 : 30;
