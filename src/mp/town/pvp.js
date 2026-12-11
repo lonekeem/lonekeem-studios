@@ -190,6 +190,7 @@ export function attachPvp(ctx) {
     const seen = seenBk.get(from); const ks = Math.min(Math.floor(+e.ks || 0), seen && now - seen.t < 20000 ? seen.n : 0); // the victim's claimed streak must match what its state stream showed us
     if (!mine) { feedAdd({ a: kname, b: vname, me: 0, bounty: ks >= BOUNTY.MIN }); return; }
     stats.kills++; feedAdd({ a: kname, b: vname, me: 1, bounty: ks >= BOUNTY.MIN });
+    try { window.dispatchEvent(new CustomEvent('atq:pvpkill')); } catch (er) { /* AQG-130 career PvP kills */ }
     const last = lastKilled.get(from); lastKilled.set(from, now);
     if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; noteStreak(); } // hitting the same player again within 2 minutes does not grow the streak
     let bonus = 0; if (ks >= BOUNTY.MIN && now - (paidFrom.get(from) || -1e9) > BOUNTY.PAY_COOLDOWN_MS) { bonus = bountyValue(ks); paidFrom.set(from, now); }

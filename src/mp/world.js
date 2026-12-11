@@ -13,6 +13,7 @@ import { attachStaff } from './modui.js';
 import { myStatus, isStaffRole, formatBan } from './mod.js';
 import { refreshMine, myClanBrief } from './clans.js';
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse } from './roomcode.js';
+import { attachPlayerCards } from './playerCard.js'; // AQG-130 tap-to-view Player Profile + invite cards
 const roomMax = r => (r && r.mission ? COOP_MAX : MAX_PLAYERS);
 const $ = s => document.querySelector(s);
 const LS = (() => { try { localStorage.setItem('__w', 1); localStorage.removeItem('__w'); return localStorage; } catch (e) { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
@@ -98,7 +99,7 @@ async function lobbyChannel() {
       if (isTestRoom(m.room, m)) continue;
       people++; if (!m.room) continue;
       const r = rooms.get(m.room) || { room: m.room, players: [], at: Infinity, host: '', avatar: null };
-      r.players.push(m.name || 'Survivor'); if ((m.at || 0) < r.at) { r.at = m.at || 0; r.host = m.name || 'Survivor'; r.avatar = m.avatar || null; r.title = m.title || ''; r.mission = m.mission || null; }
+      r.players.push(m.name || 'Survivor'); if ((m.at || 0) < r.at) { r.at = m.at || 0; r.host = m.name || 'Survivor'; r.avatar = m.avatar || null; r.uid = m.uid || null; r.title = m.title || ''; r.mission = m.mission || null; }
       rooms.set(m.room, r);
     }
     L.rooms = [...rooms.values()].sort((a, b) => b.players.length - a.players.length || a.at - b.at); L.people = people; L.onChange && L.onChange();
@@ -136,7 +137,7 @@ async function joinRoom(room, title, ui, opts = {}) {
     const look = Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor', clan });
     let L = null;
     if (!test && !codeOfRoom(room)) { // AQG-112: friend rooms are never listed in the public lobby
-      try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
+      try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, char: look.name, avatar: p.avatarUrl || null, uid: (p && p.uid) || null, at: Date.now(), mission: opts.mission || null }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
     const tw = await import('./town/town.js');
     await tw.enterTown({ look, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
@@ -330,7 +331,7 @@ function buildUI() {
   function renderRooms(rooms) {
     const el = q('#wRooms');
     if (!rooms.length) { el.innerHTML = `<div class="wempty">No open games right now.<br><span class="small">Tap <b>Create Game</b> and others can join you.</span></div>`; return; }
-    el.innerHTML = rooms.map(r => { const n = r.players.length, mx = roomMax(r), full = n >= mx; return `<div class="wroom">${avatarHTML(r.host, r.avatar)}<div class="wrn"><b>${esc(r.title || r.host + "'s game")}</b><span class="small">${esc(missionLabel(r.mission))}</span></div><span class="wcnt${full ? ' full' : ''}">${n}/${mx}</span><button data-room="${esc(r.room)}" ${full ? 'disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`; }).join('');
+    el.innerHTML = rooms.map(r => { const n = r.players.length, mx = roomMax(r), full = n >= mx; return `<div class="wroom" data-uid="${esc(r.uid || '')}" data-host="${esc(r.host || '')}">${avatarHTML(r.host, r.avatar)}<div class="wrn"><b>${esc(r.title || r.host + "'s game")}</b><span class="small">${esc(missionLabel(r.mission))}</span></div><span class="wcnt${full ? ' full' : ''}">${n}/${mx}</span><button data-room="${esc(r.room)}" ${full ? 'disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`; }).join('');
     el.querySelectorAll('button[data-room]').forEach(b => b.onclick = () => { const r = rooms.find(x => x.room === b.dataset.room); joinRoom(r.room, r.title, ui, { mission: r.mission }); });
   }
   let rooms = [];
@@ -475,6 +476,14 @@ function buildUI() {
     onBoardKind: kind => { loadBoard(); },
   });
   ui._staff = attachStaff(root, { flash: (msg) => flash(msg) });
+  // AQG-130: tap any player (lobby host, leaderboard, clan roster, friends, World Chat) -> Player Profile; Game Invite cards join here
+  attachPlayerCards(root, {
+    self: () => profile(),
+    newCode: async () => { try { return (await newRoomCode()).code; } catch (e) { return String(Math.floor(Math.random() * 10000)).padStart(4, '0'); } },
+    joinCode: async code => joinRoom(roomOfCode(code), await friendTitle(), ui, { friendCode: code }),
+    joinRoom: (room, title) => joinRoom(room, title || 'Quiet Falls', ui),
+    friendTitle,
+  });
   return ui;
 }
 

@@ -24,6 +24,7 @@ export function handleHardwareBack() {
   if (handleGateBack()) return true;
   // Highest overlays first.
   if (vis('#charSel')) return click('#charSelCancel');
+  if (document.querySelector('#pcard.on')) return click('#pcard .pcX'); // AQG-130 Player Profile card
   if (document.querySelector('#welcomePack.on')) return click('#wpLater'); // AQG-120 Starter Pack popup (back = Later, not claimed)
   if (vis('#tutOffer')) return click('#tutSkip') || click('#tutMenu') || click('#tutStay') || click('#tutStart');
   if (vis('#layEdit')) return click('#layEdit #leDone, #layEdit .back');
