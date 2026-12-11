@@ -2,6 +2,7 @@
 import { sb, getUser } from './online.js';
 import { getProfile, saveProfile } from './profile.js';
 import { cleanBanner, DEFAULT_BANNER } from './clanBanner.js';
+import { myRank } from '../ui/ranks.js'; // AQG-134 career level gate for creating a clan
 
 const isLocal = () => typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const rpcErr = (error) => {
@@ -28,6 +29,7 @@ const rpcErr = (error) => {
     [/own banner/i, "You can't report your own clan's banner. Edit or reset it instead."],
     [/admin only/i, 'Only an admin can do that.'],
     [/no clan/i, 'That clan is gone.'],
+    [/level 10 needed/i, "Your level hasn't synced to your account yet (or you're below Lv. 10). Wait a few seconds and try again — joining a clan works at any level."],
     [/not enough cash/i, 'Not enough cash to create a clan.'],
     [/sync cash first/i, 'Your cash has not been saved to your account yet. Sign in, wait a moment, then try again.'],
   ];
@@ -42,6 +44,10 @@ async function call(name, args) {
 }
 
 export const MAX_MEMBERS = 30;
+export const CLAN_CREATE_MIN_LV = 10; // AQG-134: Lv 10 (Survivor) to create/buy a clan. JOINING (browse, request, invite) is open at ANY level. Server: atq_mp.clan_create_min_lv()
+export const clanLockMsg = lv => `Reach Lv. ${CLAN_CREATE_MIN_LV} (Survivor) to create a clan (you're Lv. ${lv}) — you can still join any clan at any level!`;
+export function myClanLevel() { try { return myRank().lv | 0 || 1; } catch (e) { return 1; } }
+export const canCreateClan = () => myClanLevel() >= CLAN_CREATE_MIN_LV;
 export const CLAN_CREATE_PRICE = 2500; // in-game cash; must match atq_mp.clan_create_price()
 export const money = n => '$' + Math.max(0, Math.floor(+n || 0)).toLocaleString('en-US');
 
@@ -82,7 +88,15 @@ export async function clanBoard(sort = 'kills', limit = 50) {
   return call('clan_board', { p_sort: sort, p_limit: limit, p_me: u && u.id ? u.id : null });
 }
 export async function clanTags(ids = []) { return call('clan_tags', { p_ids: ids }); }
+/** put my current career level on the server (atq_mp.career_ranks) so clan_create's level check sees it; "too fast" just means it was synced a moment ago */
+async function syncRankBeforeCreate() {
+  const r = myRank(); const c = await sb();
+  const { error } = await c.rpc('lb_rank_submit', { p_guest: null, p_secret: null, p_lv: r.lv, p_xp: r.xp });
+  if (error && !/too fast/i.test(error.message || '')) throw new Error("Couldn't sync your level to your account — check your connection and try again.");
+}
 export async function clanCreate({ name, tag, banner, join }) {
+  const lv = myClanLevel(); if (lv < CLAN_CREATE_MIN_LV) throw new Error(clanLockMsg(lv));
+  await syncRankBeforeCreate();
   const data = await call('clan_create', { p_name: cleanClanName(name), p_tag: cleanClanTag(tag), p_banner: cleanBanner(banner || DEFAULT_BANNER), p_join: join === 'invite' ? 'invite' : 'request' });
   if (data && data.cash != null) applySharedCash(data.cash);
   return data;

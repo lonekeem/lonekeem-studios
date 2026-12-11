@@ -7,6 +7,7 @@ import {
 } from './friends.js';
 import { forgetMine } from './clans.js';
 const netWhy = e => { const m = (e && e.message) || String(e || ''); return /Failed to fetch|NetworkError|Load failed|ERR_INTERNET|ERR_NETWORK/i.test(m) ? 'You are offline. Check your connection and try again.' : (m || 'Something went wrong. Try again.'); }; // v1.9.209 QA: no raw 'TypeError: Failed to fetch'
+import { rkSlot } from './rankSlots.js'; // AQG-134 everyone's level
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
@@ -63,7 +64,7 @@ export function attachFriends(root, ctx) {
     return `<span class="fav">${avatarHTML(p.name, p.avatar, 'wav')}${dot}</span>`;
   }
   function who(p, extra) {
-    return `<div class="fwho"><b>${esc(p.name)}${p.clan_tag ? ` <span class="ctag">[${esc(p.clan_tag)}]</span>` : ''}</b><span class="small ${p.online ? 'fon' : ''}">${esc(extra != null ? extra : lastSeenText(p))}</span></div>`;
+    return `<div class="fwho"><b>${rkSlot(p.id)}${esc(p.name)}${p.clan_tag ? ` <span class="ctag">[${esc(p.clan_tag)}]</span>` : ''}</b><span class="small ${p.online ? 'fon' : ''}">${esc(extra != null ? extra : lastSeenText(p))}</span></div>`;
   }
   function inviteBtn(p) {
     if (!canInviteTo(p)) return '';
