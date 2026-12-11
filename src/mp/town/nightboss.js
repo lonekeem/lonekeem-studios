@@ -34,7 +34,7 @@ export function splitBrute(dmgBy, maxHp) {
 
 const CSS = `#nbBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 100px);transform:translate(-50%,-6px);z-index:9;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;color:#e9ddff;font:800 14px/1.25 system-ui,sans-serif;max-width:min(88vw,540px)}
 #nbBanner.on{opacity:1;transform:translate(-50%,0)}
-#nbBanner .nbt{display:block;padding:5px 16px;border-radius:9px;background:linear-gradient(180deg,rgba(54,20,92,.94),rgba(26,8,52,.94));border:1px solid #b98cff;letter-spacing:.06em;font-size:16px;box-shadow:0 0 18px rgba(150,90,255,.45)}
+#nbBanner .nbt{display:block;padding:5px 14px;border-radius:9px;background:linear-gradient(180deg,rgba(54,20,92,.94),rgba(26,8,52,.94));border:1px solid #b98cff;letter-spacing:.03em;font-size:16px;box-shadow:0 0 18px rgba(150,90,255,.45)}
 #nbBanner .nbs{display:block;margin-top:4px;padding:3px 12px;border-radius:999px;background:rgba(10,10,12,.82);border:1px solid #b98cff88;font-weight:650;font-size:12px;letter-spacing:.02em}
 #nbBanner.ok .nbt{background:linear-gradient(180deg,rgba(24,92,44,.94),rgba(10,52,26,.94));border-color:#9be37a;box-shadow:0 0 18px rgba(120,255,120,.35)}
 #nbBanner.ok .nbs{border-color:#9be37a88}
@@ -43,7 +43,7 @@ const CSS = `#nbBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area
 #nbBar .nbk{display:block;height:9px;border-radius:5px;background:rgba(10,6,8,.78);border:1px solid #ff6a5a;overflow:hidden;box-shadow:0 0 8px rgba(255,60,40,.55)}
 #nbBar .nbf{display:block;height:100%;width:100%;background:linear-gradient(90deg,#b3261e,#ff6a3d);transform-origin:left center}
 #nbBar .nbh{display:block;margin-top:1px;font-size:9px;letter-spacing:.04em;font-weight:700;color:#fff}
-@media (max-height:430px){#nbBanner{top:calc(max(4px,env(safe-area-inset-top)) + 92px)}#nbBanner .nbt{font-size:14px;padding:4px 12px}#nbBanner .nbs{font-size:11px}#nbBar{width:112px;margin-left:-56px}}`;
+@media (max-height:520px){#nbBanner{top:calc(max(4px,env(safe-area-inset-top)) + 106px);max-width:min(52vw,470px)}#nbBanner .nbt{font-size:14px;padding:3px 10px}#nbBanner .nbs{font-size:11px;padding:2px 10px}#nbBar{width:112px;margin-left:-56px}}`;
 
 export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked, toast, aud, root, myId, nameOf, reward, announce, resolve = resolveQuality }) {
   const ST = { n: 0, mode: MODE.NONE, sid: 0, maxHp: 0, rem: 0, t: 0, kid: 0, pay: [], names: [], pot: 0 };
@@ -67,7 +67,7 @@ export function attachNightBoss({ DN, Z, cam, getMe, getPlayers, getHd, blocked,
 
   function setMode(m, silent) {
     if (ST.mode === m) return; ST.mode = m;
-    if (m === MODE.ACTIVE) { if (!silent) { banner('Nightfall — Runners & a Brute spotted in town!', 'Find the skull on your minimap. Stay out of the dark alone.', 7); siren('start'); try { toast && toast('Nightfall. Something heavy is walking the streets.', 3); } catch (e) { /* toast */ } } }
+    if (m === MODE.ACTIVE) { if (!silent) { banner('Nightfall — Runners & a Brute spotted in town!', 'Find the skull on your minimap. Stay out of the dark alone.', 7); siren('start'); } }
     if (m === MODE.NONE) { bar.style.display = 'none'; }
   }
 
