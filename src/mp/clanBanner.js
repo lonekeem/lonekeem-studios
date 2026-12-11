@@ -450,11 +450,25 @@ export function drawNameTag(g, w, h, name, clan, role) {
   }
 }
 
-export function nameTagSprite(THREE, name, clan, role) {
+// AQG-118: optional player title, a small subtle gold line just above the name plate (same world size per pixel as the name).
+const TITLE_H = 24;
+export function nameTagSprite(THREE, name, clan, role, title) {
   const two = !!(clan && clan.tag) || role === 'admin' || role === 'moderator';
-  const c = document.createElement('canvas'); c.width = 256; c.height = two ? 80 : 64;
-  drawNameTag(c.getContext('2d'), c.width, c.height, name, clan, role);
+  const ttl = String(title || '').replace(/[<>]/g, '').slice(0, 20);
+  const base = two ? 80 : 64, extra = ttl ? TITLE_H : 0;
+  const c = document.createElement('canvas'); c.width = 256; c.height = base + extra;
+  const g = c.getContext('2d');
+  if (ttl) { // draw the plate into the lower part, title in the strip above it
+    const off = document.createElement('canvas'); off.width = 256; off.height = base; drawNameTag(off.getContext('2d'), 256, base, name, clan, role);
+    g.drawImage(off, 0, extra);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 17px system-ui,sans-serif';
+    const tw = Math.min(236, g.measureText(ttl).width + 18);
+    g.fillStyle = 'rgba(0,0,0,.55)'; if (g.roundRect) { g.beginPath(); g.roundRect(128 - tw / 2, 2, tw, 20, 9); g.fill(); } else g.fillRect(128 - tw / 2, 2, tw, 20);
+    g.fillStyle = '#f3d27a'; g.fillText(ttl, 128, 12.5);
+  } else drawNameTag(g, c.width, c.height, name, clan, role);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(.55, two ? .172 : .125, 1); s.renderOrder = 20; s.userData.clanTag = two; s.userData.role = role || null; return s;
+  const k = .55 / 256; s.scale.set(.55, k * (base + extra), 1); s.renderOrder = 20; s.userData.clanTag = two; s.userData.role = role || null; s.userData.title = ttl || null;
+  if (ttl) s.center && s.center.set(.5, (base / 2) / (base + extra)); // keep the name plate where it was; the title sits above it
+  return s;
 }

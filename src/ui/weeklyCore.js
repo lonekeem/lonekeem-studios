@@ -3,27 +3,35 @@
 export const MILE = 1609.344; // metres (the town map is in metres)
 export const FOOT = 0.3048;
 export const WEEK_N = 6;
+export const CHAMP_NEED = 3, CHAMP_REWARD = 500; // AQG-118 Weekly Champion: finish 3 weekly challenges -> $500 + the Weekly Champion title
 
 // group = only one challenge of each group per week. src = which modes feed it (for the panel hint).
 export const POOL = [
-  { id: 'kills100', g: 'kills', type: 'kills', need: 100, reward: 500, label: 'Put down 100 zombies', src: 'Any mode' },
-  { id: 'kills150', g: 'kills', type: 'kills', need: 150, reward: 700, label: 'Put down 150 zombies', src: 'Any mode' },
-  { id: 'head30', g: 'head', type: 'headshots', need: 30, reward: 450, label: 'Land 30 headshots', src: 'Any mode' },
-  { id: 'head50', g: 'head', type: 'headshots', need: 50, reward: 650, label: 'Land 50 headshots', src: 'Any mode' },
-  { id: 'drive5', g: 'drive', type: 'drive', need: 5 * MILE, reward: 400, label: 'Drive 5 miles', src: 'Quiet Falls', dist: 1 },
-  { id: 'drive10', g: 'drive', type: 'drive', need: 10 * MILE, reward: 650, label: 'Drive 10 miles', src: 'Quiet Falls', dist: 1 },
-  { id: 'clean2', g: 'clean', type: 'cleanDrive', need: 2 * MILE, reward: 500, label: 'Drive 2 miles without a scratch', src: 'One trip · no crashes, no damage', dist: 1 },
-  { id: 'clean5', g: 'clean', type: 'cleanDrive', need: 5 * MILE, reward: 1000, label: 'Drive 5 miles without a scratch', src: 'One trip · no crashes, no damage', dist: 1 },
-  { id: 'miss3', g: 'mission', type: 'missions', need: 3, reward: 600, label: 'Finish 3 missions', src: 'Co-op or story missions' },
-  { id: 'isle2', g: 'mission', type: 'islandMissions', need: 2, reward: 700, label: 'Finish 2 island missions', src: 'Heron, Otter, Gull or Cinder' },
-  { id: 'night1', g: 'night', type: 'nights', need: 1, reward: 400, label: 'Survive a night', src: 'Dusk to sunrise, no deaths · Quiet Falls or Survival' },
-  { id: 'night2', g: 'night', type: 'nights', need: 2, reward: 650, label: 'Survive 2 nights', src: 'Dusk to sunrise, no deaths · Quiet Falls or Survival' },
-  { id: 'isles3', g: 'isles', type: 'islands', need: 3, reward: 350, label: 'Set foot on 3 islands', src: 'Quiet Falls' },
-  { id: 'isles4', g: 'isles', type: 'islands', need: 4, reward: 500, label: 'Set foot on all 4 islands', src: 'Quiet Falls' },
-  { id: 'dance3', g: 'dance', type: 'dancesOnline', need: 3, reward: 250, label: 'Do 3 dances online', src: 'Dance wheel · online town' },
-  { id: 'dance6', g: 'dance', type: 'dancesOnline', need: 6, reward: 400, label: 'Do 6 dances or emotes online', src: 'Dance wheel · online town' },
-  { id: 'wave10', g: 'wave', type: 'wave', need: 10, reward: 600, label: 'Reach wave 10 in Survival', src: 'Survival' },
-  { id: 'loot25', g: 'loot', type: 'loot', need: 25, reward: 350, label: 'Search 25 cars, crates or cabinets', src: 'Quiet Falls' },
+  { id: 'kills100', name: 'Zombie Purge', g: 'kills', type: 'kills', need: 100, reward: 500, label: 'Put down 100 zombies', src: 'Any mode' },
+  { id: 'kills150', name: 'Zombie Slayer', g: 'kills', type: 'kills', need: 150, reward: 700, label: 'Put down 150 zombies', src: 'Any mode' },
+  { id: 'head30', name: 'Headhunter Pro', g: 'head', type: 'headshots', need: 30, reward: 450, label: 'Land 30 headshots', src: 'Any mode' },
+  { id: 'head50', name: 'Deadeye Marksman', g: 'head', type: 'headshots', need: 50, reward: 650, label: 'Land 50 headshots', src: 'Any mode' },
+  { id: 'drive5', name: 'Road Trip', g: 'drive', type: 'drive', need: 5 * MILE, reward: 400, label: 'Drive 5 miles', src: 'Quiet Falls', dist: 1 },
+  { id: 'drive10', name: 'Long Haul', g: 'drive', type: 'drive', need: 10 * MILE, reward: 650, label: 'Drive 10 miles', src: 'Quiet Falls', dist: 1 },
+  { id: 'clean2', name: 'Smooth Driver', g: 'clean', type: 'cleanDrive', need: 2 * MILE, reward: 500, label: 'Drive 2 miles without a scratch', src: 'One trip · no crashes, no damage', dist: 1 },
+  { id: 'clean5', name: 'Careful Driver', g: 'clean', type: 'cleanDrive', need: 5 * MILE, reward: 1000, label: 'Drive 5 miles without a scratch', src: 'One trip · no crashes, no damage', dist: 1 },
+  { id: 'miss3', name: 'Mission Runner', g: 'mission', type: 'missions', need: 3, reward: 600, label: 'Finish 3 missions', src: 'Co-op or story missions' },
+  { id: 'isle2', name: 'Island Missions', g: 'mission', type: 'islandMissions', need: 2, reward: 700, label: 'Finish 2 island missions', src: 'Heron, Otter, Gull or Cinder' },
+  { id: 'night1', name: 'Night Watch', g: 'night', type: 'nights', need: 1, reward: 400, label: 'Survive a night', src: 'Dusk to sunrise, no deaths · Quiet Falls or Survival' },
+  { id: 'night2', name: 'Two-Night Stand', g: 'night', type: 'nights', need: 2, reward: 650, label: 'Survive 2 nights', src: 'Dusk to sunrise, no deaths · Quiet Falls or Survival' },
+  { id: 'isles3', name: 'Island Hopper', g: 'isles', type: 'islands', need: 3, reward: 350, label: 'Set foot on 3 islands', src: 'Quiet Falls' },
+  { id: 'isles4', name: 'Island Explorer', g: 'isles', type: 'islands', need: 4, reward: 500, label: 'Set foot on all 4 islands', src: 'Quiet Falls' },
+  { id: 'dance3', name: 'Dance Floor', g: 'dance', type: 'dancesOnline', need: 3, reward: 250, label: 'Do 3 dances online', src: 'Dance wheel · online town' },
+  { id: 'dance6', name: 'Show Off', g: 'dance', type: 'dancesOnline', need: 6, reward: 400, label: 'Do 6 dances or emotes online', src: 'Dance wheel · online town' },
+  { id: 'wave10', name: 'Wave Runner', g: 'wave', type: 'wave', need: 10, reward: 600, label: 'Reach wave 10 in Survival', src: 'Survival' },
+  { id: 'loot25', name: 'Town Scavenger', g: 'loot', type: 'loot', need: 25, reward: 350, label: 'Search 25 cars, crates or cabinets', src: 'Quiet Falls' },
+  // AQG-118: lighter weekly goals so a few short sessions are enough
+  { id: 'kills30', name: 'Zombie Sweeper', g: 'kills', type: 'kills', need: 30, reward: 250, label: 'Take out 30 zombies', src: 'Any mode' },
+  { id: 'kills60', name: 'Zombie Hunter', g: 'kills', type: 'kills', need: 60, reward: 350, label: 'Take out 60 zombies', src: 'Any mode' },
+  { id: 'head10', name: 'Headhunter', g: 'head', type: 'headshots', need: 10, reward: 250, label: 'Land 10 headshots', src: 'Any mode' },
+  { id: 'head20', name: 'Sharpshooter', g: 'head', type: 'headshots', need: 20, reward: 350, label: 'Land 20 headshots', src: 'Any mode' },
+  { id: 'townrun', name: 'Town Runner', g: 'town', type: 'townRun', need: 1, reward: 300, label: 'Finish 3 town jobs or loot 5 containers', src: 'Quiet Falls · jobs or searches', jobs: 3, loot: 5 },
+  { id: 'nightstay', name: 'Night Survivor', g: 'stay', type: 'nightStay', need: 1, reward: 300, label: 'Survive 2 nights or play 10 minutes in Quiet Falls', src: 'Quiet Falls', nights: 2, secs: 600 },
 ];
 
 function nyParts(d) {
@@ -89,7 +97,7 @@ export function mergeWeekly(a, b) {
   const ok = s => s && typeof s === 'object' && typeof s.week === 'string' && Array.isArray(s.items);
   if (!ok(a)) return ok(b) ? JSON.parse(JSON.stringify(b)) : null;
   if (!ok(b)) return JSON.parse(JSON.stringify(a));
-  if (a.week !== b.week) return JSON.parse(JSON.stringify(a.week > b.week ? a : b));
+  if (a.week !== b.week) { const w = JSON.parse(JSON.stringify(a.week > b.week ? a : b)); const pt = mergeTitles(a.pt, b.pt); if (pt) w.pt = pt; else delete w.pt; return w; }
   const m = JSON.parse(JSON.stringify(a));
   for (const it of m.items) {
     const o = b.items.find(x => x && x.id === it.id); if (!o) continue;
@@ -97,5 +105,60 @@ export function mergeWeekly(a, b) {
   }
   m.isles = Object.assign({}, b.isles || {}, a.isles || {});
   m.at = Math.max(+a.at || 0, +b.at || 0);
+  if (a.jobs || b.jobs) { m.jobs = {}; for (const k of new Set([...Object.keys(a.jobs || {}), ...Object.keys(b.jobs || {})])) m.jobs[k] = 1; } // AQG-118 town jobs done this week
+  if (a.champ || b.champ) m.champ = { claimed: !!((a.champ && a.champ.claimed) || (b.champ && b.champ.claimed)) };
+  const pt = mergeTitles(a.pt, b.pt); if (pt) m.pt = pt;
   return m;
+}
+
+// ---------- AQG-118: Weekly Champion + player titles (pure) ----------
+export const TITLES = [
+  { id: 'quiet_survivor', name: 'Quiet Survivor', how: 'Yours from the start', start: true },
+  { id: 'deadshot', name: 'Deadshot', how: 'Land 10 headshots', stat: 'headshots', need: 10 },
+  { id: 'night_hunter', name: 'Night Hunter', how: 'Survive 2 nights', stat: 'nights', need: 2 },
+  { id: 'town_legend', name: 'Town Legend', how: 'Finish 3 town jobs or search 15 containers', any: [['jobs', 3], ['loot', 15]] },
+  { id: 'farm_protector', name: 'Farm Protector', how: 'Put down 10 zombies at Keem Family Farm', stat: 'farmKills', need: 10 },
+  { id: 'weekly_champion', name: 'Weekly Champion', how: 'Claim the Weekly Champion bonus (finish 3 challenges in one week)', champ: true },
+];
+export const TITLE_BY_ID = Object.fromEntries(TITLES.map(t => [t.id, t]));
+/** Display name for a title id ('' when none / unknown). Sanitised, max 20 chars, so remote data can never inject markup. */
+export function titleName(id) { const t = id && TITLE_BY_ID[String(id)]; return t ? t.name : ''; }
+export function freshTitles() { return { unlocked: ['quiet_survivor'], equipped: 'quiet_survivor', life: {}, champs: 0, eqAt: 0 }; }
+/** Fill in a titles block and unlock anything the lifetime stats now qualify for. Returns newly unlocked ids. */
+export function syncTitles(pt) {
+  const t = pt && typeof pt === 'object' ? pt : freshTitles();
+  t.unlocked = Array.isArray(t.unlocked) ? t.unlocked.filter(id => TITLE_BY_ID[id]) : [];
+  if (!t.unlocked.includes('quiet_survivor')) t.unlocked.unshift('quiet_survivor');
+  t.life = t.life && typeof t.life === 'object' ? t.life : {};
+  const got = [];
+  for (const d of TITLES) {
+    if (t.unlocked.includes(d.id)) continue;
+    let ok = false;
+    if (d.stat) ok = (+t.life[d.stat] || 0) >= d.need;
+    else if (d.any) ok = d.any.some(([k, n]) => (+t.life[k] || 0) >= n);
+    else if (d.champ) ok = (+t.champs || 0) >= 1;
+    if (ok) { t.unlocked.push(d.id); got.push(d.id); }
+  }
+  if (t.equipped && !t.unlocked.includes(t.equipped)) t.equipped = 'quiet_survivor';
+  if (t.equipped === undefined) t.equipped = 'quiet_survivor';
+  return { pt: t, got };
+}
+/** Title progress text for the Titles tab. */
+export function titleProg(d, pt) {
+  const L = (pt && pt.life) || {};
+  if (d.start) return 'Unlocked';
+  if (d.stat) return Math.min(+L[d.stat] || 0, d.need) + ' / ' + d.need;
+  if (d.any) return d.any.map(([k, n]) => Math.min(+L[k] || 0, n) + ' / ' + n + (k === 'jobs' ? ' jobs' : ' searches')).join(' · ');
+  if (d.champ) return (+(pt && pt.champs) || 0) >= 1 ? 'Unlocked' : 'Not yet';
+  return '';
+}
+export function mergeTitles(a, b) {
+  if (!a && !b) return null;
+  const A = a && typeof a === 'object' ? a : freshTitles(), B = b && typeof b === 'object' ? b : freshTitles();
+  const m = { unlocked: [...new Set([...(A.unlocked || []), ...(B.unlocked || [])])], life: {}, champs: Math.max(+A.champs || 0, +B.champs || 0) };
+  for (const k of new Set([...Object.keys(A.life || {}), ...Object.keys(B.life || {})])) m.life[k] = Math.max(+(A.life || {})[k] || 0, +(B.life || {})[k] || 0);
+  const aNewer = (+A.eqAt || 0) >= (+B.eqAt || 0);
+  m.equipped = (aNewer ? A.equipped : B.equipped) ?? (aNewer ? B.equipped : A.equipped) ?? 'quiet_survivor';
+  m.eqAt = Math.max(+A.eqAt || 0, +B.eqAt || 0);
+  return syncTitles(m).pt;
 }

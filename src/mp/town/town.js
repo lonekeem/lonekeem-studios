@@ -67,6 +67,7 @@ import { finalizeShells, updateShells, shellStats } from './shells.js';
 import { towerMove, insideTower, toLocal } from './stairs.js';
 import { patchCutaway, setCutaway, occludingWalls, makeRoomLights, updateRoomLights, INDOOR_CAM } from './indoor.js';
 import { nameTagSprite, attachClanBadge } from '../clanBanner.js';
+import { titleName } from '../../ui/weeklyCore.js'; // AQG-118 player titles
 import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear } from '../../game/quality.js';
 import { tickWater } from '../../game/water.js';
 import { installMemPressure } from '../../game/memPressure.js';
@@ -74,7 +75,7 @@ import { createGov } from '../../game/perfGov.js';
 import { dropCpuTextures } from '../../game/texMem.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from '../../game/glRecover.js';
 
-function nameTag(text, clan, role) { return nameTagSprite(THREE, text, clan, role); }
+function nameTag(text, clan, role, title) { return nameTagSprite(THREE, text, clan, role, title); } // AQG-118: optional title above the name
 
 /* v1.9.77: the shared input shim used to be built inside enterTown, so its skipLine() closed over the first town visit and kept that whole town (~190 MB: scene, cars, renderer) alive for the rest of the session */
 /* v1.9.77: same for the one-time audio-unlock listener (it was a closure inside the first town visit) */
@@ -1033,7 +1034,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (GF) { try { const wxs = (WX && WX.state) || {}, wk = wxs.K || {}; GF.update(dt, cam.position, me.x, me.z, 1 + 1.6 * (wk.storm || 0) + .6 * (wk.rain || 0), wxs.snowCover || 0, wxs.wet || 0); } catch (e) { /* grass */ } }
     renderer.render(scene, cam);
   }
-  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = p.role || r.role || null; if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role); scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); if (hit && hit.role && hit.role !== r.role) { r.role = hit.role; if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role); scene.add(r.tag); } }).catch(() => {}); };
+  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = p.role || r.role || null; if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle)); r.wt = (p.look && p.look.wtitle) || null; scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); if (hit && hit.role && hit.role !== r.role) { r.role = hit.role; if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle)); scene.add(r.tag); } }).catch(() => {}); };
   net.onLeave = p => { for (const car of cars) { if (car.driver === p.id) { car.driver = null; car.net = null; car.engine = false; } if (car.removePax) car.removePax(p.id); } try { for (const s of (W.seats || [])) release(s, p.id); } catch (e) { /* rest */ } const r = remotes.get(p.id); if (r) { try { unseatAvatar(r.av && r.av.root); } catch (e) { /* seat */ } r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && scene.remove(r.tag); remotes.delete(p.id); } };
 
   const applyArmor = () => {

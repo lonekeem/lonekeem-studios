@@ -3,7 +3,7 @@
 // Rewards go into the ONE shared wallet (story / Survival / town cash). Each challenge can be claimed once per week.
 // No server writes of its own, no scores posted, no lobby traffic.
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
-import { weekKey, resetText, freshState, defOf, fmtProg, mergeWeekly, POOL } from './weeklyCore.js';
+import { weekKey, resetText, freshState, defOf, fmtProg, mergeWeekly, POOL, CHAMP_NEED, CHAMP_REWARD, TITLES, TITLE_BY_ID, titleName, freshTitles, syncTitles, titleProg } from './weeklyCore.js';
 
 export const WEEKLY_KEY = 'atq.weekly.v1';
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
@@ -17,8 +17,48 @@ function load() {
   const wk = weekKey();
   let d = read();
   const valid = d && d.week === wk && Array.isArray(d.items) && d.items.length && d.items.every(it => it && defOf(it.id));
-  if (!valid) { d = freshState(wk); write(d); }
+  if (!valid) { const pt = d && d.pt; d = freshState(wk); if (pt) d.pt = pt; write(d); } // AQG-118: titles + lifetime stats carry over to the new week
+  if (!d.pt) { d.pt = freshTitles(); }
   state = d; return d;
+}
+// ---------- AQG-118 titles ----------
+function titles() { const d = load(); const r = syncTitles(d.pt); d.pt = r.pt; return d.pt; }
+function life(stat, n = 1, opt = {}) {
+  if (!n && opt.max == null) return;
+  const d = load(); const pt = titles(); const before = +pt.life[stat] || 0;
+  pt.life[stat] = opt.max != null ? Math.max(before, opt.max) : before + n;
+  if (pt.life[stat] === before) return;
+  const got = syncTitles(pt).got; write(d);
+  for (const id of got) titleUnlocked(id);
+  if (got.length) render();
+}
+function titleUnlocked(id) { const t = TITLE_BY_ID[id]; if (t) { toast('New title unlocked · ' + t.name + ' · pick it in Weekly Challenges → Titles', 'done'); try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('confirm'); } catch (e) { /* sfx */ } } }
+/** Equipped title id ('' = no title shown). */
+export function equippedTitle() { try { const pt = titles(); return pt.equipped && pt.unlocked.includes(pt.equipped) ? pt.equipped : ''; } catch (e) { return ''; } }
+export function equipTitle(id) {
+  const d = load(); const pt = titles();
+  if (id && !(TITLE_BY_ID[id] && pt.unlocked.includes(id))) return false;
+  pt.equipped = id || null; pt.eqAt = Date.now(); write(d);
+  try { applyTitleToNet(); } catch (e) { /* net */ }
+  render(); return true;
+}
+/** Put the equipped title on our broadcast look (rides the existing hello look only when it changes; no extra messages). */
+function applyTitleToNet() {
+  const T = townApi(); if (!T || !T.net || !T.net.me || !T.net.me.look) return;
+  const id = equippedTitle() || null;
+  if ((T.net.me.look.wtitle || null) === id) return;
+  T.net.me.look.wtitle = id; try { T.net.hello(); } catch (e) { /* hello */ }
+}
+/** Weekly Champion bonus: finish CHAMP_NEED challenges this week -> $500 + Weekly Champion title, once per week. */
+export function claimChampion() {
+  const d = load(); const done = d.items.filter(x => x.done).length;
+  if (done < CHAMP_NEED || (d.champ && d.champ.claimed)) return 0;
+  d.champ = { claimed: true }; const pt = titles(); pt.champs = (+pt.champs || 0) + 1; const got = syncTitles(pt).got; write(d);
+  const cash = payCash(CHAMP_REWARD);
+  toast('+$' + CHAMP_REWARD + ' · Weekly Champion · wallet $' + (cash | 0).toLocaleString('en-US'), 'ok');
+  try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('confirm'); } catch (e) { /* sfx */ }
+  setTimeout(() => { for (const id of got) titleUnlocked(id); }, 2600);
+  render(); return CHAMP_REWARD;
 }
 function write(d) { d.at = Date.now(); state = d; try { LSo().setItem(WEEKLY_KEY, JSON.stringify(d)); } catch (e) { /* private mode */ } }
 export function getWeekly() { return load(); }
@@ -52,9 +92,18 @@ function bump(type, n = 1, opt = {}) {
   if (!n && !opt.max) return;
   const d = load(); let changed = false;
   for (const it of d.items) {
-    const def = defOf(it.id); if (!def || def.type !== type || it.done) continue;
+    const def = defOf(it.id); if (!def || it.done) continue;
     const before = it.have || 0;
-    it.have = opt.max != null ? Math.max(before, opt.max) : before + n;
+    if (def.type === 'townRun') { // AQG-118: 3 town jobs OR 5 containers
+      if (type === 'jobs') it.tj = (it.tj || 0) + n; else if (type === 'loot') it.tl = (it.tl || 0) + n; else continue;
+      it.have = ((it.tj || 0) >= def.jobs || (it.tl || 0) >= def.loot) ? 1 : 0;
+    } else if (def.type === 'nightStay') { // AQG-118: 2 nights OR 10 minutes in Quiet Falls
+      if (type === 'nights') it.tn = (it.tn || 0) + n; else if (type === 'townTime') it.ts = Math.max(it.ts || 0, (it.ts || 0) + n); else continue;
+      it.have = ((it.tn || 0) >= def.nights || (it.ts || 0) >= def.secs) ? 1 : 0;
+    } else {
+      if (def.type !== type) continue;
+      it.have = opt.max != null ? Math.max(before, opt.max) : before + n;
+    }
     if (it.have >= def.need) { it.have = def.need; it.done = true; toast('Weekly challenge done · ' + def.label + ' · claim $' + def.reward + ' in Challenges', 'done'); }
     else {
       const q0 = Math.floor((before / def.need) * 4), q1 = Math.floor((it.have / def.need) * 4);
@@ -63,6 +112,10 @@ function bump(type, n = 1, opt = {}) {
     if (it.have !== before || it.done) changed = true;
   }
   if (changed) { write(d); render(); }
+  // AQG-118 lifetime stats for titles
+  try {
+    if (['kills', 'headshots', 'nights', 'loot', 'jobs', 'farmKills'].includes(type)) life(type, n, opt);
+  } catch (e) { /* titles */ }
 }
 export const weeklyBump = (type, n, opt) => bump(type, n, opt);
 const want = type => { const d = load(); return d.items.some(it => { const def = defOf(it.id); return def && def.type === type && !it.done; }); };
@@ -79,21 +132,24 @@ function toast(msg, kind) {
 }
 
 // ---------- panel ----------
-let panel = null, from = null;
+let panel = null, from = null, tab = 'ch';
 function ensurePanel() {
   if (panel) return panel;
   panel = document.createElement('div'); panel.id = 'weekly'; panel.className = 'wkWrap';
-  panel.innerHTML = `<div class="wkPanel" role="dialog" aria-label="Weekly Challenges"><div class="wkHead"><div><h2>Weekly Challenges</h2><p class="wkSub" id="wkReset"></p></div><div class="wkCash" id="wkCash"></div></div>
-    <div class="wkList" id="wkList"></div><div class="wkFoot"><span class="wkNote">Rewards go to your shared wallet · Story, Survival and Quiet Falls</span><button type="button" class="back primary" id="wkBack">Back</button></div></div>`;
+  panel.innerHTML = `<div class="wkPanel" role="dialog" aria-label="Weekly Challenges"><div class="wkHead"><div><h2>Weekly Challenges</h2><p class="wkSub" id="wkReset"></p></div><div class="wkHeadR"><div class="wkTabs" role="tablist"><button type="button" class="wkTab on" data-tab="ch" role="tab">Challenges</button><button type="button" class="wkTab" data-tab="ti" role="tab">Titles<span class="wkTitleNow" id="wkTitleNow"></span></button></div><div class="wkCash" id="wkCash"></div></div></div>
+    <div class="wkList" id="wkList"></div><div class="wkTitles" id="wkTitles" hidden></div><div class="wkFoot"><span class="wkNote">Rewards go to your shared wallet · Story, Survival and Quiet Falls</span><button type="button" class="back primary" id="wkBack">Back</button></div></div>`;
   document.body.appendChild(panel);
   panel.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-claim]'); if (b) { e.preventDefault(); claimWeekly(b.getAttribute('data-claim')); return; }
+    const tb = e.target.closest && e.target.closest('[data-tab]'); if (tb) { e.preventDefault(); tab = tb.getAttribute('data-tab'); render(); return; }
+    if (e.target.closest && e.target.closest('[data-champ]')) { e.preventDefault(); claimChampion(); return; }
+    const eq = e.target.closest && e.target.closest('[data-equip]'); if (eq) { e.preventDefault(); equipTitle(eq.getAttribute('data-equip') || null); try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('click'); } catch (x) { /* sfx */ } return; }
     if (e.target.id === 'wkBack' || e.target === panel) closeWeekly();
   });
   return panel;
 }
-export function openWeekly(src) {
-  ensurePanel(); from = src || null; render(); panel.classList.add('on');
+export function openWeekly(src, t) {
+  ensurePanel(); from = src || null; if (t) tab = t; render(); panel.classList.add('on');
 }
 export function closeWeekly() { if (panel) panel.classList.remove('on'); from = null; }
 export const weeklyOpen = () => !!(panel && panel.classList.contains('on'));
@@ -108,13 +164,31 @@ function render() {
   panel.querySelector('#wkCash').innerHTML = 'Wallet <b>$' + walletCash().toLocaleString('en-US') + '</b>';
   panel.querySelector('#wkList').innerHTML = d.items.map(it => {
     const def = defOf(it.id); if (!def) return '';
-    const pct = Math.max(0, Math.min(100, Math.round(((it.have || 0) / def.need) * 100)));
+    let pct = Math.max(0, Math.min(100, Math.round(((it.have || 0) / def.need) * 100)));
+    let prog = fmtProg(def, it);
+    if (def.type === 'townRun') { const j = Math.min(it.tj || 0, def.jobs), l = Math.min(it.tl || 0, def.loot); pct = it.done ? 100 : Math.round(Math.max(j / def.jobs, l / def.loot) * 100); prog = j + '/' + def.jobs + ' jobs · ' + l + '/' + def.loot + ' loot'; }
+    if (def.type === 'nightStay') { const nn = Math.min(it.tn || 0, def.nights), ss = Math.min(it.ts || 0, def.secs); pct = it.done ? 100 : Math.round(Math.max(nn / def.nights, ss / def.secs) * 100); prog = nn + '/' + def.nights + ' nights · ' + Math.floor(ss / 60) + '/' + Math.round(def.secs / 60) + ' min'; }
     let extra = def.src;
     if (def.type === 'islands') { const got = Object.keys(d.isles || {}).filter(k => ISLE_NAME[k]); if (got.length) extra = got.map(k => ISLE_NAME[k]).join(', '); }
     const btn = it.claimed ? '<span class="wkClaimed">✓ Claimed</span>' : it.done ? `<button type="button" class="wkClaim" data-claim="${esc(it.id)}">Claim $${def.reward}</button>` : `<span class="wkRew">$${def.reward}</span>`;
-    return `<div class="wkRow${it.done ? ' done' : ''}${it.claimed ? ' claimed' : ''}"><div class="wkMain"><div class="wkTop"><b>${esc(def.label)}</b><span>${esc(fmtProg(def, it))}</span></div>
+    return `<div class="wkRow${it.done ? ' done' : ''}${it.claimed ? ' claimed' : ''}"><div class="wkMain"><div class="wkTop"><b>${def.name ? '<span class="wkName">' + esc(def.name) + '</span> · ' : ''}${esc(def.label)}</b><span>${esc(prog)}</span></div>
       <div class="wkBar"><i style="width:${pct}%"></i></div><div class="wkMeta">${esc(extra)}</div></div><div class="wkAct">${btn}</div></div>`;
-  }).join('');
+  }).join('') + champRow(d);
+  panel.querySelector('#wkList').hidden = tab !== 'ch';
+  const tt = panel.querySelector('#wkTitles'); tt.hidden = tab !== 'ti';
+  panel.querySelectorAll('.wkTab').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === tab));
+  const pt = titles(); const tn = panel.querySelector('#wkTitleNow'); if (tn) tn.textContent = pt.equipped ? ' · ' + titleName(pt.equipped) : ' · none';
+  if (tab === 'ti') tt.innerHTML = `<div class="wkTPrev">Shown above your name in online town: <b>${pt.equipped ? esc(titleName(pt.equipped)) : 'no title'}</b></div>` + TITLES.map(t => {
+    const un = pt.unlocked.includes(t.id), on = pt.equipped === t.id;
+    const act = on ? '<span class="wkClaimed">✓ Equipped</span>' : un ? `<button type="button" class="wkEquip" data-equip="${esc(t.id)}">Equip</button>` : '<span class="wkLock">🔒 Locked</span>';
+    return `<div class="wkTRow${un ? '' : ' locked'}${on ? ' on' : ''}"><div class="wkMain"><div class="wkTName">${esc(t.name)}</div><div class="wkMeta">${esc(t.how)}${un ? '' : ' · ' + esc(titleProg(t, pt))}</div></div><div class="wkAct">${act}</div></div>`;
+  }).join('') + `<div class="wkTRow"><div class="wkMain"><div class="wkTName">No title</div><div class="wkMeta">Show only your name</div></div><div class="wkAct">${pt.equipped ? '<button type="button" class="wkEquip" data-equip="">Use</button>' : '<span class="wkClaimed">✓</span>'}</div></div>`;
+}
+function champRow(d) {
+  const done = d.items.filter(x => x.done).length, have = Math.min(done, CHAMP_NEED), claimed = !!(d.champ && d.champ.claimed), ready = done >= CHAMP_NEED;
+  const btn = claimed ? '<span class="wkClaimed">✓ Claimed</span>' : ready ? `<button type="button" class="wkClaim" data-champ="1">Claim $${CHAMP_REWARD}</button>` : `<span class="wkRew">$${CHAMP_REWARD}</span>`;
+  return `<div class="wkRow wkChamp${ready ? ' done' : ''}${claimed ? ' claimed' : ''}"><div class="wkMain"><div class="wkTop"><b><span class="wkName gold">Weekly Champion</span> · Complete ${CHAMP_NEED} weekly challenges</b><span>${have} / ${CHAMP_NEED}</span></div>
+    <div class="wkBar"><i style="width:${Math.round(have / CHAMP_NEED * 100)}%"></i></div><div class="wkMeta">Bonus cash + unlocks the Weekly Champion title</div></div><div class="wkAct">${btn}</div></div>`;
 }
 export const renderWeekly = () => render();
 
@@ -122,6 +196,27 @@ const CSS = `
 #weekly{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;background:rgba(2,8,4,.82);padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:border-box}
 #weekly.on{display:flex}
 #weekly .wkPanel{width:min(620px,94vw);max-height:100%;display:flex;flex-direction:column;background:rgba(8,22,14,.96);border:1px solid var(--gd,#2f6b45);border-radius:12px;padding:10px 14px 10px;box-sizing:border-box;color:var(--tx,#e6efe8);box-shadow:0 8px 30px #000a}
+#weekly .wkHeadR{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#weekly .wkTabs{display:flex;gap:4px;background:#0006;border:1px solid #1d3a28;border-radius:999px;padding:2px}
+#weekly .wkTab{margin:0;width:auto;min-height:30px;padding:3px 11px;border-radius:999px;border:0;background:transparent;color:var(--tx,#e6efe8);font:650 12px system-ui;cursor:pointer}
+#weekly .wkTab.on{background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));color:#eafff0}
+#weekly .wkTitleNow{font-weight:500;opacity:.8}
+#weekly .wkName{color:#bfeecf;font-weight:800}
+#weekly .wkName.gold{color:#ffd34a}
+#weekly .wkChamp{grid-column:1/-1;border-color:#6b5620;background:rgba(80,62,14,.22)}
+#weekly .wkChamp.done{border-color:#ffd34a}
+#weekly .wkTitles{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow-y:auto;min-height:0;flex:1;-webkit-overflow-scrolling:touch}
+#weekly .wkTitles[hidden],#weekly .wkList[hidden]{display:none}
+#weekly .wkTPrev{grid-column:1/-1;font:12px system-ui;opacity:.85;padding:2px 2px 0}
+#weekly .wkTPrev b{color:#ffd34a}
+#weekly .wkTRow{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid #1d3a28;min-width:0}
+#weekly .wkTRow.on{border-color:#ffd34a;background:rgba(120,92,20,.22)}
+#weekly .wkTRow.locked{opacity:.62}
+#weekly .wkTName{font:750 13px/1.2 system-ui;color:#eafff0}
+#weekly .wkTRow.on .wkTName{color:#ffe9a8}
+#weekly .wkEquip{min-height:32px;padding:4px 12px;border-radius:8px;border:1px solid var(--g,#7fd49a);background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));color:#eafff0;font:750 12px system-ui;cursor:pointer;margin:0;width:auto}
+#weekly .wkLock{font:650 11px system-ui;opacity:.8;white-space:nowrap}
+@media (max-width:620px){#weekly .wkTitles{grid-template-columns:1fr}}
 #weekly .wkHead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
 #weekly h2{margin:0;color:var(--g,#7fd49a);letter-spacing:.08em;font-size:18px}
 #weekly .wkSub{margin:2px 0 0;font:11px system-ui;opacity:.75}
@@ -200,18 +295,28 @@ export function attachWeekly(g) {
 }
 
 // ---------- Quiet Falls town / co-op (polled, read-only) ----------
+const FARM_R = { x0: 505 - 12, x1: 675 + 12, z0: -600 - 12, z1: -440 + 12 }; // = farm.js FARM_RECT (+ a little margin)
+const readJobs = () => { try { return JSON.parse(LSo().getItem('atq.town.jobs') || '{}') || {}; } catch (e) { return {}; } };
 let townTick = 0;
 function watchTown() {
   let T0 = null, K = null;
-  const reset = T => ({ T, kills: null, loot: -1, drv: null, clean: 0, crash: null, hp: null, emote: 0, night: null, Z: null });
+  const reset = T => ({ T, kills: null, loot: -1, drv: null, clean: 0, crash: null, hp: null, emote: 0, night: null, Z: null, jobs: readJobs(), play: 0, at: Date.now() });
   townTick = setInterval(() => {
     const T = townApi();
     if (!T) { T0 = null; K = null; return; }
     if (T !== T0) { T0 = T; K = reset(T); }
     const me = T.me || {};
+    try { applyTitleToNet(); } catch (e) { /* title */ } // AQG-118
+    try { // AQG-118: time played in Quiet Falls (Night Survivor alt goal), capped per tick so a sleeping tab can't add hours
+      const now = Date.now(), dt = Math.min(2, Math.max(0, (now - K.at) / 1000)); K.at = now;
+      if (!(me.dead > 0) && !document.hidden) { K.play += dt; if (K.play >= 15) { bump('townTime', Math.floor(K.play)); K.play -= Math.floor(K.play); } }
+    } catch (e) { /* time */ }
+    try { // AQG-118: town jobs finished (activities.js stamps atq.town.jobs)
+      const J = readJobs(); let n = 0; for (const k of Object.keys(J)) if (J[k] !== K.jobs[k]) n++; K.jobs = J; if (n) bump('jobs', n);
+    } catch (e) { /* jobs */ }
     try { // kills + headshots
       const Z = T.Z;
-      if (Z && Z.stats) { const k = Z.stats().killed | 0; if (K.kills != null && k > K.kills) bump('kills', Math.min(50, k - K.kills)); K.kills = k; }
+      if (Z && Z.stats) { const k = Z.stats().killed | 0; if (K.kills != null && k > K.kills) { const dk = Math.min(50, k - K.kills); bump('kills', dk); if (me.x > FARM_R.x0 && me.x < FARM_R.x1 && me.z > FARM_R.z0 && me.z < FARM_R.z1) life('farmKills', dk); } K.kills = k; }
       if (Z && Z.hurt && !Z.__wkWrap) { const h = Z.hurt; Z.hurt = function (z, dmg, dir, o) { const was = z && z.dead; const r = h.apply(this, arguments); try { if (o && o.head && z && !was) bump('headshots', 1); } catch (e) { /* ignore */ } return r; }; Z.__wkWrap = 1; }
     } catch (e) { /* zombies */ }
     try { // searches
@@ -261,6 +366,7 @@ export function initWeekly() {
   setInterval(() => { const wk = weekKey(); if (!state || state.week !== wk) { load(); render(); } else if (weeklyOpen()) render(); }, 15000);
   if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     window.__atqWeekly = { get: getWeekly, bump, claim: claimWeekly, open: openWeekly, close: closeWeekly, render, toast, weekKey, POOL, merge: mergeWeekly,
-      reset: () => { LSo().removeItem(WEEKLY_KEY); state = null; load(); render(); return getWeekly(); } };
+      reset: () => { LSo().removeItem(WEEKLY_KEY); state = null; load(); render(); return getWeekly(); },
+      titles: () => titles(), equip: equipTitle, equipped: equippedTitle, champ: claimChampion, life, TITLES, applyTitleToNet };
   }
 }
