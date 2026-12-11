@@ -1,3 +1,13 @@
+# v1.9.209 — Combined fast bundle: 15 features in one APK (versionCode 237)
+
+`#touch` unchanged (test:ctl ALL OK, 0 page errors, 0 404s), `#btnLobby` and "Play as Keem" kept, "Keem Family Farm (Safe Haven)" kept, v1.9.208 Auto-Mod + v1.9.207 Notifications kept, Kemy untouched.
+
+- Merged from `/home/box/atq-work/` worktrees into `atq-mega-bundle` (branch `feat/mega-bundle`): AQG-121 Private Messages + Profile Photo (`atq-dm-avatar`), AQG-123 Friends List & Clan Invites (`atq-friends-invites`), AQG-124 Harder MP & roaming zombies (`atq-mp-zombies`), AQG-125 MP enemy auto-lock (`atq-mp-autolock`), AQG-127 item dropping & safe trading (`atq-item-trade`), AQG-128 Timed World Boss (`atq-world-boss`), AQG-129 Cosmetics & Weapon Skins shop (`atq-cosmetics`), AQG-130 Most Wanted bounties (`atq-bounties`), AQG-131 Clan tags & weekly clan leaderboard (`atq-clan-lb`), AQG-132 Survivor Pass (`atq-survivor-pass`), AQG-133 Player Profiles & chat invites (`atq-player-profiles`), AQG-134 Rank Levels & Prestige Badges (`atq-ranks`), AQG-135 Achievements (`atq-achievements`), AQG-136 What's New + 1-Tap Join Friend (`atq-whatsnew-join`, committed code only; its uncommitted copy of the friends files was dropped in favour of `atq-friends-invites`), AQG-137 30 new hairstyles (`atq-hairstyles`).
+- Merge fixes: `town.js` hello keeps the server-only role (AQG-126) + clan; chat lines carry role, clan tag and rank; lobby track sends uid + ctag + rk; leaderboards show clan tag + rank badge + staff check; World Boss keeps MEGA hit damage under AQG-124 tuning and is never draw-culled; one `atq:pvpkill` per real takedown (Survivor Pass, Rank XP, career PvP kills share it; same-victim re-kills within 2 min don't count); `atq:stat` bosses/bounties for achievements; cloud save carries `pass` + `ach`.
+- Supabase: all 7 new migrations (dm_avatars, friends_clan_invites, friend_rooms, clan_points, player_card, game_invites, career_ranks) were already applied on wwdwbnhswynjcxeerdgz; verified functions/tables exist, nothing new applied.
+- Fast release per Keem: `npm run build` + `npm run test:ctl` only. The 15 per-feature multi-size Playwright proof suites were NOT run on the bundle.
+Not tested: real phones, the real Android APK install, live multi-account online play.
+
 # v1.9.208 — Auto-Mod, Staff report alerts, one-tap Make/Remove Mod, red/blue staff checks (AQG-126, versionCode 236)
 
 `#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
