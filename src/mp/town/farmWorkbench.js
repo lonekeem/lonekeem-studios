@@ -21,13 +21,15 @@ export function buildWorkbench({ root, gy, colB }) {
   // ground pad (packed dirt + boards) so it reads as a workshop floor
   bx(-hw - .1, hw + .1, .0, .06, -hd - .1, hd + .1, '#8a7452'); bx(-hw + .2, hw - .2, .06, .1, -hd + .2, hd - .1, '#a58a5c');
   for (let i = -2; i <= 2; i++) bx(i * .95 - .45, i * .95 + .45, .1, .12, -hd + .2, hd - .1, i % 2 ? '#b09468' : '#a58a5c');
-  // four corner posts + top beams + a sloped tin roof (back higher than the front would block the camera; front higher, back lower)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(sx * (hw - .05), 0, sz > 0 ? 2.75 : 2.45, sz * (hd - .05), .09, .1, '#6b4a2c', 8);
-  bx(-hw, hw, 2.7, 2.84, hd - .12, hd + .02, '#6b4a2c'); bx(-hw, hw, 2.4, 2.54, -hd - .02, -hd + .12, '#6b4a2c');
-  { const L = Math.hypot(D + .8, .3), ang = Math.atan2(2.75 - 2.45, D); const g = new THREE.BoxGeometry(W + .8, .08, L); g.rotateX(ang); g.translate(cx, y0 + 2.62 + .06, cz); P.push(paint(g, '#8a929c'));
-    for (let i = -2; i <= 2; i++) { const r = new THREE.BoxGeometry(.05, .05, L); r.rotateX(ang); r.translate(cx + i * 1.0, y0 + 2.68 + .06, cz); P.push(paint(r, '#6c747e')); } }
+  // posts + top beams + a sloped roof over the BACK part only (the front stays open so the camera never sits under a dark ceiling): back lower, front higher
+  const fz = .75; // front post line (the roof ends here; the pad / bench front stays open to the lane)
+  for (const sx of [-1, 1]) { cy(sx * (hw - .05), 0, 3.3, fz, .09, .1, '#6b4a2c', 8); cy(sx * (hw - .05), 0, 2.85, -hd + .05, .09, .1, '#6b4a2c', 8); }
+  bx(-hw, hw, 3.17, 3.31, fz - .07, fz + .07, '#6b4a2c'); bx(-hw, hw, 2.75, 2.89, -hd - .02, -hd + .12, '#6b4a2c');
+  { const z0 = -hd - .15, z1 = fz + .3, zl = z1 - z0, ang = Math.atan2(3.3 - 2.85, zl), L = Math.hypot(zl, .45), zc = (z0 + z1) / 2;
+    for (const [dy, w, c] of [[0, W + .8, '#8a929c'], [-.07, W + .6, '#b59463']]) { const g = new THREE.BoxGeometry(w, .06, L); g.rotateX(-ang); g.translate(cx, y0 + 3.11 + dy, cz + zc); P.push(paint(g, c)); }
+    for (let i = -2; i <= 2; i++) { const r = new THREE.BoxGeometry(.05, .05, L); r.rotateX(-ang); r.translate(cx + i * 1.0, y0 + 3.16, cz + zc); P.push(paint(r, '#6c747e')); } }
   // back wall: wooden planks + pegboard panel with tools
-  bx(-hw, hw, .1, 2.45, -hd - .02, -hd + .05, '#9a7a52'); for (let i = -4; i <= 4; i++) bx(i * .58 - .01, i * .58 + .01, .1, 2.45, -hd + .05, -hd + .06, '#7a5c3a');
+  bx(-hw, hw, .1, 2.8, -hd - .02, -hd + .05, '#9a7a52'); for (let i = -4; i <= 4; i++) bx(i * .58 - .01, i * .58 + .01, .1, 2.8, -hd + .05, -hd + .06, '#7a5c3a');
   bx(-1.9, 1.9, 1.35, 2.3, -hd + .05, -hd + .1, '#c9b48a'); for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) bx(-1.7 + i * .42 - .012, -1.7 + i * .42 + .012, 1.45 + j * .22, 1.45 + j * .22 + .024, -hd + .1, -hd + .105, '#6b563a');
   // hanging tools on the pegboard: hammer, wrench, hand saw, pliers, screwdriver
   const tz = -hd + .11;
@@ -58,11 +60,11 @@ export function buildWorkbench({ root, gy, colB }) {
   // shelf crate + jerrycan beside the left post
   bx(-2.35, -1.95, 0, .4, -.5, -.1, '#a8794a'); bx(-2.35, -1.95, .4, .44, -.5, -.1, '#8a6034'); cy(-2.12, .44, .75, -.3, .11, .11, '#b5483a', 10);
   // lantern hanging from the front beam (warm glow box)
-  cy(0, 2.25, 2.7, hd - .1, .008, .008, '#2b2d31', 4); bx(-.1, .1, 1.98, 2.28, hd - .2, hd, '#2b2d31'); 
-  const geo = mergeGeometries(P); const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 })); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noGrass = 1; G.add(mesh);
-  { const g = new THREE.Mesh(new THREE.BoxGeometry(.14, .22, .14), new THREE.MeshBasicMaterial({ color: '#ffd98a' })); g.position.set(cx, y0 + 2.13, cz + hd - .1); G.add(g); }
+  cy(0, 2.5, 3.15, fz - .1, .008, .008, '#2b2d31', 4); bx(-.1, .1, 2.23, 2.53, fz - .2, fz, '#2b2d31'); 
+  const geo = mergeGeometries(P); const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, emissive: '#241a10', emissiveIntensity: .55 })); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noGrass = 1; G.add(mesh);
+  { const g = new THREE.Mesh(new THREE.BoxGeometry(.14, .22, .14), new THREE.MeshBasicMaterial({ color: '#ffd98a' })); g.position.set(cx, y0 + 2.38, cz + fz - .1); G.add(g); }
   // sign on the front beam
-  { const s = new THREE.Mesh(new THREE.PlaneGeometry(2.5, .62), new THREE.MeshStandardMaterial({ map: signTex(['WEAPON WORKBENCH', 'Upgrades · Keem Family Farm'], '#5b3a1e', '#ffe9b8', 512, 128), roughness: .8 })); s.position.set(cx, y0 + 2.4, cz + hd + .04); G.add(s); }
+  { const s = new THREE.Mesh(new THREE.PlaneGeometry(2.5, .62), new THREE.MeshStandardMaterial({ map: signTex(['WEAPON WORKBENCH', 'Upgrades · Keem Family Farm'], '#5b3a1e', '#ffe9b8', 512, 128), roughness: .8 })); s.position.set(cx, y0 + 2.85, cz + fz + .09); G.add(s); }
   // colliders: the bench (+ ends), the anvil stump and the crate; the lean-to itself stays open to walk in
   colB(cx + bxA - .05, cx + bxB + .05, cz + bz0 - .05, cz + bz1 + .05, 'workbench'); colB(cx + 1.62, cx + 2.28, cz - .72, cz - .28, 'anvil'); colB(cx - 2.38, cx - 1.92, cz - .52, cz - .08, 'crate');
   return { x: cx, z: cz, y: y0, group: G, useX: cx, useZ: cz + bz1 + .55, reach: 2.2 };
@@ -74,7 +76,7 @@ const CSS = `#wbPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-
 #wbPanel .hd{display:flex;align-items:center;gap:8px;min-height:36px}
 #wbPanel .hd b{color:#ffcf7a;letter-spacing:.08em;font-size:14px;white-space:nowrap}
 #wbPanel .hd .cash{margin-left:auto;background:#00000055;border:1px solid #7bd88f88;color:#9cf0b0;border-radius:999px;padding:5px 12px;font-weight:800}
-#wbPanel .hd button{min-width:64px;min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff22;color:#fff;font:700 13px system-ui}
+#wbPanel .hd button{min-width:64px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff22;color:#fff;font:700 13px system-ui}
 #wbPanel .bd{display:flex;gap:10px;margin-top:6px;min-height:0;flex:1}
 #wbPanel .guns{width:150px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:5px;max-height:calc(100vh - 90px)}
 #wbPanel .guns button{min-height:42px;text-align:left;padding:6px 9px;border-radius:10px;border:1px solid #ffffff2e;background:#ffffff12;color:#fff;font:700 12.5px system-ui;display:flex;justify-content:space-between;align-items:center;gap:6px}
@@ -95,7 +97,7 @@ const CSS = `#wbPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-
 #wbPanel .card button{min-height:38px;border-radius:10px;border:1px solid #7bd88f;background:linear-gradient(#3fdc7a,#1fb85a);color:#06240f;font:800 13px system-ui;margin-top:2px}
 #wbPanel .card button:disabled{background:#ffffff14;border-color:#ffffff33;color:#ffffff88}
 #wbPanel .msg{padding:14px 6px;opacity:.85;line-height:1.4}
-@media (max-height:480px){#wbPanel{padding:6px 8px 8px;font-size:12px}#wbPanel .hd{min-height:32px}#wbPanel .hd button{min-height:34px}#wbPanel .guns{width:128px;max-height:calc(100vh - 70px)}#wbPanel .main{max-height:calc(100vh - 70px)}#wbPanel .guns button{min-height:38px;font-size:12px}#wbPanel .card{padding:5px 8px}#wbPanel .card .nt{display:none}#wbPanel .card button{min-height:36px}}
+@media (max-height:480px){#wbPanel{padding:6px 8px 8px;font-size:12px}#wbPanel .hd{min-height:32px}#wbPanel .hd button{min-height:40px}#wbPanel .guns{width:128px;max-height:calc(100vh - 70px)}#wbPanel .main{max-height:calc(100vh - 70px)}#wbPanel .guns button{min-height:40px;font-size:12px}#wbPanel .card{padding:5px 8px}#wbPanel .card .nt{display:none}#wbPanel .card button{min-height:40px}}
 @media (max-width:560px) and (orientation:portrait){#wbPanel .bd{flex-direction:column}#wbPanel .guns{width:auto;flex-direction:row;overflow-x:auto;max-height:none}#wbPanel .guns button{min-width:120px}#wbPanel .cards{grid-template-columns:1fr}}`;
 
 export function createWorkbenchUI({ bag, toast, save, sv }) {
