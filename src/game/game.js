@@ -9,6 +9,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { townUpdate, townReset } from './townlife.js';
 import { buildWorld } from './world.js';
 import { keemHouseRests } from './interiors.js';
+import { attachBarricadesSP } from './barricadesSP.js'; // AQG-143
 import { nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playStand, restLabel, HEAL_PS, pickRestCam } from '../mp/town/rest.js';
 import { CAST, randomLook, raiderLook, DEFAULT_LOOK, zVoiceAssign } from './looks.js';
 import { applyStoryShopLook, currentStoreOutfitId, attachArmorVisual } from './shopVisuals.js';
@@ -1093,6 +1094,7 @@ export class Game {
     (this.stepData.uses || []).forEach(u => { if (u.done) return; const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < (u.r || 1.7) && d < bd + .5) { bd = d; best = { fn: (g) => { if (!u.repeat) u.done = true; u.fn(g); }, label: u.label }; } });
     if (!this.isDriving() && this.stepData.canDrive && Math.hypot(this.truck.g.position.x - P.x, this.truck.g.position.z - P.z) < 3.4) best = { fn: (g) => g.enterTruck(), label: 'Drive the truck' };
     { const hit = nearestSeat(this.world, P.x, P.z); if (hit && hit.d < bd + .15) best = { fn: (g) => g.enterRest(hit), label: restLabel(hit.seat) }; }
+    { const bu = this.bars && !this.cut && this.bars.use(P); if (bu && (!best || bu.d < .4)) best = bu; } // AQG-143 board up / repair / tear down
     return best; }
   _truckKind() { return (this.truck && this.truck.g && this.truck.g.userData && this.truck.g.userData.kind) || 'truck'; }
   _honkTruck() { if (!this.truck || !this.audio) return; const T = this.truck, p = T.g && T.g.position; const kind = this._truckKind(); if (this.audio.vehHorn) this.audio.vehHorn(kind, p ? { x: p.x, y: 1, z: p.z } : null, { local: true }); else this.audio.horn && this.audio.horn(); }
@@ -1148,7 +1150,7 @@ export class Game {
     this.pickups.forEach(p => { p.m.rotation.y += dt * 1.6; p.m.position.y = Math.sin(this.t * 3) * .05; if (!p.l.story && !p.l.manual) { const d = Math.hypot(p.mesh.position.x - P.root.position.x, p.mesh.position.z - P.root.position.z); if (d < 1.0 && !(T && T.driving)) this.takePickup(p); } });
     this.updateFX(dt);
     if (this.stepData.tankerBoom && !this.stepData.tankerDone) { this.stepData.tankerDone = true; const tp = this.world.tanker.position.clone(); tp.y = 1.5; this.explode(tp, 12, 500); this.world.tanker.children.forEach(c => c.material && c.material.color && c.material.color.set('#151210')); this.world.tankCol.x0 = 999; this.world.tanker.rotation.z = 0.25; }
-    this.world.env.pl = (this.truck && this.truck.driving) ? this.truck.g.position : this.player.root.position; this.world.update(dt, this.t, this.camera.position); }
+    this.world.env.pl = (this.truck && this.truck.driving) ? this.truck.g.position : this.player.root.position; this.world.update(dt, this.t, this.camera.position); try { if (!this.bars && this.world.barSpots) this.bars = attachBarricadesSP(this); this.bars && this.bars.update(dt); } catch (e) { if (!this._barW) { this._barW = 1; console.warn('[barricades]', e); } } }
   updatePlayer(dt, rdt = dt) { const P = this.player, s = this.state, I = this.input, w = WEAPONS[this.save.cur], gun = w.type === 'gun';
     if (this.audio && this.audio.flame) this.audio.flame(!!(w && w.flame && !this.cut && !this.dying && !(this.truck && this.truck.driving) && (this.save.mags[this.save.cur] || 0) > 0 && (s.fireCd > 0 || I.atk)));
     if (this.rest && (I.move.length() > .28 || I.pressed('jump') || I.pressed('roll'))) this.exitRest();
@@ -1233,11 +1235,12 @@ export class Game {
         if (handled) { z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); continue; }
       }
       if (z.cd > 0) z.cd -= dt;
-      if (d < 1.05 && (tg || !this.isDriving())) { if (z.cd <= 0) { z.cd = rnd(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } }
+      const bk = !!(this.bars && this.bars.blocks(zp.x, zp.z, zp.x + toP.x, zp.z + toP.z)); /* AQG-143: no punching through boards */
+      if (d < 1.05 && !bk && (tg || !this.isDriving())) { if (z.cd <= 0) { z.cd = rnd(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } }
       else if (!z.oneShot) { toP.normalize(); let sx = toP.x * z.speed * dt, sz = toP.z * z.speed * dt;
         for (let j = 0; j < Z.length; j++) { if (j === i || Z[j].dead) continue; const o = Z[j].root.position; const ex = zp.x - o.x, ez = zp.z - o.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
         this.moveCollide(zp, sx, sz, .3); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(toP.x, toP.z), Math.min(1, dt * 6)); z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : .62 }); }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving()) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45 && !bk) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving()) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } }
       if (Math.random() < dt * .08) this.audio.at(zp).groan(.06, z);
       z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); }
     try { this.trimCorpses(dt); } catch (e) { /* ignore */ } }

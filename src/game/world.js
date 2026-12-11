@@ -512,7 +512,9 @@ export async function buildWorld(scene, Q, texLoader, base, CM = {}, yieldFn) {
     }; }
   await y();
   mountSigns(signList, scene);
-  return { env, ch2, zones, flags, houses: houseList, cars: carList, signTex, colliders, walls, updaters, lights, fire, car, sign, frontDoor, doorCol, doorBoards, tanker, tankCol, KH, mud, ensureZone, update(dt, t, cam) { updaters.forEach(u => u(dt, t, cam)); } };
+  // AQG-143: openings you can board up in Story / Survival (Keem's house: the front doorway once it is open, the hall doorway to the bedroom)
+  const barSpots = [{ key: 'kh:front', kind: 'door', x: 12, z: 36.8, nx: -1, nz: 0, w: 1.2, y0: 0, y1: 2.1, off: .14, ok: () => doorCol.x0 > 900 }, { key: 'kh:hall', kind: 'door', x: 16.1, z: 39, nx: 0, nz: -1, w: 1.0, y0: 0, y1: 2.1, off: .12 }];
+  return { env, ch2, zones, flags, barSpots, houses: houseList, cars: carList, signTex, colliders, walls, updaters, lights, fire, car, sign, frontDoor, doorCol, doorBoards, tanker, tankCol, KH, mud, ensureZone, update(dt, t, cam) { updaters.forEach(u => u(dt, t, cam)); } };
 }
 // v1.9.28: a sign that is not on a wall and has nothing under it (a barrier, a post, a counter) gets two posts down to the
 // ground and a back face that carries the same lettering (like a real two-sided road sign), so it no longer floats and does not
