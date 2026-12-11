@@ -101,7 +101,7 @@ export function attachPvp(ctx) {
       const k = .5 + .5 * Math.sin(t * 5); g.save(); g.fillStyle = '#ff2a2a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6 + k * 3, 0, 7); g.globalAlpha = .35 + .35 * k; g.fill(); g.globalAlpha = 1; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5.5, y); g.lineTo(x, y + 6); g.lineTo(x - 5.5, y); g.closePath(); g.fillStyle = rim ? '#ffd76a' : '#ff2a2a'; g.fill(); g.stroke(); g.restore(); } }
   // ---------- shooter side ----------
   /** can I damage this remote right now? (null when PvP is off; 'clan' for a clanmate) */
-  function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if ((s.f | 0) & 64) return null; if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
+  function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if (((s.f | 0) & 64) && !((s.f | 0) & 256)) return null; /* AQG-117: a DOWNED foe (bit 256) can still be finished off */ if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
   // AQG-106: a player driving / riding in a car is covered by the car body. The car is hit as an oriented box; the bullet then goes to the occupant nearest the hit
   // (head = through the window line). Body-panel hits do less damage (PVP.CAR_MUL), window / head hits full. Walls still stop the bullet (walls are tested ignoring that car).
   const _bb = new THREE.Box3(); const _o = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -134,7 +134,7 @@ export function attachPvp(ctx) {
   // ---------- victim side ----------
   /** a grenade / launcher blast from another player: false = ignore (clanmate), true = take the damage */
   function boomFrom(from) { if (!from) return true; if (friendly(from)) { stats.blockedClan++; return false; } if (on() && peerOf(from)) lastHit = { by: from, name: nameOf(from), t: performance.now() }; return true; }
-  function onHit(e, from) { if (e.to !== net.id) return; stats.recv++; if (!on() || !peerOf(from)) return; if (friendly(from)) { stats.blockedClan++; return; } if (ctx.storyBusy && ctx.storyBusy()) return; const me = ctx.me; if (me.dead > 0) return;
+  function onHit(e, from) { if (e.to !== net.id) return; stats.recv++; if (!on() || !peerOf(from)) return; if (friendly(from)) { stats.blockedClan++; return; } if (ctx.storyBusy && ctx.storyBusy()) return; const me = ctx.me; if (me.dead > 0) { /* AQG-117: downed (waiting for a clanmate): any enemy hit finishes us */ if (ctx.downed && ctx.downed() && (+e.d || 0) > 0) { lastHit = { by: from, name: nameOf(from), t: performance.now() }; ctx.finishDown({ by: from, name: nameOf(from) }); } return; }
     const d = Math.max(0, Math.min(400, +e.d || 0)); if (!d) return; lastHit = { by: from, name: nameOf(from), t: performance.now() }; try { ctx.carHurt && ctx.carHurt(d); } catch (e) { /* car */ } ctx.hurt(d); }
   /** called from die(): true when another player took us down (drops the loot box, no cash loss, random far respawn) */
   function onDie() {
@@ -217,5 +217,5 @@ export function attachPvp(ctx) {
     for (const id of [...known]) if (!net.peers.has(id)) known.delete(id);
   }
   function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); for (const id of [...marks.keys()]) dropMark(id); try { if (feedEl) feedEl.remove(); } catch (e) { /* dom */ } feedEl = null; streak = 0; }
-  return { BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, flush };
+  return { BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, setLastHit(v) { lastHit = v || null; }, isOn: on, flush };
 }
