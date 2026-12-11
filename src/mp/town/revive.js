@@ -17,7 +17,7 @@ const CSS = `#rvDown{position:fixed;left:50%;top:31%;transform:translateX(-50%);
 #rvHold.on{display:block}#rvHold i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fcf7a,#9dffbc)}
 body:not(.mptown) #rvDown,body:not(.mptown) #rvHold{display:none!important}`;
 
-let CROSS = null;
+const _hp = new THREE.Vector3(); let CROSS = null;
 function crossTex() {
   if (CROSS) return CROSS; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
   g.fillStyle = 'rgba(10,40,22,.82)'; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.strokeStyle = '#7dffa8'; g.lineWidth = 6; g.stroke();
@@ -75,7 +75,7 @@ export function attachRevive(ctx) {
     const t = performance.now() / 1000; const mc = myClan(); const live = new Set();
     if (ctx.enabled() && mc) for (const [id, p] of net.peers) { if (!isDownedPeer(p) || !sameClan(mc, p.clan)) continue; const r = ctx.remotes.get(id); if (!r || !r.av) continue; live.add(id);
       if (!seenDown.has(id)) { seenDown.add(id); if (!down && ctx.me.dead <= 0) { ctx.toast('Clanmate downed! Revive them!', 2.6); try { ctx.aud.pickup(); } catch (e) { /* aud */ } } }
-      const s = tagOf(id); const k = .5 + .5 * Math.sin(t * 5); s.position.set(r.x, (r.y || 0) + 2.1 + k * .08, r.z); s.scale.setScalar(.5 + k * .16); s.material.opacity = .75 + .25 * k; }
+      const s = tagOf(id); const k = .5 + .5 * Math.sin(t * 5); { /* v1.9.204: the cross floats just above the body lying on the ground (over the hips), not up where the standing head was */ let cx = r.x, cz = r.z, cy = (r.y || 0) + (r.av.motion && r.av.motion._deadHeld ? 1.05 : 2.1); try { const hp = r.av.motion && r.av.motion._deadHeld && r.av.motion.bone('DEF-hips'); if (hp) { hp.getWorldPosition(_hp); cx = _hp.x; cz = _hp.z; } } catch (e) { /* bone */ } s.position.set(cx, cy + k * .08, cz); } s.scale.setScalar(.5 + k * .16); s.material.opacity = .75 + .25 * k; }
     for (const id of [...tags.keys()]) if (!live.has(id)) dropTag(id);
     for (const id of [...seenDown]) if (!live.has(id)) seenDown.delete(id);
     // reviving: bar above the prompt while the channel runs

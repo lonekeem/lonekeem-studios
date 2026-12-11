@@ -26,7 +26,7 @@ export async function makeMotion(av) {
 // story-style remote animation from a few synced numbers: spd (m/s on the ground), flags
 export function driveRemote(P, dt, s) {
   if (!P) return; const f = s.f | 0; // bit0 crouch, bit1 rolling, bit2 airborne, bit3 attacking, bit6 down (dead / downed in a co-op mission)
-  if (f & 64) { if (!P._down) { P._down = 1; P.play('Death01', { once: true, force: true, speed: 1.1, cb: () => { /* stay down */ } }); } P.mixer.update(dt); return; }
+  if (f & 64) { if (!P._down) { P._down = 1; P.dead = true; /* v1.9.204: Char freezes the last frame of the fall (holdDead) so a downed / dead player stays on the ground */ P.play('Death01', { once: true, force: true, speed: 1.1, cb: () => { /* stay down */ } }); } P.mixer.update(dt); return; }
   if (P._down) { P._down = 0; P._deadHeld = false; P._deadPose = null; P.dead = false; P._seated = false; P.oneShot = null; P.curName = ''; try { P.mixer.stopAllAction(); } catch (e) { /* ignore */ } P.locoOn = false; P.locoW = 0; P.cur = null; P.play('Idle_Loop', { force: true, fade: 0 }); }
   const busy = (f & 15) || (s.spd || 0) > .35;
   if (busy && P._emote) { P._emote = ''; P._emoteId = ''; }

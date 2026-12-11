@@ -1,3 +1,15 @@
+# v1.9.204 — Downed players lie on the ground (AQG-117 pose fix, versionCode 232)
+
+`#touch` unchanged (test:ctl ALL OK), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
+
+- Cause: the town played the Death01 clip once but never marked the Char as dead, so when the clip finished the Char's mixer blended back to Idle_Loop: a downed player (and a dead one waiting to respawn) stood up again after ~1.5 s, for themselves and for everyone watching.
+- Fix: `town.js` `die()` and `motion.js` `driveRemote()` set `P.dead = true` before playing Death01, so the existing `Char.holdDead()` freezes the last frame of the fall (hips ~0.06 m, head ~0.15 m above the road, face up). Revive / respawn already clear it (`resetPose` and the `_down` reset in `driveRemote`), and Give Up / bleed-out / finishing blow keep the held pose (no standing frame in between).
+- Camera (`town.js`): while `RV.isDown()` the follow camera eases down 0.3 m and tilts 0.22 rad toward the body (first-person eye drops to 0.55 m).
+- Marker (`revive.js`): the green cross sits 1.05 m over the body's hips while lying (was 2.1 m over the root); the name tag (`computeTagY`) drops to 0.62 m while lying.
+- Proof: `/workspace/atq-revive-pose-proof/` (`tools/revive/pose.mjs`: lying / revived standing / Give Up stays down / respawn standing checks, ALL PASS at 852x393, 915x412, 1024x471; `tools/revive/e2e.mjs` still ALL PASS at 852x393). Shots `*-p1-B-own-view-downed.png`, `*-p2-A-sees-downed-clanmate.png`, `*-p3-A-reviving-hold.png`, `*-p4-B-revived-standing.png`.
+- Notes: the proof harness runs in software GL, so weather (rain) differs between shots. Normal PvP deaths also stay lying on the ground until respawn now.
+Not tested: real phones, the live online lobby over a real network.
+
 # v1.9.203 — Realistic combat feel and hit contact in Quiet Falls free roam (AQG-111, versionCode 231)
 
 `#touch` unchanged (test:ctl ALL OK before release), `#btnLobby` and "Play as Keem" kept, minimap size unchanged, "Keem Family Farm (Safe Haven)" kept, Kemy untouched.
