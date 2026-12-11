@@ -97,12 +97,12 @@ log('page errors', JSON.stringify(errs.slice(0, 8)));
 const bad = []; const chk = (n, c) => { if (!c) bad.push(n); log(c ? 'OK  ' : 'FAIL', n); };
 chk('feed has Red took out Blue on A', R.k1[0].feed.some(l => /QA Red took out QA Blue/.test(l)));
 chk('feed on B names Red', R.k1[1].feed.some(l => /QA Red took out you/.test(l)));
-chk('streak 1 after first kill', R.k1[0].streak === 1 && R.k1[0].myBk === undefined);
+chk('streak 1 after first kill', R.k1[0].streak === 1 && R.k1[0].myBk === undefined); // AQG-129: Most Wanted starts at 2
 chk('streak 3 = bounty', R.k3[0].streak === 3 && R.k3[0].myBk === 3);
 chk('Blue sees bk=3 on Red', R.k3[1].peers.some(p => p.bk === 3));
-chk('bounty line in the feed on Blue', R.k3[1].feed.some(l => /BOUNTY.*QA Red ×3/.test(l)));
+chk('Most Wanted line in the feed on Blue (AQG-129)', R.k3[1].feed.some(l => /MOST WANTED.*QA Red.*\$450/.test(l)));
 chk('bounty marker sprite on Red', R.mark.sprites.length >= 1);
-chk('bounty paid $200', R.k4[1].cash - cashB0 === 200);
+chk('bounty paid $450 (AQG-129: 3-kill streak)', R.k4[1].cash - cashB0 === 450);
 chk('Red streak reset on death', R.k4[0].streak === 0 && R.k4[0].myBk === undefined);
 chk('third-party line', R.third.some(l => /QA Blue took out Ghost Walker/.test(l)));
 chk('daily reward claimed in town: +$100 +30 9mm', R.lg.ok && R.lg.c1 - R.lg.c0 === 100 && R.lg.a1 - R.lg.a0 === 30 && R.lg.saved === R.lg.c1, R.lg);

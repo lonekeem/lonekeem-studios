@@ -36,5 +36,5 @@ const M = mergeLogin(A, B); ok('merge: later claim wins, hw max', M.last === '20
 ok('merge never undoes a claim', mergeLogin(B, A).last === '2026-12-02' && mergeLogin(null, A).last === '2026-12-01' && mergeLogin(A, null).streak === 1);
 ok('garbage state is safe', status({ last: 5, streak: 'x' }, T(2026, 12, 1)).kind === 'ready' && status(undefined, T(2026, 12, 1)).kind === 'ready');
 // bounty
-ok('bounty value', bountyValue(2) === 0 && bountyValue(3) === 200 && bountyValue(4) === 275 && bountyValue(5) === 350 && bountyValue(50) === BOUNTY.CAP && bountyValue('x') === 0);
+ok('bounty value (AQG-129 Most Wanted)', bountyValue(1) === 0 && bountyValue(2) === 250 && bountyValue(3) === 450 && bountyValue(4) === 700 && bountyValue(5) === 1000 && bountyValue(50) === 1000 && BOUNTY.CAP === 1000 && bountyValue('x') === 0 && bountyValue(-3) === 0);
 process.exit(bad ? 1 : 0);
