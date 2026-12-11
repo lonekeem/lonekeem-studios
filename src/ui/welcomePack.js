@@ -131,7 +131,7 @@ function autoOpen() {
   }
   if (isClaimed()) { autoDone = true; return; }
   if (!visible(document.getElementById('title'))) return;
-  if (['#gateIntro', '#gateAge', '#gateAgree', '#gateKids', '#warning', '#accountGate', '#charSel', '#prof', '#mpc', '#online', '#stage:not(.hidden)', '#loginRw.on'].some(q => visible(document.querySelector(q)))) return;
+  if (['#gateIntro', '#gateAge', '#gateAgree', '#gateKids', '#warning', '#accountGate', '#charSel', '#prof', '#mpc', '#online', '#stage:not(.hidden)', '#loginRw.on', '#whatsNew.on'].some(q => visible(document.querySelector(q)))) return;
   if (document.querySelector('.gate:not(.hidden), #gate:not(.hidden)')) return;
   autoDone = true; openWelcome();
 }

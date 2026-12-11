@@ -14,7 +14,7 @@ import { attachFriends } from './friendsui.js';
 import { myStatus, isStaffRole, formatBan, staffBadges } from './mod.js';
 import { checkHTML, fillCheckSlots } from './badges.js';
 import { refreshMine, myClanBrief } from './clans.js';
-import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse } from './roomcode.js';
+import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse, isLocalHost } from './roomcode.js';
 const roomMax = r => (r && r.mission ? COOP_MAX : MAX_PLAYERS);
 const $ = s => document.querySelector(s);
 const LS = (() => { try { localStorage.setItem('__w', 1); localStorage.removeItem('__w'); return localStorage; } catch (e) { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
@@ -120,6 +120,7 @@ async function chooseLook(opts = {}) {
   const { pickCharacter } = await import('./charselect.js');
   return pickCharacter();
 }
+let FRM = null; // ./friendRooms.js once loaded
 async function joinRoom(room, title, ui, opts = {}) {
   const test = !!(opts.test || isTestRoom(room));
   const PR = await profiles();
@@ -142,13 +143,29 @@ async function joinRoom(room, title, ui, opts = {}) {
       try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }); } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
     const tw = await import('./town/town.js');
-    await tw.enterTown({ look, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
-  } catch (e) { if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back("Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
+    // 1-Tap Join Friend: let my accepted friends see this room (signed-in only, never test rooms) until I leave it
+    try { FRM = await import('./friendRooms.js'); if (!test) FRM.startRoomBeat(room, opts.mission || null); } catch (e) { /* friends optional */ }
+    await tw.enterTown({ look, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
+  } catch (e) { try { FRM && FRM.stopRoomBeat(); } catch (x) { /* ignore */ } if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back("Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
 }
 
 // ---------- UI ----------
 let UI = null;
-export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnlineBlock(); return null; } if (!UI) UI = buildUI(); UI.open(tab); watchTitle(); return UI; }
+/** 1-Tap Join Friend: drop straight into a friend's active Quiet Falls room (public lobby room or 4-digit friend room) through the normal join flow. */
+export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
+  const ok = /^(w-[a-z0-9]{1,16}|code-[0-9]{4})$/.test(String(room || '')) || (isLocalHost() && isTestRoom(room));
+  if (!ok) return false;
+  const ui = UI || openOnline('games'); if (!ui) return false;
+  const code = codeOfRoom(room); const who = String(name || 'Friend').slice(0, 20);
+  const o = code ? { mission, friendCode: code } : { mission };
+  // one tap: players who already have a profile go in as their current character (no picker); new players still get profile + picker
+  try { const PR = await profiles(); if (PR.hasProfile()) { const id = getActiveId(); const look = getPlayLook(id); if (look) { o.look = look; o.charId = id; } } } catch (e) { /* picker fallback */ }
+  joinRoom(room, who + (code ? "'s friend room" : "'s game"), ui, o);
+  return true;
+}
+export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnlineBlock(); return null; } if (!UI) { UI = buildUI(); hookFriendJoin(); } UI.open(tab); watchTitle(); return UI; }
+// 1-Tap Join Friend: green Join buttons on Friends rows for friends who are in a Quiet Falls room right now
+function hookFriendJoin() { const root = document.getElementById('online'); if (root) import('./friendJoin.js').then(m => m.installFriendJoin(root, { onJoin: f => joinFriendRoom(f) })).catch(e => console.warn('[world] friend join off', e && e.message)); }
 function buildUI() {
   const root = document.createElement('div'); root.id = 'online'; root.className = 'screen hidden';
   root.innerHTML = `<div class="panel wpanel">

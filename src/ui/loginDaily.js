@@ -141,7 +141,7 @@ function autoOpen() {
   if (autoDone || loginOpen()) return; if (typeof navigator !== 'undefined' && navigator.webdriver) { autoDone = true; return; }
   if (/[?&]nodaily\b/.test(location.search)) { autoDone = true; return; }
   if (!visible(document.getElementById('title'))) return;
-  if (['#gateIntro', '#gateAge', '#gateAgree', '#gateKids', '#warning', '#accountGate', '#charSel', '#prof', '#mpc', '#tutOffer', '#online', '#welcomePack.on'].some(q => visible(document.querySelector(q)))) return;
+  if (['#gateIntro', '#gateAge', '#gateAgree', '#gateKids', '#warning', '#accountGate', '#charSel', '#prof', '#mpc', '#tutOffer', '#online', '#welcomePack.on', '#whatsNew.on'].some(q => visible(document.querySelector(q)))) return;
   if (document.querySelector('.gate:not(.hidden), #gate:not(.hidden)')) return;
   if (status(load(), nowMs()).kind !== 'ready') { autoDone = true; return; }
   autoDone = true; openLogin();
