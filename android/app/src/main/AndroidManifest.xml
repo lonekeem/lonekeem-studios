@@ -48,6 +48,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- AQG-122: daily reward reminders + message alerts (Android 13+ asks the player; only requested from Settings > Notifications) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- AQG voice chat: WebRTC microphone. Capacitor's BridgeWebChromeClient.onPermissionRequest asks for RECORD_AUDIO at runtime
+         (only when the player taps Mic On) and then grants the WebView RESOURCE_AUDIO_CAPTURE. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Reminders are fine a few minutes late: drop the exact-alarm permission the plugin declares (Play policy) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>
