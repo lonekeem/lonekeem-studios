@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharLib, Char, collectGeomKeep, disposeChar } from '../../game/chars.js';
 import { loadRigs } from '../../game/avatar.js';
 import { randomLook, zVoiceAssign } from '../../game/looks.js';
-import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, BRUTE, NRUNNER, MEGA } from '../../game/zedKinds.js';
+import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, BRUTE, NRUNNER, MEGA, LOS_STATS } from '../../game/zedKinds.js';
 import { addWound, bloodyMouth, setHandBlood } from '../../game/gore.js'; // the story's wound / blood shader marks (rigged zombies)
 import { BASE, mulberry, bloodTex, angDiff } from './kit.js';
 import { CFG, BOUNDS, TOWN } from './map.js';
@@ -404,11 +404,33 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   // -------- AQG-142 World Boss ground slam (host only): every ~6.5 s when a target is 1-4.6 m away, a 0.9 s wind-up (slow jab + red ring on the
   // ground via out.onSlamWind), then everyone outside a car within 5.2 m takes MEGA.slam. Remote players get the same 'zhp' punch event as a bite. --------
   function megaSlam(z, dt, P, near, nd, pp) {
-    if (z._slW > 0) { z._slW -= dt; if (z._slW <= 0) { let n = 0; P.forEach((p, k) => { if (!p || p.drv || p.id === 'npc' || (out.inSafe && out.inSafe(p.x, p.z))) return; if (Math.hypot(p.x - pp.x, p.z - pp.z) < MEGA.slamR) { n++; onHitPlayer && onHitPlayer(MEGA.slam, { x: pp.x, z: pp.z, idx: k, id: p.id }); } }); z.slams = (z.slams || 0) + 1; try { out.onSlam && out.onSlam(z, n); } catch (e) { /* fx */ } try { const aud = window.__atq && window.__atq.audio; if (aud && aud.at) { const k = aud.at(pp); k.tankStomp && k.tankStomp(1); } } catch (e) { /* sfx */ } } return true; }
+    if (z._slW > 0) { z._slW -= dt; if (z._slW <= 0) { let n = 0; P.forEach((p, k) => { if (!p || p.drv || p.id === 'npc' || (out.inSafe && out.inSafe(p.x, p.z))) return; if (Math.hypot(p.x - pp.x, p.z - pp.z) < MEGA.slamR) { if (!col.los(pp.x, pp.z, p.x, p.z)) { S.slamBlocked = (S.slamBlocked || 0) + 1; return; } n++; onHitPlayer && onHitPlayer(MEGA.slam, { x: pp.x, z: pp.z, idx: k, id: p.id }); } }); z.slams = (z.slams || 0) + 1; try { out.onSlam && out.onSlam(z, n); } catch (e) { /* fx */ } try { const aud = window.__atq && window.__atq.audio; if (aud && aud.at) { const k = aud.at(pp); k.tankStomp && k.tankStomp(1); } } catch (e) { /* sfx */ } } return true; }
     z._slCd = (z._slCd == null ? 3 : z._slCd) - dt;
     if (z._slCd <= 0 && near && !near.drv && nd > 1 && nd < MEGA.slamR - .6) { z._slCd = MEGA.slamCd; z._slW = .9; try { z.play('Punch_Jab', { once: true, force: true, speed: .42, cb: () => { z.curName = ''; } }); } catch (e) { /* anim */ } try { out.onSlamWind && out.onSlamWind(z); } catch (e) { /* fx */ } return true; }
     return false;
   }
+  // -------- AQG-141 walls, noise and crouch stealth --------
+  /** noise a player makes just by moving: crouched = silent, walking = 5 m, sprinting = 13 m (guns / explosions / smashing still go through Z.noise) */
+  const NOISE = { walk: 5, run: 13, runSpd: 4.4, walkSpd: .45, wallMuffle: .55 };
+  out.NOISE = NOISE;
+  function noiseR(p) { if (!p || p.drv || p.id === 'npc') return 0; if (p.crouch) return 0; const v = p.spd || 0; return v > NOISE.runSpd ? NOISE.run : v > NOISE.walkSpd ? NOISE.walk : 0; }
+  out.noiseR = noiseR;
+  /** heard the footsteps? walls muffle (a wall in between cuts the radius to 55%) */
+  function hears(pp, p, nd) { const r = noiseR(p); if (!r || nd >= r) return false; return nd < r * NOISE.wallMuffle || col.los(pp.x, pp.z, p.x, p.z); }
+  /** the enterable building (AQG-93 shell or a building.js house / store / kiosk) around a point, with its doorway points */
+  function houseAt(x, z) { const sh = W.shellAt ? W.shellAt(x, z) : null; if (sh) return { k: sh, doors: sh.doorP ? [sh.doorP] : [] };
+    const E = W.enterable; if (E) for (const bd of E) { const r = bd.rect; if (r && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return { k: bd, doors: (bd.doors || []).map(D => [D.x, D.z]) }; } return null; }
+  out.houseAt = houseAt;
+  /** can this zombie actually land a hit on that player? clear line (no wall / closed door / building) AND, when the player is inside a house the zombie
+   *  is not in, the zombie must be standing in one of its doorways (it has to come in through the door, never claw through the siding) */
+  function canReach(pp, p) { if (!col.los(pp.x, pp.z, p.x, p.z)) return false; const hP = houseAt(p.x, p.z); if (!hP) return true; const hZ = houseAt(pp.x, pp.z); if (hZ && hZ.k === hP.k) return true;
+    for (const d of hP.doors) if (Math.hypot(d[0] - pp.x, d[1] - pp.z) < 1.9) return true; return false; }
+  out.canReach = canReach;
+  out.losStats = () => Object.assign({ meleeBlocked: S.meleeBlocked || 0, heard: S.heard || 0, seen: S.seen || 0, slamBlocked: S.slamBlocked || 0 }, LOS_STATS);
+  /** path step toward a player: nav flow field (local player), lighthouse stairs, shell doorways */
+  function chaseDir(z, pp, near, ni, nd, d) { const tx = near.x - pp.x, tz = near.z - pp.z; let dir = null, dx, dz; if (ni === 0 && nav && (d > 2.5 || !col.los(pp.x, pp.z, near.x, near.z))) dir = nav.dir(pp.x, pp.z); if (dir && (dir[0] || dir[1])) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); }
+    const twz = W.towerAt ? (W.towerAt(pp.x, pp.z) || W.towerAt(near.x, near.z)) : null; const twk = twz && Math.hypot(twz.x - pp.x, twz.z - pp.z) < twz.R0 + 14 ? twz : null;
+    if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } else if (W.shellAt) { const st = shellSteer(W, pp, near); if (st) { dx = st[0]; dz = st[1]; } } return [dx, dz]; }
   // -------- per-frame AI --------
   function update(dtIn) {
     const dtAll = Math.min(dtIn, .1); let dt = dtAll; t += dt; /* AQG-96: dt is per zombie (far horde zombies tick at 1/3 rate with the time they skipped) */
@@ -416,7 +438,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const P = getPlayers(); if (!P.length) return; const p0 = P[0];
     if ((navT -= dt) <= 0) { navT = .5; nav && nav.field(p0.x, p0.z); }
     const aud = (typeof window !== 'undefined' && window.__atq && window.__atq.audio) || null;
-    tickKindFx(scene, dt, { x: p0.x, y: 0, z: p0.z }, (n, from) => { onHitPlayer && onHitPlayer(n, { x: from.x, z: from.z, id: 'me' }); }, aud, !!p0.drv);
+    tickKindFx(scene, dt, { x: p0.x, y: 0, z: p0.z }, (n, from) => { onHitPlayer && onHitPlayer(n, { x: from.x, z: from.z, id: 'me' }); }, aud, !!p0.drv, (x0, z0, x1, z1) => col.segHit(x0, z0, x1, z1, 0, true)); /* AQG-141: acid splats on walls */
     let alive = 0, dead = 0;
     for (let i = 0; i < zs.length; i++) { dt = dtAll; const z = zs[i], pp = z.root.position; if (z.hp < z.hp0) { { const vl = Math.hypot(z.vel.x, z.vel.z); if (vl > .05) wound(z, { x: z.vel.x / vl, z: z.vel.z / vl }, false); } z.hp0 = z.hp; if (z.hp > 0) z.mat.userData.u.uBlood.value = Math.min(1.3, z.mat.userData.u.uBlood.value + .15); }
       if (z.air) { stepAir(z, dt); if (z.dead) dead++; else alive++; continue; }
@@ -443,17 +465,24 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (!near) continue; const det = calm ? 0 : z.nite ? (z.mega ? 400 : z.brute ? 62 : 80) : tuned ? (near.crouch ? TU.detCrouch : TU.det) : (near.crouch ? 7 : 14); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
       // AQG-84 wildlife (Z.prey from wildlife.js): a nearby player always wins over a deer; getting hurt also breaks off the hunt
       const PY = out.prey;
-      if (PY && (z.st === 'prey' || z.st === 'feed')) { if ((nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) || (z._preyHp != null && z.hp < z._preyHp)) { PY.release(z); z._preyHp = null; z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
+      /* AQG-141: sight needs a real clear line (exact wall test; the old "< 5 m always notices" let zombies sense you through a house wall) and hearing
+         replaces it: footsteps carry 5 m walking / 13 m sprinting (muffled by walls), a crouched player is silent. Night packs still hunt by scent unless you crouch. */
+      let _sees = null; const sees = () => (_sees == null ? (_sees = nd < det && col.los(pp.x, pp.z, near.x, near.z)) : _sees);
+      if (PY && (z.st === 'prey' || z.st === 'feed')) { if (sees() || (z._preyHp != null && z.hp < z._preyHp)) { PY.release(z); z._preyHp = null; z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
       else if (PY && !z.mission && !z.boss && !z.home && !z.bid && (z.st === 'wander' || z.st === 'look') && ((z.preyT = (z.preyT || 0) - dt) <= 0)) { z.preyT = .5 + rnd() * .4; if (!(nd < det)) { const o = PY.find(pp.x, pp.z, 18, z); if (o) { z.st = 'prey'; z.prey = o; z._preyHp = z.hp; } } }
-      if (z.st === 'look') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); if (tuned) alertPack(z, 'notice'); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
-      if (z.st === 'wander') { if (near && nd < det && (nd < 5 || z.nite || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); if (tuned) alertPack(z, 'notice'); } }
+      if (z.st === 'look' && !calm && !sees() && hears(pp, near, nd)) { z.look = [near.x, near.z]; z.lookT = Math.max(z.lookT || 0, 6); }
+      if (z.st === 'look') { if (near && sees()) { S.seen = (S.seen || 0) + 1; z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); if (tuned) alertPack(z, 'notice'); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
+      if (z.st === 'wander') { if (near && (sees() || (z.nite && !near.crouch && nd < det))) { S.seen = (S.seen || 0) + 1; z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); if (tuned) alertPack(z, 'notice'); }
+        else if (near && !calm && !z.home && hears(pp, near, nd)) { S.heard = (S.heard || 0) + 1; z.st = 'look'; z.look = [near.x, near.z]; z.lookT = 6; } }
       else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : tuned ? TU.loseK : 2.2) && !z.horde && !z.nite) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
       let dx, dz, sp = z.speed * (z.boss ? 1 : 1 + (nightMul - 1) * .45) * ((tuned && z.st === 'chase' && !z.boss) ? (z.nrunner ? 1 : z.runner ? TU.runChase : TU.chase) : 1), move = true; /* AQG-89: night speed applies live (also to zombies that spawned by day) */
       if (z.st === 'chase' && (z.tank || z.spitter)) {
         const toP = new THREE.Vector3(near.x - pp.x, 0, near.z - pp.z);
         const handled = tickSpecialZed(z, dt, { d: nd, toP, zp: pp, pp: { x: near.x, y: 0, z: near.z }, driving: !!near.drv, scene, audio: aud,
           moveCollide: (dx, dz, r) => { const q = col.push(pp.x + dx, pp.z + dz, r || .4); const hit = Math.abs(q[0] - (pp.x + dx)) + Math.abs(q[1] - (pp.z + dz)) > 1e-4; pp.x = q[0]; pp.z = q[1]; return hit; },
-          hurtPlayer: (n) => { onHitPlayer && onHitPlayer(n, { x: pp.x, z: pp.z, id: near.id }); },
+          hurtPlayer: (n) => { if (!canReach(pp, near)) { S.meleeBlocked = (S.meleeBlocked || 0) + 1; return; } onHitPlayer && onHitPlayer(n, { x: pp.x, z: pp.z, id: near.id }); },
+          los: (ax, az, bx, bz) => col.los(ax, az, bx, bz), /* AQG-141: no spitting / charging / swinging through walls */
+          seek: (sdt, spd) => { const [dx, dz] = chaseDir(z, pp, near, ni, nd, nd); const q = col.push(pp.x + dx * spd * sdt, pp.z + dz * spd * sdt, .4); pp.x = q[0]; pp.z = q[1]; return true; },
           knock: () => {}, toast: null, shake: null });
         if (handled) { if (vis) { z.mixer.update(dt); zBones(z); } continue; }
       }
@@ -462,10 +491,10 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         const tx = near.x - pp.x, tz = near.z - pp.z; let d = nd;
         const twz = W.towerAt ? (W.towerAt(pp.x, pp.z) || W.towerAt(near.x, near.z)) : null; const twk = twz && Math.hypot(twz.x - pp.x, twz.z - pp.z) < twz.R0 + 14 ? twz : null; /* AQG-93: lighthouse stairs */
         if (twk && Math.abs((z.ly != null ? z.ly : twk.y0) - (near.ly != null ? near.ly : twk.y0)) > 1.1) d = 99;
-        if (d < (z.mega ? MEGA.reach : z.brute ? 1.9 : 1.05) && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = z.brute ? R(1.9, 2.5) : tuned ? R(TU.cdLo, TU.cdHi) : R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: z.brute ? .6 : tuned ? 1.0 : .9, cb: () => { z.curName = ''; } }); z.hitAt = z.brute ? .6 : tuned ? TU.wind : .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
+        if (d < (z.mega ? MEGA.reach : z.brute ? 1.9 : 1.05) && !(out.siege && out.siege(z, near, pp.x, pp.z)) && canReach(pp, near)) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = z.brute ? R(1.9, 2.5) : tuned ? R(TU.cdLo, TU.cdHi) : R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: z.brute ? .6 : tuned ? 1.0 : .9, cb: () => { z.curName = ''; } }); z.hitAt = z.brute ? .6 : tuned ? TU.wind : .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
         else { const sg = out.siege ? out.siege(z, near, pp.x, pp.z) : null; /* AQG-89: the target is hiding in a safehouse: go for a doorway, or the boards */
           if (sg) { const ex = sg[0] - pp.x, ez = sg[1] - pp.z, dd = Math.hypot(ex, ez) || 1e-3; if (sg[2] && dd < .8) { move = false; z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 6); if ((z.cd -= dt) <= 0) { z.cd = R(1.1, 1.7); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); } if (!z.oneShot) z.play('Idle_Loop'); } else { dx = ex / dd; dz = ez / dd; } }
-          else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); } if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } else if (W.shellAt) { const st = shellSteer(W, pp, near); if (st) { dx = st[0]; dz = st[1]; } } } }
+          else { [dx, dz] = chaseDir(z, pp, near, ni, nd, d); } } /* AQG-141: blocked by a wall -> nav path / doorway steering */
       } else if (z.st === 'look') { const ex = z.look[0] - pp.x, ez = z.look[1] - pp.z, d = Math.hypot(ex, ez) || 1; dx = ex / d; dz = ez / d; sp *= .8;
       } else if (z.home) { // stay inside an infested building until they notice a player
         const r = z.home;
@@ -480,7 +509,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.node < 0) pickNode(z); const n = graph[z.node]; const wx = n.x + z.off[0], wz = n.z + z.off[1]; const ex = wx - pp.x, ez = wz - pp.z, d = Math.hypot(ex, ez); if (d < 2 && !(tuned && z.pkO && pkLead(z.pkO) !== z)) { pickNode(z); } dx = ex / (d || 1); dz = ez / (d || 1); sp *= z.tank ? .85 : (tuned ? .9 : .7); if (z.runner) sp *= tuned ? .5 : .4; sp *= pkK; /* AQG-124: livelier patrols (+28% walk pace) */
       }
       if (z.mega && z.st === 'chase' && megaSlam(z, dt, P, near, nd, pp)) move = false; /* AQG-142 World Boss ground slam */
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(z.mega ? MEGA.hit : tuned ? (z.brute ? TU.bdmg : z.nrunner ? TU.ndmg : TU.dmg) : (z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11), { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !canReach(pp, near)) { S.meleeBlocked = (S.meleeBlocked || 0) + 1; } else if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(z.mega ? MEGA.hit : tuned ? (z.brute ? TU.bdmg : z.nrunner ? TU.ndmg : TU.dmg) : (z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11), { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
       if (move && !z.oneShot) {
         // separate from neighbours
         let sx = dx * sp * dt, sz = dz * sp * dt; if (!far) for (let j = 0; j < zs.length; j++) { if (j === i) continue; const o = zs[j]; if (o.dead) continue; const q = o.root.position; const ex = pp.x - q.x, ez = pp.z - q.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }

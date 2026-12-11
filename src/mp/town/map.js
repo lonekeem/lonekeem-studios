@@ -12,6 +12,7 @@ import { addRing2, ring2Fence, RING2_CARS } from './ring2.js';
 import { addWilds, WILDS_CARS } from './wilds.js';
 import { SEMI_CARS } from './semiSpawns.js';
 import { registerClosedHouse } from './shells.js';
+import { segHitGrid } from '../../game/los.js';
 
 // CORE is the original 2x2 town used by genLots (do not add roads here — that would move existing houses).
 export const CORE = { ZR: [-24, 24], XR: [-24, 24], EXT: 80, HOUSES: 25, ENTERABLE: 7 };
@@ -35,7 +36,9 @@ export class Colliders {
         if (d2 > 1e-8) { const d = Math.sqrt(d2); x = qx + dx / d * r; z = qz + dz / d * r; } else { const l = x - c.x0, rr = c.x1 - x, t = z - c.z0, b = c.z1 - z, m = Math.min(l, rr, t, b); if (m === l) x = c.x0 - r; else if (m === rr) x = c.x1 + r; else if (m === t) z = c.z0 - r; else z = c.z1 + r; } } }
     return [x, z, hit]; }
   hit(x, z, r) { return this.push(x, z, r)[2]; }
-  los(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let i = 1; i < n; i++) { const t = i / n; if (this.hit(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, .05)) return false; } return true; }
+  /** AQG-141: exact segment test (the old 1 m point samples stepped straight over .3 m house walls, so zombies saw / spat / bit through them). first blocking t (0..1) or -1 */
+  segHit(x0, z0, x1, z1, pad = 0, strict = false) { return segHitGrid(this, x0, z0, x1, z1, pad, strict); }
+  los(x0, z0, x1, z1) { return segHitGrid(this, x0, z0, x1, z1, 0) < 0; }
 }
 const NDX = [1, -1, 0, 0, 1, -1, 1, -1], NDZ = [0, 0, 1, -1, 1, 1, -1, -1];
 export class Nav { // Counted blockers (doors toggle) and a BFS flow field to the player.

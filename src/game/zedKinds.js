@@ -429,26 +429,39 @@ function dropPuddle(fx, x, z, audio) {
   if (audio && audio.acidSizzle) audio.at ? audio.at(p.m.position).acidSizzle(.45) : audio.acidSizzle(.45);
 }
 
-export function tickKindFx(scene, dt, playerPos, onHurt, audio, driving) {
+/** AQG-141 wall / stealth counters (tools/wall_los_proof.mjs reads them through window.__atqLos) */
+export const LOS_STATS = { wallSplat: 0, spitHeld: 0, spitSeek: 0, meleeBlocked: 0, puddleBlocked: 0, globHits: 0 };
+if (typeof window !== 'undefined') window.__atqLos = Object.assign(window.__atqLos || {}, { fx: LOS_STATS });
+
+/** block(x0, z0, x1, z1) -> first wall t (0..1) or -1. AQG-141: every acid glob is swept in <= .2 m substeps against solid walls / closed doors /
+ *  buildings / fences and splats on the OUTSIDE face of the first one it meets (it never reaches a room behind a wall); the puddle it leaves only
+ *  burns someone with a clear line to it, so a puddle against a house wall cannot hurt the player standing inside. */
+export function tickKindFx(scene, dt, playerPos, onHurt, audio, driving, block) {
   const fx = scene && scene.userData && scene.userData._zedFx; if (!fx) return;
   for (const g of fx.globs) {
     if (!g.m.visible) continue;
-    g.life -= dt; g.v.y -= 18 * dt;
-    g.m.position.addScaledVector(g.v, dt);
+    g.life -= dt;
     g.m.rotation.x += dt * 8; g.m.rotation.z += dt * 6;
     const p = g.m.position;
-    let hit = p.y <= .08;
-    if (!hit && playerPos && !driving) {
-      const dx = p.x - playerPos.x, dy = p.y - (playerPos.y + 1.1), dz = p.z - playerPos.z;
-      if (dx * dx + dy * dy + dz * dz < .55) hit = 'player';
+    const sp = Math.hypot(g.v.x, g.v.y, g.v.z), steps = Math.max(1, Math.min(24, Math.ceil(sp * dt / .2))), h = dt / steps;
+    let hit = false, wx = 0, wz = 0;
+    for (let k = 0; k < steps && !hit; k++) {
+      const ox = p.x, oz = p.z; g.v.y -= 18 * h; p.addScaledVector(g.v, h);
+      if (block && p.y < 4.6) { const t = block(ox, oz, p.x, p.z); if (t >= 0) { const hx = p.x - ox, hz = p.z - oz, hl = Math.hypot(hx, hz) || 1; wx = hx / hl; wz = hz / hl; p.x = ox + (p.x - ox) * t - wx * .1; p.z = oz + (p.z - oz) * t - wz * .1; hit = 'wall'; break; } }
+      if (p.y <= .08) { hit = true; break; }
+      if (playerPos && !driving) {
+        const dx = p.x - playerPos.x, dy = p.y - (playerPos.y + 1.1), dz = p.z - playerPos.z;
+        if (dx * dx + dy * dy + dz * dz < .55) { hit = 'player'; break; }
+      }
     }
     if (hit || g.life <= 0) {
       g.m.visible = false;
       if (g.life > -1) {
         if (audio && audio.acidSplat) audio.at ? audio.at(p).acidSplat(.7) : audio.acidSplat(.7);
-        dropPuddle(fx, p.x, p.z, audio);
+        if (hit === 'wall') { LOS_STATS.wallSplat++; LOS_STATS.lastSplat = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) }; dropPuddle(fx, p.x - wx * .3, p.z - wz * .3, audio); }
+        else dropPuddle(fx, p.x, p.z, audio);
       }
-      if (hit === 'player' && onHurt) onHurt(10, p);
+      if (hit === 'player' && onHurt) { LOS_STATS.globHits++; onHurt(10, p); }
     }
   }
   for (const p of fx.puddles) {
@@ -460,6 +473,7 @@ export function tickKindFx(scene, dt, playerPos, onHurt, audio, driving) {
     if (p.life <= 0) { p.m.visible = false; continue; }
     if (playerPos && !driving && onHurt) {
       const dx = p.m.position.x - playerPos.x, dz = p.m.position.z - playerPos.z;
+      if (dx * dx + dz * dz < p.r * p.r && block && block(p.m.position.x, p.m.position.z, playerPos.x, playerPos.z) >= 0) { LOS_STATS.puddleBlocked++; continue; }
       if (dx * dx + dz * dz < p.r * p.r) {
         p._tick = (p._tick || 0) - dt;
         if (p._tick <= 0) { p._tick = .35; onHurt(7, p.m.position); }
@@ -482,6 +496,10 @@ export function tickSpecialZed(z, dt, ctx) {
   if (z.kind !== 'tank' && z.kind !== 'spitter') return false;
   const { d, toP, zp, driving, moveCollide, hurtPlayer, knock, toast, shake, audio, scene } = ctx;
   const fx = fxOf(scene);
+  /* AQG-141: clear line to the target? (no wall / closed door / building in between). Without it a spitter never spits and a tank never charges
+     or swings; they walk the nav path (ctx.seek) to a doorway instead. */
+  const see = ctx.los ? ctx.los(zp.x, zp.z, ctx.pp.x, ctx.pp.z) : true;
+  const seek = (k = 1) => { if (ctx.seek && ctx.seek(dt, z.speed * k)) return; const n = toP.lengthSq() > 1e-6 ? toP.clone().normalize() : V3(0, 0, 1); moveCollide(n.x * z.speed * k * dt, n.z * z.speed * k * dt, .4); };
   if (z.glowPulse) z.glowPulse(dt);
   if (z._mouthGlow) {
     const wind = z.mode === 'wind' && z.spitter;
@@ -520,7 +538,7 @@ export function tickSpecialZed(z, dt, ctx) {
         z.play('Hit_Chest', { once: true, force: true, cb: () => { z.curName = ''; } });
         return true;
       }
-      if (d < 1.75 && !z.hitP && !driving) {
+      if (d < 1.75 && !z.hitP && !driving && see) {
         z.hitP = true;
         if (hurtPlayer) hurtPlayer(22, zp);
         if (knock) knock(zp, 1.9);
@@ -532,13 +550,14 @@ export function tickSpecialZed(z, dt, ctx) {
       return true;
     }
     // walk / melee / wind-up
-    if (d < 1.2 && !driving) {
+    if (d < 1.2 && !driving && see) {
       face();
       if (z.cd <= 0) { z.cd = rnd(1.6, 2.1); z.play('Punch_Jab', { once: true, force: true, speed: .75, cb: () => { z.curName = ''; } }); z.hitAt = .4; }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.6) { if (hurtPlayer) hurtPlayer(16, zp); if (knock) knock(zp, 1.0); } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.6) { if (ctx.los && !ctx.los(zp.x, zp.z, ctx.pp.x, ctx.pp.z)) LOS_STATS.meleeBlocked++; else { if (hurtPlayer) hurtPlayer(16, zp); if (knock) knock(zp, 1.0); } } }
       if (!z.oneShot && !z.curName) z.play('Idle_Loop');
       return true;
     }
+    if (!see) { if (z.hitAt > 0) { z.hitAt = 0; LOS_STATS.meleeBlocked++; } if (d > .2) { seek(1); face(); if (!z.oneShot) z.play('Walk_Loop', { speed: .48 }); } return true; }
     if (d < 9.5 && d > 2.4 && z.cd <= 0 && !driving) {
       z.mode = 'wind'; z.mt = .85; showRing(fx, z, '#ff6a20'); face();
       z.play('Idle_Loop'); if (audio && audio.groan) audio.groan(.18, z);
@@ -557,6 +576,7 @@ export function tickSpecialZed(z, dt, ctx) {
     if (z.cd > 0 && z.mode !== 'wind') z.cd -= dt;
     if (z.mode === 'wind') {
       z.mt -= dt; face(); z.play('Idle_Loop');
+      if (z.mt <= 0 && !see) { z.mode = null; z.cd = .5; hideRing(z); LOS_STATS.spitHeld++; return true; } /* AQG-141: the target slipped behind a wall during the wind-up: hold the spit */
       if (z.mt <= 0) {
         z.mode = null; z.cd = rnd(2.8, 3.8); hideRing(z);
         const tgt = V3(ctx.pp.x, 1.15, ctx.pp.z);
@@ -566,6 +586,8 @@ export function tickSpecialZed(z, dt, ctx) {
       }
       return true;
     }
+    if (!see) { /* AQG-141: no clear line (player inside a house, behind a wall / closed door): never spit or claw through it, walk the path to a doorway */
+      if (z.hitAt > 0) { z.hitAt = 0; LOS_STATS.meleeBlocked++; } LOS_STATS.spitSeek++; seek(1); face(); if (!z.oneShot) z.play('Walk_Loop', { speed: .62 }); return true; }
     if (d < 1.15 && !driving) {
       face();
       if (z.cd <= 0) { z.cd = rnd(1.3, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; }
