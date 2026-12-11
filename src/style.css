@@ -460,6 +460,8 @@ body.cine #rotate{display:none!important}
 #title .mm .mpane button{min-height:44px;font:600 15px/1.15 system-ui,sans-serif;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #title .mm .mpane button small{font:500 11.5px system-ui,sans-serif;opacity:.7}
 #title .mpane .wide,#title .mpane #btnMP,#title .mpane #btnCustom,#title .mpane #btnDailies{grid-column:1/-1}
+/* v1.9.209 QA: with Friends, Achievements, Cosmetics Shop and Survivor Pass all merged, the pane ended with "Survivor Pass" alone on its row + a full-width My Character. Let My Character share that row (saves one row on short phones). */
+#title #paneOnline #btnPass + #btnCustom{grid-column:auto}
 #title .mm .mpane button:disabled{opacity:.45}
 #title .foot{padding:2px 0 6px}
 /* Settings: shortcuts at the top, two columns on short landscape, Done always visible */
@@ -525,6 +527,8 @@ body.cine #rotate{display:none!important}
 }
 @media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:5px;padding:7px}#title .mm .mplay{min-height:38px;font-size:15px}#title .mm .mplay.mhero{min-height:44px;font-size:17px}#title .mm .mpane button{min-height:34px}#title .mm .mplay small{font-size:10px}#title .tboard{display:none}#title .foot{padding:3px 0 5px}}
 #title .titleDock{max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch}
+/* v1.9.209 QA: the Multiplayer pane now has 13 tiles. With align-items:flex-end a menu taller than the dock overflowed UPWARD, so Continue and the MULTIPLAYER header went off-screen and could not be scrolled to. Auto top margins keep everything bottom-aligned when it fits and let the dock scroll when it does not. */
+@media (min-aspect-ratio:4/3){#title .titleDock{align-items:flex-start}#title .titleDock .menu.mm{align-self:flex-start;margin-top:auto}#title .titleDock .tboard{margin-top:auto}}
 #title:has(#btnRotate:not(.hidden)) .titleDock{padding-top:42px}
 /* #btnRotate is a sibling of #title, so :has() on #title never matches. Keep it off the right-hand menu. */
 #title:not(.hidden) ~ #btnRotate.atq-rotate-btn { right: auto; left: 10px; }
@@ -1153,6 +1157,9 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
 #title .dmTitleBtn{position:absolute;z-index:4;top:max(10px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px),var(--atq-safe-left,0px));display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px 6px 10px;border-radius:999px;font:700 14px/1 system-ui,sans-serif;letter-spacing:.04em;color:#eafff0;background:rgba(4,12,8,.78);border:1px solid var(--g);box-shadow:0 0 14px rgba(127,212,154,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer}
 #title .dmTitleBtn:hover,#title .dmTitleBtn:active{background:rgba(40,90,60,.92)}
 #title .dmTitleBtn .dmIco{font-size:17px;line-height:1}
+/* v1.9.209 QA: on Android browsers the Rotate pill sits top-left on the title (#btnRotate, left:10px) and covered the Messages button. Drop Messages below it. */
+body:has(#btnRotate:not(.hidden)) #title .dmTitleBtn{top:calc(max(10px,env(safe-area-inset-top,0px)) + 40px)}
+body:has(#dmModal:not(.hidden)) #btnRotate{display:none !important} /* v1.9.209 QA: Rotate pill covered "Edit Photo" in Messages */
 .dmBadge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#e0322e;color:#fff;font:800 12px/20px system-ui,sans-serif;text-align:center;border:2px solid #050b08;box-shadow:0 0 8px rgba(224,50,46,.6)}
 .dmBadge[hidden]{display:none}
 #online .wpb .wMsg{position:relative}

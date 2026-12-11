@@ -6,14 +6,15 @@
 //   for a few seconds in a row, and Daily Rewards / the Starter Pack wait while it is open, so popups never stack.
 // - Skipped for automated browsers / test URLs (navigator.webdriver, ?noprologue=1, ?step=, ?god, ?prologue, ?nowhatsnew); ?whatsnew=1 forces it.
 // Keep HIGHLIGHTS short and update them when a release adds something big.
+import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [
-  { ic: '👥', b: '1-Tap Join Friend', s: 'A green Join button drops you straight into a friend’s Quiet Falls room' },
-  { ic: '🎁', b: 'New Player Starter Pack', s: '$500, a 9mm Pistol + ammo, a Medkit and the “Day One Survivor” title' },
-  { ic: '🔢', b: '4-Digit Friend Room Codes', s: 'Make a private room and share the code with your crew' },
-  { ic: '🌙', b: 'Nightfall Hordes', s: 'Night Runners and an Armored Brute boss roam Quiet Falls after dark' },
-  { ic: '🔧', b: 'Workbench + Farm Storage', s: 'Upgrade guns and stash gear at Keem Family Farm (Safe Haven)' },
-  { ic: '🪂', b: 'Supply Drops + Weekly Titles', s: 'Air-dropped crates with rare guns, weekly challenges and unlockable titles' },
+export const HIGHLIGHTS = [ // v1.9.209 big update
+  { ic: '🎟️', b: 'Free Survivor Pass', s: '20 tiers of cash, ammo, medkits and titles. Earn XP in Story, Survival and Quiet Falls' },
+  { ic: '🏆', b: 'Achievements + Rank Levels', s: 'Milestone trophies to claim, rank levels and prestige badges next to your name' },
+  { ic: '🎨', b: 'Cosmetics & Weapon Skins', s: 'New outfits, gear and gun skins in the Cosmetics Shop, paid with in-game cash' },
+  { ic: '👥', b: 'Friends, Clans + Messages', s: 'Friends list, clan invites + tags, weekly clan board, private messages, 1-tap Join' },
+  { ic: '💀', b: 'World Boss + Most Wanted', s: 'Timed world boss events, bounties, tougher swarms, item drops and safe trading' },
+  { ic: '💇', b: '30 New Hairstyles', s: 'Fresh 3D hairstyles for men and women in the character creator' },
 ];
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +86,7 @@ function autoOpen() {
 
 export function initWhatsNew() {
   if (document.getElementById('wn-css')) return;
-  const st = document.createElement('style'); st.id = 'wn-css'; st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.id = 'wn-css'; st.textContent = landCss(CSS); /* v1.9.209 QA: rotated-portrait copy, see landCss.js */ document.head.appendChild(st);
   const b = document.getElementById('btnWhatsNew'); if (b) b.addEventListener('click', () => openWhatsNew());
   const ai = setInterval(() => { autoOpen(); if (autoDone) clearInterval(ai); }, 1000);
   if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {

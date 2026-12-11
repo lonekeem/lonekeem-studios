@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { MEGA, megaVariant } from '../../game/zedKinds.js';
 import { ZONES } from './supplyDrop.js';
+import { landCss } from '../../ui/landCss.js';
 
 export const WB = { FIRST_MIN: 240, FIRST_MAX: 360, EVERY_MIN: 480, EVERY_MAX: 600, DURATION: 240, RETRY: 45, BASE: 600, TOP_BONUS: 250, MIN_DMG: 1, AMMO: 40, MEDKIT: 1,
   KILL_SHOW_S: 14, RETREAT_SHOW_S: 6, TEST_DELAY: 3, MIN_SPAWN_D: 32, TITLE: 'boss_slayer', TITLE_NAME: 'Boss Slayer' };
@@ -55,7 +56,8 @@ const CSS = `#wbBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area
 #wbHud .wbf{position:absolute;left:0;top:0;bottom:0;width:100%;background:linear-gradient(90deg,#9c1c14,#ff5a2e 70%,#ffb04a);transform-origin:left center}
 #wbHud .wbh{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;letter-spacing:.03em;color:#fff}
 @keyframes wbBlink{50%{opacity:.55}}
-@media (max-height:520px){#wbBanner{top:calc(max(4px,env(safe-area-inset-top)) + 106px);max-width:min(56vw,500px)}#wbBanner .wbt{font-size:14px;padding:3px 10px}#wbBanner .wbs{font-size:11px;padding:2px 10px}}`;
+@media (max-height:520px){#wbBanner{top:calc(max(4px,env(safe-area-inset-top)) + 106px);max-width:min(56vw,500px)}#wbBanner .wbt{font-size:14px;padding:3px 10px}#wbBanner .wbs{font-size:11px;padding:2px 10px}}
+@media (max-height:430px){#wbBanner{max-width:max(300px,min(calc(100vw - 460px),560px))}}`;
 
 export function attachWorldBoss({ Z, scene, getMe, getPlayers, isBusy, blocked, toast, aud, root, myId, nameOf, reward, announce, grantTitle, shake }) {
   const now = () => performance.now();
@@ -67,7 +69,7 @@ export function attachWorldBoss({ Z, scene, getMe, getPlayers, isBusy, blocked, 
   let paidKid = 0, banT = 0, lostT = 0, kills = 0, retreats = 0, spawns = 0, lastZi = -1, slamFx = null;
   try { const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (d) { paidKid = d.kid | 0; kills = d.kills | 0; } } catch (e) { /* private mode */ }
   const lsWrite = () => { try { localStorage.setItem(LS_KEY, JSON.stringify({ kid: paidKid, kills })); } catch (e) { /* private mode */ } };
-  const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
+  const style = document.createElement('style'); style.textContent = landCss(CSS); /* v1.9.209 QA: narrower banner on short phones so it clears the minimap; rotated-portrait copy */ document.head.appendChild(style);
   const host = root || document.body;
   const bn = document.createElement('div'); bn.id = 'wbBanner'; bn.innerHTML = '<span class="wbt"></span><span class="wbs"></span>'; host.appendChild(bn);
   const bT = bn.querySelector('.wbt'), bS = bn.querySelector('.wbs');

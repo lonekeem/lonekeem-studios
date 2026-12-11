@@ -103,7 +103,9 @@ function hudPlace() {
   // just under the health bar (#hpb, top-left; shared by story/Survival and Quiet Falls), never inside #touch
   const anchor = document.getElementById('hpb'); const r = anchor && anchor.getBoundingClientRect();
   if (!r || !r.width || !r.height) return false;
-  hudEl.style.left = Math.round(r.left) + 'px'; hudEl.style.top = Math.round(r.bottom + 5) + 'px'; return true;
+  // v1.9.209 QA: on Android browsers in portrait the page is drawn rotated (html.atq-css-land): screen rects must be mapped back to page coords
+  const P = window.__atqPtr || ((x, y) => ({ x, y })); const a = P(r.left, r.top), b = P(r.right, r.bottom);
+  hudEl.style.left = Math.round(Math.min(a.x, b.x)) + 'px'; hudEl.style.top = Math.round(Math.max(a.y, b.y) + 5) + 'px'; return true;
 }
 function hudWanted() {
   const hud = document.getElementById('hud'); if (!hud || hud.classList.contains('hidden') || getComputedStyle(hud).display === 'none') return false;

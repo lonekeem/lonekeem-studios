@@ -6,6 +6,7 @@ import {
   listClanInvites, sendClanInvite, respondClanInvite, cancelClanInvite, setBadge, onBadge, lastSeenText,
 } from './friends.js';
 import { forgetMine } from './clans.js';
+const netWhy = e => { const m = (e && e.message) || String(e || ''); return /Failed to fetch|NetworkError|Load failed|ERR_INTERNET|ERR_NETWORK/i.test(m) ? 'You are offline. Check your connection and try again.' : (m || 'Something went wrong. Try again.'); }; // v1.9.209 QA: no raw 'TypeError: Failed to fetch'
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const el = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
@@ -114,7 +115,7 @@ export function attachFriends(root, ctx) {
         try { await respondClanInvite(inv.id, true, true); afterJoin(inv, e.fromTag); } catch (e2) { flash(e2.message || String(e2)); }
         return;
       }
-      flash(e.message || String(e));
+      flash(netWhy(e));
     }
   }
   async function afterJoin(inv, from) {
@@ -148,7 +149,7 @@ export function attachFriends(root, ctx) {
     box.querySelectorAll('[data-add]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { const r = await sendFriendRequest(b.dataset.add); flash(r && r.status === 'accepted' ? 'You are now friends!' : 'Friend request sent.'); const p = results.find(x => x.id === b.dataset.add); if (p) p.relation = r && r.status === 'accepted' ? 'friends' : 'outgoing'; await load(true); }
-      catch (e) { flash(e.message || String(e)); b.disabled = false; }
+      catch (e) { flash(netWhy(e)); b.disabled = false; }
     });
     box.querySelectorAll('[data-facc]').forEach(b => b.onclick = () => act(async () => { await respondFriendRequest(b.dataset.facc, true); const p = results.find(x => x.req_id === b.dataset.facc); if (p) p.relation = 'friends'; }, 'Friend added.'));
     bindInvite(box);
@@ -158,7 +159,7 @@ export function attachFriends(root, ctx) {
     if (lastQ.length < 2) { results = []; paintResults(); return; }
     const my = lastQ;
     try { const r = await searchPlayers(my); if (my !== lastQ) return; results = Array.isArray(r) ? r : []; }
-    catch (e) { results = []; flash(e.message || String(e)); }
+    catch (e) { results = []; flash(netWhy(e)); }
     paintResults();
   }
 
@@ -166,7 +167,7 @@ export function attachFriends(root, ctx) {
     scope.querySelectorAll('[data-cinv]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       try { const r = await sendClanInvite(b.dataset.cinv); flash(`Clan invite sent${r && r.tag ? ' to join [' + r.tag + ']' : ''}.`); await load(true); }
-      catch (e) { flash(e.message || String(e)); b.disabled = false; }
+      catch (e) { flash(netWhy(e)); b.disabled = false; }
     });
   }
 
@@ -194,13 +195,13 @@ export function attachFriends(root, ctx) {
       const [d, i] = await Promise.all([listFriends(), listClanInvites()]);
       data = d; invites = i; loadErr = '';
       setBadge({ friend_requests: ((d && d.incoming) || []).length, clan_invites: ((i && i.incoming) || []).length });
-    } catch (e) { loadErr = e.message || String(e); }
+    } catch (e) { loadErr = netWhy(e); }
     if (view === 'add' && lastQ.length >= 2) { const keep = q('#fSearch'); if (keep) { paintResults(); return; } }
     render();
   }
   async function act(fn, ok) {
     if (busy) return; busy = true;
-    try { await fn(); if (ok) flash(ok); } catch (e) { flash(e.message || String(e)); }
+    try { await fn(); if (ok) flash(ok); } catch (e) { flash(netWhy(e)); }
     busy = false; await load();
   }
 

@@ -2,6 +2,7 @@
 // Data layer: ./dm.js. Never touches #touch / #btnLobby / the title menu layout (the button floats in the title top-left corner).
 import * as DM from './dm.js';
 import { onlineAllowed, googleAllowed } from '../ui/gate.js';
+const netWhy = e => { const m = (e && e.message) || String(e || ''); return /Failed to fetch|NetworkError|Load failed|ERR_INTERNET|ERR_NETWORK/i.test(m) ? 'You are offline. Check your connection and try again.' : (m || 'Something went wrong. Try again.'); }; // v1.9.209 QA: no raw 'TypeError: Failed to fetch'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hue = n => [...String(n || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) * 47 % 360;
@@ -94,7 +95,7 @@ function renderSignedOut(S) {
 const hideSignedOut = S => { const so = S.q('#dmSignedOut'); if (so) so.classList.add('hidden'); };
 async function loadInbox(S) {
   hideSignedOut(S); const list = S.q('#dmList'); if (!S.rows.length) list.innerHTML = '<div class="dmEmpty">Loading…</div>';
-  try { S.rows = await DM.inbox(); } catch (e) { list.innerHTML = `<div class="dmEmpty">Can't load messages.<br><span class="small">${esc(e.message)}</span><br><button type="button" id="dmRetry">Retry</button></div>`; const r = list.querySelector('#dmRetry'); if (r) r.onclick = () => loadInbox(S); return; }
+  try { S.rows = await DM.inbox(); } catch (e) { list.innerHTML = `<div class="dmEmpty">Can't load messages.<br><span class="small">${esc(netWhy(e))}</span><br><button type="button" id="dmRetry">Retry</button></div>`; const r = list.querySelector('#dmRetry'); if (r) r.onclick = () => loadInbox(S); return; }
   if (S.searching) return; renderInbox(S);
 }
 function renderInbox(S) {
@@ -107,7 +108,7 @@ async function doSearch(S) {
   const v = S.q('#dmQ').value.trim(); const list = S.q('#dmList');
   if (v.length < 2) { S.searching = false; renderInbox(S); return; }
   S.searching = true; list.innerHTML = '<div class="dmEmpty">Searching…</div>';
-  let rows = []; try { rows = await DM.search(v); } catch (e) { list.innerHTML = `<div class="dmEmpty">${esc(e.message)}</div>`; return; }
+  let rows = []; try { rows = await DM.search(v); } catch (e) { list.innerHTML = `<div class="dmEmpty">${esc(netWhy(e))}</div>`; return; }
   if (S.q('#dmQ').value.trim() !== v) return;
   list.innerHTML = `<div class="dmSecT">Players matching “${esc(v)}”</div>` + (rows.length ? rows.map(r => `<button type="button" class="dmRow" data-u="${esc(r.user_id)}">${avatarHTML(r.name, r.avatar)}<span class="dmRM"><span class="dmRT"><b>${esc(r.name)}</b></span><span class="dmSnip">Start a private chat</span></span><span class="dmGo">Message</span></button>`).join('') : '<div class="dmEmpty">No players found.</div>');
   list.querySelectorAll('.dmRow').forEach(b => b.onclick = () => { const r = rows.find(x => x.user_id === b.dataset.u); S.q('#dmQ').value = ''; S.searching = false; renderInbox(S); openThread(S, r); });
@@ -123,7 +124,7 @@ async function openThread(S, row) {
 }
 async function loadThread(S, uid, live = false) {
   const box = S.q('#dmMsgs'); if (!live) box.innerHTML = '<div class="dmEmpty">Loading…</div>';
-  let r; try { r = await DM.thread(uid); } catch (e) { box.innerHTML = `<div class="dmEmpty">Can't load this chat.<br><span class="small">${esc(e.message)}</span></div>`; return; }
+  let r; try { r = await DM.thread(uid); } catch (e) { box.innerHTML = `<div class="dmEmpty">Can't load this chat.<br><span class="small">${esc(netWhy(e))}</span></div>`; return; }
   if (!S.peer || S.peer.user_id !== uid) return;
   if (r.user) { S.peer.name = r.user.name; S.peer.avatar = r.user.avatar; S.q('#dmTHead').innerHTML = `${avatarHTML(r.user.name, r.user.avatar)}<b>${esc(r.user.name)}</b><span class="small">Private chat</span>`; }
   renderMsgs(S, r.messages || []);
@@ -142,7 +143,7 @@ async function sendNow(S) {
   const inp = S.q('#dmText'), btn = S.q('#dmSend'); const v = inp.value.trim(); if (!v || !S.peer) return;
   btn.disabled = true;
   try { await DM.send(S.peer.user_id, v); inp.value = ''; await loadThread(S, S.peer.user_id, true); loadInbox(S); }
-  catch (e) { flash(S, 'Not sent: ' + e.message); }
+  catch (e) { flash(S, 'Not sent: ' + netWhy(e)); }
   finally { btn.disabled = false; }
 }
 
@@ -176,7 +177,7 @@ export async function openPhotoEditor() {
     q('#dmZoom').oninput = e => { P.zoom = +e.target.value; draw(); };
     let drag = null;
     can.addEventListener('pointerdown', e => { if (!P.src) return; drag = { x: e.clientX, y: e.clientY, px: P.px, py: P.py }; can.setPointerCapture(e.pointerId); });
-    can.addEventListener('pointermove', e => { if (!drag) return; const r = can.getBoundingClientRect(); P.px = Math.max(-1, Math.min(1, drag.px - (e.clientX - drag.x) / r.width * 2)); P.py = Math.max(-1, Math.min(1, drag.py - (e.clientY - drag.y) / r.height * 2)); draw(); });
+    can.addEventListener('pointermove', e => { if (!drag) return; const d = (window.__atqDlt || ((x, y) => ({ x, y })))(e.clientX - drag.x, e.clientY - drag.y); const w = can.offsetWidth || 1, h = can.offsetHeight || 1; /* v1.9.209 QA: rotated-portrait safe drag */ P.px = Math.max(-1, Math.min(1, drag.px - d.x / w * 2)); P.py = Math.max(-1, Math.min(1, drag.py - d.y / h * 2)); draw(); });
     can.addEventListener('pointerup', () => { drag = null; }); can.addEventListener('pointercancel', () => { drag = null; });
     q('#dmPSave').onclick = async () => {
       const b = q('#dmPSave'); if (!P.src) return; b.disabled = true; msg('Uploading…');

@@ -5,6 +5,7 @@
 // In-game cash only: there are no real-money purchases.
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
 import { SKINS, JACKETS, HATS, PACKS, itemOf, ownsItem, equippedOf, buyAndEquip, unequipSlot } from '../game/cosItems.js';
+import { landCss } from './landCss.js';
 
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -157,7 +158,7 @@ const CSS = `
 
 export function initCosShop() {
   if (document.getElementById('cs-css')) return;
-  const st = document.createElement('style'); st.id = 'cs-css'; st.textContent = CSS; document.head.appendChild(st);
+  const st = document.createElement('style'); st.id = 'cs-css'; st.textContent = landCss(CSS); /* v1.9.209 QA: rotated-portrait copy, see landCss.js */ document.head.appendChild(st);
   const wire = (id, f) => { const b = document.getElementById(id); if (b) b.addEventListener('click', e => { e.preventDefault(); openCosShop(typeof f === 'function' ? f() : f); }); };
   wire('btnCosShop', () => (document.getElementById('shop') && document.getElementById('shop').classList.contains('town-overlay') ? 'town' : 'shop'));
   wire('btnCosMenu', 'title');
