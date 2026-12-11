@@ -106,6 +106,9 @@ export function initMenu() {
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));
   const lb = $('#btnLeaderboard'); if (lb) lb.addEventListener('click', () => world().then(m => m.openOnline('board')));
   const bc = $('#btnClans'); if (bc) bc.addEventListener('click', () => world().then(m => m.openOnline('clans')));
+  const bfr = $('#btnFriends'); if (bfr) bfr.addEventListener('click', () => world().then(m => m.openOnline('friends')));
+  // AQG-123: green online dot + Friends badge (friend requests + clan invites). Signed-in players only; guests never load Supabase for this.
+  setTimeout(() => import('../mp/friends.js').then(m => m.startSocialPresence()).catch(() => {}), 2500);
   const refresh = () => { renderSurvivalBtn(); fillTitleBoard(); fillSurvPicker(); };
   refresh();
   const title = $('#title');

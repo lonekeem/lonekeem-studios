@@ -359,7 +359,7 @@ export function attachClans(root, ctx) {
       ${role === 'leader' ? `<div class="cform inline">
         <div class="wseg wsort" id="cJoinEdit"><button data-j="request"${c.join_mode !== 'invite' ? ' class="sel"' : ''}>Ask to join</button><button data-j="invite"${c.join_mode === 'invite' ? ' class="sel"' : ''}>Invite only</button></div>
       </div>` : ''}
-      ${role === 'leader' || role === 'officer' ? `<div class="cinviteform"><input id="cInvName" maxlength="18" placeholder="Invite by player name" autocomplete="off"><button type="button" id="cInvGo" class="primary">Invite</button></div>` : ''}
+      ${role === 'leader' || role === 'officer' ? `<div class="cinviteform"><input id="cInvName" maxlength="18" placeholder="Invite by player name" autocomplete="off"><button type="button" id="cInvGo" class="primary">Invite</button><button type="button" id="cInvFriend">Invite Friend</button></div><div id="cFriendPick" class="cfpick hidden"></div>` : ''}
       ${reqs.length ? `<div class="clbl">Join requests</div><div class="clist">${reqs.map(r => `<div class="cmem">
         ${avatarHTML ? avatarHTML(r.name, r.avatar, 'wav sm') : ''}<div class="cmeta"><b>${escX(r.name)}</b></div>
         <button type="button" class="primary" data-racc="${r.id}">Accept</button><button type="button" data-rdec="${r.id}">Decline</button></div>`).join('')}</div>` : ''}
@@ -385,6 +385,27 @@ export function attachClans(root, ctx) {
         if (d2 && d2.ambiguous) { flash('Several players use that name. Ask them for an exact match.', true); return; }
         flash('Invite sent.'); await reload(true);
       } catch (e) { flash(e.message, true); }
+    };
+    // AQG-123: invite straight from your friends list
+    const invF = q('#cInvFriend');
+    if (invF) invF.onclick = async () => {
+      const box = q('#cFriendPick'); if (!box) return;
+      if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden'); box.innerHTML = '<div class="wempty small">Loading friends…</div>';
+      try {
+        const fm = await import('./friends.js');
+        const [fl, ci] = await Promise.all([fm.listFriends(), fm.listClanInvites()]);
+        const pending = new Set(((ci && ci.outgoing) || []).map(i => i.invitee_id));
+        const fr = ((fl && fl.friends) || []).filter(f => !(f.clan_id && f.clan_id === c.id));
+        box.innerHTML = fr.length ? `<div class="clbl">Invite a friend</div>` + fr.map(f => `<div class="cmem">${avatarHTML ? avatarHTML(f.name, f.avatar, 'wav sm') : ''}<div class="cmeta"><b>${escX(f.name)}</b>${f.clan_tag ? ` <span class="ctag">[${escX(f.clan_tag)}]</span>` : ''}<span class="small">${escX(fm.lastSeenText(f))}</span></div>
+          ${pending.has(f.id) ? '<button type="button" disabled>Invited ✓</button>' : `<button type="button" class="primary" data-finv="${escX(f.id)}">Invite</button>`}</div>`).join('')
+          : '<div class="wempty small">No friends to invite yet. Add friends from the Friends tab.</div>';
+        box.querySelectorAll('[data-finv]').forEach(b => b.onclick = async () => {
+          b.disabled = true;
+          try { await fm.sendClanInvite(b.dataset.finv); b.textContent = 'Invited ✓'; flash('Invite sent.'); }
+          catch (e) { b.disabled = false; flash(e.message || String(e), true); }
+        });
+      } catch (e) { box.innerHTML = `<div class="wempty small">${escX(e.message || String(e))}</div>`; }
     };
     main.querySelectorAll('[data-racc]').forEach(b => b.onclick = () => act(() => clanRequestRespond(b.dataset.racc, true), 'Member added.'));
     main.querySelectorAll('[data-rdec]').forEach(b => b.onclick = () => act(() => clanRequestRespond(b.dataset.rdec, false), 'Request declined.'));
