@@ -53,7 +53,15 @@ export const HAIR = [
   ['curlybob', 'Curly bob', 'f'], ['sidebang', 'Side bangs', 'f'], ['bluntbangs', 'Blunt bangs', 'f'], ['hime', 'Hime cut', 'f'], ['flipbob', 'Flip bob', 'f'], ['pageboy', 'Pageboy', 'u'],
   ['longlocs', 'Long locs', 'u'], ['coils', 'Tight coils', 'u'], ['messybun', 'Messy bun', 'f'], ['fringepony', 'Pony with bangs', 'f'], ['curlypony', 'Curly ponytail', 'f'],
   ['braidedbun', 'Braided bun', 'f'], ['pineapple', 'Pineapple pony', 'f'], ['doublepony', 'Double ponytail', 'f'], ['frenchbraid', 'French braid', 'f'], ['softcurl', 'Soft curls', 'f'], ['layers', 'Long layers', 'f'],
+  // AQG-137: 30 more styles [id, name, gender, length s/m/l, new]
+  ['flattop', 'High-top flat top', 'm', 's', 1], ['lineup', 'Buzz + line-up', 'm', 's', 1], ['sponge', 'Sponge twists', 'u', 's', 1], ['taperfro', 'Tapered fro', 'u', 's', 1], ['frohawk', 'Frohawk', 'u', 'm', 1],
+  ['spikyunder', 'Spiky undercut', 'm', 's', 1], ['frenchcrop', 'French crop', 'm', 's', 1], ['edgar', 'Edgar cut', 'm', 's', 1], ['midpart', 'Middle-part curtains', 'm', 'm', 1], ['surfer', 'Surfer shag', 'u', 'm', 1],
+  ['shortlocs', 'Short locs (taper)', 'u', 's', 1], ['freeform', 'Freeform locs', 'u', 'l', 1], ['topbraid', 'Top braid undercut', 'm', 'm', 1], ['cornrowfade', 'Cornrow fade', 'm', 's', 1], ['burstfaux', 'Burst fade faux hawk', 'm', 's', 1],
+  ['boxlong', 'Long box braids', 'u', 'l', 1], ['boxpony', 'Box braid ponytail', 'f', 'l', 1], ['fulani', 'Fulani braids', 'f', 'l', 1], ['twistout', 'Twist-out', 'u', 'm', 1], ['silkpress', 'Silk press', 'f', 'l', 1],
+  ['aline', 'A-line bob', 'f', 'm', 1], ['feathered', 'Feathered layers', 'f', 'm', 1], ['beachwaves', 'Long beach waves', 'f', 'l', 1], ['ringlets', 'Curly ringlets', 'f', 'l', 1], ['halfbuns', 'Half-up space buns', 'f', 'l', 1],
+  ['sidepony', 'Side ponytail', 'f', 'l', 1], ['crownbraid', 'Braided crown', 'f', 'm', 1], ['bubblepony', 'Bubble ponytail', 'f', 'l', 1], ['sidesweep', 'Side-swept waves', 'f', 'l', 1], ['sideshave', 'Side-shave pixie', 'f', 's', 1],
 ];
+export const HAIR_NEW = HAIR.filter(h => h[4] === 1);
 export const BEARDS = [ // [id, name, kind]
   ['none', 'None', -1], ['stubble', 'Stubble', -2], ['full', 'Full beard', 1], ['boxed', 'Short boxed', 2], ['lumber', 'Big beard', 11], ['goatee', 'Goatee', 3], ['circle', 'Circle beard', 8], ['soul', 'Soul patch', 4], ['strap', 'Chin strap', 5], ['curtain', 'Chin curtain', 6],
 ];

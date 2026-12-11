@@ -58,7 +58,7 @@ export function applySel(M, L, parts, OUTFIT) {
   M.morph = M.morph || {}; M.acc = M.acc || {};
   if (has('outfit') && OUTFIT[L.outfit]) { const w = outfitWorn(OUTFIT[L.outfit]); M.worn = w.worn; M.acc.hat = w.hat; M.mask = w.mask; M.acc.neck = w.neck; M.acc.belt = w.belt; M._og = w.goggles; M._obag = w.bag;
     if (w.goggles) M.acc.glasses = w.goggles; else if (!L.glasses) M.acc.glasses = null; if (w.bag) M.acc.bag = w.bag; else if (!L.pack) M.acc.bag = null; }
-  if (has('hair')) { const hc = L.hairColor || '#0b0807'; M.hair = { id: HAIR[L.hair] || 'crew', c: hc, c2: shade(hc, 1.35), hl: .25 }; if (M.beard) M.beard.c = null; if (M.stache) M.stache.c = null; M.brows.col = null; }
+  if (has('hair')) { const hc = L.hairColor || '#0b0807'; M.hair = { id: HAIR[L.hair] || (C.HAIR_NEW.some(h => h[0] === L.hair) ? L.hair : 'crew'), c: hc, c2: shade(hc, 1.35), hl: .25 }; if (M.beard) M.beard.c = null; if (M.stache) M.stache.c = null; M.brows.col = null; }
   if (has('face')) { const f = FACE[L.face] || FACE.keem; for (const g of Object.values(K.MORPH_KEYS)) for (const k of g) if (!/muscle|weight|chest|shoulders|hips|legs|neck/.test(k)) delete M.morph[k]; Object.assign(M.morph, f[0]);
     M.eyes = { ...M.eyes, s: L.eyeShape != null ? L.eyeShape : f[1] }; M.brows = { ...M.brows, s: L.browStyle != null ? L.browStyle : f[2] }; M.nose = { s: L.noseStyle != null ? L.noseStyle : f[3] }; M.mouth = { ...M.mouth, s: L.mouthStyle != null ? L.mouthStyle : f[4] }; M.skinx = { ...M.skinx, age: f[5] };
     if (L.eyeSize != null) M.eyes.size = L.eyeSize;

@@ -23,6 +23,7 @@ export const LINES = {
   high: [[0, 44], [25, 41], [45, 34], [62, 27], [72, 14], [85, 16], [100, 18], [120, 0], [150, -18], [180, -28]], // fades / receding
   recede: [[0, 47], [20, 46], [38, 32], [55, 24], [72, 6], [80, 2], [88, 12], [100, 14], [118, -6], [140, -28], [180, -42]],
   fem: [[0, 38], [22, 37], [38, 31], [49, 20], [57, 5], [64, -12], [74, -22], [95, -24], [120, -30], [150, -34], [180, -36]], // covers the ears (long styles)
+  lineup: [[0, 41], [20, 41], [30, 40], [36, 33], [41, 26], [52, 24], [62, 22], [70, 4], [80, 1], [88, 12], [100, 14], [118, -6], [140, -28], [180, -42]], // crisp temple corners
   back: [[0, 40], [22, 38], [42, 30], [58, 21], [70, 10], [80, 6], [92, 10], [105, 6], [125, -12], [150, -28], [180, -38]], // pulled back (braids / buns / ponytails): ears free
 };
 
@@ -97,6 +98,37 @@ export const STYLES = {
   softcurl: S({ T: .013, top: .015, side: .95, curl: .004, curlN: 18, line: 'fem', ears: false, drop: { sh: .025, front: 58, end: -0.22, flare: .03, curve: .35, wave: .016, waveN: 8 } }),
   pageboy: S({ T: .01, top: .01, side: .85, locks: 18, lockAmp: 0.002, line: 'low', bangs: .4, ears: false }),
   layers: S({ T: .012, top: .014, side: .95, locks: 12, lockAmp: 0.0036, tips: .5, part: 3, line: 'fem', ears: false, drop: { sh: .03, front: 56, end: -0.4, flare: .026, curve: .28, tipTurn: .008 } }),
+  // ---- AQG-137: 30 more styles (short / medium / long, every hair texture). Original cartoon shapes, Lone Keem Studios.
+  flattop: S({ soft: 1, T: .03, top: .045, side: .2, curl: .0035, curlN: 26, line: 'high', fade: 1, flat: .052, flatR: .03 }), // high-top flat top
+  lineup: S({ T: .0032, top: .0008, side: 1, locks: 0, line: 'lineup', hlFade: .012, crisp: 1 }), // buzz + sharp line-up
+  sponge: S({ soft: 1, T: .006, top: .004, side: .45, line: 'std', fade: .8, ex: [['sponge', .0105]] }), // sponge twists on a taper
+  taperfro: S({ soft: 1, T: .03, top: .026, side: .3, curl: .006, curlN: 18, line: 'high', fade: .95, round: .5 }),
+  frohawk: S({ soft: 1, T: .03, top: .03, side: .0, curl: .007, curlN: 16, mohawk: 1, mohawkW: .05, line: 'high', fade: 1 }),
+  spikyunder: S({ soft: 1, T: .009, top: .016, side: .1, locks: 13, lockAmp: .006, tips: 1, spikes: .03, line: 'high', fade: 1 }),
+  frenchcrop: S({ soft: 1, T: .0075, top: .011, side: .35, front: .004, locks: 26, lockAmp: .003, tips: .7, bangs: .35, line: 'std', fade: .65 }),
+  edgar: S({ soft: 1, T: .009, top: .012, side: .1, locks: 34, lockAmp: .0014, bangs: .85, line: 'high', fade: 1, blunt: 1 }),
+  midpart: S({ T: .011, top: .017, side: .6, locks: 14, lockAmp: .004, tips: .6, part: 3, curtains: 1, line: 'nat', sweep: 0 }), // middle-part curtains (90s)
+  surfer: S({ T: .012, top: .02, side: .9, locks: 11, lockAmp: .005, tips: 1.1, bangs: .35, part: 3, line: 'fem', ears: false, drop: { front: 60, end: -0.18, flare: .018, curve: .36, wave: .008, waveN: 5, tipTurn: .006 } }),
+  shortlocs: S({ soft: 1, T: .007, top: .006, side: .35, line: 'high', fade: .85, ex: [['toplocs', 34, .055]] }),
+  freeform: S({ T: .009, top: .008, side: .95, line: 'low', ears: false, ex: [['freelocs', 60, .36]] }),
+  topbraid: S({ soft: 1, T: .0075, top: .006, side: .1, line: 'high', fade: 1, ex: [['topbraid', .12]] }), // undercut with one braid down the middle
+  cornrowfade: S({ T: .0065, top: .0, side: .5, cornrow: 7, line: 'high', fade: .7, tilt: 30 }),
+  burstfaux: S({ soft: 1, T: .008, top: .014, side: .25, front: .014, frontLift: 1, locks: 16, lockAmp: .004, tips: .6, ridge: .024, line: 'high', fade: 1 }), // burst-fade faux hawk
+  boxlong: S({ T: .0075, top: .002, side: 1, cornrow: 5, grid: 1, line: 'low', ears: false, tilt: 30, ex: [['boxbraids', 74, .44]] }),
+  boxpony: S({ T: .0075, top: .0, side: .85, cornrow: 6, line: 'back', tilt: 25, ex: [['braidbundle', 19, .4]] }),
+  fulani: S({ T: .0075, top: .0, side: .9, cornrow: 6, line: 'back', tilt: 30, ex: [['fulani', .3]] }),
+  twistout: S({ T: .034, top: .022, side: .95, curl: .009, curlN: 12, line: 'low', ears: false, round: .75 }),
+  silkpress: S({ T: .009, top: .008, side: .95, locks: 8, lockAmp: 0.0012, line: 'fem', ears: false, part: 3, drop: { sh: .02, front: 58, end: -0.46, flare: .006, curve: .1, tipTurn: -.004, hem: .3 } }),
+  aline: S({ T: .011, top: .012, side: .95, locks: 18, lockAmp: 0.0018, line: 'fem', ears: false, part: 3, drop: { front: 50, end: -0.2, flare: .01, curve: .45, tipTurn: -.012, aline: .5, hem: .3 } }),
+  feathered: S({ T: .013, top: .018, side: .95, locks: 12, lockAmp: .004, tips: .7, bangs: .35, curtains: .8, part: 3, line: 'fem', ears: false, drop: { front: 48, end: -0.24, flare: .022, curve: .3, tipTurn: .012 } }),
+  beachwaves: S({ T: .012, top: .014, side: .95, locks: 11, lockAmp: 0.0036, tips: .3, part: 3, line: 'fem', ears: false, drop: { sh: .03, front: 56, end: -0.5, flare: .036, curve: .24, wave: .022, waveN: 6 } }),
+  ringlets: S({ T: .013, top: .014, side: .95, curl: .004, curlN: 20, part: 3, line: 'fem', ears: false, drop: { front: 62, end: -0.2, flare: .03, curve: .4, ring: .005 }, ex: [['ringlets', 30, .34]] }),
+  halfbuns: S({ T: .011, top: .01, side: .95, locks: 16, lockAmp: 0.0024, part: 2, line: 'fem', ears: false, drop: { sh: .03, front: 58, end: -0.38, flare: .02, curve: .2 }, ex: [['puffs', .036, 0, 62]] }),
+  sidepony: S({ T: .0075, top: .006, side: .75, locks: 18, lockAmp: 0.0018, line: 'back', tilt: 30, part: 1, ex: [['sidepony', .3]] }),
+  crownbraid: S({ T: .0075, top: .004, side: .8, locks: 18, lockAmp: 0.0016, line: 'back', tilt: 32, ex: [['crown', 0], ['bun', 'low', .042]] }),
+  bubblepony: S({ T: .0075, top: .006, side: .75, locks: 18, lockAmp: 0.0018, line: 'back', tilt: 25, ex: [['bubbles', .34]] }),
+  sidesweep: S({ T: .012, top: .016, side: .95, locks: 12, lockAmp: 0.0034, bangs: .75, part: 1, sweep: 1, line: 'fem', ears: false, drop: { sh: .03, front: 46, end: -0.42, flare: .03, curve: .22, wave: .018, waveN: 7 } }),
+  sideshave: S({ soft: 1, T: .0095, top: .02, side: .5, front: .012, frontLift: .6, locks: 14, lockAmp: .005, tips: 1, sweep: 1.4, fade: .2, line: 'nat', asym: 1 }), // pixie, one side shaved
 };
 // aliases for old saved ids (removed styles -> closest kept style)
 export const ALIAS = { dreadsshort: 'twists', afrotaper: 'afromini', wavefade: 'waves', hitop: 'curlfade', fauxhawk: 'mohawk', balding: 'receding', boxbraids: 'braids2', bobbraids: 'braids2', fringe: 'bowl' };
@@ -113,8 +145,8 @@ const azEl = d => [Math.atan2(d.x, d.z) / D2R, Math.asin(clamp(d.y, -1, 1)) / D2
 // ---------- the cap (+ optional hanging drop)
 export function buildCap(head, st, opt = {}) {
   const line = LINES[st.line] || LINES.std; const fr = frame(st.tilt); const NPH = 128, NU = 36;
-  const lineAt = (a, e) => { const aa = Math.abs(a); let l = interp(line, aa); if (st.bangs && aa < 40) l = Math.min(l, l - 16 * st.bangs * Math.cos(aa / 40 * Math.PI / 2)); if (st.mohawk && aa < 150) l = Math.max(l, 90 - 12 * (1 - aa / 150) - (aa > 0 ? 0 : 0)) ; return l; };
-  const inside = d => { const [a, e] = azEl(d); if (st.mohawk) { if (Math.abs(d.x) > .036) return false; return e > -30; } return e > lineAt(a, e); };
+  const lineAt = (a, e) => { const aa = Math.abs(a); let l = interp(line, aa); if (st.bangs && aa < 40) l = Math.min(l, l - 16 * st.bangs * (st.blunt ? ss(40, 30, aa) : Math.cos(aa / 40 * Math.PI / 2))); if (st.curtains && aa < 50) l -= 9 * st.curtains * Math.exp(-Math.pow((aa - 24) / 12, 2)) - 3 * st.curtains * ss(10, 0, aa); if (st.mohawk && aa < 150) l = Math.max(l, 90 - 12 * (1 - aa / 150) - (aa > 0 ? 0 : 0)) ; return l; };
+  const inside = d => { const [a, e] = azEl(d); if (st.mohawk) { if (Math.abs(d.x) > (st.mohawkW || .036)) return false; return e > -30; } return e > lineAt(a, e); };
   // boundary angle per column
   const thB = new Float32Array(NPH);
   for (let j = 0; j < NPH; j++) { const ph = j / NPH * Math.PI * 2; let th = 0; while (th < 175 * D2R && inside(dirOf(fr, th, ph))) th += 1 * D2R; let a = th - D2R, b = th; for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (inside(dirOf(fr, m, ph))) a = m; else b = m; } thB[j] = (a + b) / 2; }
@@ -131,15 +163,18 @@ export function buildCap(head, st, opt = {}) {
     if (st.curl) { const k = st.curlN || 20; const c = Math.sin(d.x * k * 6.3 + Math.sin(d.y * k * 4) * 1.5) * Math.sin(d.y * k * 6.3 + d.z * k * 3) * Math.sin(d.z * k * 6.3 + d.x * k * 2); t += st.curl * (Math.abs(c) - .3); }
     if (st.spikes) { const g = Math.pow(.5 + .5 * Math.cos(lockPh(ph)), 4); t += st.spikes * g * ss(.2, .9, d.y); }
     if (st.cornrow) { const k = st.cornrow * 2; const v = Math.abs(Math.sin(Math.atan2(d.x, .35) * k * 1.2)); t += .0048 * (Math.pow(v, .5) - .5); }
+    if (st.ridge) t += st.ridge * ss(.045, 0, Math.abs(d.x)) * ss(.1, .85, d.y) * ss(-.6, .2, d.z);
+    if (st.asym) t *= 1 - .86 * ss(-.01, -.05, d.x) * ss(.75, .45, d.y);
+    if (st.grid) { const v = Math.abs(Math.sin(d.y * 26 + .6)); t -= .0016 * ss(.12, 0, v) * ss(.2, .5, d.y); }
     if (st.waves) { const v = Math.sin(Math.hypot(d.x * 3, d.z + .3, d.y - .9) * 70); t += .0012 * v; }
     if (st.part) { const px = st.part === 1 ? .045 : st.part === 3 ? 0 : 0; const pd = Math.abs(d.x - (st.part === 2 ? 0 : px)); if (d.y > .4 && d.z > -.3) t -= .004 * ss(.012, .0, pd) * ss(.4, .7, d.y); }
     if (st.ears === false) { const [aa] = azEl(d); const earAz = ss(55, 80, Math.abs(aa)) * ss(120, 95, Math.abs(aa)) * ss(.08, -0.06, d.y) * ss(-0.12, -0.02, d.y); t += 0.014 * earAz; }
     return Math.max(st.minT || .0012, t); };
   // rows: u in [0, 1] crown -> hairline, then a tuck ring just under the skin
-  const cols = [];
+  const cols = []; const topY = surf(head, new THREE.Vector3(0, 1, 0)).y;
   for (let j = 0; j <= NPH; j++) { const jj = j % NPH, ph = jj / NPH * Math.PI * 2; const col = []; const pe = surf(head, dirOf(fr, thB[jj], ph)); const useW = drop ? ss(drop.front - 2, drop.front + (drop.edge || 13), Math.abs(azEl(dirOf(fr, thB[jj], ph))[0])) : 0; const FL = st.hlFade || .02; const eF = p => 1 - Math.min(1, p.distanceTo(pe) / FL);
     for (let i = 0; i <= NU; i++) { const u = i / NU; const th = thB[jj] * u * (1.55 - .55 * u); const d = dirOf(fr, Math.max(th, 1e-4), ph); const p = surf(head, d); const n = normalAt(head, p); const edge = ss(1, .8, u);
-      const lip = st.soft ? .0009 : .0026; const tk = thick(d, u, ph); const edgeF = st.round ? Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (u - .45) / .55), 2.4))) : Math.pow(edge, .35); let t = Math.max(tk * edgeF, lip * ss(.5, .97, u)) * (1 - ss(.985, 1, u) * .35); t += (tk * ss(.9, 1, u) * .95 - t) * useW * ss(.7, 1, u); const q = p.clone().addScaledVector(n, t); col.push({ q, n, d, u, ph, t, e: eF(p), uw: useW }); }
+      const lip = st.soft ? .0009 : .0026; const tk = thick(d, u, ph); const edgeF = st.round ? Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (u - .45) / .55), 2.4))) : Math.pow(edge, .35); let t = Math.max(tk * edgeF, lip * ss(.5, .97, u)) * (1 - ss(.985, 1, u) * .35); t += (tk * ss(.9, 1, u) * .95 - t) * useW * ss(.7, 1, u); const q = p.clone().addScaledVector(n, t); if (st.flat) { const yF = topY + st.flat; if (q.y > yF - st.flatR * .3) { const k = q.y - (yF - st.flatR * .3); q.y = yF - st.flatR * .3 + st.flatR * .3 * Math.tanh(k / (st.flatR * .3)); } } col.push({ q, n, d, u, ph, t, e: eF(p), uw: useW }); }
     { const d = dirOf(fr, thB[jj] + 1.2 * D2R, ph); const p = surf(head, d); const n = normalAt(head, p); col.push({ q: p.clone().addScaledVector(n, -.0025), n, d, u: 1.02, ph, t: -.0025, e: 1 }); }
     cols.push(col); }
   const NR = cols[0].length;
@@ -158,7 +193,7 @@ export function buildCap(head, st, opt = {}) {
 function buildDrop(head, st, fr, cols, thB, NPH, NR) {
   const dr = st.drop; const yEnd = dr.end; const pos = [], tan = [], aux = [], idx = []; const NS = 26;
   const rows = []; const useCols = [], lenCols = [];
-  for (let j = 0; j <= NPH; j++) { const c = cols[j][NR - 2]; const [a] = azEl(c.d); const aa = Math.abs(a); useCols.push(ss(dr.front - 2, dr.front + (dr.edge || 13), aa)); lenCols.push(.35 + .65 * ss(dr.front - 2, dr.front + (dr.slant ?? 22), aa)); }
+  for (let j = 0; j <= NPH; j++) { const c = cols[j][NR - 2]; const [a] = azEl(c.d); const aa = Math.abs(a); useCols.push(ss(dr.front - 2, dr.front + (dr.edge || 13), aa)); lenCols.push((.35 + .65 * ss(dr.front - 2, dr.front + (dr.slant ?? 22), aa)) * (dr.aline ? 1 - dr.aline * ss(dr.front + 10, 170, aa) : 1)); }
   const lockPh0 = ph => ph * (st.locks || 1);
   // chest / upper-back keep-out (head-local metres, from the base body): hair rests on the shoulders, in front of the collarbones or behind the back, never inside the jacket
   const chestZ = (ax, y) => (.082 * ss(.105, .07, ax)) * ss(-.19, -.25, y);
@@ -236,20 +271,30 @@ function lumpChain(pts, r0, r1, opt = {}) { // braid-like lumps along a polyline
     g.setAttribute('aT', new THREE.BufferAttribute(T, 3)); g.setAttribute('aH', new THREE.BufferAttribute(A, 4)); g.deleteAttribute('uv'); geos.push(g); }
   return geos;
 }
-function tube(pts, r0, r1, opt = {}) { const c = new THREE.CatmullRomCurve3(pts); const seg = opt.seg || 24, rad = opt.rad || 10; const g = new THREE.TubeGeometry(c, seg, 1, rad, false); const pa = g.attributes.position; const n = rad + 1; const T = new Float32Array(pa.count * 3), A = new Float32Array(pa.count * 4); const v = new THREE.Vector3();
-  for (let i = 0; i <= seg; i++) { const t = i / seg, pt = c.getPointAt(t), tg = c.getTangentAt(t); const k = (r0 + (r1 - r0) * Math.pow(t, opt.pow || 1)) * (opt.tipRound ? Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - .85) / .15), 2))) * .85 + .15 : 1); for (let j = 0; j < n; j++) { const id = i * n + j; v.fromBufferAttribute(pa, id).sub(pt).multiplyScalar(k); if (opt.groove) v.multiplyScalar(1 + opt.groove * Math.cos(j / rad * Math.PI * 2 * 5)); v.add(pt); pa.setXYZ(id, v.x, v.y, v.z); T[id * 3] = tg.x; T[id * 3 + 1] = tg.y; T[id * 3 + 2] = tg.z; A[id * 4] = .5 + .5 * Math.cos(j / rad * Math.PI * 2 * 5); A[id * 4 + 1] = t; A[id * 4 + 3] = 3; } }
+function tube(pts, r0, r1, opt = {}) { const c = new THREE.CatmullRomCurve3(pts); const CL = opt.twist ? c.getLength() : 0; const seg = opt.seg || 24, rad = opt.rad || 10; const g = new THREE.TubeGeometry(c, seg, 1, rad, false); const pa = g.attributes.position; const n = rad + 1; const T = new Float32Array(pa.count * 3), A = new Float32Array(pa.count * 4); const v = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) { const t = i / seg, pt = c.getPointAt(t), tg = c.getTangentAt(t); const k = (r0 + (r1 - r0) * Math.pow(t, opt.pow || 1)) * (opt.tipRound ? Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - .85) / .15), 2))) * .85 + .15 : 1); for (let j = 0; j < n; j++) { const id = i * n + j; v.fromBufferAttribute(pa, id).sub(pt).multiplyScalar(k); if (opt.groove) v.multiplyScalar(1 + opt.groove * Math.cos(j / rad * Math.PI * 2 * (opt.lobes || 5) + (opt.twist || 0) * t * CL * 100)); v.add(pt); pa.setXYZ(id, v.x, v.y, v.z); T[id * 3] = tg.x; T[id * 3 + 1] = tg.y; T[id * 3 + 2] = tg.z; A[id * 4] = .5 + .5 * Math.cos(j / rad * Math.PI * 2 * 5); A[id * 4 + 1] = t; A[id * 4 + 3] = 3; } }
   g.computeVertexNormals(); g.setAttribute('aT', new THREE.BufferAttribute(T, 3)); g.setAttribute('aH', new THREE.BufferAttribute(A, 4)); g.deleteAttribute('uv'); return [g]; }
-function ball(c, r, sq = [1, 1, 1], curl = 0) { const g = new THREE.SphereGeometry(1, 28, 20); const p = g.attributes.position; const n = p.count; const T = new Float32Array(n * 3), A = new Float32Array(n * 4); const v = new THREE.Vector3();
+function ball(c, r, sq = [1, 1, 1], curl = 0, ws = 28, hs = 20) { const g = new THREE.SphereGeometry(1, ws, hs); const p = g.attributes.position; const n = p.count; const T = new Float32Array(n * 3), A = new Float32Array(n * 4); const v = new THREE.Vector3();
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i); const sw = Math.atan2(v.x, v.z); const bump = curl ? curl * Math.abs(Math.sin(v.x * 9 + Math.sin(v.y * 7) * 2) * Math.sin(v.y * 9 + v.z * 5) * Math.sin(v.z * 9 + v.x * 4)) : .04 * Math.cos(sw * 8 + v.y * 3); const k = r * (1 + bump); p.setXYZ(i, c.x + v.x * k * sq[0], c.y + v.y * k * sq[1], c.z + v.z * k * sq[2]); const t = new THREE.Vector3(-Math.cos(sw), 0, Math.sin(sw)); T[i * 3] = t.x; T[i * 3 + 1] = t.y + .3; T[i * 3 + 2] = t.z; A[i * 4] = .5 + .5 * Math.cos(sw * 8 + v.y * 3); A[i * 4 + 1] = .5; A[i * 4 + 3] = 4; }
   g.computeVertexNormals(); g.setAttribute('aT', new THREE.BufferAttribute(T, 3)); g.setAttribute('aH', new THREE.BufferAttribute(A, 4)); g.deleteAttribute('uv'); return [g]; }
 // point on the hair surface above the scalp in direction (az, el) degrees, lifted by `up`
 export function scalpPt(head, az, el, up = .008) { const d = new THREE.Vector3(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), Math.cos(az * D2R) * Math.cos(el * D2R)); const p = surf(head, d); return p.addScaledVector(normalAt(head, p), up); }
 
+// AQG-137: body keep-out for hanging strands (head-local metres, same numbers as buildDrop): in front of the collarbones or behind the back
+const chestZ2 = (ax, y) => (.082 * ss(.105, .07, ax)) * ss(-.19, -.25, y);
+const keepOut = front => p => { const bb = ss(-.14, -.22, p.y); if (bb <= 0) return p; const q = p.clone();
+  if (front) { const fz = .035 + chestZ2(Math.min(.09, Math.abs(q.x)), q.y); q.z += (Math.max(q.z, fz) - q.z) * bb; } else { const bz = -.125 - .035 * ss(-.2, -.42, q.y); q.z += (Math.min(q.z, bz) - q.z) * bb; }
+  const xm = .14; if (Math.abs(q.x) > xm) q.x = Math.sign(q.x) * (xm + (Math.abs(q.x) - xm) * (1 - bb)); return q; };
+// a strand rooted on the scalp at (az, el) that leaves the head outward and hangs down L metres (locs / braids / ringlets)
+function hangPts(head, st, az, el, L, i) { const p0 = scalpPt(head, az, el, st.T); const n = p0.clone().normalize(); const sd = Math.sin(az * D2R), bk = Math.cos(az * D2R); const sw = (hash(i * 5.1) - .5) * .02; const front = Math.abs(az) < 105;
+  const pts = [p0.clone().addScaledVector(n, -.005), p0.clone().addScaledVector(n, .01), p0.clone().addScaledVector(n, .024).add(new THREE.Vector3(sd * .01 + sw * .5, -.028, bk * .006))];
+  for (let q = 1; q <= 5; q++) { const f = q / 5; pts.push(p0.clone().addScaledVector(n, .032).add(new THREE.Vector3(sd * (.012 + .004 * f) + sw * (1 + f), -.028 - (L - .028) * f, bk * (.008 + .004 * f)))); }
+  return pts.map((p, k) => k < 2 ? p : keepOut(front)(p)); }
 export function buildExtras(head, st) {
   const out = []; const T = st.T + .004;
   for (const e of st.ex || []) { const [k, a1, a2] = e;
     if (k === 'bun') { const el = a1 === 'top' ? 75 : a1 === 'crown' ? 50 : 5; const r = a2; const p = scalpPt(head, 180, el, T + r * .7); out.push(...ball(p, r, [1, .82, 1])); }
-    else if (k === 'puffs') { for (const sd of [-1, 1]) { const p = scalpPt(head, sd * 70, 55, T + a1 * .55); out.push(...ball(p, a1, [1, .95, .95], a2 ? .12 : 0)); } }
+    else if (k === 'puffs') { for (const sd of [-1, 1]) { const p = scalpPt(head, sd * 70, e[3] || 55, T + a1 * .55); out.push(...ball(p, a1, [1, .95, .95], a2 ? .12 : 0)); } }
     else if (k === 'pony' || k === 'braidpony') { const high = a1 === 'high'; const el = high ? 45 : 5; const p0 = scalpPt(head, 180, el, T + .006); const len = k === 'braidpony' ? a1 : a2; const pts = [p0, p0.clone().add(new THREE.Vector3(0, -.03, -.035)), p0.clone().add(new THREE.Vector3(0, -.03 - len * .35, -.05)), p0.clone().add(new THREE.Vector3(0, -len * .7, -.045)), p0.clone().add(new THREE.Vector3(0, -len, -.03))];
       out.push(...ball(p0.clone().add(new THREE.Vector3(0, 0, -.006)), .019, [1.1, 1, .7])); if (k === 'braidpony') out.push(...lumpChain(pts.slice(1), .022, .014)); else out.push(...tube(pts, .028, .006, { seg: 30, rad: 12, groove: .12, pow: .7, tipRound: 1 })); }
     else if (k === 'pigtails') { for (const sd of [-1, 1]) { const p0 = scalpPt(head, sd * 105, 5, T + .006); const L = a1; const pts = [p0, p0.clone().add(new THREE.Vector3(sd * .035, -.03, -.01)), p0.clone().add(new THREE.Vector3(sd * .05, -L * .5, -.01)), p0.clone().add(new THREE.Vector3(sd * .045, -L, .0))]; out.push(...ball(p0, .016)); out.push(...tube(pts, .024, .006, { seg: 24, rad: 10, groove: .12, pow: .7, tipRound: 1 })); } }
@@ -264,6 +309,34 @@ export function buildExtras(head, st) {
     else if (k === 'locs') { const N = st.locsN || 30; for (let i = 0; i < N; i++) { const az = -172 + 344 * (i + .5) / N; if (Math.abs(az) < 56 && a1 > .1) continue; const el = 22 + 10 * Math.cos(i * 2.3) + (hash(i * 3.3) - .5) * 10; const p0 = scalpPt(head, az, el, st.T); const n = p0.clone().normalize(); const sd = Math.sin(az * D2R), bk = Math.cos(az * D2R); const L = a1 * (.78 + .44 * hash(i)); const sw = (hash(i * 5.1) - .5) * .03;
       const pts = [p0.clone().addScaledVector(n, -.006), p0.clone().addScaledVector(n, .012), p0.clone().addScaledVector(n, .03).add(new THREE.Vector3(sd * .01 + sw, -.03, bk * .006)), p0.clone().addScaledVector(n, .04).add(new THREE.Vector3(sd * .012 + sw * 1.4, -L * .55, bk * .01)), p0.clone().addScaledVector(n, .036).add(new THREE.Vector3(sd * .01 + sw * 1.8, -L, bk * .006))];
       out.push(...tube(pts, .0115, .0055, { seg: 16, rad: 7, groove: .2, tipRound: 1, pow: .8 })); } }
+    // ---- AQG-137 extras
+    else if (k === 'sponge') { const r = a1; for (let el = 40, row = 0; el <= 88; el += 8.5, row++) { const n2 = Math.max(3, Math.round(30 * Math.cos(el * D2R))); for (let j = 0; j < n2; j++) { const az = -180 + 360 * (j + .5 * (row % 2)) / n2 + (hash(j * 3.7 + row) - .5) * 6; if (Math.abs(az) < 40 && el < 50) continue; const rr = r * (.85 + .3 * hash(j + row * 9.1));
+      out.push(...ball(scalpPt(head, az, el + (hash(j * 1.7 + row) - .5) * 3, st.T * .4 + rr * .55), rr, [1, .8, 1], .35, 10, 8)); } } }
+    else if (k === 'toplocs') { const N = a1; for (let i = 0; i < N; i++) { const u = (i + .5) / N; const el = 86 - 44 * Math.sqrt(u); const az = (i * 137.5 + 20) % 360 - 180; const fall = (a2 / .1) * 26 * (.8 + .4 * hash(i * 2.3)); const sw = (hash(i * 5.3) - .5) * 14; const elEnd = Math.max(Math.abs(az) < 50 ? 44 : 22, el - fall);
+      const pts = []; for (let q = 0; q <= 4; q++) { const f = q / 4; pts.push(scalpPt(head, az + sw * f, el + (elEnd - el) * f, q === 0 ? -.002 : st.T * .45 + .008 + .004 * f)); } out.push(...tube(pts, .0078, .0062, { seg: 10, rad: 6, groove: .18, lobes: 3, twist: 2.2, tipRound: 1 })); } }
+    else if (k === 'freelocs') { const N = a1; for (let i = 0; i < N; i++) { const row = i % 2; const az = -170 + 340 * (i + .5) / N; if (Math.abs(az) < 50) continue; const el = row ? 30 + 6 * hash(i) : 12 + 6 * hash(i * 1.9); const L = a2 * (.6 + .5 * hash(i * 4.1)); const r = .0105 + .0075 * hash(i * 7.3);
+      out.push(...tube(hangPts(head, st, az, el, L, i), r, r * .75, { seg: 18, rad: 7, groove: .22, lobes: 4, twist: .8, tipRound: 1, pow: .8 })); } }
+    else if (k === 'boxbraids') { const N = a1; for (let i = 0; i < N; i++) { const row = i % 3; const az = -172 + 344 * (i + .5) / N; if (Math.abs(az) < 46 + row * 5) continue; const el = 8 + row * 10 + 4 * hash(i * 3.1); const L = a2 * (.94 + .1 * hash(i));
+      out.push(...tube(hangPts(head, st, az, el, L, i), .0088, .0074, { seg: 22, rad: 6, groove: .2, lobes: 3, twist: 1.6, tipRound: 1 })); } }
+    else if (k === 'braidbundle') { const N = a1, L = a2; const p0 = scalpPt(head, 180, 45, T + .006); out.push(...ball(p0.clone().add(new THREE.Vector3(0, 0, -.008)), .022, [1.1, 1, .75]));
+      for (let i = 0; i < N; i++) { const an = i / N * Math.PI * 2 + (i % 2) * .4, rr = .007 + .008 * (i % 2); const ox = Math.cos(an) * rr, oz = Math.sin(an) * rr * .7; const Li = L * (.9 + .15 * hash(i * 2.9));
+        const pts = [p0.clone().add(new THREE.Vector3(ox * .5, 0, oz * .5)), p0.clone().add(new THREE.Vector3(ox, -.03, -.035 + oz)), p0.clone().add(new THREE.Vector3(ox * 1.6, -.03 - Li * .35, -.05 + oz)), p0.clone().add(new THREE.Vector3(ox * 2.2, -Li * .7, -.045 + oz)), p0.clone().add(new THREE.Vector3(ox * 2.6, -Li, -.03 + oz))];
+        out.push(...tube(pts.map(keepOut(false)), .0086, .0072, { seg: 22, rad: 6, groove: .2, lobes: 3, twist: 1.6, tipRound: 1 })); } }
+    else if (k === 'fulani') { const L = a1; for (const sd of [-1, 1]) { const pts = hangPts(head, st, sd * 62, 24, L, sd > 0 ? 3 : 7); out.push(...tube(pts, .0072, .006, { seg: 22, rad: 6, groove: .2, lobes: 3, twist: 1.6, tipRound: 1 }));
+        const cv = new THREE.CatmullRomCurve3(pts); for (const t of [.55, .72, .88]) out.push(...ball(cv.getPointAt(t), .0105, [1, .75, 1], 0, 14, 10)); }
+      for (let i = 0; i < 16; i++) { const az = 112 + 136 * (i + .5) / 16; out.push(...tube(hangPts(head, st, az > 180 ? az - 360 : az, 12 + 9 * (i % 2), L * 1.35, i + 11), .0082, .007, { seg: 22, rad: 6, groove: .2, lobes: 3, twist: 1.6, tipRound: 1 })); }
+      { const pts = []; for (const [az, el] of [[0, 44], [0, 60], [0, 76], [180, 82], [180, 62]]) pts.push(scalpPt(head, az, el, st.T + .002)); out.push(...lumpChain(pts, .0125, .0115, { step: .0095 })); } }
+    else if (k === 'ringlets') { const N = a1; for (let i = 0; i < N; i++) { const az = -166 + 332 * (i + .5) / N; if (Math.abs(az) < 58) continue; const el = 6 + 12 * hash(i * 2.2); const L = a2 * (.82 + .3 * hash(i * 3.3)); const ax = hangPts(head, st, az, el, L, i); const cv = new THREE.CatmullRomCurve3(ax); const M = 40, turns = L / .04, rr = .0085, ph0 = hash(i) * 6.28; const pts = [];
+        for (let q = 0; q <= M; q++) { const t = q / M; const c = cv.getPointAt(t); const tg = cv.getTangentAt(t); const b1 = new THREE.Vector3(0, 0, 1).cross(tg).normalize(); if (b1.lengthSq() < .1) b1.set(1, 0, 0); const b2 = tg.clone().cross(b1).normalize(); const a = ph0 + t * turns * 6.283; const w = rr * ss(0, .15, t); pts.push(c.clone().addScaledVector(b1, Math.cos(a) * w).addScaledVector(b2, Math.sin(a) * w)); }
+        out.push(...tube(pts, .0068, .0052, { seg: 64, rad: 6, groove: .1, tipRound: 1 })); } }
+    else if (k === 'topbraid') { const pts = []; for (const [az, el] of [[0, 46], [0, 62], [0, 78], [180, 84], [180, 66], [180, 46], [180, 26], [180, 6]]) pts.push(scalpPt(head, az, el, st.T + .003)); const last = pts[pts.length - 1]; pts.push(last.clone().add(new THREE.Vector3(0, -.035, -.012)), last.clone().add(new THREE.Vector3(0, -a1, -.004)));
+      out.push(...lumpChain(pts, .0175, .012, { step: .011 })); }
+    else if (k === 'crown') { const pts = []; for (const [az, el] of [[-104, 4], [-96, 24], [-82, 42], [-60, 56], [-30, 63], [0, 65], [30, 63], [60, 56], [82, 42], [96, 24], [104, 4]]) pts.push(scalpPt(head, az, el, st.T + .002)); out.push(...lumpChain(pts, .0155, .0145, { step: .0105 })); }
+    else if (k === 'bubbles') { const L = a1; const p0 = scalpPt(head, 180, 45, T + .006); const pts = [p0, p0.clone().add(new THREE.Vector3(0, -.03, -.035)), p0.clone().add(new THREE.Vector3(0, -.03 - L * .35, -.05)), p0.clone().add(new THREE.Vector3(0, -L * .7, -.045)), p0.clone().add(new THREE.Vector3(0, -L, -.03))].map(keepOut(false));
+      out.push(...ball(p0.clone().add(new THREE.Vector3(0, 0, -.006)), .019, [1.1, 1, .7])); out.push(...tube(pts, .014, .008, { seg: 24, rad: 10, groove: .1 })); const cv = new THREE.CatmullRomCurve3(pts);
+      [[.2, .03], [.44, .028], [.66, .025], [.87, .021]].forEach(([t, r]) => out.push(...ball(cv.getPointAt(t), r, [1, 1.3, .95], 0, 20, 14))); }
+    else if (k === 'sidepony') { const L = a1; const p0 = scalpPt(head, 112, 2, T + .006); const pts = [p0, p0.clone().add(new THREE.Vector3(.022, -.03, .004)), p0.clone().add(new THREE.Vector3(.036, -L * .38, .03)), p0.clone().add(new THREE.Vector3(.032, -L * .72, .052)), p0.clone().add(new THREE.Vector3(.024, -L, .058))].map(keepOut(true));
+      out.push(...ball(p0, .018, [.8, 1, 1])); out.push(...tube(pts, .027, .007, { seg: 30, rad: 12, groove: .12, pow: .7, tipRound: 1 })); }
   }
   return out;
 }

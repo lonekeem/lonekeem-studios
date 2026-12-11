@@ -5,6 +5,7 @@
 import * as K from './look.js';
 import { KEEM_SKIN } from './keemStory.js';
 import { skinToT } from './storeLook.js';
+import * as C from './catalog.js';
 
 export const KEEM_LOOK_KEY = 'atq.mp.keemLook';
 
@@ -125,7 +126,7 @@ const BEARD_REV = { none: 'none', stubble: 'stubble', strap: 'jaw', goatee: 'goa
 export function selFromKeemLook(look) {
   const sel = Object.assign({}, KEEM_DEFAULT_SEL, { parts: {} });
   if (!look) return sel;
-  if (look.hair) { sel.hair = HAIR_REV[look.hair.id] || sel.hair; if (look.hair.c) sel.hairColor = look.hair.c; }
+  if (look.hair) { sel.hair = HAIR_REV[look.hair.id] || (C.HAIR_NEW.some(h => h[0] === look.hair.id) ? look.hair.id : sel.hair); if (look.hair.c) sel.hairColor = look.hair.c; }
   if (look.beard) sel.beard = BEARD_REV[look.beard.id] || sel.beard;
   sel.glasses = !!(look.acc && look.acc.glasses);
   sel.parts = {};
