@@ -8,7 +8,9 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.211 update
+export const HIGHLIGHTS = [ // v1.9.212 update
+  { ic: '⚙️', b: 'Auto / Low / High Graphics', s: 'Graphics Quality now defaults to Auto, which picks the smoothest setting for your device. Choose Low or High anytime in Settings' },
+  { ic: '💬', b: 'World Chat & Quick Team', s: 'A live chat bar on the title screen with World, Friends and Clan tabs, plus open games you can Join, Team Up or Quick Join' },
   { ic: '🏆', b: 'Full-Screen Leaderboard & Endless Survival', s: 'A roomier leaderboard with Best Wave, Kills, Headshots, Level and Clans tabs, and Survival waves that keep going with no wave cap' },
   { ic: '🏠', b: '3D Waiting Lobby', s: 'See everyone in 3D before a match: levels, clan tags, dances, invites and a 3-2-1 start' },
   { ic: '🎙️', b: 'Voice Chat', s: 'Talk to your squad in multiplayer: mic on/off, push-to-talk, mute, block or report' },

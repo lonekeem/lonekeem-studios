@@ -27,7 +27,7 @@ import { BAG_TIERS, BAG_STYLES, BAG_COLORS, BAG_MATS, bagCapOf, bagCapText, hasS
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
-import { qualHintText, applyQualBoot, resolveQuality, phoneHidesUltra } from './game/quality.js';
+import { qualHintText, applyQualBoot, resolveQuality, normalizeQual } from './game/quality.js';
 import { uploadPendingCrumb } from './game/crumbs.js';
 import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -682,7 +682,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.211 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.212 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -744,17 +744,18 @@ const bindS = (id, k, kind) => { const el = $(id); if (!el) return; if (kind ===
 function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); }
 function syncQualHint() { const el = $('#sQualHint'); if (el) el.textContent = qualHintText(S); }
 function syncQualOptions() {
-  const phone = phoneHidesUltra();
+  // AQG-145: only Auto / Low / High exist; map any legacy value onto them so the select never shows blank.
   const sel = $('#sQual');
-  if (!sel) return;
-  const opt = sel.querySelector('option[value="ultra"]');
-  if (opt) { opt.hidden = !!phone; opt.disabled = !!phone; if (phone) opt.textContent = 'Ultra (phones use High)'; }
-  if (phone && S.qual === 'ultra') { S.qual = 'med'; try { saveS(); } catch (e) {} sel.value = 'med'; }
+  const q = normalizeQual(S.qual);
+  if (S.qual !== q) { S.qual = q; try { saveS(); } catch (e) {} }
+  if (sel && sel.value !== q) sel.value = q;
+  // AQG-145: show what Auto picked for this device, e.g. "Auto (High)" / "Auto (Low)".
+  const ao = sel && sel.querySelector('option[value="auto"]');
+  if (ao) { let picked = 'high'; try { const R = resolveQuality(Object.assign({}, S, { qual: 'auto' })); picked = R.picked === 'low' || (R.Q && R.Q.name === 'low') ? 'low' : 'high'; } catch (e) { /* ignore */ } ao.textContent = 'Auto (' + (picked === 'low' ? 'Low' : 'High') + ')'; }
 }
 function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp; try { syncFpsFromSettings(S); } catch (e) { /* ignore */ }
   if (k === 'qual' || !k) { try { syncQualOptions(); } catch (e) { /* ignore */ } }
   if (k === 'qual') {
-    if (phoneHidesUltra() && S.qual === 'ultra') { S.qual = 'med'; try { saveS(); } catch (e) {} const el = $('#sQual'); if (el) el.value = 'med'; }
     syncQualHint(); let live = false; try { if (game && game.applyQuality) { game.applyQuality(); live = true; } } catch (e) { /* ignore */ } try { if (window.__atq && window.__atq.applyTownQuality) { window.__atq.applyTownQuality(); live = true; } } catch (e) { /* ignore */ } if (game) game.toast?.(live ? 'Quality updated.' : 'Quality change applies when you start playing.', 2.4);
   }
   if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; }
@@ -834,5 +835,6 @@ document.addEventListener('click', (e) => { try { const b = e.target && e.target
 import('./mp/entry.js').then(m => m.install()).catch(e => console.warn('mp entry failed', e));
 import('./mp/installs.js').then(m => m.scheduleInstallPing()).catch(() => {}); // AQG-119: one check-in per launch for the admin Players & Testers list
 import('./mp/dmui.js').then(m => m.bootDmUi()).catch(() => {}); // AQG-121: Messages button + unread badge on the main page, live DMs ('atq:dm-received')
+import('./mp/worldChatUi.js').then(m => m.bootWorldChat()).catch(e => console.warn('world chat off', e && e.message)); // AQG-147: CoD-style World Chat + Quick Team drawer (title screen bottom-left)
 Promise.all([import('./mp/storeLook.js'), import('./game/looks.js')]).then(([SL, LK]) => SL.migrateOnce(LK.OUTFIT)).catch(() => {}); // v1.9.28: old Customize Keem look -> multiplayer character (once)
 import('./ui/notify.js').then(m => m.installNotify()).catch(e => console.warn('notify off', e)); // AQG-122: daily come-back reminders + message alerts (Settings > Notifications)

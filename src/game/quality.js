@@ -1,22 +1,39 @@
 // Shared graphics-quality presets for Story and online town (website, Chrome, iOS, Android, Capacitor APK).
 // Cloud settings sync must never overwrite the device's `qual` choice (see reloadSettings in main.js).
-export const QUAL_IDS = ['auto', 'low', 'med', 'high', 'ultra'];
-export const QUAL_LABELS = { auto: 'Auto', low: 'Low', med: 'Medium', high: 'High', ultra: 'Ultra' };
+// AQG-145: Graphics quality is Auto / Low / High. The new High runs the old stable Medium preset under the hood
+// (same DPR, shadows, draw distance, detail); the old heavy High / Ultra presets are gone.
+// Auto (default for new players) picks Low or High for the device — never the old heavy presets.
+// Saved values are 'auto' | 'low' | 'high'. Internally the High preset keeps name 'med' so every
+// "med"-level branch (pixel ratio, phone caps, post, car detail, zombie caps) behaves exactly like old Medium.
+export const QUAL_IDS = ['auto', 'low', 'high'];
+export const QUAL_LABELS = { auto: 'Auto', low: 'Low', high: 'High', med: 'High', medium: 'High', ultra: 'High' };
+export const DEFAULT_QUAL = 'auto';
 export const BOOT_KEY = 'atq_boot_pending';
-const DOWN = { ultra: 'high', high: 'med', med: 'low', low: 'low' };
+
+// Old saves: 'auto' stays 'auto', 'low' stays 'low'; 'med' / 'medium' / 'high' / 'ultra' / anything else -> 'high'.
+// Missing / empty -> default Auto.
+export function normalizeQual(raw) {
+  if (raw == null || raw === '') return DEFAULT_QUAL;
+  const q = String(raw).toLowerCase().trim();
+  if (q === 'low') return 'low';
+  if (q === 'auto') return 'auto';
+  return 'high';
+}
 
 export const PRESETS = {
   low:   { name: 'low',   pr: 0.75, prCap: 1,    aa: false, shadows: false, shadowMap: 512,  trees: 160, grass: 1800,  rain: 900,  lamps: 3,  maxZ: 9,  post: false, ao: false, samples: 0, normals: false, aniso: 1,  fog: 0.042, camFar: 200, grassR: 17, blades: 900, bladeR: 9, motes: 70,  fogFarTown: 80 },
   med:   { name: 'med',   pr: 1.0,  prCap: 1.5,  aa: true,  shadows: true,  shadowMap: 1024, trees: 300, grass: 6000,  rain: 2200, lamps: 5,  maxZ: 14, post: false, ao: false, samples: 0, normals: true,  aniso: 4,  fog: 0.036, camFar: 260, grassR: 24, blades: 3400, bladeR: 15, motes: 140, fogFarTown: 105 },
-  high:  { name: 'high',  pr: 1.5,  prCap: 2,    aa: true,  shadows: true,  shadowMap: 2048, trees: 520, grass: 16000, rain: 4000, lamps: 7,  maxZ: 22, post: true,  ao: true,  samples: 4, normals: true,  aniso: 8,  fog: 0.032, camFar: 320, grassR: 30, blades: 6200, bladeR: 21, motes: 220, fogFarTown: 130 },
-  ultra: { name: 'ultra', pr: 0,    prCap: 3,    aa: true,  shadows: true,  shadowMap: 4096, trees: 720, grass: 24000, rain: 6000, lamps: 10, maxZ: 28, post: true,  ao: true,  samples: 8, normals: true,  aniso: 16, fog: 0.024, camFar: 420, grassR: 38, blades: 8800, bladeR: 27, motes: 320, fogFarTown: 160 },
-};
+}
+// The new High = the old Medium, exactly.
+PRESETS.high = Object.assign({}, PRESETS.med);
 
 export function parseQualParam(raw) {
   if (raw == null) return null;
-  let q = String(raw).toLowerCase().trim();
-  if (q === 'medium') q = 'med';
-  return QUAL_IDS.includes(q) ? q : null;
+  const q = String(raw).toLowerCase().trim();
+  if (!q) return null;
+  if (q === 'low') return 'low';
+  if (q === 'auto') return 'auto';
+  return ['high', 'med', 'medium', 'ultra'].includes(q) ? 'high' : null;
 }
 
 export function deviceCaps(info) {
@@ -113,18 +130,15 @@ export function autoQuality(info) {
   const c = deviceCaps(info);
   const memKnown = c.memKnown, mem = c.mem != null ? c.mem : 4, cores = c.cores, dpr = c.dpr, coarse = c.phone;
   if (!c.phone) {
-    if ((memKnown ? mem >= 8 : cores >= 8) && cores >= 8) return 'ultra';
-    if (cores >= 6) return 'high';
-    return 'med';
+    return 'high';
   }
   const weak = (memKnown && mem <= 2) || cores <= 2;
   const flagship = (memKnown && mem >= 8 && cores >= 6);
   if (weak) return 'low';
   // iOS hides deviceMemory. Do not treat a typical iPhone as High — that OOMs the
   // standalone web app / WebView after the bigger wilds map.
-  if (c.ios && !memKnown) return 'med';
-  if (flagship) return 'high';
-  return 'med';
+  void flagship;
+  return 'high';
 }
 
 export function readSettings(settings) {
@@ -135,19 +149,22 @@ export function persistQual(name) {
   if (!name) return;
   try {
     const s = readSettings();
-    s.qual = name;
+    s.qual = normalizeQual(name);
     if (typeof localStorage !== 'undefined') localStorage.setItem('atq3.settings', JSON.stringify(s));
   } catch (e) { /* ignore */ }
 }
 
 export function resolveQuality(settings, caps) {
   const s = readSettings(settings);
-  const auto = !s.qual || s.qual === 'auto';
-  const id = auto ? autoQuality({ ...(caps || {}), nav: (caps && caps.nav), win: (caps && caps.win) }) : s.qual;
-  const raw = PRESETS[id] || PRESETS.med;
+  // AQG-145: Auto resolves to Low or High only (autoQuality never returns the old heavy presets).
+  const saved = normalizeQual(s.qual);
+  const auto = saved === 'auto';
+  let id = auto ? autoQuality({ ...(caps || {}), nav: (caps && caps.nav), win: (caps && caps.win) }) : saved;
+  if (id !== 'low') id = 'high';
+  const raw = id === 'low' ? PRESETS.low : PRESETS.high;
   const c = caps && (caps.cssW || caps.phone != null) ? caps : deviceCaps(caps);
   const Q = budgetQuality(raw, c);
-  return { id: raw.name, auto, Q, caps: c };
+  return { id: raw.name, auto, Q, caps: c, setting: saved, picked: id };
 }
 
 export function pixelRatioFor(Q) {
@@ -176,14 +193,13 @@ export function applyAnisotropy(root, aniso, maxAniso) {
 }
 
 export function qualHintText(settings) {
-  const { id, auto, caps } = resolveQuality(settings);
-  const label = QUAL_LABELS[id] || id;
-  const phone = !!(caps && caps.phone);
-  if (auto) return 'Auto starts at ' + label + ' and lowers detail by itself if the game slows down or the phone heats up.' + (phone ? ' Phones stay at 60 fps or less.' : '');
+  const { id, auto, caps, setting } = resolveQuality(settings);
+  if (auto || setting === 'auto') {
+    const picked = id === 'low' ? 'Low' : 'High';
+    return 'Auto picked ' + picked + ' for this device. It lowers detail by itself if the game slows down or the phone heats up.' + (caps && caps.phone ? ' Phones stay at 60 fps or less.' : '');
+  }
   if (id === 'low') return 'Low runs at 30 fps with no shadows and a shorter view, so phones stay cooler and the battery lasts longer.';
-  if (phone && id === 'ultra') return 'Ultra is limited on phones so the game does not run out of memory. Vegetation density applies after you reload.';
-  if (phone) return 'Capped at 60 fps on phones. On phones, High is the top setting. If your phone gets hot, pick Auto or Low.';
-  return 'Resolution, shadows and effects update now. Vegetation density applies after you reload the app.';
+  return 'High is the smooth, stable setting' + (caps && caps.phone ? ' (capped at 60 fps on phones)' : '') + '. Resolution, shadows and effects update now. Vegetation density applies after you reload the app.';
 }
 
 export const STABLE_MS = 20000;
@@ -233,7 +249,7 @@ export function markQualFailed(qual) {
 
 export function markRendererBoot(qual, extra = {}) {
   // renderer:1 marks a real WebGL start. Closing during the logo ident must not look like a crash.
-  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual || 'med', t: Date.now(), renderer: 1, ...extra })); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify({ qual: qual ? normalizeQual(qual) : DEFAULT_QUAL, t: Date.now(), renderer: 1, ...extra })); } catch (e) { /* ignore */ }
 }
 
 export function clearRendererBoot(opts) {
@@ -246,7 +262,8 @@ export function clearRendererBoot(opts) {
 }
 
 export function markContextLost(qual) {
-  const q = qual || (readBootPending() && readBootPending().qual) || 'high';
+  const q0 = qual || (readBootPending() && readBootPending().qual) || DEFAULT_QUAL;
+  const q = normalizeQual(q0);
   try { localStorage.setItem(LOST_KEY, JSON.stringify({ qual: q, t: Date.now() })); } catch (e) { /* ignore */ }
   markRendererBoot(q, { lost: 1 });
 }
@@ -278,25 +295,33 @@ export function armBootClear(ms = STABLE_MS) {
 }
 
 export function stepDown(id, caps) {
-  // One tier at a time on every device (Ultra→High→Medium→Low). Never jump straight to Low.
-  const q = id === 'auto' ? autoQuality(caps) : id;
-  const order = ['ultra', 'high', 'med', 'low'];
-  const i = order.indexOf(q);
-  if (i < 0 || i >= order.length - 1) return 'low';
-  return order[i + 1];
+  // AQG-145: after a failed boot, High → Low. Low stays Low. Auto steps to the tier below what it picked.
+  // Legacy ids count as what they migrate to.
+  const q = normalizeQual(id);
+  return 'low';
 }
 
 export function phoneHidesUltra(caps) {
   return !!(caps || deviceCaps()).phone;
 }
 
-// Apply ?q=, crash-loop recovery, and phone Ultra migration. Safe to call once at boot,
+// Apply ?q=, crash-loop recovery, and the AQG-145 Auto/Low/High migration. Safe to call once at boot,
 // before any WebGL renderer is created. Cloud sync cannot overwrite S.qual afterwards.
 export function applyQualBoot(S, saveS, search, caps) {
   const c = caps && (caps.phone != null || caps.cssW) ? caps : deviceCaps(caps);
   const qs = new URLSearchParams(search != null ? search : (typeof location !== 'undefined' ? location.search : ''));
   const urlQ = parseQualParam(qs.get('q'));
   let toast = null, fromCrash = null, source = 'saved';
+  // AQG-145: migrate any legacy saved value (med / medium / high / ultra) to the new ids.
+  const migrateSaved = () => {
+    const before = S.qual;
+    const after = normalizeQual(before);
+    // Also write it out when nothing is stored yet (fresh install), so the saved setting is explicit.
+    let stored = null;
+    try { stored = (JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {}).qual; } catch (e) { /* ignore */ }
+    if (before !== after || stored !== after) { S.qual = after; try { saveS && saveS(); } catch (e) { /* ignore */ } return before !== after; }
+    return false;
+  };
   if (urlQ) {
     S.qual = urlQ;
     try { saveS && saveS(); } catch (e) { /* ignore */ }
@@ -309,7 +334,8 @@ export function applyQualBoot(S, saveS, search, caps) {
   const lost = readContextLost();
   const realCrash = !!(lost || (pending && pending.renderer));
   if (realCrash) {
-    const crashed = (pending && pending.qual) || (lost && lost.qual) || S.qual || 'high';
+    // Boot flags store the preset that was running ('low' or internal 'med' = High).
+    const crashed = normalizeQual((pending && pending.qual) || (lost && lost.qual) || S.qual || DEFAULT_QUAL);
     const next = stepDown(crashed, c);
     try { localStorage.setItem(PREV_KEY, JSON.stringify({ from: crashed, to: next, t: Date.now() })); } catch (e) { /* ignore */ }
     markQualFailed(crashed);
@@ -317,7 +343,7 @@ export function applyQualBoot(S, saveS, search, caps) {
     try { saveS && saveS(); } catch (e) { /* ignore */ }
     fromCrash = crashed;
     source = 'crash';
-    const b = QUAL_LABELS[next] || next;
+    const b = QUAL_LABELS[normalizeQual(next)] || next;
     toast = next === crashed
       ? ('The game did not finish opening last time. Using ' + b + '.')
       : ('The game did not finish opening last time, so graphics is now ' + b + '.');
@@ -336,8 +362,7 @@ export function applyQualBoot(S, saveS, search, caps) {
       localStorage.setItem(RESTORE137_KEY, '1');
       const ok = readQualOk();
       if (S.qual === 'low' && !ok.low && !ok.med && !ok.high && !toast) {
-        let back = 'med';
-        try { const prev = JSON.parse(localStorage.getItem(PREV_KEY) || 'null'); if (prev && prev.from && prev.from !== 'low' && prev.from !== 'ultra') back = prev.from; } catch (e) { /* ignore */ }
+        const back = 'auto';
         S.qual = back;
         try { saveS && saveS(); } catch (e) { /* ignore */ }
         source = 'restore';
@@ -346,11 +371,6 @@ export function applyQualBoot(S, saveS, search, caps) {
     }
   } catch (e) { /* ignore */ }
 
-  if (c.phone && S.qual === 'ultra') {
-    S.qual = 'med';
-    try { saveS && saveS(); } catch (e) { /* ignore */ }
-    source = 'migrate';
-    toast = 'Ultra is not stable on phones, so graphics is now Medium.';
-  }
+  if (migrateSaved() && !toast) source = source === 'saved' ? 'migrate' : source;
   return { toast, fromCrash, qual: S.qual, source };
 }

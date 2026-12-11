@@ -34,6 +34,7 @@ export function handleHardwareBack() {
   if (vis('#layEdit')) return click('#layEdit #leDone, #layEdit .back');
   if (vis('#dmPhoto')) return click('#dmPhoto .dmx'); // AQG-121 Edit Profile Photo
   if (vis('#dmModal')) return click('#dmModal .dmback'); // AQG-121 Private Messages
+  if (document.querySelector('#wcDrawer.on')) return click('#wcDrawer .wcX'); // AQG-147 World Chat + Quick Team drawer
 
   if (vis('#prof')) return click('#prof button.x') || click('#prof .foot button') || click('#prof .welcome button:last-of-type');
   if (vis('#mpc')) {

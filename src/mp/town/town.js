@@ -78,7 +78,7 @@ import { patchCutaway, setCutaway, occludingWalls, makeRoomLights, updateRoomLig
 import { nameTagSprite, attachClanBadge } from '../clanBanner.js';
 import { titleName } from '../../ui/weeklyCore.js'; // AQG-118 player titles
 import { myLevel, badgeHTML } from '../../ui/ranks.js'; import { netLv } from '../../ui/rankCore.js'; // AQG-127 rank badges
-import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear } from '../../game/quality.js';
+import { resolveQuality, pixelRatioFor, shadowMapFor, markRendererBoot, armBootClear, normalizeQual } from '../../game/quality.js';
 import { tickWater } from '../../game/water.js';
 import { installMemPressure } from '../../game/memPressure.js';
 import { createGov } from '../../game/perfGov.js';
@@ -336,6 +336,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     },
     setQual: (name) => {
       try {
+        name = normalizeQual(name); // AQG-145: only 'auto' / 'low' / 'high' are saved
         const s = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {};
         s.qual = name;
         localStorage.setItem('atq3.settings', JSON.stringify(s));

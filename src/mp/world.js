@@ -127,7 +127,7 @@ async function lobbyChannel() {
   if (lob && lob.ready) return lob; if (lob) await dropLobby();
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('You are offline.');
   const c = await sb(); const key = guest().id.slice(0, 8) + Math.random().toString(36).slice(2, 6);
-  lob = { ch: c.channel('atq-world-lobby', { config: { presence: { key } } }), key, ready: false, rooms: [], viewers: 0, onChange: null, client: c };
+  lob = { ch: c.channel('atq-world-lobby', { config: { presence: { key } } }), key, ready: false, rooms: [], viewers: 0, onChange: null, subs: new Set(), client: c };
   const L = lob;
   L.ch.on('presence', { event: 'sync' }, () => {
     const st = L.ch.presenceState(); const rooms = new Map(); let people = 0; const roster = [];
@@ -138,7 +138,7 @@ async function lobbyChannel() {
       r.players.push(m.name || 'Survivor'); r.ptags.push(lobbyTag(m.ctag)); r.prk.push(netLv(m.rk)); if ((m.at || 0) < r.at) { r.at = m.at || 0; r.host = m.name || 'Survivor'; r.hostUid = m.uid || null; r.ctag = lobbyTag(m.ctag); r.rk = netLv(m.rk); r.avatar = m.avatar || null; r.uid = m.uid || null; r.title = m.title || ''; r.mission = m.mission || null; }
       rooms.set(m.room, r);
     }
-    L.rooms = [...rooms.values()].sort((a, b) => b.players.length - a.players.length || a.at - b.at); L.people = people; L.roster = roster; L.onChange && L.onChange();
+    L.rooms = [...rooms.values()].sort((a, b) => b.players.length - a.players.length || a.at - b.at); L.people = people; L.roster = roster; L.onChange && L.onChange(); L.subs.forEach(f => { try { f(L.rooms, people); } catch (e) { /* listener */ } });
   });
   try {
     await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('lobby timed out')), 10000); L.ch.subscribe(s => { if (s === 'SUBSCRIBED') { clearTimeout(t); L.ready = true; res(); } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED') { clearTimeout(t); rej(new Error(s)); } }); });
@@ -165,6 +165,22 @@ async function clanNameMap() {
 const MOCK_RK = { Nia_Rose: 44, Keem: 0, DadMode: 17, zed_hunter: 3, MrWalt: 5, BigGus77: 22, RiversideRuth: 8, LongNameSurvivor: 3, a: 1, b: 2, c: 1, d: 12, e: 31, f: 1, g: 250, h: 1 }; // localhost ?worldmock only
 const mockRoster = () => { const out = []; for (const r of MOCK_ROOMS) r.players.forEach((n, i) => out.push({ name: n, rk: n === 'Keem' ? myLv() : (MOCK_RK[n] || 1), ctag: (r.ptags || [])[i] || '', room: r.room })); out.push({ name: 'WanderingWalt', rk: 1, ctag: '', room: '' }, { name: 'ApexHunter', rk: 1000, ctag: 'APX', room: '' }); return out; };
 const MOCK_ROOMS = [{ room: 'w-a1', host: 'Nia_Rose', title: "Nia_Rose's game", players: ['Nia_Rose', 'Keem', 'DadMode', 'zed_hunter', 'MrWalt'], ptags: ['QFC', 'QFC', '', 'ZED', ''], prk: [44, 0, 17, 3, 5], ctag: 'QFC', avatar: null, rk: 44 }, { room: 'w-b2', host: 'BigGus77', title: "BigGus77's game", players: ['BigGus77', 'RiversideRuth'], ptags: ['GUS', ''], prk: [22, 8], ctag: 'GUS', avatar: null, rk: 22 }, { room: 'w-c3', host: 'LongNameSurvivor', title: "LongNameSurvivor's game", players: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], prk: [1, 2, 1, 12, 31, 1, 250, 1], avatar: null, rk: 3 }];
+
+// AQG-147 World Chat drawer (title screen): read-only view of the same open-games presence list (no track, no writes).
+/** Calls cb(rooms, people) on every lobby sync; returns an unsubscribe function. Rejects when offline / lobby unreachable. */
+export async function watchOpenRooms(cb) {
+  const L = await Promise.race([lobbyChannel(), new Promise((_, rej) => setTimeout(() => rej(new Error('lobby timed out')), 12000))]);
+  L.subs.add(cb); try { cb(L.rooms || [], L.people || 0); } catch (e) { /* listener */ }
+  return () => { try { L.subs.delete(cb); } catch (e) { /* ignore */ } };
+}
+export const roomCapacity = r => roomMax(r);
+export const roomModeLabel = r => missionLabel(r && r.mission);
+/** JOIN from the drawer: the normal join flow (profile check, character pick, ban check, lobby listing). */
+export function joinOpenRoom(r) { if (!r || !r.room || isTestRoom(r.room)) return false; joinRoom(r.room, r.title, UI, { mission: r.mission || null }); return true; }
+/** TEAM UP from the drawer: the same flow as World Lobby > Create Game. */
+export async function createGameFlow() { const pick = await pickMode({ title: 'Team Up' }); if (!pick) return false; const p = await profile(); const mi = pick.mission ? missionLabel(pick.mission).replace(/^.*· /, '') : ''; joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s " + (mi || 'game'), UI, { mission: pick.mission }); return true; }
+/** QUICK JOIN from the drawer: best open room (most players, not full), else start a new public game. */
+export async function quickJoinFrom(rooms) { const open = (rooms || []).filter(r => r.players && r.players.length < roomMax(r) && !isTestRoom(r.room)); if (open.length) { joinRoom(open[0].room, open[0].title, UI, { mission: open[0].mission || null }); return open[0]; } const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", UI); return null; }
 
 // ---------- joining: pick a saved character, then enter the town ----------
 async function chooseLook(opts = {}) {
