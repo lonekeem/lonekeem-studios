@@ -440,6 +440,7 @@ export class Game {
       const out = ms.map((m) => {
         if (!m) return m;
         let mm = m;
+        if (m.userData && m.userData.kit) return m; /* AQG-149: shared zombie-kit parts (plates, belly, eye halo) sink with the body; never clone or fade them */
         if (m.userData && m.userData.shared) {
           if (!clones.has(m)) {
             const c = m.clone();
@@ -458,7 +459,7 @@ export class Game {
   stepSink(z, dt) {
     if (!z || !z._sink || z._retired || !z.root) return false;
     z._sinkT = (z._sinkT || 0) + dt;
-    const t = Math.min(1, z._sinkT / 2.5);
+    const t = Math.min(1, z._sinkT / 1.5);
     const k = t * t * (3 - 2 * t);
     z.root.position.y = (z._sinkY0 || 0) - k * 1.2;
     const op = 1 - k;
@@ -475,8 +476,8 @@ export class Game {
   trimCorpses(dt = 0) {
     const Z = this.zombies; if (!Z || !Z.length) return;
     const phone = !!(this.Q && (this.Q._phone || this.Q._ios)) || (typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || ''));
-    const maxDead = phone ? 8 : 16;
-    const HOLD = 20;
+    const maxDead = phone ? 6 : 10; /* AQG-149: fewer bodies on the ground (was 8 / 16): a mowed-down horde no longer piles up in memory */
+    const HOLD = 6.5; /* AQG-149: a body lies ~6.5 s, then sinks away in 1.5 s (was 20 s + 2.5 s) */
     const dead = [];
     for (let i = 0; i < Z.length; i++) if (Z[i] && Z[i].dead && !Z[i]._retired) dead.push(Z[i]);
     if (!dead.length) return;

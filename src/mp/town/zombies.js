@@ -41,7 +41,7 @@ function roadGraph() {
 export const MP_TUNE = { hp: 2.1, nhp: 1.8, dmg: 14, ndmg: 17, bdmg: 28, cdLo: 1.0, cdHi: 1.5, wind: .28, det: 18, detCrouch: 9, loseK: 2.6, chase: 1.12, runChase: 1.06, packMin: 4, packMax: 7, alertR: 18, packLo: 52, packHi: 100, mixDay: [.05, .06, .30], mixNight: [.07, .06, .38] };
 /** town zombie kind roll for tuned multiplayer: [tank, spitter, runner] shares (walkers are the rest). Day 30% runners (was 15%), night 38%. */
 export function mixPackKind(r, night) { const m = night ? MP_TUNE.mixNight : MP_TUNE.mixDay; if (r < m[0]) return 'tank'; if (r < m[0] + m[1]) return 'spitter'; if (r < m[0] + m[1] + m[2]) return 'runner'; return 'walker'; }
-let blood = null; const BLOOD_MAX = 28; /* v1.9.211: tight blood-decal recycle (was 70) */
+let blood = null; const BLOOD_MAX = 14; /* AQG-149: tight blood-pool recycle (70 -> 28 -> 14); map-corpse pools are permanent and never counted */
 // lying bodies must rest ON the road: measure the lowest skinned vertex once the fall animation is over and lift the root by what sank in (+3.5 cm)
 const _sv = new THREE.Vector3();
 function settleCorpse(z) { try { z.root.updateMatrixWorld(true); const ys = []; let done = 0; z.root.traverse(o => { if (!o.isSkinnedMesh || done) return; done = 1; o.skeleton.update(); const p = o.geometry.attributes.position; const st = Math.max(1, Math.floor(p.count / 1500)); for (let i = 0; i < p.count; i += st) { _sv.fromBufferAttribute(p, i); if (o.applyBoneTransform) o.applyBoneTransform(i, _sv); _sv.applyMatrix4(o.matrixWorld); ys.push(_sv.y); } });
@@ -68,7 +68,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   let nightMul = 1; // v1.9.52: set by the day/night cycle (1 by day, up to 1.35 at night)
   if (!models || !models.lib) models = await loadZombieModels();
   const lib = models.lib, col = W.col, nav = W.nav, rnd = mulberry(seed * 7919 + 1), graph = roadGraph();
-  const keep = collectGeomKeep(lib && lib.gltf && lib.gltf.scene); collectGeomKeep(lib && lib.rigs, keep); const DEAD_KEEP = 12; /* v1.9.211: max killed bodies on the ground at once in the town (was 20) */ const BODY_HOLD = 23, BODY_FADE = 2; /* Keem: same as Survival: a body lies ~23 s, sinks into the ground over 2 s (smoothstep, 1.2 m, fading) and is gone + freed at 25 s */ /* v1.9.211: seconds a body lies there, then sinks out over BODY_FADE and is fully freed */
+  const keep = collectGeomKeep(lib && lib.gltf && lib.gltf.scene); collectGeomKeep(lib && lib.rigs, keep); const DEAD_KEEP = 6; /* AQG-149: HARD cap of killed bodies on the ground at once (20 -> 12 -> 6); the 7th kill frees the oldest body at once */ const BODY_HOLD = 6.5, BODY_FADE = 1.5; /* AQG-149: a body lies 6.5 s, sinks into the ground over 1.5 s (smoothstep, 1.2 m) and is gone + freed at 8 s (was 25 s) */ /* v1.9.211: seconds a body lies there, then sinks out over BODY_FADE and is fully freed */
   const zs = []; const pools = []; const S = { alive: 0, dead: 0, spawned: 0, killed: 0, rendered: 0 }; const out = { zombies: zs, stats: () => S, target };
   let t = 0, navT = 0, spawnT = 2, zseed = 1, deadT = 0, authority = true, nextSid = 1; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tmpV = new THREE.Vector3();
   const ANIM_N = { Walk_Loop: 0, Jog_Fwd_Loop: 1, Idle_Loop: 2, Death01: 3, Hit_Chest: 4, Hit_Head: 5, Punch_Jab: 6, Fixing_Kneeling: 7 };
@@ -79,8 +79,8 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   /* AQG-153: zombies claw / slam the car a player sits in. Damage in car max-HP units: walker / runner 5-7, tank 12-15, brute / World Boss 22-30 (spit 8-10 lives in tickKindFx) */
   const carDmgOf = (z) => (z.mega || z.brute) ? R(22, 30) : z.tank ? R(12, 15) : R(5, 7);
   const carFor = (p) => (onHitCar && p && p.drv) ? drivenCarOf(W.cars, p) : null;
-  const poolMesh = (x, z, s) => { if (!blood) { const mt = new THREE.MeshBasicMaterial({ map: bloodTex(3), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); blood = { g: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt }; }
-    let m; if (pools.length >= BLOOD_MAX) { m = pools.shift(); } else { m = new THREE.Mesh(blood.g, blood.mt); m.renderOrder = 2; scene.add(m); } m.position.set(x, .045, z); m.rotation.y = R(0, 6.28); m.scale.setScalar(s); pools.push(m); return m; };
+  const poolMesh = (x, z, s, owner, perm) => { if (!blood) { const mt = new THREE.MeshBasicMaterial({ map: bloodTex(3), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); blood = { g: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt }; }
+    let m; if (!perm && pools.length >= BLOOD_MAX) { m = pools.shift(); const o = m.userData.owner; if (o && o.pool === m) o.pool = null; /* AQG-149: the old body no longer points at a mesh a newer body now owns (its drop used to pull the NEW pool out of the scene for good) */ if (!m.parent) scene.add(m); m.visible = true; } else { m = new THREE.Mesh(blood.g, blood.mt); m.renderOrder = 2; scene.add(m); } m.userData.owner = owner || null; m.position.set(x, .045, z); m.rotation.y = R(0, 6.28); m.scale.setScalar(s); if (!perm) pools.push(m); return m; };
 
   function make(x, z, o = {}) {
     if (out.noSpawn && o.sid == null) { const q = out.noSpawn(x, z); if (q) { x = q[0]; z = q[1]; } } // AQG-98: never inside the family farm
@@ -158,7 +158,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     else if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
     else { if (!(z._pk && performance.now() - z._pk < 1500)) z.play('Death01', { once: true, force: true, speed: 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * 2.2, 0, dir.z * 2.2); }
     if (o && o.head && o.gun && lowerEnd(z)) z.noHead = true; /* Keem: gun headshots pop the head off lower-end zombies (they die instantly from it, see headPop) */
-    z.pool = poolMesh(z.root.position.x, z.root.position.z, .5); z.poolGrow = 1; onEvent && onEvent('kill', z); }
+    z.pool = poolMesh(z.root.position.x, z.root.position.z, .5, z); z.poolGrow = 1; onEvent && onEvent('kill', z); capBodies(z); }
   // v1.9.196 combat feel: knockback scales with the hit (fist / pistol light, shotgun / bat / axe heavy), headshots snap the head back and stagger longer, and every hit tells the local FX layer (blood burst at the contact point, sparks, sounds)
   const kbOf = (z, dmg, o) => { let k = (o && o.kb != null) ? o.kb : Math.max(1.3, Math.min(4.6, 1.3 + dmg / 38)); if (o && o.head) k *= 1.25; return z.tank ? k * .4 : k; };
   function flinch(z, dir, dmg, o, local) { const head = !!(o && o.head); const k = kbOf(z, dmg, o); const dl = Math.hypot(dir.x, dir.z) || 1; const dx = dir.x / dl, dz = dir.z / dl;
@@ -253,7 +253,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   // persistent corpses from the map (k:'h' human victim, k:'z' dead zombie)
   for (const [bi, b] of bodies.entries()) { const hum = b.k === 'h'; // human victims always wear the story NPC human rigs (genm / genf, never the zombie rig or zombie skin); fixed seed per body so they look the same every run
     const look = Object.assign(randomLook(5000 + bi * 131, !hum), hum ? { grime: .35, blood: .75, zed: false, lo: true } : { grime: 1, blood: 1 }); /* lo: lighter head mesh for map corpses (v1.9.172 perf) */ if (hum) { if (!look.rig || !/^gen[mf]$/.test(look.rig) || !lib.rigs[look.rig]) look.rig = lib.rigs.genm ? 'genm' : null; look.zed = false; } const c = new Char(lib, look, 1); c.root.position.set(b.x, 0, b.z); c.root.rotation.y = b.ry || 0; scene.add(c.root);
-    c.z = !hum; c.victim = hum; c.dead = true; c.deadT = 99; c._keepBody = true; c.play('Death01', { once: true, force: true }); c.mixer.update(5); c.vel = new THREE.Vector3(); c.pool = poolMesh(b.x, b.z, hum ? 1.1 : .8); zs.push(c); }
+    c.z = !hum; c.victim = hum; c.dead = true; c.deadT = 99; c._keepBody = true; c.play('Death01', { once: true, force: true }); c.mixer.update(5); c.vel = new THREE.Vector3(); c.pool = poolMesh(b.x, b.z, hum ? 1.1 : .8, c, true); zs.push(c); }
 
   // -------- host-authoritative sync (AQG-56) --------
   /** v1.9.211 (online town only): the Survival sink-into-the-ground: smoothstep down 1.2 m while the body fades; returns true once finished (then dropZ frees it). */
@@ -264,9 +264,17 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const op = 1 - k; z.root.traverse(o => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) { if (!m || (m.userData && m.userData.shared)) continue; if (!m.transparent) m.transparent = true; m.opacity = op; } });
     return t >= 1;
   }
+  /** AQG-149: STRICT body cap. Called on every kill / synced death: when more than DEAD_KEEP killed bodies exist, the oldest are removed and fully freed at once (never waits for a timer). */
+  function capBodies(keepZ) {
+    if (looping) { capPending = true; return; } /* never splice the zombie list while a frame is walking it */
+    let n = 0; for (const q of zs) if (q.dead && !(q._keepBody || q.victim)) n++;
+    if (n <= DEAD_KEEP) return;
+    const dn = zs.filter(q => q.dead && !(q._keepBody || q.victim) && q !== keepZ).sort((a, b) => (b.deadT || 0) - (a.deadT || 0)); /* oldest first */
+    for (const q of dn) { if (n <= DEAD_KEEP) break; dropZ(q); n--; }
+  }
   function dropZ(z) {
     if (!z || z._keepBody || z.victim) return;
-    try { if (z.pool && z.pool.parent) z.pool.parent.remove(z.pool); } catch (e) { /* pool */ }
+    try { if (z.pool) { const pi = pools.indexOf(z.pool); if (pi >= 0) pools.splice(pi, 1); if (z.pool.parent) z.pool.parent.remove(z.pool); z.pool.userData.owner = null; z.pool = null; } } catch (e) { /* pool */ }
     try { disposeChar(z, scene, keep); } catch (e) { /* ignore */ }
     const ix = zs.indexOf(z); if (ix >= 0) zs.splice(ix, 1);
   }
@@ -345,12 +353,12 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   function stepAir(z, dt) {
     if (!z || !z.air || !z.root) return false;
     const pp = z.root.position;
-    z.vy = (z.vy || 0) - 22 * dt; pp.y += z.vy * dt;
+    z.vy = (z.vy || 0) - 22 * dt; pp.y += z.vy * dt; if ((z._airT = (z._airT || 0) + dt) > 4) { pp.y = 0; z.vy = -1; } /* AQG-149: never stay airborne (a stuck flier never started its body timer) */
     if (z.vel) { const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .35); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(Math.max(0, 1 - dt * .7)); }
     z.root.rotation.x += (z.spinX || 0) * dt; z.root.rotation.z += (z.spinZ || 0) * dt;
     if (z.root.visible !== false) { try { z.mixer.update(dt * .25); zBones(z); } catch (e) { /* ignore */ } }
     if (pp.y <= 0) {
-      pp.y = 0; z.air = false; z.vy = 0; z.spinX = 0; z.spinZ = 0; z.root.rotation.x = 0; z.root.rotation.z = 0;
+      z._airT = 0; pp.y = 0; z.air = false; z.vy = 0; z.spinX = 0; z.spinZ = 0; z.root.rotation.x = 0; z.root.rotation.z = 0;
       if (z.dead) { try { z.play('Death01', { once: true, force: true, speed: 1.3, fade: .05 }); } catch (e) { /* ignore */ } z.deadT = 0; }
       else { z.hurtT = Math.max(z.hurtT || 0, .2); try { z.play(Math.random() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.5, fade: .08, cb: () => { z.curName = ''; } }); } catch (e) { /* ignore */ } }
       onEvent && onEvent(z.dead ? 'thud' : 'hurt', z);
@@ -396,7 +404,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       }
     }
     for (const z of fin) dropZ(z);
-    if ((cDeadT -= dt) <= 0) { cDeadT = 1; const dn = zs.filter(z => z.dead && !(z._keepBody || z.victim)).sort((a, b) => (a.deadT || 0) - (b.deadT || 0)); if (dn.length > DEAD_KEEP) for (const z of dn.slice(DEAD_KEEP)) dropZ(z); } /* v1.9.211: guests cap piles too, oldest first */
+    capBodies(null); /* v1.9.211: guests cap piles too, oldest first */
     drawBudget(); S.alive = alive; S.dead = zs.filter(z => z.dead).length; S.rendered = zs.filter(z => z.root && z.root.visible).length;
   }
   function setAuthority(v) {
@@ -456,7 +464,9 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const twz = W.towerAt ? (W.towerAt(pp.x, pp.z) || W.towerAt(near.x, near.z)) : null; const twk = twz && Math.hypot(twz.x - pp.x, twz.z - pp.z) < twz.R0 + 14 ? twz : null;
     if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } else if (W.shellAt) { const st = shellSteer(W, pp, near); if (st) { dx = st[0]; dz = st[1]; } } return [dx, dz]; }
   // -------- per-frame AI --------
-  function update(dtIn) {
+  let looping = false, capPending = false;
+  function update(dtIn) { looping = true; try { updateInner(dtIn); } finally { looping = false; if (capPending) { capPending = false; capBodies(null); } } }
+  function updateInner(dtIn) {
     const dtAll = Math.min(dtIn, .1); let dt = dtAll; t += dt; /* AQG-96: dt is per zombie (far horde zombies tick at 1/3 rate with the time they skipped) */
     if (!authority) { updateClient(dt); return; }
     const P = getPlayers(); if (!P.length) return; const p0 = P[0];
@@ -558,10 +568,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const kept = ds.filter(z => z._keepBody || z.victim);
       const drop = ds.filter(z => !(z._keepBody || z.victim));
       /* v1.9.211: synced rooms no longer drop bodies at 1.35 s: every phone (host and guests) owns the same 23 s + 2 s sink timer for its own copy of the body */
-      const dropNow = zs.filter(z => z.dead && !(z._keepBody || z.victim)).sort((a, b) => (a.deadT || 0) - (b.deadT || 0)); /* newest kill first */
-      if (dropNow.length > DEAD_KEEP) { /* v1.9.211: more than DEAD_KEEP bodies -> the oldest are freed first */
-        for (const z of dropNow.slice(DEAD_KEEP)) dropZ(z);
-      }
+      capBodies(null); /* AQG-149 */
       const show = kept.concat(zs.filter(z => z.dead && !(z._keepBody || z.victim)));
       show.forEach((z, k) => { if (!z.root) return; z.root.visible = k < deadVisible; if (z.pool) z.pool.visible = k < deadVisible; });
       S.rendered = Math.min(show.length, deadVisible); S.dead = (zs.filter(z => z.dead).length); }
