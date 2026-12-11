@@ -10,10 +10,12 @@ import { ITEMS } from './loot.js';
 import { CFG } from './map.js';
 
 export const PVP = { HIT_WINDOW: 6000, BOX_TTL: 300, PROT: 3, FLUSH: .2, CLAIM_TIMEOUT: 3000, REACH: 2.1, CAR_MUL: .6, CAR_HW: .97, CAR_H: 1.62, CAR_MELEE_V: 2.5 };
-// AQG-106 bounties: a 3+ player-takedown streak (reset by ANY death of yours) puts a bounty on you. Whoever takes you down gets bonus cash.
-export const BOUNTY = { MIN: 3, BASE: 200, PER: 75, CAP: 600, SAME_VICTIM_MS: 120000, PAY_COOLDOWN_MS: 600000, FEED_MS: 6500, FEED_MAX: 3 };
-/** Bonus cash for taking down a player on a streak of ks (0 below the 3-kill bounty line). $200 at 3, +$75 per extra kill, capped at $600. */
-export function bountyValue(ks) { ks = Math.floor(+ks || 0); if (ks < BOUNTY.MIN) return 0; return Math.min(BOUNTY.CAP, BOUNTY.BASE + (Math.min(ks, 60) - BOUNTY.MIN) * BOUNTY.PER); }
+// AQG-106 bounties, AQG-129 Most Wanted: a 2+ player-takedown streak outside Keem Family Farm (reset by ANY death of yours) makes you MOST WANTED with an escalating
+// cash bounty (2 = $250, 3 = $450, 4 = $700, 5+ = $1,000 cap). Whoever takes you down (never yourself, never a clanmate, never inside the Safe Haven) collects it into the shared wallet.
+export const BOUNTY = { MIN: 2, TABLE: [0, 0, 250, 450, 700, 1000], CAP: 1000, SAME_VICTIM_MS: 120000, PAY_COOLDOWN_MS: 600000, FEED_MS: 6500, FEED_MAX: 3 };
+/** Bounty cash on a player with a streak of ks (0 below the 2-kill Most Wanted line): $250 / $450 / $700, then $1,000 from 5 kills up. */
+export function bountyValue(ks) { ks = Math.floor(+ks || 0); if (!(ks >= BOUNTY.MIN)) return 0; return Math.min(BOUNTY.CAP, BOUNTY.TABLE[Math.min(ks, BOUNTY.TABLE.length - 1)] || BOUNTY.CAP); }
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
 /** same clan = both have a clan id and the ids match */
 export function sameClan(a, b) { return !!(a && b && a.id != null && b.id != null && String(a.id) === String(b.id)); }
 /** What a PvP death drops: every carried item except cash and guns / melee the player bought (save.owned). */
@@ -36,7 +38,11 @@ function raySphere(ray, cx, cy, cz, r) { const O = ray.origin, D = ray.direction
 const FEED_CSS = `#pvpFeed{position:fixed;right:max(8px,env(safe-area-inset-right));top:108px;z-index:9;width:min(150px,28vw);display:flex;flex-direction:column;align-items:flex-end;gap:2px;pointer-events:none;font:600 10px/1.2 system-ui,sans-serif}
 body:not(.mptown) #pvpFeed{display:none}
 #pvpFeed .pf{max-width:100%;box-sizing:border-box;padding:2px 7px;border-radius:9px;background:rgba(8,12,18,.72);color:#e8eef2;text-shadow:0 1px 2px #000;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;transition:opacity .5s;border:1px solid rgba(255,255,255,.14)}
-#pvpFeed .pf b{color:#ffd76a;font-weight:700}#pvpFeed .pf.me{border-color:#6ee0d6}#pvpFeed .pf.bty{border-color:#ff5a4a;background:rgba(70,10,10,.78)}#pvpFeed .pf i{font-style:normal;color:#ff8a7a;font-weight:800;margin-right:4px}#pvpFeed .pf.out{opacity:0}`;
+#pvpFeed .pf b{color:#ffd76a;font-weight:700}#pvpFeed .pf.me{border-color:#6ee0d6}#pvpFeed .pf.bty{border-color:#ff5a4a;background:rgba(70,10,10,.78)}#pvpFeed .pf i{font-style:normal;color:#ff8a7a;font-weight:800;margin-right:4px}#pvpFeed .pf.out{opacity:0}
+#mwPill{position:fixed;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 42px);transform:translateX(-50%);z-index:9;pointer-events:none;display:none;align-items:center;gap:5px;max-width:min(260px,40vw);box-sizing:border-box;padding:2px 10px 2px 6px;border-radius:11px;background:linear-gradient(180deg,rgba(150,18,18,.9),rgba(84,8,8,.9));border:1.5px solid #ffd24a;color:#fff3c4;font:800 10px/1.25 system-ui,sans-serif;letter-spacing:.3px;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 0 8px rgba(255,60,40,.45)}
+#mwPill.on{display:flex}#mwPill .ic{color:#ffd24a;font-size:11px}#mwPill b{color:#ffd24a}#mwPill.me{animation:mwPulse 1.2s ease-in-out infinite}
+@keyframes mwPulse{50%{box-shadow:0 0 14px rgba(255,60,40,.9)}}
+body:not(.mptown) #mwPill,body.cine #mwPill{display:none!important}`;
 
 let BOXGEO = null;
 function boxMesh(name) {
@@ -62,9 +68,10 @@ function boxMesh(name) {
 export function attachPvp(ctx) {
   const { scene, net } = ctx; const boxes = new Map(); const pend = new Map(); let flushT = 0; let lastHit = null; let wantSpawn = null; let deathAt = null; let seq = 0; let ffT = 0; const known = new Set();
   // ---- AQG-106 kill feed + bounties ----
-  let bkT = 0; let streak = 0; const lastKilled = new Map(), paidFrom = new Map(), seenBk = new Map(), bkPrev = new Map(), marks = new Map(); let feedEl = null;
+  let bkT = 0; let streak = 0; const lastKilled = new Map(), paidFrom = new Map(), seenBk = new Map(), bkPrev = new Map(), marks = new Map(); let feedEl = null, pillEl = null, pillTxt = '';
   const stats = { sent: 0, recv: 0, blockedClan: 0, granted: 0, denied: 0, kills: 0, deaths: 0 };
   const myClan = () => (net.me && net.me.clan) || null;
+  const inHaven = (x, z) => { try { return !!(ctx.safeAt && ctx.safeAt(x, z)); } catch (e) { return false; } }; // AQG-129: Keem Family Farm (Safe Haven) never counts
   // box host = the lowest player id in the room (every client agrees on it without extra messages; it moves on when that player leaves)
   const isHost = () => { for (const id of net.peers.keys()) if (String(id) < String(net.id)) return false; return true; };
   const peerOf = id => net.peers.get(id) || null;
@@ -82,23 +89,44 @@ export function attachPvp(ctx) {
   const myNm = () => { try { return ctx.myName() || 'You'; } catch (e) { return 'You'; } };
   /** the streak number other players see on me: only from 3 up (undefined = no bounty, adds nothing to the state message) */
   const myBk = () => (streak >= BOUNTY.MIN ? streak : undefined);
-  function noteStreak() { if (streak === BOUNTY.MIN) { ctx.toast('You have a bounty! Stay alive: $' + bountyValue(streak) + ' for whoever takes you down', 3.5); feedAdd({ html: '<i>BOUNTY</i><b>' + esc(myNm()) + '</b> ×' + streak, me: 1, bounty: 1 }); } else if (streak > BOUNTY.MIN) ctx.toast('Streak ' + streak + ' · bounty $' + bountyValue(streak), 2); }
-  function bountyLabel(n) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = 'rgba(120,16,16,.88)'; const rr = 20; x.beginPath(); x.moveTo(rr, 4); x.arcTo(252, 4, 252, 60, rr); x.arcTo(252, 60, 4, 60, rr); x.arcTo(4, 60, 4, 4, rr); x.arcTo(4, 4, 252, 4, rr); x.fill(); x.strokeStyle = '#ffd76a'; x.lineWidth = 3; x.stroke();
-    x.fillStyle = '#ffe9a8'; x.font = '700 27px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BOUNTY $' + bountyValue(n), 128, 34, 236);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(2.1, .525, 1); sp.position.y = 2.7; sp.renderOrder = 9; return sp; }
+  function noteStreak() { const v = bountyValue(streak); if (streak === BOUNTY.MIN) { ctx.toast("You're MOST WANTED! " + money(v) + ' on your head. Stay alive!', 3.5); feedAdd({ html: '<i>MOST WANTED</i><b>' + esc(myNm()) + '</b> ' + money(v), me: 1, bounty: 1 }); } else if (streak > BOUNTY.MIN) { ctx.toast('Streak ' + streak + ' · your bounty is now ' + money(v), 2.4); feedAdd({ html: '<i>MOST WANTED</i><b>' + esc(myNm()) + '</b> ' + money(v), me: 1, bounty: 1 }); } }
+  // crisp overhead MOST WANTED badge: gold crown over a red plate with a gold rim, drawn at 2x and mip-mapped so it stays sharp on phones
+  function bountyLabel(n) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 176; const x = cv.getContext('2d'); const v = money(bountyValue(n));
+    const rr = (x0, y0, w, h, r) => { x.beginPath(); x.moveTo(x0 + r, y0); x.arcTo(x0 + w, y0, x0 + w, y0 + h, r); x.arcTo(x0 + w, y0 + h, x0, y0 + h, r); x.arcTo(x0, y0 + h, x0, y0, r); x.arcTo(x0, y0, x0 + w, y0, r); x.closePath(); };
+    // crown
+    x.save(); x.translate(256, 0); x.beginPath(); x.moveTo(-46, 62); x.lineTo(-52, 18); x.lineTo(-24, 40); x.lineTo(0, 8); x.lineTo(24, 40); x.lineTo(52, 18); x.lineTo(46, 62); x.closePath();
+    const cg = x.createLinearGradient(0, 8, 0, 62); cg.addColorStop(0, '#fff1a6'); cg.addColorStop(.55, '#ffcf3a'); cg.addColorStop(1, '#c98a10'); x.fillStyle = cg; x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = '#4a1a00'; x.stroke(); x.fill();
+    x.fillStyle = '#e8261c'; for (const [cx, cy] of [[-52, 18], [0, 8], [52, 18]]) { x.beginPath(); x.arc(cx, cy, 6.5, 0, 7); x.fill(); x.stroke(); } x.fillStyle = '#b5121b'; x.beginPath(); x.arc(0, 47, 7, 0, 7); x.fill(); x.restore();
+    // plate
+    rr(10, 66, 492, 100, 30); const pg = x.createLinearGradient(0, 66, 0, 166); pg.addColorStop(0, '#d8231c'); pg.addColorStop(1, '#6e0909'); x.fillStyle = pg; x.fill(); x.lineWidth = 7; x.strokeStyle = '#ffd24a'; x.stroke(); rr(19, 75, 474, 82, 23); x.lineWidth = 2; x.strokeStyle = 'rgba(255,240,180,.55)'; x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = '900 40px system-ui,sans-serif'; const t1 = 'MOST WANTED', t2 = ' ' + v; const w1 = x.measureText(t1).width; x.font = '900 46px system-ui,sans-serif'; const w2 = x.measureText(t2).width; const sc = Math.min(1, 452 / (w1 + w2)); const x0 = 256 - (w1 + w2) * sc / 2;
+    x.save(); x.translate(x0, 118); x.scale(sc, sc); x.textAlign = 'left'; x.lineWidth = 7; x.strokeStyle = '#3a0000'; x.font = '900 40px system-ui,sans-serif'; x.strokeText(t1, 0, 0); x.fillStyle = '#fff4d0'; x.fillText(t1, 0, 0); x.font = '900 46px system-ui,sans-serif'; x.strokeText(t2, w1, 0); x.fillStyle = '#ffd24a'; x.fillText(t2, w1, 0); x.restore();
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })); sp.scale.set(1.5, 1.5 * 176 / 512, 1); sp.position.y = 2.62; sp.renderOrder = 9; sp.name = 'mostWanted'; sp.userData.mw = bountyValue(n); return sp; }
+  // compact HUD pill while a bounty is live in the room (me = I am the target)
+  function pill() { if (pillEl || typeof document === 'undefined') return pillEl; feedBox(); pillEl = document.createElement('div'); pillEl.id = 'mwPill'; document.body.appendChild(pillEl); return pillEl; }
+  function pillTick() { const el = pill(); if (!el) return; let txt = '', me = false;
+    if (streak >= BOUNTY.MIN) { me = true; txt = '<span class="ic">♛</span>YOU ARE MOST WANTED · <b>' + money(bountyValue(streak)) + '</b>'; }
+    else { let best = null; for (const id of marks.keys()) { const p = net.peers.get(id); const bk = p && p.s ? p.s.bk | 0 : 0; const r = ctx.remotes.get(id); const d = r ? Math.hypot(r.x - ctx.me.x, r.z - ctx.me.z) : 0; if (!best || bk > best.bk || (bk === best.bk && d < best.d)) best = { id, bk, d }; }
+      if (best) txt = '<span class="ic">♛</span>MOST WANTED: ' + esc(String(nameOf(best.id)).slice(0, 14)) + ' · <b>' + money(bountyValue(best.bk)) + '</b> · ' + Math.round(best.d) + 'm'; }
+    if (txt !== pillTxt) { pillTxt = txt; el.innerHTML = txt; } el.classList.toggle('on', !!txt && on()); el.classList.toggle('me', me); }
   function dropMark(id) { const m = marks.get(id); if (!m) return; marks.delete(id); try { if (m.sp.parent) m.sp.parent.remove(m.sp); if (m.sp.material.map) m.sp.material.map.dispose(); m.sp.material.dispose(); } catch (e) { /* gl */ } }
   function bountyTick() { const now = performance.now(); const live = new Set();
     for (const [id, p] of net.peers) { const bk = p && p.s && p.s.bk | 0; if (bk >= BOUNTY.MIN) { live.add(id); seenBk.set(id, { n: bk, t: now }); }
-      if (bk >= BOUNTY.MIN && (bkPrev.get(id) | 0) < BOUNTY.MIN) feedAdd({ html: '<i>BOUNTY</i><b>' + esc(nameOf(id)) + '</b> ×' + bk, bounty: 1 }); bkPrev.set(id, bk); }
+      const was = bkPrev.get(id) | 0; if (bk >= BOUNTY.MIN && bk > was && bountyValue(bk) !== bountyValue(was)) { const nm = esc(String(nameOf(id)).slice(0, 18)); const v = money(bountyValue(bk)); feedAdd({ html: '<i>MOST WANTED</i><b>' + nm + '</b> ' + v, bounty: 1 });
+        if (!friendly(id)) ctx.toast(was < BOUNTY.MIN ? String(nameOf(id)).slice(0, 18) + ' is MOST WANTED! ' + v + ' bounty · hunt them down' : String(nameOf(id)).slice(0, 18) + "'s bounty climbed to " + v, 3); else ctx.toast('Your clanmate ' + String(nameOf(id)).slice(0, 18) + ' is MOST WANTED (' + v + ') · protect them', 3); }
+      bkPrev.set(id, bk); }
     for (const id of [...bkPrev.keys()]) if (!net.peers.has(id)) bkPrev.delete(id);
     for (const id of live) { const r = ctx.remotes.get(id); const bk = net.peers.get(id).s.bk | 0; let m = marks.get(id);
       if (!r || !r.av || !r.av.root) { dropMark(id); continue; }
       if (m && (m.n !== bk || m.sp.parent !== r.av.root)) { dropMark(id); m = null; } if (!m) { m = { n: bk, sp: bountyLabel(bk) }; r.av.root.add(m.sp); marks.set(id, m); } m.sp.visible = !!r.av.root.visible && !((net.peers.get(id).s.f | 0) & 64); }
-    for (const id of [...marks.keys()]) if (!live.has(id)) dropMark(id); }
+    for (const id of [...marks.keys()]) if (!live.has(id)) dropMark(id); pillTick(); }
   /** minimap overlay (called inside the rotated minimap frame; X/Z2 = world -> minimap pixels, R = circle radius). Bounty players pulse red, clamped to the rim when off the map. */
   function mini(g, X, Z2, R) { if (!marks.size) return; const t = performance.now() / 1000; const lim = (R || 44) - 6;
     for (const id of marks.keys()) { const r = ctx.remotes.get(id); if (!r) continue; const p = net.peers.get(id); if (p && p.s && ((p.s.f | 0) & 64)) continue; let x = X(r.x), y = Z2(r.z); const d = Math.hypot(x, y); const rim = d > lim; if (rim) { x *= lim / d; y *= lim / d; }
-      const k = .5 + .5 * Math.sin(t * 5); g.save(); g.fillStyle = '#ff2a2a'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 6 + k * 3, 0, 7); g.globalAlpha = .35 + .35 * k; g.fill(); g.globalAlpha = 1; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5.5, y); g.lineTo(x, y + 6); g.lineTo(x - 5.5, y); g.closePath(); g.fillStyle = rim ? '#ffd76a' : '#ff2a2a'; g.fill(); g.stroke(); g.restore(); } }
+      const k = .5 + .5 * Math.sin(t * 6); g.save(); g.globalAlpha = .25 + .45 * (1 - k); g.strokeStyle = '#ff2a2a'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5 + k * 6, 0, 7); g.stroke(); g.globalAlpha = 1; // expanding pulse ring
+      g.fillStyle = rim ? '#ffd24a' : '#ff2a2a'; g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, 4.2, 0, 7); g.fill(); g.stroke(); // target dot
+      g.strokeStyle = '#ffd24a'; g.lineWidth = 1.4; g.beginPath(); for (const [a, b2] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { g.moveTo(x + a * 5.5, y + b2 * 5.5); g.lineTo(x + a * 8, y + b2 * 8); } g.stroke(); g.restore(); } } // crosshair ticks
   // ---------- shooter side ----------
   /** can I damage this remote right now? (null when PvP is off; 'clan' for a clanmate) */
   function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if (((s.f | 0) & 64) && !((s.f | 0) & 256)) return null; /* AQG-117: a DOWNED foe (bit 256) can still be finished off */ if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
@@ -145,6 +173,7 @@ export function attachPvp(ctx) {
     const me = ctx.me; const ks = streak; streak = 0; // any death ends your streak (and your bounty)
     if (!on() || !lastHit || performance.now() - lastHit.t > PVP.HIT_WINDOW) { lastHit = null; return false; }
     const by = lastHit.by, byName = lastHit.name; lastHit = null; stats.deaths++; feedAdd({ a: byName, b: 'you', me: 1, bounty: ks >= BOUNTY.MIN });
+    if (ks >= BOUNTY.MIN) feedAdd({ html: '<i>CLAIMED</i><b>' + esc(byName) + '</b> took your ' + money(bountyValue(ks)) + ' bounty', me: 1, bounty: 1 });
     const bag = ctx.bag; const items = dropList(bag.items, ctx.owned()); for (const it of items) bag.remove(it.id, it.n);
     if (bag.pref && bag.pref !== 'fists' && !bag.count(bag.pref)) bag.pref = 'fists'; try { ctx.syncBag(); } catch (e) { /* save */ }
     const id = 'pb-' + net.id + '-' + (++seq); const x = +me.x.toFixed(2), z = +me.z.toFixed(2), y = +(me.y || 0).toFixed(2);
@@ -191,12 +220,21 @@ export function attachPvp(ctx) {
   function onTakedown(e, from) {
     const now = performance.now(); const vname = String(e.vn || nameOf(from)).slice(0, 18); const mine = e.by === net.id; const kname = mine ? myNm() : String(nameOf(e.by)).slice(0, 18);
     const seen = seenBk.get(from); const ks = Math.min(Math.floor(+e.ks || 0), seen && now - seen.t < 20000 ? seen.n : 0); // the victim's claimed streak must match what its state stream showed us
-    if (!mine) { feedAdd({ a: kname, b: vname, me: 0, bounty: ks >= BOUNTY.MIN }); return; }
+    const vx = +e.x, vz = +e.z; const haven = Number.isFinite(vx) && Number.isFinite(vz) && inHaven(vx, vz); const self = e.by === from;
+    if (!mine) { feedAdd({ a: kname, b: vname, me: 0, bounty: ks >= BOUNTY.MIN });
+      const kp = peerOf(e.by), vp = peerOf(from); const clanKill = !!(kp && vp && sameClan(kp.clan, vp.clan));
+      if (ks >= BOUNTY.MIN && !haven && !self && !clanKill && e.by !== net.id) { const v = money(bountyValue(ks)); feedAdd({ html: '<i>CLAIMED</i><b>' + esc(kname) + '</b> took the ' + v + ' bounty on <b>' + esc(vname) + '</b>', bounty: 1 }); ctx.toast('BOUNTY CLAIMED · ' + kname + ' took the ' + v + ' bounty on ' + vname, 3); }
+      return; }
     stats.kills++; feedAdd({ a: kname, b: vname, me: 1, bounty: ks >= BOUNTY.MIN });
+    if (self || from === net.id) return; // never your own bounty
+    const meHaven = inHaven(ctx.me.x, ctx.me.z); const clan = friendly(from);
+    if (haven || meHaven || clan) { ctx.toast('You took down ' + vname + (haven || meHaven ? ' · no streak or bounty in the Safe Haven' : ''), 2.2); return; } // AQG-129: Keem Family Farm (Safe Haven) and clanmates never count
     const last = lastKilled.get(from); lastKilled.set(from, now);
-    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; noteStreak(); } // hitting the same player again within 2 minutes does not grow the streak
     let bonus = 0; if (ks >= BOUNTY.MIN && now - (paidFrom.get(from) || -1e9) > BOUNTY.PAY_COOLDOWN_MS) { bonus = bountyValue(ks); paidFrom.set(from, now); }
-    if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } ctx.toast('You took down ' + vname + ' · bounty +$' + bonus, 3); try { ctx.aud.pickup(); } catch (er) { /* aud */ } } else ctx.toast('You took down ' + vname, 2);
+    if (bonus) { try { ctx.payCash(bonus); } catch (er) { /* wallet */ } stats.bountyPaid = (stats.bountyPaid || 0) + bonus; ctx.toast('BOUNTY CLAIMED! You took down MOST WANTED ' + vname + ' · +' + money(bonus), 3.5); feedAdd({ html: '<i>CLAIMED</i><b>' + esc(kname) + '</b> took the ' + money(bonus) + ' bounty on <b>' + esc(vname) + '</b>', me: 1, bounty: 1 }); try { ctx.aud.pickup(); } catch (er) { /* aud */ } }
+    if (last == null || now - last > BOUNTY.SAME_VICTIM_MS) { streak++; if (bonus) { if (streak >= BOUNTY.MIN) setTimeout(noteStreak, 3600); } else noteStreak(); } // hitting the same player again within 2 minutes does not grow the streak
+    if (!bonus && streak < BOUNTY.MIN) ctx.toast('You took down ' + vname, 2);
+    pillTick();
   }
   function onEvt(e, from) {
     if (e.t === 'pvph') return onHit(e, from);
@@ -209,6 +247,8 @@ export function attachPvp(ctx) {
   function update(dt) {
     flushT += dt; if (flushT >= PVP.FLUSH) { flushT = 0; if (pend.size) flush(); }
     bkT += dt; if (bkT >= .25) { bkT = 0; try { bountyTick(); } catch (er) { /* markers */ } }
+    // AQG-129: keep the MOST WANTED badge about the same size on screen (readable up close and from down the street while hunting)
+    for (const [id, m] of marks) { const r = ctx.remotes.get(id); if (!r) continue; const d = Math.hypot(r.x - ctx.me.x, r.z - ctx.me.z); const w = Math.max(1.9, Math.min(14, d * .3)); if (Math.abs(w - m.sp.scale.x) > .02) { const h = w * 176 / 512; m.sp.scale.set(w, h, 1); m.sp.position.y = 2.28 + h / 2; } }
     const now = performance.now(); const t = now / 1000;
     for (const B of [...boxes.values()]) {
       for (const [id, c] of B.claims) if (now - c.at > PVP.CLAIM_TIMEOUT) { B.claims.delete(id); ctx.toast('Could not reach the host. Try again', 1.4); }
@@ -220,6 +260,6 @@ export function attachPvp(ctx) {
     const ids = [...net.peers.keys()]; for (const id of ids) if (!known.has(id)) { known.add(id); if (boxes.size && isHost()) { const left = []; for (const B of boxes.values()) if (B.items.length && !B.gone) left.push({ id: B.id, x: B.x, y: B.y, z: B.z, items: B.items, vn: B.vn, ttl: Math.max(5, Math.round((B.until - now) / 1000)) }); if (left.length) net.evt({ t: 'pvpsync', to: id, boxes: left }); } }
     for (const id of [...known]) if (!net.peers.has(id)) known.delete(id);
   }
-  function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); for (const id of [...marks.keys()]) dropMark(id); try { if (feedEl) feedEl.remove(); } catch (e) { /* dom */ } feedEl = null; streak = 0; }
+  function dispose() { for (const B of [...boxes.values()]) dropBox(B); pend.clear(); for (const id of [...marks.keys()]) dropMark(id); try { if (feedEl) feedEl.remove(); } catch (e) { /* dom */ } try { if (pillEl) pillEl.remove(); } catch (e) { /* dom */ } feedEl = null; pillEl = null; pillTxt = ''; streak = 0; }
   return { lockable, get meleeHit() { return meleeHit; }, BOUNTY, mini, myBk, feedAdd, get streak() { return streak; }, bountyTick, on, stance, rayHit, hit, melee, boomFrom, onEvt, onDie, takeRespawn, take, acts, update, dispose, boxes, stats, friendly, isHost, get lastHit() { return lastHit; }, setLastHit(v) { lastHit = v || null; }, isOn: on, flush };
 }
