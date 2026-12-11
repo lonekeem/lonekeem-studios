@@ -158,7 +158,8 @@ export function mergeTitles(a, b) {
   const m = { unlocked: [...new Set([...(A.unlocked || []), ...(B.unlocked || [])])], life: {}, champs: Math.max(+A.champs || 0, +B.champs || 0) };
   for (const k of new Set([...Object.keys(A.life || {}), ...Object.keys(B.life || {})])) m.life[k] = Math.max(+(A.life || {})[k] || 0, +(B.life || {})[k] || 0);
   const aNewer = (+A.eqAt || 0) >= (+B.eqAt || 0);
-  m.equipped = (aNewer ? A.equipped : B.equipped) ?? (aNewer ? B.equipped : A.equipped) ?? 'quiet_survivor';
+  const pick = aNewer ? A : B, other = aNewer ? B : A;
+  m.equipped = pick.equipped !== undefined ? pick.equipped : (other.equipped !== undefined ? other.equipped : 'quiet_survivor'); // null = "no title" is a real choice
   m.eqAt = Math.max(+A.eqAt || 0, +B.eqAt || 0);
   return syncTitles(m).pt;
 }

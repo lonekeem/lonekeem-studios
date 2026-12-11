@@ -22,10 +22,11 @@ function load() {
   state = d; return d;
 }
 // ---------- AQG-118 titles ----------
-function titles() { const d = load(); const r = syncTitles(d.pt); d.pt = r.pt; return d.pt; }
+// NOTE: load() re-reads localStorage (new object each call), so always pass the caller's own state object here.
+function titles(d = load()) { const r = syncTitles(d.pt); d.pt = r.pt; return d.pt; }
 function life(stat, n = 1, opt = {}) {
   if (!n && opt.max == null) return;
-  const d = load(); const pt = titles(); const before = +pt.life[stat] || 0;
+  const d = load(); const pt = titles(d); const before = +pt.life[stat] || 0;
   pt.life[stat] = opt.max != null ? Math.max(before, opt.max) : before + n;
   if (pt.life[stat] === before) return;
   const got = syncTitles(pt).got; write(d);
@@ -36,7 +37,7 @@ function titleUnlocked(id) { const t = TITLE_BY_ID[id]; if (t) { toast('New titl
 /** Equipped title id ('' = no title shown). */
 export function equippedTitle() { try { const pt = titles(); return pt.equipped && pt.unlocked.includes(pt.equipped) ? pt.equipped : ''; } catch (e) { return ''; } }
 export function equipTitle(id) {
-  const d = load(); const pt = titles();
+  const d = load(); const pt = titles(d);
   if (id && !(TITLE_BY_ID[id] && pt.unlocked.includes(id))) return false;
   pt.equipped = id || null; pt.eqAt = Date.now(); write(d);
   try { applyTitleToNet(); } catch (e) { /* net */ }
@@ -53,7 +54,7 @@ function applyTitleToNet() {
 export function claimChampion() {
   const d = load(); const done = d.items.filter(x => x.done).length;
   if (done < CHAMP_NEED || (d.champ && d.champ.claimed)) return 0;
-  d.champ = { claimed: true }; const pt = titles(); pt.champs = (+pt.champs || 0) + 1; const got = syncTitles(pt).got; write(d);
+  d.champ = { claimed: true }; const pt = titles(d); pt.champs = (+pt.champs || 0) + 1; const got = syncTitles(pt).got; write(d);
   const cash = payCash(CHAMP_REWARD);
   toast('+$' + CHAMP_REWARD + ' · Weekly Champion · wallet $' + (cash | 0).toLocaleString('en-US'), 'ok');
   try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('confirm'); } catch (e) { /* sfx */ }
