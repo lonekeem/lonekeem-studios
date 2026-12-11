@@ -63,7 +63,7 @@ export function attachRevive(ctx) {
   function onEvt(e, from) {
     if (e.t !== 'pvprv' || e.to !== net.id || !down) return; const p = net.peers.get(from); if (!p || !sameClan(myClan(), p.clan)) return;
     const r = ctx.remotes.get(from); if (r && Math.hypot(r.x - ctx.me.x, r.z - ctx.me.z) > RV.REACH + 3) return; reviveMe(p.name || 'a clanmate'); }
-  function complete(id) { const m = { t: 'pvprv', to: id, by: ctx.myName() }; net.evt(m); setTimeout(() => { try { net.evt(m); } catch (e) { /* closed */ } }, 300); ctx.toast('You revived ' + peerName(id) + '!', 1.8); try { ctx.aud.pickup(); } catch (e) { /* aud */ } }
+  function complete(id) { const m = { t: 'pvprv', to: id, by: ctx.myName() }; net.evt(m); setTimeout(() => { try { net.evt(m); } catch (e) { /* closed */ } }, 300); try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'revives', n: 1 } })); } catch (e) { /* AQG-139 */ } ctx.toast('You revived ' + peerName(id) + '!', 1.8); try { ctx.aud.pickup(); } catch (e) { /* aud */ } }
   /** interact prompt: "Hold to Revive NAME" (2.5 s channel through the town's normal use button / E key) */
   function acts(px, pz) { const L = []; if (!ctx.enabled() || down) return L; const mc = myClan(); if (!mc) return L;
     for (const [id, p] of net.peers) { if (!isDownedPeer(p) || !sameClan(mc, p.clan)) continue; const r = ctx.remotes.get(id); if (!r) continue; const d = Math.hypot(r.x - px, r.z - pz); if (d > RV.REACH) continue;
