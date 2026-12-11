@@ -1125,3 +1125,57 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
   #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wseg:not(.wsort){grid-column:2;grid-row:1;align-self:center}
   #online:has(#wStaff:not(.hidden) #stRosterTab.sel:not(.hidden)) .wbody{grid-row:2/4}
 }
+
+/* ---- AQG-123: Friends & Invites (Call of Duty-style social) ---- */
+#title #btnFriends{position:relative}
+#online #wTabs{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#online #wTabs button{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#online .fbadge{display:inline-block;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#c9a227;color:#1a1408;font:800 11px/18px system-ui,sans-serif;text-align:center;vertical-align:1px}
+#online .fbadge[hidden],#online .fbadge:empty{display:none}
+#online #wTabs .fbadge{position:absolute;top:3px;right:4px;margin:0}
+#online .wbody#wFriends{display:flex;flex-direction:column;gap:8px;min-height:0}
+#online .wbody#wFriends.hidden{display:none!important}
+#online #fNav{grid-template-columns:repeat(3,1fr);flex:none}
+#online #fNav button{white-space:nowrap}
+#online .fcnt{opacity:.7;font-weight:500}
+#online .fmain{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px}
+#online .fhead{opacity:.8;padding:0 2px}
+#online .flist{display:flex;flex-direction:column;gap:6px}
+#online .frow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(10,30,18,.85);border:1px solid #1d3a28;min-height:48px}
+#online .fav{position:relative;flex:none;display:inline-flex}
+#online .fav .wav{width:36px;height:36px}
+#online .fdot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#59645d;border:2px solid #08160e;box-sizing:border-box}
+#online .fdot.on{background:#3ddc6e;box-shadow:0 0 6px rgba(61,220,110,.8)}
+#online .fwho{flex:1;min-width:0;display:flex;flex-direction:column}
+#online .fwho b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#online .fwho .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75}
+#online .fwho .fon{color:#3ddc6e;opacity:1}
+#online .facts{display:flex;gap:6px;flex:none}
+#online .fbtn{min-height:38px!important;padding:6px 10px!important;font-size:13.5px!important;white-space:nowrap}
+#online .fbtn.fno{background:rgba(60,20,16,.55);border-color:#5a2a22;color:#f3c6b8}
+#online .fbtn:disabled{opacity:.6}
+#online .fcols{display:grid;grid-template-columns:1fr;gap:8px}
+#online .fsec{display:flex;flex-direction:column;gap:6px;min-width:0}
+#online .fnone{padding:10px;text-align:center;border-radius:10px;border:1px dashed #1d3a28;opacity:.8}
+#online .fclan .fcb{flex:none;width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#2f6b45,#173a25);border:1px solid #3d7a55;font:800 10.5px system-ui;color:#eafff0;letter-spacing:.02em;overflow:hidden}
+#online .fsearch{display:flex;gap:6px;align-items:center;flex:none}
+#online .fsearch input{flex:1;min-width:0;font:16px system-ui;padding:9px 10px;border-radius:10px;border:1px solid #1d3a28;background:#06140c;color:#eafff0}
+#online .cfpick{display:flex;flex-direction:column;gap:6px}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  #online .wbody#wFriends{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px}
+  #online #fNav{grid-template-columns:1fr;grid-auto-rows:min-content;align-content:start}
+  #online #fNav button{min-height:40px;text-align:left;padding:6px 10px}
+  #online .fmain{gap:5px}
+  #online .frow{padding:4px 8px;min-height:44px}
+  #online .fav .wav{width:32px;height:32px}
+  #online .fbtn{min-height:36px!important;padding:5px 9px!important;font-size:13px!important}
+  #online .fcols{grid-template-columns:1fr 1fr}
+  #online .fwho b{font-size:14px}
+}
+#online .fmain>*,#online .fsec>*{flex:none}
+#title .tfbadge{position:absolute;right:8px;top:50%;transform:translateY(-50%);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#c9a227;color:#1a1408;font:800 11px/20px system-ui,sans-serif;letter-spacing:0;text-transform:none;box-shadow:none}
+#title .tfbadge[hidden],#title .tfbadge:empty{display:none}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  #online .fcols{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+  #online .fclan .fcb{display:none}
+}

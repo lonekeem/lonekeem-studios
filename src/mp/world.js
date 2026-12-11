@@ -10,6 +10,7 @@ import { getActiveId, getPlayLook, getChar, KEEM_ID } from './chars.js';
 import { pickMode, missionLabel, COOP_MAX } from './coop/picker.js';
 import { attachClans } from './clanui.js';
 import { attachStaff } from './modui.js';
+import { attachFriends } from './friendsui.js';
 import { myStatus, isStaffRole, formatBan } from './mod.js';
 import { refreshMine, myClanBrief } from './clans.js';
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse } from './roomcode.js';
@@ -191,7 +192,7 @@ function buildUI() {
     if (h) h.textContent = on ? 'LEADERBOARD' : 'ONLINE';
   };
   function setTab(t, from) {
-    const next = (t === 'board' || t === 'clans' || t === 'staff') ? t : 'games';
+    const next = (t === 'board' || t === 'clans' || t === 'staff' || t === 'friends') ? t : 'games';
     if (next === 'board') {
       if (from) boardFrom = from;
       else if (tab !== 'board') boardFrom = 'lobby';
@@ -201,7 +202,8 @@ function buildUI() {
     }
     tab = next;
     root.querySelectorAll('.wseg:not(.wsort) button').forEach(b => b.classList.toggle('sel', b.dataset.t === tab));
-    const games = q('#wGames'), board = q('#wBoard'), clans = q('#wClans'), staff = q('#wStaff');
+    const games = q('#wGames'), board = q('#wBoard'), clans = q('#wClans'), staff = q('#wStaff'), friends = q('#wFriends');
+    if (friends) friends.classList.toggle('hidden', tab !== 'friends');
     if (games) games.classList.toggle('hidden', tab !== 'games');
     if (board) board.classList.toggle('hidden', tab !== 'board');
     if (clans) clans.classList.toggle('hidden', tab !== 'clans');
@@ -209,6 +211,7 @@ function buildUI() {
     if (tab === 'board') loadBoard();
     if (tab === 'clans' && ui._clans) ui._clans.show();
     if (tab === 'staff' && ui._staff) ui._staff.show();
+    if (tab === 'friends' && ui._friends) ui._friends.show();
   }
   const ui = {
     show: () => { $('#title').classList.add('hidden'); root.classList.remove('hidden'); refreshProf(); if (tab === 'board') loadBoard(); installHook(ui); },
@@ -475,6 +478,15 @@ function buildUI() {
     onBoardKind: kind => { loadBoard(); },
   });
   ui._staff = attachStaff(root, { flash: (msg) => flash(msg) });
+  // AQG-123: Friends & Invites (Call of Duty-style). The tab is inserted before Staff; its click goes through setTab like the others.
+  ui._friends = attachFriends(root, {
+    avatarHTML,
+    flash: (msg) => flash(msg),
+    requireSignIn: () => google(q('#wGoogle') || q('#wProf')),
+    onClanChange: () => { try { ui._clans && ui._clans.reload(true); } catch (e) { /* ignore */ } },
+  });
+  { const fb = q('#wTabs [data-t="friends"]'); if (fb) fb.onclick = () => setTab('friends'); }
+  ui.friendsTo = sub => { setTab('friends'); if (sub && ui._friends) ui._friends.show(sub); };
   return ui;
 }
 
