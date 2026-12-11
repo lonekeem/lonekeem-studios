@@ -1,6 +1,5 @@
 // Town HUD: CSS + DOM builder, minimap, fuel gauge, loot / bag / shop panels. 844x390 landscape first.
 export const CSS = `
-#xhair[data-lock="1"]{color:#ffb7a3;text-shadow:0 0 7px #ff5a3c,0 0 2px #000}
 #obj .dnclk{font-style:normal;white-space:nowrap}#obj .dnclk.n{color:#b6ccff}#obj .dnclk.w{color:#ffbf66;font-weight:600}
 #mpt{position:fixed;inset:0;z-index:61;background:#aab5b8;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff;overflow:hidden}#mpt canvas.main{width:100%;height:100%;display:block}
 #mpt button{font:inherit;color:#fff;background:#1c2029d9;border:1px solid #ffffff44;border-radius:10px;padding:6px 10px;font-size:12px;touch-action:manipulation}

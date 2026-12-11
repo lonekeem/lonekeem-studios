@@ -130,7 +130,7 @@ export function attachPvp(ctx) {
   // ---------- shooter side ----------
   /** can I damage this remote right now? (null when PvP is off; 'clan' for a clanmate) */
   function stance(r) { if (!on() || !r || !r.av || !r.av.root || !r.av.root.visible) return null; const p = peerOf(r.id); if (!p) return null; const s = p.s || {}; if (((s.f | 0) & 64) && !((s.f | 0) & 256)) return null; /* AQG-117: a DOWNED foe (bit 256) can still be finished off */ if (s.rest) return null; /* AQG-106: players in cars CAN be hit (cover rules in rayHit / melee) */ if (sameClan(myClan(), p.clan)) return 'clan'; if ((s.f | 0) & 128) return 'prot'; return 'foe'; }
-  /* AQG-125 auto-lock: only a plain hostile (stance 'foe') that is standing and OUTSIDE the Keem Family Farm Safe Haven can be locked onto. Clanmates, downed players,
+  /* AQG-125 target lock (removed in AQG-151): only a plain hostile (stance 'foe') that is standing and OUTSIDE the Keem Family Farm Safe Haven can be locked onto. Clanmates, downed players,
      spawn-protected players, resting players and anyone inside the fence are never locked (the shot / swing itself is unchanged). */
   function lockable(r) { if (stance(r) !== 'foe') return false; const p = peerOf(r.id); const s = (p && p.s) || {}; if ((s.f | 0) & 256) return false; try { const z = ctx.Z && ctx.Z(); if (z && z.inSafe && z.inSafe(r.x, r.z)) return false; } catch (e) { /* farm */ } return true; }
   // AQG-106: a player driving / riding in a car is covered by the car body. The car is hit as an oriented box; the bullet then goes to the occupant nearest the hit
