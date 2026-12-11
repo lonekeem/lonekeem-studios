@@ -33,10 +33,10 @@ export function createCombatFx({ scene, settings }) {
   out.sparks = (at, dir, metal) => { ensure(); const n = metal ? 8 : 4; out.sparkN += n; const S = metal ? SP : DU; for (let k = 0; k < n; k++) emit(S, at, -dir.x * 2 + R(-2.5, 2.5), R(.5, 3), -dir.z * 2 + R(-2.5, 2.5), metal ? R(.14, .3) : R(.25, .45)); };
   out.decal = (x, z, s = .6, y = 0) => { if (set().gore === false) return; if (!dec) { const mt = new THREE.MeshBasicMaterial({ map: bloodTex(5), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); dec = []; for (let i = 0; i < ND; i++) { const m = new THREE.Mesh(g, mt); m.visible = false; m.renderOrder = 3; scene.add(m); dec.push({ m, t: 0 }); } }
     const d = dec[decI++ % ND]; d.m.visible = true; d.t = 12; d.m.position.set(x, y + .05 + (decI % 7) * .0007, z); d.m.rotation.y = R(0, 6.28); d.m.scale.setScalar(s * R(.8, 1.3)); };
-  out.kick = (a) => { const still = !!set().still; out.trauma = Math.min(1, out.trauma + (still ? a * .3 : a)); };
+  out.kick = (a) => { out.trauma = 0; }; // AQG-152: camera punch / shake removed
   out.stop = (sec) => { if (set().still) return; out.fz = Math.max(out.fz, Math.min(.06, sec)); };
   /** camera punch: a random offset that decays on its own (call after the camera is placed each frame) */
-  out.applyCam = (cam) => { if (out.trauma <= .002) return; const k = out.trauma * out.trauma; cam.position.x += (Math.random() - .5) * .22 * k; cam.position.y += (Math.random() - .5) * .16 * k; cam.position.z += (Math.random() - .5) * .22 * k; };
+  out.applyCam = (cam) => { out.trauma = 0; }; // AQG-152: never offsets the camera
   const step = (S, dt, g) => { if (!S || !S.live) return; let live = 0; for (let i = 0; i < S.n; i++) { if (S.life[i] <= 0) continue; S.life[i] -= dt; const j = i * 3; if (S.life[i] <= 0) { S.a[j + 1] = -200; continue; } live++; S.v[j + 1] -= g * dt; S.a[j] += S.v[j] * dt; S.a[j + 1] += S.v[j + 1] * dt; S.a[j + 2] += S.v[j + 2] * dt; if (S.a[j + 1] < .03) { S.a[j + 1] = .03; S.v[j] *= .3; S.v[j + 1] = 0; S.v[j + 2] *= .3; } } S.live = live; S.p.geometry.attributes.position.needsUpdate = true; };
   out.tick = (dt) => { if (out.trauma > 0) out.trauma = Math.max(0, out.trauma - dt * 2.4); if (out.fz > 0) out.fz = Math.max(0, out.fz - dt); step(B, dt, 9.8); step(SP, dt, 9.8); step(DU, dt, 3);
     if (dec) for (const d of dec) if (d.m.visible && (d.t -= dt) <= 0) d.m.visible = false; };

@@ -51,11 +51,16 @@ async function dailyStatus() { try { const m = await import('./loginDaily.js'); 
 // ---------- native plugin ----------
 let LNp = null;
 function LN() { if (!LNp) LNp = import('@capacitor/local-notifications').then(m => m.LocalNotifications).catch(e => { console.warn('[notify] plugin missing', e); return null; }); return LNp; }
+// AQG-152: new channel ids — Android restores a deleted channel's old (vibrating) settings if it is recreated with the same id.
+const DAILY_CH = 'atq_daily_novib', MSGS_CH = 'atq_msgs_novib';
 let channelsDone = false;
 async function ensureChannels(L) {
   if (channelsDone || !L || !L.createChannel) return; channelsDone = true;
-  try { await L.createChannel({ id: 'atq_daily', name: 'Daily reward reminders', description: 'Come back to claim your daily reward', importance: 3, visibility: 1, vibration: true }); } catch (e) { /* older Android */ }
-  try { await L.createChannel({ id: 'atq_msgs', name: 'Messages', description: 'New private messages from players', importance: 4, visibility: 0, vibration: true }); } catch (e) { /* older Android */ }
+  try { await L.createChannel({ id: DAILY_CH, name: 'Daily reward reminders', description: 'Come back to claim your daily reward', importance: 3, visibility: 1, vibration: false }); } catch (e) { /* older Android */ }
+  try { await L.createChannel({ id: MSGS_CH, name: 'Messages', description: 'New private messages from players', importance: 4, visibility: 0, vibration: false }); } catch (e) { /* older Android */ }
+  // AQG-152: the old channels were created with vibration on and Android won't let an app change that,
+  // so drop them (notifications now go to the silent-vibration channels above).
+  if (L.deleteChannel) for (const id of ['atq_daily', 'atq_msgs']) { try { await L.deleteChannel({ id }); } catch (e) { /* none */ } }
 }
 
 /** 'granted' | 'denied' | 'prompt' | 'unsupported' */
@@ -74,7 +79,7 @@ export async function requestPerm() {
 // ---------- show a system notification now ----------
 async function webShow(title, body, tag, data) {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
-  const opts = { body, tag, icon: ICON, badge: ICON, data: data || {} };
+  const opts = { body, tag, icon: ICON, badge: ICON, data: data || {}, vibrate: [] }; // AQG-152: no vibration
   try { const n = new Notification(title, opts); n.onclick = () => { try { window.focus(); } catch (e) { /* focus */ } onTap(data || {}); n.close(); }; return true; } catch (e) {
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opts); return true; } } catch (e2) { /* no sw */ }
   }
@@ -86,7 +91,7 @@ export async function systemNotify(title, body, extra = {}, inMs = 0) {
   if (isNative()) {
     const L = await LN(); if (!L) return false; await ensureChannels(L);
     const id = extra.id || (13000 + (dmSeq++ % 500));
-    const n = { id, title, body, largeBody: body, channelId: extra.kind === 'dm' ? 'atq_msgs' : 'atq_daily', extra, autoCancel: true, group: extra.kind === 'dm' ? 'atq_msgs' : undefined };
+    const n = { id, title, body, largeBody: body, channelId: extra.kind === 'dm' ? MSGS_CH : DAILY_CH, extra, autoCancel: true, group: extra.kind === 'dm' ? MSGS_CH : undefined };
     if (inMs > 0) n.schedule = { at: new Date(Date.now() + inMs), allowWhileIdle: true };
     try { await L.schedule({ notifications: [n] }); return true; } catch (e) { console.warn('[notify] schedule failed', e); return false; }
   }
@@ -107,7 +112,7 @@ export async function scheduleDaily() {
   scheduled = times.slice();
   if (isNative()) {
     const L = await LN(); if (!L) return []; await ensureChannels(L);
-    const notifications = times.map((t, i) => ({ id: DAILY_IDS[i], title: COPY.dailyTitle, body: i ? COPY.dailyBody2 : COPY.dailyBody, largeBody: i ? COPY.dailyBody2 : COPY.dailyBody, channelId: 'atq_daily', schedule: { at: new Date(t), allowWhileIdle: true }, extra: { kind: 'daily' }, autoCancel: true }));
+    const notifications = times.map((t, i) => ({ id: DAILY_IDS[i], title: COPY.dailyTitle, body: i ? COPY.dailyBody2 : COPY.dailyBody, largeBody: i ? COPY.dailyBody2 : COPY.dailyBody, channelId: DAILY_CH, schedule: { at: new Date(t), allowWhileIdle: true }, extra: { kind: 'daily' }, autoCancel: true }));
     try { await L.schedule({ notifications }); } catch (e) { console.warn('[notify] daily schedule failed', e); return []; }
   } else { // web: only while the tab stays open in the background
     const t0 = times[0], wait = t0 - nowMs(); if (wait > 0 && wait < 2 ** 31 - 1) webTimers.push(setTimeout(() => { if (document.hidden) webShow(COPY.dailyTitle, COPY.dailyBody, 'atq-daily', { kind: 'daily' }); }, wait));

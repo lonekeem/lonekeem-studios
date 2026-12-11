@@ -933,7 +933,7 @@ export class Game {
       this.gib(ap, 1, '#5a1010', torso, V3(dir.x * 2.5, rnd(2.5, 4), dir.z * 2.5)); const hp = ap.clone(); hp.y += .5 * s; const head = new THREE.Mesh(this._headGeo || (this._headGeo = new THREE.SphereGeometry(.13, 10, 8)), z.mat); head.scale.setScalar(s); this.gib(hp, 1, '#5a1010', head, V3(dir.x * 3.5, 5, dir.z * 3.5));
       this.gib(ap, 8); this.gib(ap, 3, '#a8506a'); this.spurt(z, 'DEF-spine.001', 1.2); this.blood(ap, dir.clone().setY(.5), 70, 5, 1.5); }
     this.decal(ap.x + dir.x, ap.z + dir.z, 2.6); this.decal(ap.x, ap.z, 1.8); this.audio.splat(); setTimeout(() => this.audio.splat(), 90); this.screenSplat(); }
-  shake(a) { if (!this.settings.still) this.trauma = Math.min(1, this.trauma + a); else this.trauma = Math.min(.3, this.trauma + a * .3); this._kickX = rnd(-.8, .8); this._kickY = rnd(.4, 1); this._kickR = rnd(-.8, .8); }
+  shake(a) { /* AQG-152: camera shake removed everywhere (Keem: "the whole game shakes no stop") */ this.trauma = 0; }
   flashScreen(cls) { const f = $('#flash'); f.className = ''; void f.offsetWidth; f.className = cls; }
   slowmo(t = 0.7) { this.slowT = t; this.timeScale = 0.22; }
   explode(pos, R = 9, dmg = 400) { this.audio.explode(); this.shake(1); this.flashScreen('white');
@@ -1401,7 +1401,7 @@ export class Game {
     { const fovT = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp(CAM.aimFov / (ws.zoom || CAM.defaultZoom), CAM.minFov, CAM.maxFov) : CAM.fpFov) : (this.cut || (T && T.driving) ? (cam.fov || CAM.fov) : cam.fov);
       if (!(this.cut) && (fpOn || cockpitOn || (T && T.driving))) { const tgt = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp((CAM.fpFov - 12) / (ws.zoom || 1), CAM.minFov, CAM.maxFov) : CAM.fpFov) : CAM.fov; if (Math.abs(cam.fov - tgt) > .05) { cam.fov += (tgt - cam.fov) * Math.min(1, rdt * 12); cam.updateProjectionMatrix(); } } }
     // shake
-    if (this.trauma > 0) { const k = this.trauma * this.trauma * .18; cam.position.x += (this._kickX || 0) * k; cam.position.y += (this._kickY || 1) * k; cam.rotation.z += (this._kickR || 0) * k * .35; this.trauma = Math.max(0, this.trauma - rdt * 2.2); }
+    this.trauma = 0; // AQG-152: no camera shake offset is ever applied
     // viewmodel
     this._fpWallD = 99; this.vm.visible = !!(C.fp && !this.photo && !(T && T.driving) && !this.cut && !this.dying);
     if (this.vm.visible) {
