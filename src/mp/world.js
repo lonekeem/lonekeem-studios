@@ -155,7 +155,7 @@ function buildUI() {
     <div class="wwel hidden" id="wWel"></div>
     <div class="wseg" id="wTabs" role="tablist"><button data-t="games" role="tab">World Lobby</button><button data-t="board" role="tab">Leaderboard</button><button data-t="clans" role="tab">Clans</button><button data-t="staff" role="tab" id="wStaffTab" class="hidden">Staff</button></div>
     <div class="wbody" id="wGames">
-      <div class="wact"><button class="primary wbig" id="btnQuickJoin">Quick Join</button><button class="wbig" id="btnCreateGame">Create Game</button><button class="wbig" id="btnPractice">Practice Alone</button><button class="wbig wfriend" id="btnFriendRoom">Create Friend Room</button><button class="wbig wfriend" id="btnJoinCode">Join by Code</button></div>
+      <div class="wact"><button class="primary wbig" id="btnQuickJoin">Quick Join</button><button class="wbig" id="btnCreateGame">Create Game</button><button class="wbig" id="btnPractice">Practice Alone</button><div class="wfriendrow"><button class="wbig wfriend" id="btnFriendRoom">Create Friend Room</button><button class="wbig wfriend" id="btnJoinCode">Join by Code</button></div></div>
       <div class="wcode hidden" id="wCodeBox"></div>
       <div class="wsub small" id="wGamesInfo">Open games from players anywhere in the world</div>
       <div class="wlist" id="wRooms"></div>

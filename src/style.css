@@ -1066,3 +1066,9 @@ body:has(#online:not(.hidden)) #atqQualNotice{opacity:0!important;visibility:hid
 #mpt .frrow{display:flex;align-items:center;justify-content:center;gap:10px;padding:5px 8px;border-radius:10px;background:rgba(8,22,34,.9);border:1px solid rgba(143,208,255,.45);color:#eaf6ff;flex:none}
 #mpt .frrow .frlbl{font-size:12px;opacity:.85}#mpt .frrow .frcode{font:800 22px/1 system-ui;letter-spacing:.16em;color:#fff}
 #mpt .frrow .frcopy{min-height:44px;min-width:100px;font-size:13px}
+/* AQG-112: the two friend-room buttons share one row on short landscape phones so the left column never needs scrolling */
+#online .wfriendrow{display:contents}
+@media (min-aspect-ratio:4/3) and (max-height:560px){
+  #online .wfriendrow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #online .wfriendrow .wbig{font-size:13px!important;padding:4px 4px!important;letter-spacing:.01em;line-height:1.15;min-height:44px!important}
+}
