@@ -244,6 +244,7 @@ export const HOLDS = {
   flamer: { ...GUN2, left: [0, 0, 0.28] },
   launcher: { ...GUN2, left: [0, 0, 0.24] },
   flashlight: { ...ITEM, along: 0.05 },
+  medkit: { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.03, 0.04], boneRot: [-PI / 2, 0, 0] }, // AQG-142 held first-aid case (handle in the palm, case below the fist)
   grenade: { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.04, 0.03], boneRot: [-PI / 2, 0, 0] },
 };
 
