@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharLib, Char, collectGeomKeep, disposeChar } from '../../game/chars.js';
 import { loadRigs } from '../../game/avatar.js';
 import { randomLook, zVoiceAssign } from '../../game/looks.js';
-import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones } from '../../game/zedKinds.js';
+import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, BRUTE, NRUNNER } from '../../game/zedKinds.js';
 import { addWound, bloodyMouth, setHandBlood } from '../../game/gore.js'; // the story's wound / blood shader marks (rigged zombies)
 import { BASE, mulberry, bloodTex, angDiff } from './kit.js';
 import { CFG, BOUNDS, TOWN } from './map.js';
@@ -65,8 +65,8 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   let t = 0, navT = 0, spawnT = 2, zseed = 1, deadT = 0, authority = true, nextSid = 1; const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), tmpV = new THREE.Vector3();
   const ANIM_N = { Walk_Loop: 0, Jog_Fwd_Loop: 1, Idle_Loop: 2, Death01: 3, Hit_Chest: 4, Hit_Head: 5, Punch_Jab: 6, Fixing_Kneeling: 7 };
   const ANIM_S = ['Walk_Loop', 'Jog_Fwd_Loop', 'Idle_Loop', 'Death01', 'Hit_Chest', 'Hit_Head', 'Punch_Jab', 'Fixing_Kneeling'];
-  const KIND_N = { walker: 0, runner: 1, tank: 2, spitter: 3 };
-  const KIND_S = ['walker', 'runner', 'tank', 'spitter'];
+  const KIND_N = { walker: 0, runner: 1, tank: 2, spitter: 3, nrunner: 4, brute: 5 };
+  const KIND_S = ['walker', 'runner', 'tank', 'spitter', 'nrunner', 'brute'];
   const R = (a, b) => a + rnd() * (b - a);
   const poolMesh = (x, z, s) => { if (!blood) { const mt = new THREE.MeshBasicMaterial({ map: bloodTex(3), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); blood = { g: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mt }; }
     let m; if (pools.length >= BLOOD_MAX) { m = pools.shift(); } else { m = new THREE.Mesh(blood.g, blood.mt); m.renderOrder = 2; scene.add(m); } m.position.set(x, .045, z); m.rotation.y = R(0, 6.28); m.scale.setScalar(s); pools.push(m); return m; };
@@ -77,12 +77,12 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const look = Object.assign(randomLook(lseed, true), { grime: 1, blood: R(.5, 1) }); if (o.rig !== undefined) look.rig = o.rig; /* same override as story spawnZ */
     const kind = o.kind || (o.runner === true ? 'runner' : o.runner === false ? 'walker' : mixTownKind(rnd()));
     applyKindLook(look, kind);
-    const ks = kindStats(kind, o, 0, look);
+    const ks = kindStats(kind, o, 0, look); const hpm = (ks.brute || kind === 'nrunner') ? 1 : nightMul; /* AQG-116: night packs keep their own fixed hp */
     const c = new Char(lib, look, ks.scale); c.root.position.set(x, 0, z); c.root.rotation.y = R(0, 6.28); scene.add(c.root);
     const runner = !!ks.runner;
     c.zvo = zVoiceAssign(look, { kind });
     let sid = o.sid | 0; if (!sid) sid = nextSid++; if (sid >= nextSid) nextSid = sid + 1;
-    Object.assign(c, { z: true, sid, lseed, kind: ks.kind, hp: Math.round(ks.hp * nightMul), maxHp: Math.round(ks.maxHp * nightMul), runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed, st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * nightMul) });
+    Object.assign(c, { z: true, sid, lseed, kind: ks.kind, hp: Math.round(ks.hp * hpm), maxHp: Math.round(ks.maxHp * hpm), brute: !!ks.brute, nrunner: kind === 'nrunner', nite: !!o.nite, runner, tank: !!ks.tank, spitter: !!ks.spitter, armor: ks.armor, speed: ks.speed, st: 'wander', cd: R(0, 1), dead: false, deadT: 0, id: R(0, 10), vel: new THREE.Vector3(), off: [R(-2.6, 2.6), R(-2.6, 2.6)], node: -1, prev: -1, tgt: null, hitAt: 0, hitCd: 0, tgT: 0, hurtT: 0, noHead: false, hp0: Math.round(ks.hp * hpm) });
     if (o.hp != null) { c.hp = o.hp; c.hp0 = o.hp; }
     dressKind(c, kind);
     c.play(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: runner ? 1.2 : (c.tank ? .48 : .62) }); const a = c.act(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') || c.act('Walk_Loop'); if (a) a.time = R(0, a.getClip().duration);
@@ -100,7 +100,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   const minPD = (x, z) => { let m = 1e9; for (const p of getPlayers()) m = Math.min(m, Math.hypot(p.x - x, p.z - z)); return m; };
   function ringNode() { const c = []; for (const n of graph) { const d = minPD(n.x, n.z); if (d > 62 && d < 120) c.push(n); } for (let k = 0; k < 8 && c.length; k++) { const e = c[Math.floor(rnd() * c.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (inView(x, z) && minPD(x, z) < 98) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) { S.safeSkip = (S.safeSkip || 0) + 1; continue; } /* AQG-89: fewer spawns around a player at a lit campfire or in their safehouse */ return [x, z]; } return null; }
   function ringSpawn() { const p = ringNode(); if (!p) return edgeSpawn(); const c = make(p[0], p[1]); c.node = -1; pickNode(c); return c; }
-  let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || z.horde || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
+  let relT = 4; function relocate(dt) { if ((relT -= dt) > 0) return; relT = 2; let moved = 0; for (const z of zs) { if (z.dead || z.st === 'chase' || z.mission || z.boss || z.horde || z.nite || moved >= 2) continue; const q = z.root.position; if (minPD(q.x, q.z) < 150) continue; /* beyond the fog wall: nobody can see the hop */ const p = ringNode(); if (!p) return; q.x = p[0]; q.z = p[1]; z.node = -1; pickNode(z); moved++; } }
   out.ringSpawn = ringSpawn; out._relocate = relocate;
   function edgeSpawn() { const ends = graph.filter(n => (Math.abs(n.x) >= TOWN.x - 7 || Math.abs(n.z) >= TOWN.z - 7)); for (let k = 0; k < 6; k++) { const e = ends[Math.floor(rnd() * ends.length)]; const x = e.x + R(-2.5, 2.5), z = e.z + R(-2.5, 2.5); if (!farFromPlayers(x, z, 60)) continue; if (inView(x, z) && !farFromPlayers(x, z, 98)) continue; if (out.safeNear && !hordeOn && rnd() < .8 && out.safeNear(x, z)) continue; /* never appear inside the visible, un-fogged area */ const c = make(x, z); c.node = -1; pickNode(c); return c; } return null; }
   if (!deferSeed) seedScatter();
@@ -110,6 +110,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     if (!(o && o.player) || o.remote || o.npc || !z || z._lifeCred) return;
     z._lifeCred = true;
     try { noteKill({ hs: !!hs }); } catch (e) { /* ignore */ }
+    try { out.onMyKill && out.onMyKill(z, { head: !!hs }); } catch (e) { /* AQG-116 night-pack drops */ }
   }
   function creditIfFatal(z, dmg, o) {
     if (!z || z.dead || z._lifeCred) return;
@@ -123,7 +124,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     else if (o && o.fly) { try { z.play('Hit_Chest', { once: true, force: true, speed: .35, fade: .05 }); } catch (e) { /* pose */ } }
     else { z.play('Death01', { once: true, force: true, speed: 1.05, fade: .1 }); if (dir) z.vel.set(dir.x * 2.2, 0, dir.z * 2.2); }
     z.pool = poolMesh(z.root.position.x, z.root.position.z, .5); z.poolGrow = 1; onEvent && onEvent('kill', z); }
-  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
+  function hurt(z, dmg, dir, o) { if (z.dead) return false; if (z.armor) dmg *= z.armor(o || {}); if (z.brute) { const key = (o && o.by) || (o && o.player && !o.remote ? 'me' : null); if (key && dmg > 0) { const m = z.dmgBy || (z.dmgBy = {}); m[key] = (m[key] || 0) + Math.min(dmg, Math.max(0, z.hp)); } } z.hp -= dmg; if (z.tank && !(o && o.head) && dmg < 20 && !(o && o.fly)) { z.st = 'chase'; z.lose = 0; if (z.hp <= 0) { kill(z, dir, o); return true; } onEvent && onEvent('hurt', z); return false; } if (z.hp <= 0) { kill(z, dir, o); return true; } z.st = 'chase'; z.lose = 0; if (o && o.fly) { onEvent && onEvent('hurt', z); return false; } z.hurtT = z.tank ? .12 : .25; z.vel.set(dir.x * (z.tank ? .8 : 1.8), 0, dir.z * (z.tank ? .8 : 1.8)); z.play(rnd() < .5 ? 'Hit_Chest' : 'Hit_Head', { once: true, force: true, speed: 1.7, fade: .08, cb: () => { z.curName = ''; } }); onEvent && onEvent('hurt', z); return false; }
   function reportHit(z, dmg, dir, o) {
     if (!z) return false;
     if (o && o.predictOnly) { creditIfFatal(z, dmg, o); return false; }
@@ -213,7 +214,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     const rows = [];
     for (const z of zs) {
       if (!z.sid || !z.root || z._keepBody || z.victim) continue;
-      if (z.dead && z.deadT > 1.35) continue;
+      if (z.dead && z.deadT > (z.brute ? 9 : 1.35)) continue;
       const p = z.root.position;
       rows.push([z.sid, Math.round(p.x * 10), Math.round(p.z * 10), Math.round(z.root.rotation.y * 100), animOf(z), Math.max(0, Math.round(z.hp)), (z.dead ? 1 : 0) | (z.air ? 2 : 0) | (z.st === 'chase' ? 4 : 0), KIND_N[z.kind] || 0, z.lseed | 0, z.bid || 0, z.packI == null ? -1 : z.packI]);
     }
@@ -240,7 +241,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       let q = zs.find(w => w.sid === sid);
       if (!q && out.localCap && !dead) { let live = 0; for (const w of zs) if (w.sid && !w.dead && !w._keepBody && !w.victim) live++; if (live >= out.localCap()) continue; /* AQG-96: this phone's own zombie cap */ }
       if (!q) {
-        q = make(x, z, { sid, kind, lseed, hp, chase: !!(flags & 4), home: false });
+        q = make(x, z, { sid, kind, lseed, hp, maxHp: kind === 'brute' && out.bruteMax ? out.bruteMax() : undefined, chase: !!(flags & 4), home: false, nite: kind === 'brute' || kind === 'nrunner' });
         if (!q) continue;
         q.root.position.set(x, 0, z); q.root.rotation.y = ry;
         if (bid) { q.bid = bid; if (packI != null && packI >= 0) q.packI = packI; }
@@ -310,7 +311,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (z.dead) {
         dead++; z.deadT = (z.deadT || 0) + dt;
         if (z.mixer && z.root.visible) try { z.mixer.update(dt); } catch (e) { /* mix */ }
-        if (z.deadT > 1.4) dropZ(z);
+        if (z.deadT > (z.brute ? 9.5 : 1.4)) dropZ(z);
       } else {
         alive++;
         if (z.mixer && z.root.visible) try { if (z.curName === 'Fixing_Kneeling' && z.cur && z.cur.time >= 2.5 && !z.cur.paused) { z.cur.time = 2.5; z.cur.clampWhenFinished = true; z.cur.paused = true; } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.curName === 'Fixing_Kneeling' && out.prey) out.prey.feedPose(z, dt); } catch (e) { /* mix */ }
@@ -365,6 +366,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.deadT < 3.2) { if (z.vel.lengthSq() > .01) { const [nx, nz] = col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.9); } if (z.pool && z.poolGrow && z.pool.scale.x < 1.5) z.pool.scale.setScalar(z.pool.scale.x + dt * .5); }
         continue; }
       alive++; let near = null, nd = 1e9, ni = 0; P.forEach((p, k) => { const d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < nd) { nd = d; near = p; ni = k; } });
+      let calm = false; if (z.nite && out.inSafe && near) { /* AQG-116: night packs go for players OUTSIDE the family farm; when everyone is inside they lose interest and drift off (never camp the fence) */ let bn = null, bd = 1e9, bi = 0; P.forEach((p, k) => { if (out.inSafe(p.x, p.z)) return; const d = Math.hypot(p.x - pp.x, p.z - pp.z); if (d < bd) { bd = d; bn = p; bi = k; } }); if (bn) { near = bn; nd = bd; ni = bi; } else calm = true; }
       const wasVis = z.root.visible; z._nd = nd;
       z.root.visible = nd < fogFar - (z.root.visible ? 1 : 5); // hysteresis, and only vanish once ~90% fogged (no pop in view)
       const far = nd > fogFar * .7; // far from everyone: cheap AI (no neighbor push / LOS cars)
@@ -373,14 +375,14 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (hordeOn && z.horde && far && !vis) { /* AQG-96: beyond the fog nobody can see them: cheap AI, one real step every 3rd frame */ z._ad = (z._ad || 0) + dtAll; z._fk = ((z._fk | 0) + 1) % 3; if (z._fk) continue; dt = z._ad; z._ad = 0; }
       if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(.85); if (vis) { z.mixer.update(dt); zBones(z); } continue; } }
       // state: notice / lose
-      if (!near) continue; const det = near.crouch ? 7 : 14;
+      if (!near) continue; const det = calm ? 0 : z.nite ? (z.brute ? 62 : 80) : (near.crouch ? 7 : 14); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
       // AQG-84 wildlife (Z.prey from wildlife.js): a nearby player always wins over a deer; getting hurt also breaks off the hunt
       const PY = out.prey;
       if (PY && (z.st === 'prey' || z.st === 'feed')) { if ((nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) || (z._preyHp != null && z.hp < z._preyHp)) { PY.release(z); z._preyHp = null; z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
       else if (PY && !z.mission && !z.boss && !z.home && !z.bid && (z.st === 'wander' || z.st === 'look') && ((z.preyT = (z.preyT || 0) - dt) <= 0)) { z.preyT = .5 + rnd() * .4; if (!(nd < det)) { const o = PY.find(pp.x, pp.z, 18, z); if (o) { z.st = 'prey'; z.prey = o; z._preyHp = z.hp; } } }
       if (z.st === 'look') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } else if ((z.lookT -= dt) <= 0 || Math.hypot(z.look[0] - pp.x, z.look[1] - pp.z) < 1.5) { z.st = 'wander'; z.node = -1; } }
-      if (z.st === 'wander') { if (near && nd < det && (nd < 5 || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
-      else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : 2.2) && !z.horde) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
+      if (z.st === 'wander') { if (near && nd < det && (nd < 5 || z.nite || col.los(pp.x, pp.z, near.x, near.z))) { z.st = 'chase'; z.lose = 0; onEvent && onEvent('notice', z); } }
+      else if (z.st === 'chase') { if (nd > det * (z.mission ? 6 : 2.2) && !z.horde && !z.nite) { z.lose += dt; if (z.lose > 3) { z.st = 'wander'; z.node = -1; pickNode(z); } } else z.lose = 0; }
       let dx, dz, sp = z.speed * (z.boss ? 1 : 1 + (nightMul - 1) * .45), move = true; /* AQG-89: night speed applies live (also to zombies that spawned by day) */
       if (z.st === 'chase' && (z.tank || z.spitter)) {
         const toP = new THREE.Vector3(near.x - pp.x, 0, near.z - pp.z);
@@ -395,7 +397,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         const tx = near.x - pp.x, tz = near.z - pp.z; let d = nd;
         const twz = W.towerAt ? (W.towerAt(pp.x, pp.z) || W.towerAt(near.x, near.z)) : null; const twk = twz && Math.hypot(twz.x - pp.x, twz.z - pp.z) < twz.R0 + 14 ? twz : null; /* AQG-93: lighthouse stairs */
         if (twk && Math.abs((z.ly != null ? z.ly : twk.y0) - (near.ly != null ? near.ly : twk.y0)) > 1.1) d = 99;
-        if (d < 1.05 && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); z.hitAt = .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
+        if (d < (z.brute ? 1.9 : 1.05) && !(out.siege && out.siege(z, near, pp.x, pp.z))) { move = false; if ((z.cd -= dt) <= 0 && !near.drv) { z.cd = z.brute ? R(1.9, 2.5) : R(1.2, 1.8); z.play('Punch_Jab', { once: true, force: true, speed: z.brute ? .6 : .9, cb: () => { z.curName = ''; } }); z.hitAt = z.brute ? .6 : .35; } z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 8); if (!z.oneShot) z.play('Idle_Loop'); }
         else { const sg = out.siege ? out.siege(z, near, pp.x, pp.z) : null; /* AQG-89: the target is hiding in a safehouse: go for a doorway, or the boards */
           if (sg) { const ex = sg[0] - pp.x, ez = sg[1] - pp.z, dd = Math.hypot(ex, ez) || 1e-3; if (sg[2] && dd < .8) { move = false; z.root.rotation.y += angDiff(z.root.rotation.y, Math.atan2(tx, tz)) * Math.min(1, dt * 6); if ((z.cd -= dt) <= 0) { z.cd = R(1.1, 1.7); z.play('Punch_Jab', { once: true, force: true, speed: .9, cb: () => { z.curName = ''; } }); } if (!z.oneShot) z.play('Idle_Loop'); } else { dx = ex / dd; dz = ez / dd; } }
           else { let dir = null; if (ni === 0 && nav && d > 2.5) dir = nav.dir(pp.x, pp.z); if (dir) { dx = dir[0]; dz = dir[1]; } else { dx = tx / (nd || 1); dz = tz / (nd || 1); } if (twk) { const st = towerSteer(twk, pp.x, pp.z, z.ly, near.x, near.z, near.ly); if (st) { dx = st[0]; dz = st[1]; } } else if (W.shellAt) { const st = shellSteer(W, pp, near); if (st) { dx = st[0]; dz = st[1]; } } } }
@@ -411,12 +413,13 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       } else { // wander along the road graph
         if (z.node < 0) pickNode(z); const n = graph[z.node]; const wx = n.x + z.off[0], wz = n.z + z.off[1]; const ex = wx - pp.x, ez = wz - pp.z, d = Math.hypot(ex, ez); if (d < 2) { pickNode(z); } dx = ex / (d || 1); dz = ez / (d || 1); sp *= z.tank ? .85 : .7; if (z.runner) sp *= .4;
       }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < 1.5 && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(11, { x: pp.x, z: pp.z, idx: ni, id: near.id }); } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && nd < (z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11, { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
       if (move && !z.oneShot) {
         // separate from neighbours
         let sx = dx * sp * dt, sz = dz * sp * dt; if (!far) for (let j = 0; j < zs.length; j++) { if (j === i) continue; const o = zs[j]; if (o.dead) continue; const q = o.root.position; const ex = pp.x - q.x, ez = pp.z - q.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
         let nx = pp.x + sx, nz = pp.z + sz; { const tw = W.towerAt && W.towerAt(pp.x, pp.z); if (!(tw && insideTower(tw, pp.x, pp.z))) { const r = col.push(nx, nz, .3); nx = r[0]; nz = r[1]; } const tw2 = tw || (W.towerAt && W.towerAt(nx, nz)); const tm = tw2 ? towerMove(tw2, pp.x, pp.z, nx, nz, z.ly, dt) : null; if (tm) { nx = tm.x; nz = tm.z; z.ly = tm.ly; } else z.ly = null; lyApply(z); } /* walls always (a far zombie still shows inside the fog and used to walk straight through houses); cars only near */ if (!far) { if (W.cars) for (const k of W.cars) { if (Math.abs(k.x - nx) > 4 || Math.abs(k.z - nz) > 4) continue; for (const [cx, cz] of k.circles()) { const ddx = nx - cx, ddz = nz - cz, rr = k.rad + .35, d2 = ddx * ddx + ddz * ddz; if (d2 < rr * rr) { const d = Math.sqrt(d2) || .01; nx = cx + ddx / d * rr; nz = cz + ddz / d * rr; } } } } if (out.keepOut) { const k = out.keepOut(z, pp.x, pp.z, nx, nz); if (k) { nx = k[0]; nz = k[1]; } } /* AQG-98 farm fence */ pp.x = nx; pp.z = nz;
         const want = Math.atan2(dx, dz); z.root.rotation.y += angDiff(z.root.rotation.y, want) * Math.min(1, dt * 6);
+        if (z.brute && nd < 42 && ((z._stT = (z._stT || 0) - dt) <= 0)) { z._stT = .66; try { if (aud && aud.at) { const k = aud.at(pp); k.tankStomp && k.tankStomp(Math.max(.18, .75 * (1 - nd / 46))); } } catch (e) { /* AQG-116 heavy footsteps */ } }
         { const hunt = z.st === 'chase' || z.st === 'prey'; z.play(hunt ? (z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') : 'Walk_Loop', { speed: hunt ? (z.runner ? 1.2 : (z.tank ? .48 : .62)) : (z.runner ? .5 : (z.tank ? .4 : .45)), fade: appeared ? 0 : 0.18 }); }
       }
       if (vis) { if (appeared) { try { z.mixer.update(0); } catch (e) { /* seed */ } } if (hordeOn && nd > 45 && (z._mk = !z._mk)) { z._md = (z._md || 0) + dt; /* AQG-96: animate beyond 45 m at half rate */ } else { z.mixer.update(dt + (z._md || 0)); z._md = 0; zBones(z); } if (z.st === 'feed' && PY) PY.feedPose(z, dt); }
@@ -432,7 +435,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       const drop = ds.filter(z => !(z._keepBody || z.victim));
       const syncing = !!(typeof out.syncOn === 'function' ? out.syncOn() : out.syncOn);
       if (syncing) {
-        for (const z of drop.slice()) { if ((z.deadT || 0) > 1.35) dropZ(z); }
+        for (const z of drop.slice()) { if ((z.deadT || 0) > (z.brute ? 9 : 1.35)) dropZ(z); }
       }
       const dropNow = zs.filter(z => z.dead && !(z._keepBody || z.victim));
       if (dropNow.length > DEAD_KEEP) {
@@ -461,10 +464,14 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
   /** one horde zombie out of sight 58-112 m from a random player, already hunting. Recycles a lost straggler (>125 m from everyone) before making a new one. */
   out.hordeSpawn = (kind) => { if (!authority) return null; const P = getPlayers(); if (!P.length) return null; const tp = P[Math.floor(rnd() * P.length)]; const p = hordeNode(tp) || ringNode(); if (!p) return null;
     for (const q of zs) { /* AQG-96 pool: an ambient wanderer that is out of sight (25 m+) joins the horde instead of a new body being built, so the normal night population does not eat the phone's cap */
-      if (!q.sid || q.horde || q.dead || q.air || q.oneShot || q.boss || q.mission || q.home || q.bid || q._keepBody || q.victim || q.st !== 'wander') continue; const qp = q.root.position;
+      if (!q.sid || q.horde || q.dead || q.air || q.oneShot || q.boss || q.nite || q.mission || q.home || q.bid || q._keepBody || q.victim || q.st !== 'wander') continue; const qp = q.root.position;
       if (minPD(qp.x, qp.z) > 25 && !inView(qp.x, qp.z)) { q.horde = true; q.st = 'chase'; q.lose = 0; S.joined = (S.joined || 0) + 1; return q; } }
     for (const q of zs) { if (q.horde && !q.dead && !q.air && !q.oneShot && minPD(q.root.position.x, q.root.position.z) > 125) { q.root.position.set(p[0], 0, p[1]); q.hp = q.maxHp; q.hp0 = q.hp; q.st = 'chase'; q.lose = 0; q.node = -1; q.ly = null; pickNode(q); q.recycled = (q.recycled || 0) + 1; S.recycled = (S.recycled || 0) + 1; return q; } }
     const c = make(p[0], p[1], { kind }); c.node = -1; pickNode(c); c.horde = true; c.st = 'chase'; c.lose = 0; return c; };
+  /** AQG-116 night pack zombie (host only): out of sight 58-112 m from a player who is NOT inside the family farm, already hunting, never inside the farm. o.at = [x, z] places it (tests). */
+  out.nightSpawn = (kind, o = {}) => { if (!authority) return null; const safe = (x, z) => !!(out.inSafe && out.inSafe(x, z)); const P = getPlayers().filter(p => !safe(p.x, p.z)); if (!P.length && !o.at) return null;
+    let p = o.at || null; for (let k = 0; k < 8 && !p; k++) { const tp = P[Math.floor(rnd() * P.length)]; const c = hordeNode(tp) || ringNode(); if (c && !safe(c[0], c[1])) p = c; } if (!p) return null;
+    const c = make(p[0], p[1], Object.assign({ kind, nite: true }, o.opts || {})); c.node = -1; pickNode(c); c.nite = true; c.st = 'chase'; c.lose = 0; return c; };
   out.setTarget = n => { target = n; out.target = n; };
   out.update = update; return out;
 }

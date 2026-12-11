@@ -19,7 +19,7 @@ export function electHost(net, maxAge = 4000) {
   return m;
 }
 
-export function attachZedSync({ net, Z, onPunch, dn, hd }) {
+export function attachZedSync({ net, Z, onPunch, dn, hd, nb }) {
   if (!Z || !net) return { tick() {}, refresh() {}, hostId: null, bw: () => 0 };
   let hostId = net.id, acc = 0, seq = 0, bytes = 0, bw = 0, bwT = 0, chkT = 0, lastRows = null;
   let lastZedFrom = null, lastZedAt = 0, startedAt = performance.now();
@@ -60,6 +60,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd }) {
     if (Z.wildSnap) { try { const d = Z.wildSnap(); if (d && d.length) msg.d = d; else msg.d = []; } catch (e) { /* wildlife */ } } // AQG-84 deer / moose rows
     if (dn && dn.phase) { try { msg.dn = Math.round(dn.phase() * 1e5) / 1e5; } catch (e) { /* clock */ } } // AQG-89 host-authoritative time of day
     if (hd && hd.snap) { try { msg.hz = hd.snap(); } catch (e) { /* horde */ } } // AQG-96 host-owned horde night state
+    if (nb && nb.snap) { try { msg.nb = nb.snap(); } catch (e) { /* AQG-116 nightfall pack */ } }
     lastRows = rows;
     let n = 24 + rows.length * 18;
     try { n = JSON.stringify(msg).length + 16; } catch (e) { /* approx */ }
@@ -87,6 +88,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd }) {
     try { Z.applySnap(payload.z || []); } catch (e) { console.warn('[zed] apply', e); }
     if (dn && dn.follow && typeof payload.dn === 'number') { try { dn.follow(payload.dn); } catch (e) { /* clock */ } }
     if (hd && hd.apply && payload.hz) { try { hd.apply(payload.hz); } catch (e) { console.warn('[zed] horde', e); } }
+    if (nb && nb.apply && payload.nb) { try { nb.apply(payload.nb); } catch (e) { console.warn('[zed] nightboss', e); } }
     if (payload.d && Z.wildApply) { try { Z.wildApply(payload.d); } catch (e) { console.warn('[zed] wildlife', e); } }
   }
 
@@ -94,7 +96,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd }) {
     if (!e || !Z.authority) return;
     const dir = { x: e.x || 0, z: e.z || 0 };
     if (Math.hypot(dir.x, dir.z) < 1e-3) dir.z = 1;
-    Z.hurtSid(e.i, e.d, dir, { head: !!e.h, fly: !!e.f, car: !!e.c, remote: true });
+    Z.hurtSid(e.i, e.d, dir, { head: !!e.h, fly: !!e.f, car: !!e.c, remote: true, by: from }); /* AQG-116: who dealt it (Brute bounty split) */
   }
 
   function onPunchEvt(e) {

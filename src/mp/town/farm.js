@@ -57,6 +57,7 @@ export function attachFarm(o) {
   W.towerAt = (px, pz, pad = 0.7) => { for (const q of (W.towers || [])) { const dx = px - q.x, dz = pz - q.z; if (dx * dx + dz * dz < (q.R0 + pad) * (q.R0 + pad)) return q; } for (const h of W.mlvs) { const r = h.rect; if (px > r.x0 && px < r.x1 && pz > r.z0 && pz < r.z1) return h; } return null; };
   // zombies: never spawn inside; held at the palisade / gates unless they climb (rare, host decides)
   if (Z) {
+    Z.inSafe = (x, z) => inside(x, z, 1.5); /* AQG-116: night packs ignore players in here and never camp the fence */
     Z.noSpawn = (x, z) => { if (!inside(x, z, 6)) return null; stats.relocated++; return edgeOut(x, z, 14); };
     Z.keepOut = (zed, ox, oz, nx, nz) => { if (zed._farmIn) { if (!inside(nx, nz, 2)) zed._farmIn = false; return null; } if (!inside(nx, nz, .45)) return null; if (!inside(ox, oz, .45)) { if (!zed._pressT) zed._pressT = performance.now(); stats.held++; return [ox, oz]; } return edgeOut(nx, nz, 1.2); };
   }
@@ -313,7 +314,7 @@ export function attachFarm(o) {
     // fence testers + rare climbers (host / solo only)
     if (Z && Z.authority && dC < 170) {
       if ((spawnT -= dt) <= 0) { spawnT = horde ? 18 : night ? 30 : 80; let nearN = 0; for (const z of Z.zombies) if (!z.dead && inside(z.root.position.x, z.root.position.z, 40)) nearN++; if (nearN < (horde ? 10 : night ? 6 : 3)) spawnTesters(horde ? 3 : night ? 2 : 1); }
-      if ((breachT -= dt) <= 0) { breachT = 22 + Math.random() * 25; const now = performance.now(); const c = Z.zombies.find(z => !z.dead && !z._farmIn && z._pressT && now - z._pressT > 6000 && inside(z.root.position.x, z.root.position.z, 2)); if (c && Math.random() < .5) climb(c); }
+      if ((breachT -= dt) <= 0) { breachT = 22 + Math.random() * 25; const now = performance.now(); const c = Z.zombies.find(z => !z.dead && !z.nite && !z._farmIn && z._pressT && now - z._pressT > 6000 && inside(z.root.position.x, z.root.position.z, 2)); if (c && Math.random() < .5) climb(c); }
       for (const z of Z.zombies) if (z._pressT && !inside(z.root.position.x, z.root.position.z, 2.5)) z._pressT = 0;
     }
     nightPrev = night; tick++;
@@ -361,7 +362,7 @@ export function attachFarm(o) {
   function onChat(line, extra) {
     if (!FX.family) return; let x = o.me.x, z = o.me.z; if (!line.self) { const r = o.remotes && extra && extra.id && o.remotes.get(extra.id); if (!r) return; x = r.x; z = r.z; } if (!inside(x, z, 40)) return; FX.family.onChat(line, x, z);
   }
-  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } try { wbUI && wbUI.dispose(); } catch (e) { /* wb */ } try { FX.chest && FX.chest.dispose(); } catch (e) { /* chest */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
+  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } try { wbUI && wbUI.dispose(); } catch (e) { /* wb */ } try { FX.chest && FX.chest.dispose(); } catch (e) { /* chest */ } if (Z) { Z.noSpawn = null; Z.inSafe = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
   function onHurt(dmg) { try { FX.family && FX.family.onHurt && FX.family.onHurt(dmg); } catch (e) { /* mom */ } }
   return { delivery: DLV, onEvt: DLV.onEvt, deliveryBusy: DLV.busy, deliveryActive: DLV.active, abandonDelivery: DLV.abandon, onHurt, update, acts, mini, cam, safeAt, inside, onChat, dispose, routeTo, spawnTesters, climb, stats, FX, F, PLACE_FARM, PLACE_GUEST, info: () => Object.assign({ built: FX.built, inHouse: !!FX.inHouse, room: FX.house && o.me ? FX.house.roomAt(o.me.x, o.me.z, o.me.ly != null ? o.me.ly : 0) : null }, FX.info, { stats }), build, ROUTES, HOUSE, GUEST, BARN, SHACK, POND };
 }

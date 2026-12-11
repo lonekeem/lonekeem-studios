@@ -1,14 +1,17 @@
-// Special zombie kinds: Runner, Tank, Spitter.
+// Special zombie kinds: Runner, Tank, Spitter. AQG-116: + Night Runner (nrunner) and Armored Brute (brute) for Quiet Falls night hordes.
 // Smooth cartoon original looks (no brand logos). Shared materials + pooled FX for phones.
 import * as THREE from 'three';
 import { V3, rnd, angLerp, clamp, canvasTex } from './util.js';
 import { mulberry } from './looks.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const KIND = { walker: 'walker', runner: 'runner', tank: 'tank', spitter: 'spitter' };
+export const KIND = { walker: 'walker', runner: 'runner', tank: 'tank', spitter: 'spitter', nrunner: 'nrunner', brute: 'brute' };
 
 const COL = {
   runner: { skin: '#8fa86a', shirt: '#8a241c', pants: '#241614', jacket: '#6a1c18', jsleeve: '#4a1410', shoes: '#1a0c0a', hair: '#1a100c' },
   tank: { skin: '#6a7a58', shirt: '#2a3036', pants: '#1a1c20', jacket: '#3a4048', jsleeve: '#2c3238', shoes: '#141210', hair: '#0c0a08' },
+  nrunner: { skin: '#b9c6cf', shirt: '#1d2733', pants: '#10151c', jacket: '#26334a', jsleeve: '#1b2536', shoes: '#0b0d11', hair: '#0f1217' },
+  brute: { skin: '#7d8668', shirt: '#3c2c24', pants: '#23211d', jacket: '#4b3b2f', jsleeve: '#35291f', shoes: '#14110e', hair: '#0c0a08' },
   spitter: { skin: '#c4b25a', shirt: '#4a6a28', pants: '#323e1c', jacket: '#5a7030', jsleeve: '#3e5220', shoes: '#2a2a16', hair: '#3a4a20' },
 };
 
@@ -68,7 +71,21 @@ function mats() {
   const wrap = new THREE.CylinderGeometry(.09, .095, .04, 10);
   const flap = new THREE.BoxGeometry(.1, .14, .02);
   const patch = new THREE.BoxGeometry(.08, .06, .015);
-  _mats = { armor, rust, belly, glob, puddle, ring, flare, plate, pauldron, bracer, helm, bellyGeo, globGeo, puddleGeo, ringGeo, cloth, clothDirty, rag, ragOlive, ragGray, bandage, wrap, flap, patch };
+  // AQG-116 Armored Brute scrap kit: plain painted slabs (no letters, no logos), rust, black rubber, bolts
+  const scrapOrange = new THREE.MeshStandardMaterial({ color: '#c9801f', metalness: .35, roughness: .55 }); scrapOrange.customProgramCacheKey = () => 'zedScrapO';
+  const scrapBlue = new THREE.MeshStandardMaterial({ color: '#3d6e9a', metalness: .4, roughness: .5 }); scrapBlue.customProgramCacheKey = () => 'zedScrapB';
+  const scrapGrey = new THREE.MeshStandardMaterial({ color: '#7d8186', metalness: .55, roughness: .5 }); scrapGrey.customProgramCacheKey = () => 'zedScrapG';
+  const rubber = new THREE.MeshStandardMaterial({ color: '#17181a', metalness: 0, roughness: .95 }); rubber.customProgramCacheKey = () => 'zedRubber';
+  const eyeGlow = new THREE.MeshBasicMaterial({ color: '#e6faff', toneMapped: false }); eyeGlow.customProgramCacheKey = () => 'zedEyeGlow';
+  const eyeHalo = new THREE.SpriteMaterial({ map: canvasTex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(225,248,255,.95)'); gr.addColorStop(.35, 'rgba(150,215,255,.4)'); gr.addColorStop(1, 'rgba(90,160,220,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }, false), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  eyeHalo.customProgramCacheKey = () => 'zedEyeHalo';
+  const eyesGeo = (() => { const a = new THREE.SphereGeometry(.021, 8, 6), b = new THREE.SphereGeometry(.021, 8, 6); a.translate(-.036, 0, 0); b.translate(.036, 0, 0); return mergeGeometries([a, b]); })();
+  const slab = new THREE.BoxGeometry(.3, .3, .035);
+  const bucket = new THREE.CylinderGeometry(.115, .095, .19, 10, 1, false);
+  const spike = new THREE.ConeGeometry(.026, .13, 6);
+  const tireRing = new THREE.TorusGeometry(.085, .028, 6, 12);
+  const strap = new THREE.BoxGeometry(.34, .045, .06);
+  _mats = { scrapOrange, scrapBlue, scrapGrey, rubber, eyeGlow, eyeHalo, eyesGeo, slab, bucket, spike, tireRing, strap, armor, rust, belly, glob, puddle, ring, flare, plate, pauldron, bracer, helm, bellyGeo, globGeo, puddleGeo, ringGeo, cloth, clothDirty, rag, ragOlive, ragGray, bandage, wrap, flap, patch };
   return _mats;
 }
 
@@ -113,12 +130,16 @@ const KIND_BUILDS = {
   walker: ['skinny', 'average', 'heavy', 'tall', 'short'],
   runner: ['skinny', 'tall', 'average'],
   tank: ['heavy', 'tall', 'average'],
+  nrunner: ['skinny', 'tall'],
+  brute: ['heavy'],
   spitter: ['heavy', 'short', 'average'],
 };
 const KIND_OUTFITS = {
   walker: ['classic', 'hoodie', 'flannel', 'denim', 'track', 'scrubs', 'work', 'cardigan', 'blouse', 'button', 'chef', 'street', 'bomber', 'parka', 'overalls', 'pinkhood', 'survivor', 'smock', 'camo', 'trench', 'hazmat', 'hunter', 'poncho', 'puffer', 'night', 'sheriff', 'fire'],
   runner: ['track', 'street', 'hoodie', 'classic', 'denim', 'bomber', 'night', 'survivor', 'flannel', 'varsity'],
   tank: ['work', 'overalls', 'camo', 'hunter', 'fire', 'hazmat', 'survivor', 'trench', 'tactical'],
+  nrunner: ['night', 'track', 'street', 'bomber', 'classic'],
+  brute: ['work', 'overalls', 'tactical', 'survivor'],
   spitter: ['scrubs', 'smock', 'chef', 'hazmat', 'cardigan', 'blouse', 'button', 'overalls', 'classic'],
 };
 const DECAY = [
@@ -151,8 +172,14 @@ export function applyKindLook(look, kind) {
   // Procedural mannequin (no avatar skin) so rolled outfits, hair, skin and builds actually show.
   // Avatar skins hide dressChar parts, which made every rigged walker look the same and left extras floating.
   const HAT = { hunter:1, fire:1, street:1, parka:1, sheriff:1, tactical:1, hazmat:1, hoodie:1, pinkhood:1, night:1, poncho:1, varsity:1 };
-  if (HAT[look.outfit] || kind === 'tank') look.zedExtras.headWrap = false;
-  if (kind === 'runner') {
+  if (HAT[look.outfit] || kind === 'tank' || kind === 'brute') look.zedExtras.headWrap = false;
+  if (kind === 'nrunner') { // AQG-116 Night Runner: lean, tall, pale grey-blue skin, dark clothes, glowing pale eyes (dressKind)
+    look.headK = 1.1 + r() * .1; look.rig = null; look.build = .72 + r() * .06; look.height = 1.08 + r() * .05;
+    look.decayTint = '#b4c4cf'; look.decayMix = .86; look.grime = .5 + r() * .25; delete look.tint;
+  } else if (kind === 'brute') { // AQG-116 Armored Brute: very wide, very tall, big-zombie rig, scrap plates added in dressKind
+    look.build = 1.5 + r() * .08; look.height = .98 + r() * .04; look.headK = 1.0 + r() * .06; look.rig = 'zombie_big';
+    look.decayTint = '#7d8a66'; look.decayMix = .62; look.zedExtras.helm = false; look.zedExtras.pauldronL = false; look.zedExtras.pauldronR = false; look.zedExtras.flap = false; look.zedExtras.ragArm = false;
+  } else if (kind === 'runner') {
     look.headK = 1.16 + r() * .12;
     look.rig = null;
   } else if (kind === 'tank') {
@@ -173,8 +200,19 @@ export function applyKindLook(look, kind) {
   return look;
 }
 
+export const BRUTE = { hp: 800, hpPerExtra: 300, maxExtra: 3, bodyMul: .55, hit: 24, scale: 1.95 };
+export const NRUNNER = { hp: 44, hit: 13 };
 export function kindStats(kind, o = {}, wave = 0, look = null) {
   const h = (look && look.height) || 1;
+  if (kind === 'nrunner') {
+    const hp = o.hp || NRUNNER.hp;
+    return { kind, hp, maxHp: hp, speed: o.speed || rnd(5.5, 6.1), scale: o.scale || rnd(1.0, 1.05) * h, runner: true, tank: false, spitter: false, armor: null };
+  }
+  if (kind === 'brute') {
+    const hp = o.hp || BRUTE.hp; const maxHp = o.maxHp || hp;
+    return { kind, hp, maxHp, speed: o.speed || rnd(1.35, 1.55), scale: o.scale || BRUTE.scale * (0.8 + h * .2), runner: false, tank: true, spitter: false, brute: true,
+      armor: (hit) => (hit && (hit.head || hit.flame || hit.boom)) ? 1 : BRUTE.bodyMul };
+  }
   if (kind === 'runner') {
     const hp = o.hp || (48 + wave * 5);
     return { kind, hp, maxHp: hp, speed: o.speed || rnd(4.2, 5.0), scale: o.scale || rnd(.94, 1.02) * h, runner: true, tank: false, spitter: false, armor: null };
@@ -247,7 +285,8 @@ function dressVariety(z, look) {
 
 export function dressKind(z, kind) {
   z.kind = kind;
-  z.runner = kind === 'runner'; z.tank = kind === 'tank'; z.spitter = kind === 'spitter';
+  z.runner = kind === 'runner' || kind === 'nrunner'; z.tank = kind === 'tank' || kind === 'brute'; z.spitter = kind === 'spitter';
+  if (kind === 'nrunner') z.nrunner = true; if (kind === 'brute') z.brute = true;
   const look = z.look || {};
   paint(z, kind, look);
   const M = mats();
@@ -260,6 +299,26 @@ export function dressKind(z, kind) {
     addPlate(z, 'DEF-forearm.L', M.bracer, M.rust, [0, .05, 0], [0, 0, 0], [1.35, 1.15, 1.35]);
     addPlate(z, 'DEF-forearm.R', M.bracer, M.rust, [0, .05, 0], [0, 0, 0], [1.35, 1.15, 1.35]);
     if (x.helm !== false) addPlate(z, 'DEF-head', M.helm, M.armor, [0, .12, .02], [0.2, 0, 0], [1.45, .95, 1.4]);
+  } else if (kind === 'nrunner') {
+    // glowing pale eyes: ONE merged mesh (2 spheres) + ONE additive halo sprite, shared materials -> 2 extra draw calls per Night Runner
+    const eyes = new THREE.Mesh(M.eyesGeo, M.eyeGlow); eyes.castShadow = false; eyes.position.set(0, .045, .088); attachPart(z, 'DEF-head', eyes); (z._kindMesh = z._kindMesh || []).push(eyes);
+    const halo = new THREE.Sprite(M.eyeHalo); halo.scale.set(.2, .1, .1); halo.position.set(0, .045, .1); attachPart(z, 'DEF-head', halo); (z._kindMesh = z._kindMesh || []).push(halo); z._eyeHalo = halo;
+  } else if (kind === 'brute') {
+    // makeshift scrap armour, all shared geometry / materials. Chest: painted orange road-slab on a strap; left shoulder: rust dome with spikes; right: blue car-door panel;
+    // back: grey sheet; head: dented bucket with a dark eye slit; wrists: tyre rings. Plain colours only, no lettering or logos.
+    addPlate(z, 'DEF-spine003', M.slab, M.scrapOrange, [0, .04, .21], [0.22, 0, 0.06], [1.5, 1.35, 1]);
+    addPlate(z, 'DEF-spine003', M.strap, M.rubber, [0, -.06, .24], [0.2, 0, -.18], [1.35, 1.2, 1]);
+    addPlate(z, 'DEF-spine002', M.slab, M.scrapGrey, [0, .02, -.2], [-0.15, 0, 0], [1.5, 1.25, 1]);
+    addPlate(z, 'DEF-spine.001', M.strap, M.rubber, [0, .02, .17], [0.35, 0, .1], [1.55, 1.1, 1]);
+    addPlate(z, 'DEF-upper_arm.L', M.pauldron, M.rust, [0.02, .13, .04], [0, 0, .5], [1.9, 1.7, 1.8]);
+    addPlate(z, 'DEF-upper_arm.L', M.spike, M.scrapGrey, [0.03, .2, .06], [0, 0, .5], [1, 1, 1]);
+    addPlate(z, 'DEF-upper_arm.L', M.spike, M.scrapGrey, [0.0, .19, -.02], [-.35, 0, .45], [1, 1, 1]);
+    addPlate(z, 'DEF-upper_arm.R', M.slab, M.scrapBlue, [-0.04, .14, .03], [0.1, 0, -.55], [.95, .75, 1]);
+    addPlate(z, 'DEF-upper_arm.R', M.spike, M.scrapGrey, [-0.04, .22, .05], [0, 0, -.5], [1, 1, 1]);
+    addPlate(z, 'DEF-forearm.L', M.tireRing, M.rubber, [0, .06, 0], [Math.PI / 2, 0, 0], [1.25, 1.25, 1.3]);
+    addPlate(z, 'DEF-forearm.R', M.tireRing, M.rubber, [0, .06, 0], [Math.PI / 2, 0, 0], [1.25, 1.25, 1.3]);
+    addPlate(z, 'DEF-head', M.bucket, M.scrapGrey, [0, .13, .0], [0.1, 0, 0], [1.25, 1.0, 1.25]);
+    addPlate(z, 'DEF-head', M.strap, M.rubber, [0, .06, .14], [0, 0, 0], [.55, .35, .6]);
   } else if (kind === 'spitter') {
     const bs = look.bellyS || 1;
     const belly = addPlate(z, 'DEF-spine.001', M.bellyGeo, M.belly, [0, .05, .05], [0.42, 0, 0], [1.45 * bs, .36 * bs, .62 * bs]);
@@ -502,6 +561,7 @@ export function poseKindBones(z, t) {
 }
 
 export function kindMinimapColor(z) {
+  if (z.brute) return '#ff3a2a';
   if (z.tank) return '#8a90a0';
   if (z.spitter) return '#7cdb3a';
   if (z.runner) return '#e85a3a';
@@ -510,6 +570,8 @@ export function kindMinimapColor(z) {
 
 export function kindKillXP(z, o = {}) {
   if (z.boss) return 400;
+  if (z.brute) return 220;
+  if (z.nrunner) return o.head ? 24 : 16;
   if (z.tank) return o.head ? 36 : 30;
   if (z.spitter) return o.head ? 22 : 16;
   return o.head ? 18 : 12;
