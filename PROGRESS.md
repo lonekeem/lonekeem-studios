@@ -1142,3 +1142,12 @@ PWA (Chrome on Android, so Keem can add the site to the home screen):
 - `#touch` unchanged (test:ctl ALL OK), `#btnLobby`, "Play as Keem", minimap size and "Keem Family Farm (Safe Haven)" kept.
 - Proof: /workspace/atq-roomcodes-proof/ ({iphone,pixel7,wide471}-lobby-*.png, iso-A/B/C-code-*.png); logs in /workspace/atq-roomcodes-notes/ (iso2.log ISOLATION PASS, ctl.log ALL OK, lobby-*.log).
 - Not verified: real phones, real online network / real Supabase rooms between real players.
+
+## v1.9.197 (versionCode 225) — AQG-117 clanmate revive in online free roam (Quiet Falls)
+- New src/mp/town/revive.js, wired in town.js and pvp.js. In online free roam, a player who hits 0 HP while at least one living clanmate (same clan) is in the room goes DOWNED for 15 s instead of dying: collapsed, no moving/shooting, countdown panel "YOU'RE DOWN · Ns" with a Give Up button.
+- Clanmates get a "Clanmate downed! Revive them!" toast, a pulsing green cross over the downed player and on the minimap (clamped to the rim when far). Walk up and hold the use button (E / hand) for 2.5 s on "Hold to Revive NAME" (green progress bar); the player stands up with 45 HP, 2 s protection and all gear (no loot box).
+- Normal death (loot box, kill feed, bounty to whoever downed them, respawn) if the 15 s run out, Give Up is tapped, an enemy hits the downed player, or no living clanmate is left. Clan friendly fire stays off; zombies ignore downed players.
+- Network: no new stream traffic; downed rides in existing state flags (bit 64 + bit 256), revive is one small 'pvprv' event sent twice; 24 msg/s budget unchanged.
+- Pushed as e70f1ce; later releases v1.9.198 (workbench) and v1.9.199 (room codes) were built on top of it. Release https://github.com/lonekeem/lonekeem-studios/releases/tag/v1.9.197-debug (debug APK + AAB, tagged at e70f1ce; both assets contain version 1.9.197 / 225).
+- Proof: /workspace/atq-revive-proof/ (852x393-*, 1024x471-*, 915x412-*, post-merge pm-915x412-*); logs /workspace/atq-revive-notes/ (run-*.log, postmerge.log RESULT ALL PASS, ctl ALL OK). Note: s1 screenshots show "87s" because the e2e test sets DOWN_T = 90 for S1; the real timer is 15 s (s3 screenshots).
+- Not verified: real phones, real online lobby / real network.
