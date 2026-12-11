@@ -55,6 +55,7 @@ import { townDayNight, clockText, TOWN_CYCLE } from './townNight.js';
 import { attachHorde } from './horde.js'; // AQG-96 horde nights
 import { attachSafehouse, readSafehouse } from './safehouse.js';
 import { attachRevive } from './revive.js'; /* AQG-117 clanmate revive */
+import { readFarmStash } from './farmStashCore.js'; /* AQG-113 Farm Storage Chest */
 import { attachPvp } from './pvp.js'; /* AQG-105 PvP + loot boxes in online free roam */
 import { attachSupplyDrop } from './supplyDrop.js'; /* AQG-115 air-dropped supply crates in online free roam */
 import { attachFarm } from './farm.js'; /* AQG-98 Keem Family Farm (Safe Haven) */
@@ -150,7 +151,8 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     try { bag.cap = bagCapOf(sv); } catch (e) { /* cap */ }
     bag.items.cash = Math.max(0, sv.cash | 0); if (!bag.items.cash) delete bag.items.cash;
     const inChest = (() => { try { return readSafehouse().chest || {}; } catch (e) { return {}; } })(); /* AQG-89: guns kept in the safehouse chest stay there */
-    for (const id of (sv.owned || [])) { if (inChest[id] > 0) continue; try { ensureWeaponItem(id); } catch (e) {} if (id && id !== 'fists' && ITEMS[id] && (ITEMS[id].gun || ITEMS[id].melee) && !bag.count(id)) (bag.give ? bag.give(id, 1) : bag.add(id, 1)); }
+    const inFarm = (() => { try { return readFarmStash().items || {}; } catch (e) { return {}; } })(); /* AQG-113: guns kept in the Farm Storage Chest stay there */
+    for (const id of (sv.owned || [])) { if (inChest[id] > 0 || inFarm[id] > 0) continue; try { ensureWeaponItem(id); } catch (e) {} if (id && id !== 'fists' && ITEMS[id] && (ITEMS[id].gun || ITEMS[id].melee) && !bag.count(id)) (bag.give ? bag.give(id, 1) : bag.add(id, 1)); }
     for (const [k, bid] of Object.entries(AMMO_BAG)) { const n = (sv.ammo && sv.ammo[k]) | 0, have = bag.count(bid); if (n > have) bag.add(bid, n - have); }
     if ((sv.grenades | 0) > bag.count('grenade')) bag.add('grenade', (sv.grenades | 0) - bag.count('grenade'));
     if ((sv.meds | 0) > bag.count('medkit')) bag.add('medkit', (sv.meds | 0) - bag.count('medkit'));
@@ -1073,7 +1075,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     STORY = attachStoryFree({ scene, W, col, me, net, toast, root, aud, getApi: () => api, getHorde: () => HD, getMap: () => MAP, getZ: () => Z, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor' });
     const prevEvtST = net.onEvt; net.onEvt = (e, id) => { try { if (STORY && STORY.onEvt(e, id)) return; } catch (err) { /* story */ } return prevEvtST && prevEvtST(e, id); };
   } catch (e) { console.warn('[story]', e); }
-  if (!mission) try { FARM = attachFarm({ scene, W, col, Z, aud, net, DN, HD, SH, WL, MAP, me, bag, toast, heightAt, remotes, pushChat, places: FARM_PLACES, cars, hurtMe: hurt, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', save: () => syncBagToSave(), isHost: () => !(net.peers && net.peers.size) || !!(ZED && ZED.authority) }); } catch (e) { console.warn('[farm]', e); }
+  if (!mission) try { FARM = attachFarm({ scene, W, col, Z, aud, net, DN, HD, SH, WL, MAP, me, bag, toast, heightAt, remotes, pushChat, places: FARM_PLACES, cars, hurtMe: hurt, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', save: () => syncBagToSave(), isHost: () => !(net.peers && net.peers.size) || !!(ZED && ZED.authority), onBag: () => { try { syncWeaponBar(); } catch (e) { /* bar */ } }, onUnequip: () => { try { equipWeapon('fists'); } catch (e) { /* bar */ } } }); } catch (e) { console.warn('[farm]', e); }
   if (FARM && ACT && ACT.TUT) { ACT.TUT.farmRoute = () => FARM.routeTo('farm'); ACT.TUT.farmAt = () => !!(FARM.safeAt(me.x, me.z)); } /* v1.9.191 tutorial: last step drops the farm pin on the minimap */
   if (FARM) { const prevEvtFD = net.onEvt; net.onEvt = (e, id) => { try { if (FARM && FARM.onEvt(e, id)) return; } catch (err) { /* farm delivery */ } return prevEvtFD && prevEvtFD(e, id); }; } // AQG-98: farm delivery events (fd*)
   // AQG-105: PvP only in online free roam (not story / solo / co-op missions); same clan never hurts each other; loot boxes are host-authoritative

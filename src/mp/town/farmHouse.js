@@ -415,5 +415,5 @@ export function makeFarmhouse(W, o) {
   const info = { tris: Math.round(tris), soft: SOFTN, calls: Object.keys(groups).length, floors: floors.length, ramps: ramps.length, walls: walls.length, rooms: rooms.map(r => r.name) };
   function dispose() { root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); for (const c of cols) W.col.set(c, false); }
   if (o.debug) o.debug.walls = walls, o.debug.floors = floors, o.debug.ramps = ramps;
-  return { camReach, root, rec, seats, searches, rooms, roomAt, show, levelOf, yG, yU, yA, yC, h0, inside: isIn, rect, info, mats, dispose, cx, cz, door: { x: X(0), z: Zw(HZ + 1.4) } };
+  return { walls, camReach, root, rec, seats, searches, rooms, roomAt, show, levelOf, yG, yU, yA, yC, h0, inside: isIn, rect, info, mats, dispose, cx, cz, door: { x: X(0), z: Zw(HZ + 1.4) } };
 }

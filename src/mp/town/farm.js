@@ -18,6 +18,7 @@ import { createFamily } from './farmFamily.js';
 import { cullTreesRect } from './treeclear.js';
 import { createDelivery } from './farmDelivery.js';
 import { buildWorkbench, createWorkbenchUI } from './farmWorkbench.js'; // AQG-114 Weapon Workbench
+import { attachFarmStash } from './farmStash.js'; /* AQG-113 Farm Storage Chest */
 
 export const FARM_RECT = { x0: 505, x1: 675, z0: -600, z1: -440 };
 const F = FARM_RECT, CX = (F.x0 + F.x1) / 2, CZ = (F.z0 + F.z1) / 2;
@@ -127,6 +128,7 @@ export function attachFarm(o) {
     }
     // ---------- farmhouse (two floors, attic, root cellar) ----------
     const house = makeFarmhouse(W, { x: HOUSE.x, z: HOUSE.z, y: gy(HOUSE.x, HOUSE.z) }); FX.house = house; root.add(house.root); W.mlvs.push(house.rec);
+    try { FX.chest = attachFarmStash({ house, me: o.me, bag: o.bag, toast, save: o.save, onBag: o.onBag, onUnequip: o.onUnequip }); FX.chest.dedupeWeapons(); } catch (e) { console.warn('[farm chest]', e); } /* AQG-113 */
     for (const s of house.seats) addSeat(W, Object.assign({ id: 'farm:seat:' + s.x.toFixed(1) + ',' + s.z.toFixed(1) + ':' + (s.lvY != null ? s.lvY.toFixed(1) : 'p'), b: 'farmhouse', farm: true }, s));
     // hollow exterior cladding just outside a shell footprint (the shell provides the interior); front (+z) door gap
     const clad = (bx, x, z, w, d, b, h, c, door, stripe, sc) => { const t = .07, o = .015, X0 = x - w / 2 - o, X1 = x + w / 2 + o, Z0 = z - d / 2 - o, Z1 = z + d / 2 + o; const dx0 = x + door.x - door.w / 2, dx1 = x + door.x + door.w / 2, dh = door.h || 2.25;
@@ -282,6 +284,7 @@ export function attachFarm(o) {
     if (FX.house) for (const s of FX.house.searches) { const d = Math.hypot(s.x - px, s.z - pz); if (d > 1.5) continue; if (ly == null ? s.y > FX.house.yG + .5 : Math.abs(s.y - ly) > 1.2) continue; L.push({ label: s.label, d: d - .2, dur: .9, run: () => doSearch(s) }); }
     if (FX.bench && ly == null && pz > FX.bench.z - 1.2) { const d = Math.hypot(FX.bench.useX - px, FX.bench.useZ - pz); if (d < FX.bench.reach) L.push({ label: 'Weapon Workbench', d: d - .4, run: () => WBUI().open() }); }
     if (FX.stash && Math.hypot(FX.stash.x - px, FX.stash.z - pz) < 1.6) L.push({ label: 'Open guest stash', d: .5, run: () => openStash() });
+    try { if (FX.chest) L.push(...FX.chest.acts(px, pz)); } catch (e) { /* farm chest */ } /* AQG-113 */
     return L;
   }
 
@@ -299,7 +302,7 @@ export function attachFarm(o) {
     // gates swing open when anyone is close (players, remotes, cars)
     for (const g of FX.gates) { let want = 0; const pts = [[me.x, me.z]]; try { for (const r of (o.remotes ? o.remotes.values() : [])) if (r.av) pts.push([r.x, r.z]); } catch (e) { /* r */ } for (const [x, z] of pts) if (Math.hypot(x - g.G.x, z - g.G.z) < 11) want = 1; g.open += (want - g.open) * Math.min(1, dt * 2.5); for (const l of g.leaves) l.piv.rotation.y = -l.sx * g.open * 1.5 * (g.G === GATE_N ? 1 : -1); }
     // farmhouse: levels / cutaway, window glow
-    if (FX.house) { const inH = FX.house.inside(me.x, me.z) && me.ly != null; FX.house.show(inH, me.ly != null ? me.ly : 0, dC < 120); const k = night ? 1 : 0; if (k !== glowK) { glowK = k; FX.house.mats.glass.emissiveIntensity = k ? .9 : 0; } FX.inHouse = inH; }
+    if (FX.house) { const inH = FX.house.inside(me.x, me.z) && me.ly != null; FX.house.show(inH, me.ly != null ? me.ly : 0, dC < 120); try { if (FX.chest) { const lv = me.ly != null ? FX.house.levelOf(me.ly) : 0; FX.chest.update(dt, dC < 120 && (!inH || lv <= 0)); } } catch (e) { /* farm chest */ } const k = night ? 1 : 0; if (k !== glowK) { glowK = k; FX.house.mats.glass.emissiveIntensity = k ? .9 : 0; } FX.inHouse = inH; }
     if (FX.steam) { FX.steam.material.opacity = .25 + Math.sin(performance.now() / 700) * .1; FX.steam.position.y += Math.sin(performance.now() / 900) * .002; }
     // porch light at night (one point light, only near)
     if (near && night && !porchL) { porchL = new THREE.PointLight('#ffd59a', 6, 16, 1.6); porchL.position.set(HOUSE.x, gy(HOUSE.x, HOUSE.z) + 2.6, HOUSE.z + 7.2); scene.add(porchL); } else if ((!near || !night) && porchL) { scene.remove(porchL); porchL.dispose && porchL.dispose(); porchL = null; }
@@ -358,7 +361,7 @@ export function attachFarm(o) {
   function onChat(line, extra) {
     if (!FX.family) return; let x = o.me.x, z = o.me.z; if (!line.self) { const r = o.remotes && extra && extra.id && o.remotes.get(extra.id); if (!r) return; x = r.x; z = r.z; } if (!inside(x, z, 40)) return; FX.family.onChat(line, x, z);
   }
-  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } try { wbUI && wbUI.dispose(); } catch (e) { /* wb */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
+  function dispose() { try { DLV.dispose(); } catch (e) { /* delivery */ } try { FX.family && FX.family.dispose(); } catch (e) { /* f */ } try { FX.animals && FX.animals.dispose(); } catch (e) { /* a */ } try { FX.root && scene.remove(FX.root); } catch (e) { /* r */ } if (porchL) scene.remove(porchL); try { if (panel) panel.remove(); } catch (e) { /* p */ } try { wbUI && wbUI.dispose(); } catch (e) { /* wb */ } try { FX.chest && FX.chest.dispose(); } catch (e) { /* chest */ } if (Z) { Z.noSpawn = null; Z.keepOut = null; } try { const i = W.mlvs.indexOf(FX.house && FX.house.rec); if (i >= 0) W.mlvs.splice(i, 1); } catch (e) { /* mlv */ } }
   function onHurt(dmg) { try { FX.family && FX.family.onHurt && FX.family.onHurt(dmg); } catch (e) { /* mom */ } }
   return { delivery: DLV, onEvt: DLV.onEvt, deliveryBusy: DLV.busy, deliveryActive: DLV.active, abandonDelivery: DLV.abandon, onHurt, update, acts, mini, cam, safeAt, inside, onChat, dispose, routeTo, spawnTesters, climb, stats, FX, F, PLACE_FARM, PLACE_GUEST, info: () => Object.assign({ built: FX.built, inHouse: !!FX.inHouse, room: FX.house && o.me ? FX.house.roomAt(o.me.x, o.me.z, o.me.ly != null ? o.me.ly : 0) : null }, FX.info, { stats }), build, ROUTES, HOUSE, GUEST, BARN, SHACK, POND };
 }
