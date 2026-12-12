@@ -19,6 +19,7 @@ import { initPass } from './ui/survivorPass.js'; // AQG-SP Free Survivor Pass
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
 import { initWhatsNew } from './ui/whatsNew.js'; // What's New update screen (once per version + Settings)
 import { installGetApp } from './ui/getApp.js'; // AQG-158 Get the App install guide (Home Screen)
+import { installShareQr } from './ui/shareQr.js'; // Home Screen Share QR button (scannable QR to share the app)
 import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Skins Shop
 import { initRanks, rankCardHTML } from './ui/ranks.js'; // AQG-127 Rank Levels & Prestige Badges
 import { initRewards, attachRewards } from './ui/rewards.js';
@@ -318,6 +319,7 @@ function installPwaPrompt() {
   // (iPhone + Android steps, Chrome Install Now, direct APK). src/ui/getApp.js owns the button and
   // captures beforeinstallprompt itself, so nothing here shows or hides it anymore.
   installGetApp();
+  try { installShareQr(); } catch (e) { console.warn('share qr', e); }
 }
 async function play(step, o = {}) {
   try { audio.cancelSting && audio.cancelSting(); } catch (e) {}

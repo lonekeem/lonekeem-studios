@@ -1571,3 +1571,51 @@ body:has(#dmModal:not(.hidden)) #btnRotate{display:none !important} /* v1.9.209 
 /* AQG-158: narrow portrait windows (tall, under 560px wide) — top is filled by the title art and the left by Messages / World Chat,
    so the pill sits at the right edge in the gap above the menu buttons. */
 @media (orientation:portrait) and (max-width:560px){html:not(.atq-css-land) #title #btnInstall.atq-install{right:max(12px,env(safe-area-inset-right,0px),var(--atq-safe-right,0px));left:auto;top:46%;bottom:auto}}
+
+
+/* ===== Home Screen "Share QR" pill (under the Messages pill, top-left) + expandable QR code modal ===== */
+/* Beside / under "Get the App" there is no free room on compact phones (title art ends ~5px before it at 740x360; the menu starts right below),
+   so the small pill sits under Messages, same dark-glass look, and never overlaps the title art, menu or other pills. */
+#title #btnShareQr.atq-qrbtn{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top,0px)) + 48px);left:max(12px,env(safe-area-inset-left,0px),var(--atq-safe-left,0px));margin:0;display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:6px 12px 6px 10px;border-radius:999px;font:700 14px/1 system-ui,sans-serif;letter-spacing:.04em;color:#eafff0;background:rgba(4,12,8,.78);border:1px solid var(--g);box-shadow:0 0 14px rgba(127,212,154,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;opacity:1;white-space:nowrap}
+#title #btnShareQr.atq-qrbtn:hover,#title #btnShareQr.atq-qrbtn:active{background:rgba(40,90,60,.92)}
+#title #btnShareQr.atq-qrbtn .sqIco{display:block;color:#bff3cf}
+@media (max-height:560px){#title #btnShareQr.atq-qrbtn{top:calc(max(10px,env(safe-area-inset-top,0px)) + 42px);min-height:36px;padding:5px 10px 5px 8px;font-size:13px}}
+body:has(#btnRotate:not(.hidden)) #title #btnShareQr.atq-qrbtn{top:calc(max(10px,env(safe-area-inset-top,0px)) + 88px)}
+
+.shareQr{position:fixed;inset:0;z-index:82;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:rgba(2,6,4,.82);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e6efe8;-webkit-user-select:none;user-select:none}
+.shareQr.hidden{display:none!important}
+.shareQr .hidden{display:none!important}
+.shareQr .sqCard{position:relative;display:flex;flex-direction:column;width:min(400px,100%);max-height:100%;box-sizing:border-box;border-radius:18px;background:linear-gradient(180deg,rgba(9,26,16,.98),rgba(4,12,8,.98));border:1px solid rgba(127,212,154,.55);box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 24px rgba(127,212,154,.18);overflow:hidden;animation:sqPop .18s ease-out}
+@keyframes sqPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+.shareQr .sqHead{flex:none;display:flex;align-items:center;gap:10px;padding:12px 12px 8px 18px}
+.shareQr .sqHeadTxt{flex:1;min-width:0}
+.shareQr .sqKicker{font:600 10.5px system-ui,sans-serif;letter-spacing:.32em;color:#7fd49a;opacity:.85}
+.shareQr h2{margin:2px 0 0;font:800 22px/1.15 system-ui,sans-serif;letter-spacing:.02em;color:#eafff0}
+.shareQr .sqX{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid rgba(127,212,154,.5);background:rgba(255,255,255,.05);color:#eafff0;font:400 20px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.shareQr .sqX:hover,.shareQr .sqX:active{background:rgba(40,90,60,.9)}
+.shareQr .sqBody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:4px 18px 18px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.shareQr .sqQrCard{flex:none;box-sizing:border-box;width:min(280px,72vw);aspect-ratio:1/1;padding:8px;border-radius:16px;background:#fff;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+.shareQr .sqQrSvg{display:block;width:100%;height:100%}
+.shareQr .sqSide{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.shareQr .sqCap{margin:0;font:600 15px/1.35 system-ui,sans-serif;color:#eafff0;text-align:center}
+.shareQr .sqUrl{font:600 13px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#bff3cf;text-align:center;word-break:normal;overflow-wrap:normal;-webkit-user-select:text;user-select:text}
+.shareQr .sqActions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;margin-top:4px}
+.shareQr .sqBtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;min-width:120px;padding:9px 18px;border-radius:11px;font:700 15px system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;border:1px solid var(--g)}
+.shareQr .sqPrimary{color:#06210f;background:linear-gradient(180deg,#8fe3a8,#4fae72);box-shadow:0 0 16px rgba(127,212,154,.35)}
+.shareQr .sqPrimary.copied{background:linear-gradient(180deg,#d8ffe4,#8fe3a8)}
+.shareQr .sqShare{color:#eafff0;background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));box-shadow:0 0 14px rgba(127,212,154,.25)}
+/* Short landscape phones: QR on the left, text + actions on the right, so nothing clips or scrolls. */
+@media (orientation:landscape) and (max-height:480px){
+  .shareQr .sqCard{width:min(600px,100%)}
+  .shareQr .sqHead{padding:8px 10px 4px 16px}
+  .shareQr h2{font-size:20px}
+  .shareQr .sqX{width:36px;height:36px}
+  .shareQr .sqBody{flex-direction:row;justify-content:center;align-items:center;gap:22px;padding:4px 18px 14px;overflow:hidden}
+  .shareQr .sqQrCard{width:auto;height:min(270px,calc(100vh - 96px));aspect-ratio:1/1}
+  .shareQr .sqSide{width:auto;flex:0 1 250px;align-items:flex-start;gap:10px}
+  .shareQr .sqCap,.shareQr .sqUrl{text-align:left}
+  .shareQr .sqCap{font-size:16px}
+  .shareQr .sqActions{justify-content:flex-start}
+}
+/* Tall portrait windows: the big title art fills the top-left under Messages, so the QR pill drops below the art (still left side, above World Chat). */
+@media (orientation:portrait){:where(html:not(.atq-css-land)) #title #btnShareQr.atq-qrbtn{top:25vh}}
