@@ -55,7 +55,7 @@
   try{
     var native=window.Capacitor&&(window.Capacitor.isNativePlatform?window.Capacitor.isNativePlatform():window.Capacitor.isNative);
     if(!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
-      navigator.serviceWorker.register('./sw.js?v=1.9.227',{scope:'./'}).catch(function(){});
+      navigator.serviceWorker.register('./sw.js?v=1.9.228',{scope:'./'}).catch(function(){});
     }
   }catch(e){}
   // Home-screen / Safari can keep a stale index.html after a deploy. Compare the hashed bundle name with a no-store fetch and reload once if they differ. Skip Capacitor / file:// (bundled locally).
@@ -94,7 +94,7 @@
   setTimeout(function(){ watchModuleScripts(); checkStaleHtml(); }, 0);
   // v1.9.132: fetch version.json with no-store on launch and on resume. If the live
   // site is newer, unregister the service worker, clear Cache Storage, and reload once.
-  window.ATQ_VER='1.9.227'; var ATQ_VER=window.ATQ_VER;
+  window.ATQ_VER='1.9.228'; var ATQ_VER=window.ATQ_VER;
   function verNewer(remote, local){
     var a=String(remote||'').split('.').map(function(n){return parseInt(n,10)||0;});
     var b=String(local||'').split('.').map(function(n){return parseInt(n,10)||0;});
@@ -264,7 +264,7 @@
   </div>
   <button type="button" id="btnInstall" class="atq-install hidden" aria-haspopup="dialog" aria-controls="getAppModal"><span class="gaIco" aria-hidden="true">📲</span> Get the App</button>
   <p id="installHint" class="atq-install-hint hidden">Open in Chrome to install</p>
-  <div class="foot" id="foot">v1.9.227 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
+  <div class="foot" id="foot">v1.9.228 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
 </div>
 <button type="button" id="btnRotate" class="atq-rotate-btn hidden" aria-label="Rotate screen">Rotate</button>
 <div id="settings" class="screen hidden">
