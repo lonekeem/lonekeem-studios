@@ -1500,12 +1500,12 @@ body:has(#dmModal:not(.hidden)) #btnRotate{display:none !important} /* v1.9.209 
 @keyframes carHpHit { 0% { background: rgba(255,90,40,.75); border-color: #ff7a3a; } 100% { background: rgba(10,12,16,.58); border-color: rgba(255,255,255,.2); } }
 
 /* ===== AQG-158: "Get the App" pill on the Home Screen + iPhone / Android install guide ===== */
-/* The old Android-only "Install app" pill (#btnInstall) becomes a small top-right pill, same look as Messages (top-left). */
-#title #btnInstall.atq-install{position:absolute;z-index:4;top:max(10px,env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px),var(--atq-safe-right,0px));left:auto;margin:0;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px 6px 11px;border-radius:999px;font:700 14px/1 system-ui,sans-serif;letter-spacing:.04em;color:#eafff0;background:rgba(4,12,8,.78);border:1px solid var(--g);box-shadow:0 0 14px rgba(127,212,154,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;opacity:1;white-space:nowrap}
+/* The old Android-only "Install app" pill (#btnInstall): small pill under QR on the top-left, same look as Messages / QR. */
+#title #btnInstall.atq-install{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top,0px)) + 96px);left:max(12px,env(safe-area-inset-left,0px),var(--atq-safe-left,0px));right:auto;margin:0;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px 6px 11px;border-radius:999px;font:700 14px/1 system-ui,sans-serif;letter-spacing:.04em;color:#eafff0;background:rgba(4,12,8,.78);border:1px solid var(--g);box-shadow:0 0 14px rgba(127,212,154,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;opacity:1;white-space:nowrap}
 #title #btnInstall.atq-install:hover,#title #btnInstall.atq-install:active{background:rgba(40,90,60,.92)}
 #title #btnInstall.atq-install .gaIco{font-size:16px;line-height:1}
 #title #btnInstall.atq-install.hidden{display:none!important}
-@media (max-height:560px){#title #btnInstall.atq-install{min-height:36px;padding:5px 12px 5px 9px;font-size:13px}}
+@media (max-height:560px){#title #btnInstall.atq-install{top:calc(max(10px,env(safe-area-inset-top,0px)) + 84px);min-height:36px;padding:5px 12px 5px 9px;font-size:13px}}
 
 .getApp{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:rgba(2,6,4,.8);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e6efe8;-webkit-user-select:none;user-select:none}
 .getApp.hidden{display:none!important}
@@ -1568,9 +1568,11 @@ body:has(#dmModal:not(.hidden)) #btnRotate{display:none !important} /* v1.9.209 
   .getApp .gaBody{padding:2px 12px 6px}
   .getApp .gaSteps li{font-size:14.5px}
 }
-/* AQG-158: narrow portrait windows (tall, under 560px wide) — top is filled by the title art and the left by Messages / World Chat,
-   so the pill sits at the right edge in the gap above the menu buttons. */
-@media (orientation:portrait) and (max-width:560px){html:not(.atq-css-land) #title #btnInstall.atq-install{right:max(12px,env(safe-area-inset-right,0px),var(--atq-safe-right,0px));left:auto;top:46%;bottom:auto}}
+/* Home Screen pill stack (v1.9.229): Messages -> QR -> Get the App down the top-left, top-right stays clear.
+   Get the App sits right under the QR pill with the same left inset (clears the iPhone Dynamic Island). */
+body:has(#btnRotate:not(.hidden)) #title #btnInstall.atq-install{top:calc(max(10px,env(safe-area-inset-top,0px)) + 130px)}
+/* Tall portrait windows: QR drops below the big title art, so Get the App follows it there (still left side, above World Chat). */
+@media (orientation:portrait){html:not(.atq-css-land) #title #btnInstall.atq-install{top:calc(25vh + 48px);left:max(12px,env(safe-area-inset-left,0px),var(--atq-safe-left,0px));right:auto;bottom:auto}}
 
 
 /* ===== Home Screen "Share QR" pill (under the Messages pill, top-left) + expandable QR code modal ===== */
