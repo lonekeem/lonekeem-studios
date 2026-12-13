@@ -23,17 +23,45 @@ export const ZONES = [
 /** High-tier guns a crate can hold (the first one in the crate's shuffle you do not own); each comes with its own ammo. */
 export const WEAPON_POOL = ['sniper', 'saw', 'auto12', 'handcannon', 'lever', 'launcher', 'crossbow', 'rifle'];
 const WEAPON_AMMO = { sniper: ['ammo_rifle', 30], saw: ['ammo_rifle', 90], auto12: ['ammo_shell', 24], handcannon: ['ammo_light', 36], lever: ['ammo_rifle', 40], launcher: ['ammo_gl', 6], crossbow: ['ammo_bolt', 16], rifle: ['ammo_rifle', 60] };
+/** Melee weapons a crate can hold (same rule: the first one in the crate's shuffle you do not own). */
+export const MELEE_POOL = ['machete', 'axe', 'katana', 'bat', 'crowbar', 'tomahawk', 'longsword', 'chainsaw'];
+/** Bonus paid instead of a duplicate when you already own every gun / melee weapon in the pool. */
+export const DUP_BONUS = { gun: { cash: 150, ammo: [['ammo_rifle', 40], ['ammo_light', 30], ['ammo_shell', 12]] }, melee: { cash: 100 } };
 
 function hash(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-/** What crate `id` holds for a player who already owns `owned` (array of ids). Same id => same loot on every phone. */
+function shuffled(pool, r) { const p = pool.slice(); for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p; }
+/** What crate `id` holds for a player who already owns `owned` (array of ids). Same id => same loot on every phone.
+ *  Every crate carries all four kinds: a gun (+ its ammo), a melee weapon, generous ammo packs, and health supplies (med kits, bandages, canned food).
+ *  Guns: unchanged stream (seed 'sd:' + id) so a crate still hands out the same gun as before. Melee uses its own stream ('sdm:' + id). */
 export function rollLoot(id, owned) {
-  const r = rng(hash('sd:' + id)); const own = new Set((owned || []).filter(Boolean)); const out = { cash: 300 + Math.floor(r() * 31) * 10, items: [], weapon: null };
-  const pool = WEAPON_POOL.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const r = rng(hash('sd:' + id)); const own = new Set((owned || []).filter(Boolean)); const out = { cash: 300 + Math.floor(r() * 31) * 10, items: [], weapon: null, melee: null, dupGun: false, dupMelee: false };
+  const pool = shuffled(WEAPON_POOL, r);
   const hot = [['ammo_rifle', 40 + Math.floor(r() * 21)], ['ammo_light', 36 + Math.floor(r() * 25)], ['ammo_shell', 16 + Math.floor(r() * 9)]]; for (const h of hot) out.items.push(h);
   out.items.push(['medkit', 2], ['bandage', 3], ['grenade', 2 + Math.floor(r() * 2)]);
   const w = pool.find(x => !own.has(x)); if (w) { out.weapon = w; out.items.push([w, 1], WEAPON_AMMO[w]); }
+  else { out.dupGun = true; out.cash += DUP_BONUS.gun.cash; for (const a of DUP_BONUS.gun.ammo) out.items.push([a[0], a[1]]); }
+  const rm = rng(hash('sdm:' + id)); const m = shuffled(MELEE_POOL, rm).find(x => !own.has(x));
+  if (m) { out.melee = m; out.items.push([m, 1]); } else { out.dupMelee = true; out.cash += DUP_BONUS.melee.cash; }
+  out.items.push(['food', 2]);
+  if (r() < .5) out.items.push(['ammo_bolt', 6 + Math.floor(r() * 5)]); else out.items.push(['ammo_gl', 2 + Math.floor(r() * 2)]);
   return out;
+}
+/** Human list of what a crate gave, grouped: gun, melee, ammo, health supplies. L = rollLoot result, got = Map/object id -> count actually added. */
+export function lootText(L, got) {
+  const g = id => (got ? (got instanceof Map ? (got.get(id) || 0) : (got[id] || 0)) : null);
+  const guns = [], melee = [], ammo = new Map(), health = [], other = [];
+  const merged = new Map(); for (const [id, n] of (L && L.items) || []) if (ITEMS[id] && n > 0) merged.set(id, (merged.get(id) || 0) + n);
+  for (const [id, n0] of merged) { const I = ITEMS[id]; const n = g(id) == null ? n0 : g(id); if (!(n > 0)) continue;
+    if (I.gun) guns.push(I.n); else if (I.melee) melee.push(I.n); else if (I.cat === 'ammo') ammo.set(id, n);
+    else if (id === 'medkit') health.push(n + ' med kit' + (n > 1 ? 's' : '')); else if (id === 'bandage') health.push(n + ' bandage' + (n > 1 ? 's' : '')); else if (id === 'food' || I.eat) health.push(n + ' ' + I.n.toLowerCase());
+    else if (id === 'grenade') other.push(n + ' grenade' + (n > 1 ? 's' : '')); else other.push(n + ' ' + I.n.toLowerCase()); }
+  const parts = []; if (L && L.cash) parts.push('$' + L.cash);
+  if (guns.length) parts.push('🔫 ' + guns.join(', ')); if (L && L.dupGun) parts.push('bonus ammo (you own every drop gun)');
+  if (melee.length) parts.push('🗡️ ' + melee.join(', ')); if (L && L.dupMelee) parts.push('bonus cash (you own every drop melee weapon)');
+  if (ammo.size) parts.push([...ammo].map(([id, n]) => n + ' ' + ITEMS[id].n.toLowerCase() + (n > 1 ? 's' : '')).join(', '));
+  if (health.length) parts.push('❤️ ' + health.join(', ')); if (other.length) parts.push(other.join(', '));
+  return parts.join(' · ');
 }
 const DIRS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 /** world +z is north, +x is east (same as the world map) */
@@ -134,13 +162,17 @@ export function attachSupplyDrop(ctx) {
     dropPlace(C);
   }
   function pay(C) {
-    const L = rollLoot(C.id, owned()); const parts = [];
-    try { ctx.payCash(L.cash); } catch (e) { /* cash */ } parts.push('$' + L.cash); try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'drops', n: 1 } })); } catch (e) { /* AQG-139 */ } 
-    for (const [id, n] of L.items) { if (!ITEMS[id] || !(n > 0)) continue; ctx.bag.give(id, n); if (id === 'medkit' || id === 'grenade' || id === 'bandage') parts.push(n + ' ' + (ITEMS[id].n || id).toLowerCase() + (n > 1 ? 's' : '')); else if (id === L.weapon) parts.push(ITEMS[id].n); }
+    const L = rollLoot(C.id, owned()); const got = new Map();
+    try { ctx.payCash(L.cash); } catch (e) { /* cash */ } try { dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'drops', n: 1 } })); } catch (e) { /* AQG-139 */ }
+    for (const [id, n] of L.items) { const I = ITEMS[id]; if (!I || !(n > 0)) continue;
+      // never stack a second copy of a gun / melee weapon you already carry (rollLoot already skips owned ones; this is the safety net): bonus ammo / cash instead
+      if ((I.gun || I.melee) && ctx.bag.count(id) > 0) { if (I.gun && I.ammo && ITEMS[I.ammo]) { ctx.bag.give(I.ammo, 24); got.set(I.ammo, (got.get(I.ammo) || 0) + 24); } else { try { ctx.payCash(DUP_BONUS.melee.cash); L.cash += DUP_BONUS.melee.cash; } catch (e) { /* cash */ } } continue; }
+      ctx.bag.give(id, n); got.set(id, (got.get(id) || 0) + n); }
     try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind: 'drop', n: 1 } })); } catch (e) { /* clan points */ }
-    try { ctx.syncBag(); } catch (e) { /* bag */ } try { ctx.aud && ctx.aud.pickup && ctx.aud.pickup(); } catch (e) { /* aud */ } C.loot = L;
+    try { ctx.syncBag(); } catch (e) { /* bag */ } try { ctx.refreshHud && ctx.refreshHud(); } catch (e) { /* weapon bar + medkit button */ } try { ctx.aud && ctx.aud.pickup && ctx.aud.pickup(); } catch (e) { /* aud */ } C.loot = L; C.got = got;
     try { dispatchEvent(new CustomEvent('atq:supply', { detail: { id: C.id } })); } catch (e) { /* ranks */ } // AQG-127 career XP
-    try { ctx.toast('📦 Supply drop opened: ' + parts.join(', ') + ' + ammo', 5); } catch (e) { /* toast */ }
+    let txt = ''; try { txt = lootText(L, got); } catch (e) { txt = '$' + L.cash; }
+    try { ctx.toast('📦 Supply drop opened: ' + txt, 6.5); } catch (e) { /* toast */ }
   }
   // ---------- network ----------
   /** returns true when the event was ours */

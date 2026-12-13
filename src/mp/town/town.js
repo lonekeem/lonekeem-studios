@@ -1252,7 +1252,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     // AQG-115: timed air-dropped supply crates (host picks the drop, everyone animates it; first opener wins). Same online-free-roam gate as PvP.
     try { SDR = attachSupplyDrop({ scene, net, me, bag, toast, aud, enabled: () => !mission && !solo && !(STORY && STORY.active && STORY.active()),
       myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', owned: () => ((window.__atq && window.__atq.save && window.__atq.save.owned) || []), syncBag: () => syncBagToSave(), payCash: n => { bag.give('cash', Math.max(0, Math.round(n))); syncBagToSave(); },
-      heightAt: (x, z) => heightAt(W, x, z), places: FARM_PLACES, getMap: () => MAP, feed: (html, mine) => { try { if (PV) PV.feedAdd({ html, me: !!mine }); } catch (e) { /* feed */ } } });
+      heightAt: (x, z) => heightAt(W, x, z), places: FARM_PLACES, getMap: () => MAP, refreshHud: () => { try { syncWeaponBar(true); } catch (e) { /* weapon bar + medkit button */ } }, feed: (html, mine) => { try { if (PV) PV.feedAdd({ html, me: !!mine }); } catch (e) { /* feed */ } } });
       const prevEvtSD = net.onEvt; net.onEvt = (e, id) => { try { if (SDR && SDR.onEvt(e, id)) return; } catch (err) { console.warn('[supplydrop] evt', err); } return prevEvtSD && prevEvtSD(e, id); };
     } catch (e) { console.warn('[supplydrop]', e); SDR = null; }
     // AQG-121: drop items on the ground (host-authoritative first pickup) + Safe Trade inside Keem Family Farm. Same online-free-roam gate as PvP.
