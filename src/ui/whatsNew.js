@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.236 update
+export const HIGHLIGHTS = [ // v1.9.237 update
+  { ic: '🔐', b: 'Locked Vaults & Secret Loot Rooms', s: 'Find the Bank Vault, Police Armory, and Hospital Supply Room in Quiet Falls Online Multiplayer. Unlock one with a Vault Keycard or pry it open with a Crowbar to grab big cash, guns, meds, and grenades. Opened doors are synced so everyone in the room sees them, and the vaults lock again and restock every 4 minutes' },
   { ic: '🐕', b: 'Loyal Survivor Dogs', s: 'Open the new Guard Dogs tab in the Cosmetics Shop and choose No Dog to go solo, or adopt one of 4 stronger breeds: German Shepherd, Husky, Golden Retriever, or the Armored Tactical Hound. Better dogs run faster, bite zombies harder, and bark sooner when a zombie sneaks up behind you. Your dog joins you in Quiet Falls and Survival, and other players can see it online' },
   { ic: '🏆', b: 'Weekend Survival Tournaments', s: 'Every weekend from Friday 6 PM to Sunday 11:59 PM ET, compete on the live tournament leaderboard for the most zombie kills and the longest no-death streak in Quiet Falls and Survival. Hit the Weekend Milestone or finish in the Top 3 to unlock exclusive trophy rewards you can never buy: the Champion\'s Obsidian-Gold gun skin, the Champion Jacket and the Golden Crown' },
   { ic: '🔫', b: 'Real 3D Guns in the Cosmetics Shop, Clothes Saved in Multiplayer & Solid Cars', s: 'The Cosmetics Shop now shows real 3D previews of each gun, with a clean button layout, so you can see it before you equip it. Your character\'s clothes now save properly and show up when you play Online Multiplayer. Cars are now solid, so players can no longer walk through them' },
