@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.235 update
+export const HIGHLIGHTS = [ // v1.9.236 update
+  { ic: '🐕', b: 'Loyal Survivor Dogs', s: 'Open the new Guard Dogs tab in the Cosmetics Shop and choose No Dog to go solo, or adopt one of 4 stronger breeds: German Shepherd, Husky, Golden Retriever, or the Armored Tactical Hound. Better dogs run faster, bite zombies harder, and bark sooner when a zombie sneaks up behind you. Your dog joins you in Quiet Falls and Survival, and other players can see it online' },
   { ic: '🏆', b: 'Weekend Survival Tournaments', s: 'Every weekend from Friday 6 PM to Sunday 11:59 PM ET, compete on the live tournament leaderboard for the most zombie kills and the longest no-death streak in Quiet Falls and Survival. Hit the Weekend Milestone or finish in the Top 3 to unlock exclusive trophy rewards you can never buy: the Champion\'s Obsidian-Gold gun skin, the Champion Jacket and the Golden Crown' },
   { ic: '🔫', b: 'Real 3D Guns in the Cosmetics Shop, Clothes Saved in Multiplayer & Solid Cars', s: 'The Cosmetics Shop now shows real 3D previews of each gun, with a clean button layout, so you can see it before you equip it. Your character\'s clothes now save properly and show up when you play Online Multiplayer. Cars are now solid, so players can no longer walk through them' },
   { ic: '📱', b: 'Smoother iPhone Online Multiplayer & Friend Room Join Fix', s: 'Online Multiplayer uses about half the memory it did, so iPhones no longer get kicked out during busy fights with lots of players, cars and zombies. Fixed the freezes when the first gun shot or a grenade went off, graphics stay sharp instead of getting blurry mid-game, and typing a 4-digit code to join a friend room works again' },
