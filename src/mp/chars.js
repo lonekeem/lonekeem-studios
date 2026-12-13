@@ -124,6 +124,14 @@ export function setActiveId(id) {
   return id;
 }
 
+/** The custom character a plain "My Character" edit should dress: the active one, else the most recently changed one (null = none yet). */
+export function editTargetId() {
+  const r = roster(); const id = getActiveId();
+  if (id && id !== KEEM_ID && r.slots.some(s => s.id === id)) return id;
+  const s = r.slots.slice().sort((a, b) => (+b.updatedAt || 0) - (+a.updatedAt || 0))[0];
+  return s ? s.id : null;
+}
+
 export function getChar(id) { return listPlayable().find(c => c.id === id) || null; }
 
 /** True when the player picked a store outfit or cosmetic piece (not just the default Story Keem clothes). */
@@ -220,6 +228,8 @@ export function importRoster(data) {
   const have = new Map((readRoster() && readRoster().slots || []).map(s => [s.id, s]));
   for (const s of data.slots) {
     if (!s || !s.id || s.id === KEEM_ID) continue;
+    const mine = have.get(s.id); // v1.9.233: a cloud copy older than this device's edit must not undo freshly saved clothes
+    if (mine && (+mine.updatedAt || 0) > (+s.updatedAt || 0)) continue;
     have.set(s.id, {
       id: s.id,
       name: String(s.name || 'Survivor').slice(0, 18),

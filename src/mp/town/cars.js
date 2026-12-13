@@ -68,6 +68,7 @@ export class Car {
     // v1.9.62 lights: head/tail lenses placed from the model's own bounds, additive beams + road pool when the engine runs (brighter at night),
     // brake/reverse lamps, flashing roof lights on police + ambulance. No real lights per car (phone budget); town.js moves ONE spot light onto the car you drive.
     const bb = this.m ? new THREE.Box3().setFromObject(this.m) : new THREE.Box3(new THREE.Vector3(-.9, 0, -this.L / 2), new THREE.Vector3(.9, 1.5, this.L / 2));
+    { const w = (bb.max.x - bb.min.x) / 2; this.hw = isFinite(w) && w > .5 ? Math.min(isSemi ? 1.45 : 1.25, Math.max(.8, w * .96)) : (isSemi ? 1.25 : .95); } // v1.9.233: half width of the body for the on-foot box collision (town.js carObbPush)
     const fz = bb.max.z, rz = bb.min.z, hw = Math.min(.95, (bb.max.x - bb.min.x) / 2), ly = bb.min.y + (bb.max.y - bb.min.y) * (LIGHT_Y[spec.m] ?? .36); this.box = bb; this.roofY = bb.max.y;
     const lm = (c, e, i) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: i, roughness: .3 }); this.tailM = lm('#3a0808', '#200000', 1); this.headM = lm('#c8c8bc', '#000', 1);
     const lx = hw - .3;

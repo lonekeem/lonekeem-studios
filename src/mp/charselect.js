@@ -70,7 +70,8 @@ export function pickCharacter() {
     if (!hasProfile()) {
       const made = await openProfileScreen('auto');
       if (!made) { resolve(null); return; }
-      if (made && made.name) upsertChar({ name: made.name, sel: made.sel, look: made.look });
+      if (made && made.slotId) setActiveId(made.slotId); // already saved as a roster slot by the profile screen (re-adding it made a duplicate)
+      else if (made && made.name) upsertChar({ name: made.name, sel: made.sel, look: made.look });
     }
     if (!document.getElementById('charSel-css')) document.head.append(el('style', { id: 'charSel-css' }, CSS));
     const root = el('div', { id: 'charSel', role: 'dialog', 'aria-label': 'Choose your character' });
@@ -149,7 +150,7 @@ export function pickCharacter() {
       const p = await openProfile({ mode: 'create', asNew: true });
       root.style.display = '';
       if (p) {
-        const slot = upsertChar({ name: p.name, sel: p.sel, look: p.look });
+        const slot = p.slotId ? { id: p.slotId } : upsertChar({ name: p.name, sel: p.sel, look: p.look }); // the profile screen already saved it (no duplicate)
         if (slot) selected = slot.id;
       }
       render();

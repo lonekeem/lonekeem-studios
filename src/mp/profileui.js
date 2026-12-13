@@ -9,7 +9,7 @@ import { animate } from './anim.js';
 import * as K from './look.js';
 import { applySel, ALL_PARTS, LEGACY_HAIR } from './storeLook.js';
 import { getProfile, saveProfile, hasProfile, pullProfile, DEFAULT_SEL } from './profile.js';
-import { upsertChar, setActiveId, getChar, KEEM_ID } from './chars.js';
+import { upsertChar, setActiveId, getChar, KEEM_ID, editTargetId } from './chars.js';
 import { keemDefaultLook, KEEM_DEFAULT_SEL, isDefaultKeemDress, isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom, selFromKeemLook } from './keemCustom.js';
 import { voicePickerEl, VOICE_PICKER_CSS, resolveVoice, setPlayerVoice, KEEM_VOICE, bodyGender, DEFAULT_VOICE, voicesFor } from './voices.js';
 import { OUTFITS, OUTFIT, HAIRS, HAIR_COLORS, SKINS, FACES, BEARDS, EYES } from '../game/looks.js';
@@ -68,6 +68,10 @@ const CLOSE = { skin: 1, face: 1, hair: 1, extra: 1 };
 export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
   return new Promise(async (resolve) => {
     if (!document.getElementById('prof-css')) document.head.append(el('style', { id: 'prof-css' }, CSS));
+    // v1.9.233 fix: "My Character" (title / pause / Armory) opened this screen without a slot, so every Save added a NEW roster copy
+    // (up to 8, then nothing saved at all) while Online kept spawning the older active character in its old clothes. Edit the character
+    // that Online actually plays instead (the active custom one, else the most recent one); only a player with no characters makes a new one.
+    if (!asNew && !slotId && hasProfile()) { try { slotId = editTargetId() || undefined; } catch (e) { /* roster */ } }
     if (mode === 'auto' && !asNew && !slotId) mode = hasProfile() ? 'edit' : 'welcome';
     const P0 = getProfile(); let sel = Object.assign({}, DEFAULT_SEL, (P0 && P0.sel) || readOldSel()); let name = (P0 && P0.name) || ''; let base = (P0 && P0.look) || K.loadLook() || K.defaultLook('mp_m1');
     let touched = new Set(P0 && K.loadLook() ? [] : ALL_PARTS); let step = 0; const done = new Set();
@@ -289,7 +293,8 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           return;
         }
         L.name = name || 'Survivor';
-        const slot = upsertChar({ id: (slotId && slotId !== KEEM_ID) ? slotId : undefined, name: L.name, sel, look: L });
+        let slot = upsertChar({ id: (slotId && slotId !== KEEM_ID) ? slotId : undefined, name: L.name, sel, look: L });
+        if (!slot && !asNew) { try { const tid = editTargetId(); if (tid) slot = upsertChar({ id: tid, name: L.name, sel, look: L }); } catch (e) { /* roster full */ } } // roster full: dress the played character instead of dropping the save
         if (slot) setActiveId(slot.id);
         // Editing a slot should not rename the account when they already have a profile name
         const p = (asNew || slotId) && hasProfile() ? saveProfile({ sel, look: L }) : saveProfile({ name: L.name, sel, look: L });
