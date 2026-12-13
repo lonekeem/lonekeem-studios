@@ -292,6 +292,7 @@ export function attachFarm(o) {
   // ---------- per frame ----------
   let tick = 0, spawnT = 20, breachT = 25, nightPrev = false, sleepT = 0, sleptMsg = 0, sleepAt = 0, glowK = -1, porchL = null;
   function update(dt) {
+    if (!porchL) { try { porchL = new THREE.PointLight('#ffd59a', 0, 16, 1.6); porchL.castShadow = false; porchL.position.set(HOUSE.x, gy(HOUSE.x, HOUSE.z) + 2.6, HOUSE.z + 7.2); scene.add(porchL); } catch (e) { porchL = null; } } // v1.9.233: from the first frame, long before the farm streams in
     const me = o.me; if (!me) return; try { DLV.update(dt); } catch (e) { if (!DLV._w) { DLV._w = 1; console.warn('[delivery]', e); } } const dC = Math.hypot(me.x - CX, me.z - CZ);
     if (!FX.built) { if (dC < 420) build(); else return; }
     if (wbUI && wbUI.isOpen() && (!FX.bench || Math.hypot(FX.bench.useX - me.x, FX.bench.useZ - me.z) > 5)) wbUI.close(); // walked off: close the workbench menu
@@ -306,7 +307,8 @@ export function attachFarm(o) {
     if (FX.house) { const inH = FX.house.inside(me.x, me.z) && me.ly != null; FX.house.show(inH, me.ly != null ? me.ly : 0, dC < 120); try { if (FX.chest) { const lv = me.ly != null ? FX.house.levelOf(me.ly) : 0; FX.chest.update(dt, dC < 120 && (!inH || lv <= 0)); } } catch (e) { /* farm chest */ } const k = night ? 1 : 0; if (k !== glowK) { glowK = k; FX.house.mats.glass.emissiveIntensity = k ? .9 : 0; } FX.inHouse = inH; }
     if (FX.steam) { FX.steam.material.opacity = .25 + Math.sin(performance.now() / 700) * .1; FX.steam.position.y += Math.sin(performance.now() / 900) * .002; }
     // porch light at night (one point light, only near)
-    if (near && night && !porchL) { porchL = new THREE.PointLight('#ffd59a', 6, 16, 1.6); porchL.position.set(HOUSE.x, gy(HOUSE.x, HOUSE.z) + 2.6, HOUSE.z + 7.2); scene.add(porchL); } else if ((!near || !night) && porchL) { scene.remove(porchL); porchL.dispose && porchL.dispose(); porchL = null; }
+    /* v1.9.233: the porch light stays in the scene and only fades on/off (adding/removing a light recompiles every shader in the town = a hitch on phones) */
+    if (porchL) porchL.intensity = near && night ? 6 : 0;
     // guest / farmhouse beds: sleep through the night (not during an active horde), like the safehouse bed
     { const R = me.rest; if (R && R.kind === 'bed' && R.seat && (R.seat.farm || /^sh-farm-/.test(R.seat.b || ''))) { const nw = performance.now(); if (sleepT >= 0) sleepT += Math.min(.5, Math.max(dt, (nw - (sleepAt || nw)) / 1000)); sleepAt = nw;
       if (sleepT > 2.5 && night) { const host = o.isHost ? o.isHost() : true; if ((DN.hordeLock && DN.hordeLock()) || horde) { if (!sleptMsg) { sleptMsg = 1; toast('You can\'t sleep through a horde night. The family is holding the fence until the last wave is down.', 3.2); } } else if (host) { sleepT = -999; try { if (o.SH && o.SH.sleepSkip) o.SH.sleepSkip(); else { DN.setPhase(.26); me.hp = 100; } } catch (e) { /* sleep */ } setTimeout(() => { sleepT = 0; }, 4000); stats.slept = (stats.slept || 0) + 1; } else if (!sleptMsg) { sleptMsg = 1; toast('Only the lobby host can sleep through the night. Resting here heals you.', 3); } } }

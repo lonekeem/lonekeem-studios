@@ -149,10 +149,10 @@ export function buildCartoonHand(info, thumbDir, mat, opt = {}) {
   const grip = new THREE.Object3D(); grip.name = 'grip';
   grip.position.set(0, 0.34, 0.05);
   mesh.add(grip);
-  grp.userData = {
-    pose, claw, L, grip, mesh, mat,
-    setPose(p) { if (p === grp.userData.pose) return; mesh.geometry = bakePose(p, claw); grp.userData.pose = p; },
-  };
+  grp.userData = { pose, claw, L };
+  // v1.9.233: object refs + the function are non-enumerable, so Object3D.clone's JSON copy of userData skips them (it used to serialize the
+  // whole hand mesh + geometry, ~0.3-0.5 MB per hand, into every clone).
+  for (const [k, v] of Object.entries({ grip, mesh, mat, setPose(p) { if (p === grp.userData.pose) return; mesh.geometry = bakePose(p, claw); grp.userData.pose = p; } })) Object.defineProperty(grp.userData, k, { value: v, enumerable: false, writable: true, configurable: true });
   return grp;
 }
 

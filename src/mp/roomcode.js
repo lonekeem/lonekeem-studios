@@ -32,7 +32,13 @@ async function registry(timeout = 6000) {
   if (reg) { try { await reg.p; if (reg && reg.ready) return reg; } catch (e) { /* retry below */ } }
   const c = await sb();
   const key = Math.random().toString(36).slice(2, 10);
-  const R = { ch: c.channel('atq-roomcodes', { config: { presence: { key } } }), client: c, ready: false, key };
+  // v1.9.233 Join fix: supabase-js 2.119 only turns presence ON for this socket when the channel has a presence listener (or
+  // presence.enabled) BEFORE subscribe(). Without one the server never sent us the list, so "Join" always saw an empty registry and
+  // said "No friend room with code NNNN is open right now" even while the room was open. Enable it explicitly + keep a sync listener,
+  // and remember the first sync so the reader waits for the real list instead of a fixed 700 ms guess.
+  const R = { ch: c.channel('atq-roomcodes', { config: { presence: { key, enabled: true } } }), client: c, ready: false, key, synced: false };
+  R.syncP = new Promise(res => { R.syncRes = res; });
+  R.ch.on('presence', { event: 'sync' }, () => { R.synced = true; if (R.syncRes) { R.syncRes(true); R.syncRes = null; } });
   reg = R;
   R.p = new Promise((res, rej) => {
     const t = setTimeout(() => rej(new Error('room code list timed out')), timeout);
@@ -48,9 +54,16 @@ export function codesInUse() {
   return out;
 }
 /** Codes currently in use, or null if the list can't be reached (offline / blocked). */
-export async function fetchCodesInUse() {
+/** Pass want (a code being joined) to keep listening a little longer for it: the first presence sync can land before the full list does. */
+export async function fetchCodesInUse(want) {
   const T = testReg(); if (T) { await new Promise(r => setTimeout(r, 50)); return new Set(T.used || []); }
-  try { await registry(); await new Promise(r => setTimeout(r, 700)); return codesInUse(); } catch (e) { return null; }
+  try {
+    const R = await registry(); const end = Date.now() + 3500;
+    if (!R.synced) await Promise.race([R.syncP, new Promise(r => setTimeout(r, 2500))]);
+    await new Promise(r => setTimeout(r, 150));
+    if (want) while (!codesInUse().has(want) && Date.now() < end) await new Promise(r => setTimeout(r, 150));
+    return codesInUse();
+  } catch (e) { return null; }
 }
 let held = null; // code this client currently advertises
 /** Called by the town when a coded room starts: advertise the code while we are inside. */

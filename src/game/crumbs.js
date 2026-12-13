@@ -81,7 +81,7 @@ export function writeMpCrumb(renderer, reason, extra = {}) {
 // "The last MP session on this device died" flag (live marker left behind, or the town lost its GL context). The next join runs
 // a one-visit low-memory mode while it is fresh (30 min); a long clean session clears it.
 const MP_CRASH_KEY = 'atq.mp.crashAt', MP_CRASH_MS = 30 * 60e3;
-export function noteMpCrash(why) { try { localStorage.setItem(MP_CRASH_KEY, JSON.stringify({ t: Date.now(), why: String(why || 'crash').slice(0, 16) })); } catch (e) { /* ignore */ } }
+export function noteMpCrash(why) { try { const prev = mpCrashRecent(); /* v1.9.233: n = crashes in a row inside the window (recovery only steps down a tier on a repeat) */ localStorage.setItem(MP_CRASH_KEY, JSON.stringify({ t: Date.now(), why: String(why || 'crash').slice(0, 16), n: Math.min(9, ((prev && prev.n) || 1) + (prev ? 1 : 0)) })); } catch (e) { /* ignore */ } }
 export function mpCrashRecent(now = Date.now()) {
   try { const o = JSON.parse(localStorage.getItem(MP_CRASH_KEY) || 'null'); return o && o.t && now - o.t >= 0 && now - o.t < MP_CRASH_MS ? o : null; } catch (e) { return null; }
 }

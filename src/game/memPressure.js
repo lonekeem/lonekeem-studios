@@ -35,7 +35,7 @@ function heapPressure(s) {
 function shouldCut(s) {
   if (s.geo >= 2200) return 'geo';
   if (s.tex >= 520) return 'tex';
-  if (s.prog >= 200) return 'prog';
+  if (s.prog >= ((hooksRef && hooksRef.progCut) || 200)) return 'prog'; // v1.9.233: the MP town passes its own (higher) limit
   if (heapPressure(s)) return 'heap';
   if (s.frameMs >= 90) { slowFrames++; if (slowFrames >= 3) return 'frame'; }
   else slowFrames = Math.max(0, slowFrames - 1);

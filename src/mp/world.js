@@ -522,7 +522,7 @@ function buildUI() {
     const submit = async () => {
       const v = cleanCode(inp.value); if (v.length !== 4 || go.dataset.busy) return;
       go.dataset.busy = '1'; msg.textContent = 'Looking for room ' + v + '…'; msg.classList.remove('warn');
-      const used = await fetchCodesInUse();
+      const used = await fetchCodesInUse(v); // v1.9.233: listens for this exact code (the presence list now actually arrives)
       delete go.dataset.busy;
       if (codeBox.classList.contains('hidden')) return;
       if (used && !used.has(v)) { msg.textContent = 'No friend room with code ' + v + ' is open right now. Check the code with your friend.'; msg.classList.add('warn'); return; }

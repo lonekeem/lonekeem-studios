@@ -170,6 +170,13 @@ export function resolveQuality(settings, caps) {
   const raw = id === 'low' ? PRESETS.low : PRESETS.high;
   const c = caps && (caps.cssW || caps.phone != null) ? caps : deviceCaps(caps);
   const Q = budgetQuality(raw, c);
+  if (SESSION_CAP && SESSION_CAP.gentle) {
+    // v1.9.233 gentle crash recovery: same tier and look (shadows, trees, fog, textures); only the pixel ratio is capped a little.
+    const Q2 = Object.assign({}, Q);
+    if (SESSION_CAP.prMax > 0) Q2._pr = Math.min(pixelRatioFor(Q2), SESSION_CAP.prMax);
+    Q2._lowMem = 1;
+    return { id: raw.name, auto, Q: Q2, caps: c, setting: saved, picked: id, lowMem: true };
+  }
   if (SESSION_CAP) {
     const Q2 = Object.assign({}, id === 'low' ? Q : budgetQuality(PRESETS.low, c));
     if (SESSION_CAP.prMax > 0) Q2._pr = Math.min(pixelRatioFor(Q2), SESSION_CAP.prMax);

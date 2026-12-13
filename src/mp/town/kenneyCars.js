@@ -545,9 +545,11 @@ export async function buildKenneyCarModels(Q = { name: 'med' }, base = './') {
     if (!src) continue;
     // Prototype uses a neutral mid paint; instances retint via buildKenneyCar / cars.js
     out[kind] = dressOne(kind, src.clone(true), td, Q, LIVERY.has(kind) ? null : '#8a8e94');
-    out[kind].userData.td = td;
   }
-  buildKenneyCar._cache = out;
+  // v1.9.233: the colormap pixels live HERE, never in userData. three's Object3D.copy deep-copies userData with JSON, so a
+  // 1M-entry Uint8ClampedArray on every car prototype became a ~13 MB JSON round trip and a huge plain object on EVERY parked car
+  // clone (~300 MB of JS heap in the online town and the main reason iPhones ran out of memory).
+  buildKenneyCar._cache = out; buildKenneyCar._td = td;
   return out;
 }
 
@@ -556,7 +558,6 @@ export function buildKenneyCar(kind, Q, { tint } = {}) {
   if (!src) return null;
   const m = src.clone(true);
   if (tint && !LIVERY.has(kind)) {
-    const td = src.userData.td;
     const tintCol = new THREE.Color(tint).lerp(new THREE.Color('#ffffff'), .08).multiplyScalar(1.04);
     m.traverse(o => {
       if (!o.isMesh || !o.material) return;
