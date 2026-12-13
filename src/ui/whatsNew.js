@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.233 update
+export const HIGHLIGHTS = [ // v1.9.234 update
+  { ic: '🔫', b: 'Real 3D Guns in the Cosmetics Shop, Clothes Saved in Multiplayer & Solid Cars', s: 'The Cosmetics Shop now shows real 3D previews of each gun, with a clean button layout, so you can see it before you equip it. Your character\'s clothes now save properly and show up when you play Online Multiplayer. Cars are now solid, so players can no longer walk through them' },
   { ic: '📱', b: 'Smoother iPhone Online Multiplayer & Friend Room Join Fix', s: 'Online Multiplayer uses about half the memory it did, so iPhones no longer get kicked out during busy fights with lots of players, cars and zombies. Fixed the freezes when the first gun shot or a grenade went off, graphics stay sharp instead of getting blurry mid-game, and typing a 4-digit code to join a friend room works again' },
   { ic: '🧟', b: 'Throwing Zombies Removed from Online Multiplayer', s: 'Acid-throwing Spitter zombies no longer appear in Online Multiplayer, including free roam, horde nights, infestations, and co-op town missions. Story Mode and Survival still have them' },
   { ic: '📦', b: 'Upgraded Online Multiplayer Air-Drop Supply Crates', s: 'Air-drop supply crates in Online Multiplayer now drop guns, melee weapons, generous ammo, and health supplies (med kits, bandages, canned food), and your weapon bar and Medkit button update right away when you open one' },
