@@ -356,7 +356,7 @@ function onDocClick(e) {
 }
 
 // ---------- incoming invites: Join Game / Accept cards in World Chat (or a tray on the online screens) ----------
-const shown = new Map(); let pollT = null, polling = false, lastClan = 0, signed = null, signedAt = 0;
+const shown = new Map(); let pcMo = null; let pollT = null, polling = false, lastClan = 0, signed = null, signedAt = 0;
 const gone = (() => { try { return new Set(JSON.parse(sessionStorage.getItem('atq.pcinv.gone') || '[]')); } catch (e) { return new Set(); } })();
 const forget = id => { gone.add(id); try { sessionStorage.setItem('atq.pcinv.gone', JSON.stringify([...gone].slice(-80))); } catch (e) { /* x */ } };
 function invHost() {
@@ -438,6 +438,8 @@ export function attachPlayerCards(onlineRoot, h = {}) {
     if (hr) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wset'; b.id = 'pcMine'; b.textContent = 'My Card'; b.setAttribute('aria-label', 'View my player card'); b.addEventListener('click', e => { e.stopPropagation(); openPlayerCard({ self: true }); }); hr.prepend(b); }
   }
   // repaint invite cards whenever the town chat appears / the online screen shows
-  const mo = new MutationObserver(() => { if (shown.size) renderInvites(); });
-  try { mo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* x */ }
+  if (!pcMo) { // v1.9.230: one observer per page (every attach used to add another)
+    pcMo = new MutationObserver(() => { if (shown.size) renderInvites(); });
+    try { pcMo.observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* x */ }
+  }
 }

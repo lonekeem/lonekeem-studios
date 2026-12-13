@@ -4,6 +4,7 @@
 //  - Joining a game = entering the existing multiplayer town (src/mp/town/town.js) with that room id (Realtime broadcast room).
 //  - Leaderboard: public.lb_top / public.lb_submit (supabase/migrations/20261121_world_lobby_leaderboard.sql). Guests need no login.
 import { sb, getUser, signInGoogle, signOut, googleEnabled, installNativeAuth } from './online.js';
+import { noteMpCrash } from '../game/crumbs.js';
 import { onlineAllowed, showKidsOnlineBlock } from '../ui/gate.js';
 import { profiles, openProfileScreen, syncOnSignIn, signedOut, onSyncStatus, watchTitle } from './cloud.js';
 import { getActiveId, getPlayLook, getChar, KEEM_ID } from './chars.js';
@@ -29,7 +30,8 @@ const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&a
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = (crypto.getRandomValues(new Uint8Array(1))[0] & 15); return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 const MOCK = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('worldmock'); // screenshot hook, localhost only
 const isModFail = e => /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Unable to preload/i.test((e && e.message) || String(e || ''));
-const reloadIfStale = e => { if (!isModFail(e)) return false; try { return !!(window.__atqReloadStale && window.__atqReloadStale()); } catch (x) { return false; } };
+// v1.9.230: never reload the page under a joining / playing player; a stale file there shows the 'Update ready' toast instead
+const reloadIfStale = e => { if (!isModFail(e)) return false; try { if (window.__mpJoining || window.__mpTown) { if (window.__atqUpdateToast) window.__atqUpdateToast(); return false; } return !!(window.__atqReloadStale && window.__atqReloadStale()); } catch (x) { return false; } };
 const isLocal = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 export const isTestRoom = (room, meta) => !!(meta && meta.test) || /^(w-test-|test-)/i.test(String(room || ''));
 
@@ -189,7 +191,14 @@ async function chooseLook(opts = {}) {
   return pickCharacter();
 }
 let FRM = null; // ./friendRooms.js once loaded
+// v1.9.230: window.__mpJoining marks the whole join (look picker -> waiting room -> town loading) so index.html's update checks never reload
+// the page under the player. A second tap within 1.5 s is ignored (a double tap could start two joins: two room beats, two towns).
 async function joinRoom(room, title, ui, opts = {}) {
+  const t0 = +window.__mpJoining || 0; if (t0 && Date.now() - t0 < 1500) { console.warn('[world] join already starting'); return; }
+  const tok = window.__mpJoining = Date.now();
+  try { return await joinRoomNow(room, title, ui, opts); } finally { if (window.__mpJoining === tok) window.__mpJoining = 0; }
+}
+async function joinRoomNow(room, title, ui, opts = {}) {
   const test = !!(opts.test || isTestRoom(room));
   const PR = await profiles();
   const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } $('#title').classList.remove('hidden'); if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
@@ -230,7 +239,7 @@ async function joinRoom(room, title, ui, opts = {}) {
     }
     const tw = await import('./town/town.js');
     await tw.enterTown({ look: playLook, room, local: test, mission: opts.mission || null, clan, onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
-  } catch (e) { try { FRM && FRM.stopRoomBeat(); } catch (x) { /* ignore */ } if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back("Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
+  } catch (e) { try { FRM && FRM.stopRoomBeat(); } catch (x) { /* ignore */ } if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back(isModFail(e) ? "Couldn't start the game: an update is ready. Tap Reload at the top." : "Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
 }
 
 // ---------- UI ----------
@@ -531,8 +540,10 @@ function buildUI() {
     const PR = await profiles(); if (!PR.hasProfile()) { ui.hide(); const made = await openProfileScreen('auto'); if (!made) { $('#title').classList.remove('hidden'); ui.open('games'); return; } ui.show(); }
     const picked = await chooseLook(); if (!picked) return;
     const p = PR.getProfile(); ui.hide(); $('#title').classList.add('hidden');
+    const jt = window.__mpJoining = Date.now(); /* v1.9.230: no update reloads while practice loads */
     try { const tw = await import('./town/town.js'); await tw.enterTown({ look: Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor' }), solo: true, room: pick.mission ? 'practice-' + pick.mission : 'town', mission: pick.mission, onExit: () => { $('#title').classList.remove('hidden'); ui.open('games'); } }); }
     catch (e) { if (reloadIfStale(e)) return; $('#title').classList.remove('hidden'); ui.open('games'); const s = q('#wGamesInfo'); if (s) { s.textContent = "Couldn't start practice. " + (e.message || 'Please try again.'); s.classList.add('warn'); } }
+    finally { if (window.__mpJoining === jt) window.__mpJoining = 0; }
   };
   // AQG-144: rows + slim footer for the full-screen board
   function lbRow(r, o) {
@@ -650,6 +661,7 @@ function installHook(ui) {
 // next launch, the phone closed the page mid-game (out of memory / too hot). Say so plainly and offer a one-tap rejoin of the same room.
 function offerMpRejoin() {
   let mk = null; try { mk = JSON.parse(LS.getItem('atq.mp.live') || 'null'); LS.removeItem('atq.mp.live'); } catch (e) { mk = null; }
+  try { if (mk && mk.room && !isTestRoom(mk.room) && Date.now() - (mk.t || 0) < 30 * 60e3) noteMpCrash('live'); } catch (e) { /* v1.9.230: next join runs in low-memory mode */ }
   if (!mk || !mk.room || isTestRoom(mk.room) || !(Date.now() - (mk.t || 0) < 4 * 60e3)) return;
   let n = 0; const iv = setInterval(() => {
     const ti = $('#title'); if (++n > 120) { clearInterval(iv); return; } if (!ti || ti.classList.contains('hidden')) return; clearInterval(iv);

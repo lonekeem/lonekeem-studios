@@ -193,7 +193,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
     const show = () => { const s = STEPS[i]; step.textContent = `TUTORIAL · ${i + 1} / ${STEPS.length}`; txt.textContent = typeof s.t === 'function' ? s.t() : s.t; next.textContent = i === STEPS.length - 1 ? 'Done' : 'Next'; paintRing(); };
     const go = (k) => { i = k; t0 = 0; mv = 0; last = null; lk = 0; done = 0; if (i >= STEPS.length) { stop(); return; } LS.set('atq.town.tutStep', i); if (STEPS[i].id === 'farm') { try { TUTAPI.farmRoute && TUTAPI.farmRoute(); } catch (e) { /* gps */ } } show(); };
     const stop = () => { on = false; box.style.display = 'none'; ringEl.classList.add('hidden'); LS.set('atq.town.tut', 1); };
-    addEventListener('atq:device', () => { if (on && STEPS[i]) show(); }); addEventListener('resize', () => { if (on) paintRing(); });
+    const onDev = () => { if (on && STEPS[i]) show(); }, onRsz = () => { if (on) paintRing(); }; addEventListener('atq:device', onDev); addEventListener('resize', onRsz); // v1.9.230: removed in dispose() (they kept the whole town alive after exit)
     // "look" = a real drag on the right side / mouse move / right stick
     const lookIn = (d) => { if (on && STEPS[i] && STEPS[i].ev === 'look') { lk += d; if (lk > 90) TUTAPI.ev('look'); } };
     // Window listeners are removed in dispose() so leaving and re-entering free roam doesn't stack them.
@@ -210,7 +210,7 @@ export function townActivities({ scene, W, Z, me, cars, bag, toast, aud, dn, col
         if (s.ev === 'end' && me.x != null && TUTAPI.farmAt && TUTAPI.farmAt()) this.ev('end');
         paintRing(); if (t0 > (s.ev === 'end' ? AUTO_END : AUTO) && !done) go(i + 1); /* never park on one step forever */ },
       hide(v) { if (on) { box.style.display = v ? 'none' : 'flex'; if (v) ringEl.classList.add('hidden'); } },
-      skip() { stop(); }, dispose() { on = false; box.remove(); ringEl.remove(); removeEventListener('touchstart', onTS, { capture: true }); removeEventListener('touchmove', onTM, { capture: true }); removeEventListener('mousemove', onMM, { capture: true }); }, get on() { return on; }, get step() { return i; }, get t() { return t0; }, steps: STEPS.map(s => s.id) }; return TUTAPI; })();
+      skip() { stop(); }, dispose() { on = false; box.remove(); ringEl.remove(); removeEventListener('touchstart', onTS, { capture: true }); removeEventListener('touchmove', onTM, { capture: true }); removeEventListener('mousemove', onMM, { capture: true }); removeEventListener('atq:device', onDev); removeEventListener('resize', onRsz); }, get on() { return on; }, get step() { return i; }, get t() { return t0; }, steps: STEPS.map(s => s.id) }; return TUTAPI; })();
   // ---------- polling trackers (kills / loot / driving / landmarks) ----------
   let lastKilled = Z && Z.stats ? Z.stats().killed : 0, lastLooted = -1, drvLast = null, drvAcc = 0, pollT = 0;
   const lootedCount = () => (W.containers || []).reduce((n, c) => n + (c.looted ? 1 : 0), 0);

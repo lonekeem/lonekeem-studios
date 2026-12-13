@@ -9,10 +9,11 @@ export class SupabaseTransport {
   constructor() { throw new Error('SupabaseTransport is not enabled in phase 1'); }
 }
 const STREAM_RATE = 24, STREAM_BURST = 36, BACKLOG_MAX = 48 * 1024; // stream messages per second per client, burst, max bytes waiting in the socket
+const AWAY_GRACE = 60000; // v1.9.230: a peer that said 'away' (app in the background) keeps its spot this long before it is dropped
 const rid = () => Math.random().toString(36).slice(2, 8);
 export class Net {
   constructor(room = 'lobby', transport) {
-    this.id = rid(); this.room = room; this.t = transport || new BroadcastTransport(room); this.peers = new Map(); this.me = { name: 'Player', look: null }; this.onHello = null; this.onLeave = null; this.onCar = null; this.onEvt = null; this.onZed = null;
+    this.id = rid(); this.room = room; this.t = transport || new BroadcastTransport(room); this.peers = new Map(); this.me = { name: 'Player', look: null }; this.onHello = null; this.onLeave = null; this.onCar = null; this.onEvt = null; this.onZed = null; this.onAway = null; this._pruneAt = 0;
     // v1.9.187 (co-op kick fix): traffic budget. Phones were pushing 30-50 realtime messages a second each (12 Hz state + 8 Hz zombie snapshots + car + shots)
     // plus a 1.4 KB look in every 2 s hello. On a hot / throttled phone the socket backed up, the realtime heartbeat reply came late and the socket was torn down
     // ("heartbeat timeout"), so the other player vanished and the game looked like a kick. Stream messages (st / zed / car) are now budgeted and dropped when the
@@ -52,18 +53,29 @@ export class Net {
   zed(z) { this._send({ k: 'zed', id: this.id, z }, true); } // compact host zombie snapshots
   recv(m) {
     if (!m || m.id === this.id) return; if (m.to && m.to !== this.id) return; let p = this.peers.get(m.id);
+    if (p && p.away && (m.k === 'st' || (m.k === 'away' && !m.on))) { p.away = false; try { this.onAway && this.onAway(p, false); } catch (e) { /* tag */ } } // back from the background
     if (m.k === 'hello') { const nr = Math.floor(+m.rk || 0); const rk = nr >= 1 && nr <= 1000 ? nr : 0; if (p && (p.rk | 0) !== rk) { p.rk = rk; if (p.ann && this.onRank) { try { this.onRank(p); } catch (e) { /* tag */ } } } else if (!p) this._rk0 = rk; } // AQG-127: a rank change alone only re-draws the nametag
     if (m.k === 'hello') { const fresh = !p; if (!p) { p = { id: m.id, seen: 0, rk: this._rk0 | 0 }; this.peers.set(m.id, p); } p.name = m.name; p.clan = m.clan || null; p.safe = m.safe || null; /* AQG-89 safehouse id + boards */ p.uid = m.uid || p.uid || null; p.role = m.role || p.role || null; p.seen = performance.now(); const changed = (!m.lk && JSON.stringify(p.look) !== JSON.stringify(m.look)) || JSON.stringify(p._clanSig) !== JSON.stringify(m.clan || null); if (!m.lk) p.look = m.look; p._clanSig = m.clan || null; const needLook = !!(m.lk && !p.look); if (fresh || m.need || needLook) this.hello(m.id, true, needLook); if (needLook) return; if ((fresh || changed || !p.ann) && this.onHello) { p.ann = true; this.onHello(p); } } // p.ann: a hello that arrived before the town finished loading (onHello not set yet) is replayed by the next periodic hello
     else if (m.k === 'st') { if (!p) { const w = this._ask || (this._ask = new Map()), now = performance.now(); if (now - (w.get(m.id) || 0) > 2000) { w.set(m.id, now); this.hello(m.id, true, true); } return; } p.seen = performance.now(); p.s = m.s; p.sAt = performance.now(); }
     else if (m.k === 'bye') { if (p) { this.peers.delete(m.id); this.onLeave && this.onLeave(p); } }
     else if (m.k === 'car') { this.onCar && this.onCar(m.c, m.id); }
     else if (m.k === 'ev') { this.onEvt && this.onEvt(m.e, m.id); }
+    else if (m.k === 'away') { if (p) { p.seen = performance.now(); if (m.on && !p.away) { p.away = true; p.awayAt = p.seen; try { this.onAway && this.onAway(p, true); } catch (e) { /* tag */ } } } }
     else if (m.k === 'zed') { if (p) p.seen = performance.now(); this.onZed && this.onZed(m.z, m.id); }
   }
   // v1.9.104: 15 s (was 6 s). A phone that hitches for a few seconds (death / respawn, a big load, iOS throttling) used to be dropped from
   // everyone's room and re-added as a stranger. A real leave now says 'bye' (close()), so it still disappears at once.
   // While OUR socket is down we hear nobody, so nobody is pruned (they would all vanish and the zombie host would flip); the clock restarts on reconnect.
-  prune() { if (this.t && this.t.ok === false) return; const now = performance.now(); for (const [id, p] of this.peers) if (now - p.seen > 15000) { this.peers.delete(id); this.onLeave && this.onLeave(p); } }
+  // v1.9.230: if OUR timers were frozen (app in the background / phone locked) the first tick back gives everyone a fresh grace period
+  // instead of dropping the whole room; a peer that said 'away' keeps its spot for AWAY_GRACE.
+  prune() {
+    const now = performance.now(), gap = this._pruneAt ? now - this._pruneAt : 0; this._pruneAt = now;
+    if (gap > 4000) { for (const p of this.peers.values()) p.seen = now; return; }
+    if (this.t && this.t.ok === false) return;
+    for (const [id, p] of this.peers) if (now - p.seen > (p.away ? AWAY_GRACE : 15000)) { this.peers.delete(id); this.onLeave && this.onLeave(p); }
+  }
+  /** v1.9.230: tell the room we went to the background (true) or came back (false); always sent, never budgeted. */
+  away(on) { this._away = !!on; this._send({ k: 'away', id: this.id, on: on ? 1 : 0 }, false); }
   /** Our transport came back: give everyone a fresh grace period and re-announce ourselves with the full look. */
   resumed() { const now = performance.now(); for (const p of this.peers.values()) p.seen = now; this.hello(null, true); }
   close() { try { this.t.send({ k: 'bye', id: this.id }); } catch (e) { /* ignore */ } clearInterval(this._hello); clearInterval(this._prune); this.t.close && this.t.close(); }

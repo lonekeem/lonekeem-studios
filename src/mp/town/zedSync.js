@@ -7,6 +7,7 @@
 // Alone with no other tab costs nothing.
 const RATE = 8;
 const SNAP_MS = 1000 / RATE;
+const SNAP_MS_BUSY = 1000 / 5; // v1.9.230: 3+ players in the room -> 5 Hz snapshots (keeps the room under the realtime message limit)
 
 export function electHost(net, maxAge = 4000) {
   if (!net) return null;
@@ -79,7 +80,7 @@ export function attachZedSync({ net, Z, onPunch, dn, hd, nb, wb }) {
     if (!Z.authority) return;
     if (!net.peers.size) { acc = 0; return; }
     acc += dt;
-    if (acc >= SNAP_MS / 1000) { acc = 0; send(); }
+    if (acc >= (net.peers.size >= 2 ? SNAP_MS_BUSY : SNAP_MS) / 1000) { acc = 0; send(); }
   }
 
   function onZed(payload, from) {
