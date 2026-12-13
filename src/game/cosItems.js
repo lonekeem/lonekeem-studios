@@ -1,7 +1,7 @@
 // AQG-121 Cosmetics & Weapon Skins Shop (Lone Keem Studios). Pure data + save helpers, no DOM / no THREE.
 // Bought with the shared wallet (save.cash, the same cash as Story, Survival and Quiet Falls).
 // Owned ids ride in save.cosmetics (already a "union" list in the cloud merge, so a purchase is never lost);
-// what is worn rides in save.cosEq { s: weapon skin, j: jacket / hoodie, h: hat, p: backpack } (the newer save decides).
+// what is worn rides in save.cosEq { s: weapon skin, j: jacket / hoodie, h: hat, p: backpack, d: guard dog } (the newer save decides).
 // Online, only these short ids travel: look.cos = { s, j, h, p } inside the existing hello look (no extra stream messages).
 // Nothing here changes a character unless the player equipped an item: an empty cosEq leaves every look exactly as it was.
 
@@ -10,6 +10,7 @@ export const SLOTS = [
   { k: 'j', tab: 'gear', name: 'Jackets & Hoodies' },
   { k: 'h', tab: 'gear', name: 'Hats & Caps' },
   { k: 'p', tab: 'gear', name: 'Backpacks' },
+  { k: 'd', tab: 'dogs', name: 'Guard Dogs' },
 ];
 
 // Weapon skins. mode: 0 camo blotches, 1 metallic solid with soft wear, 2 carbon weave.
@@ -73,7 +74,23 @@ export const PACKS = [
     bag: { id: 'duffel', m: 0, g: 0, c: '#1c2e5c', c2: '#c8a27a', p: 0, style: 'duffel', mat: 'canvas' } },
 ];
 
-export const ITEMS = [...SKINS, ...JACKETS, ...HATS, ...PACKS];
+// Loyal Survivor Dogs: a guard dog companion (game/guardDog.js) in Quiet Falls and Survival. Each tier is genuinely better:
+// st.spd run speed (m/s), st.bite damage per bite, st.cd seconds between bites, st.alert sneak-attack bark range (m), st.reach how far from you it will charge (m).
+// Online only the id travels (look.cos.d), so other players see your breed running beside you.
+export const DOGS = [
+  { id: 'gd_shepherd', slot: 'd', name: 'German Shepherd', short: 'Shepherd', breed: 'shepherd', price: 1200, pitch: 1.0, tier: 1, blurb: 'Loyal, sharp ears, classic black saddle.', sw: ['#b9803d', '#1e1813'],
+    st: { spd: 7.6, bite: 28, cd: 1.6, alert: 9, reach: 10 } },
+  { id: 'gd_husky', slot: 'd', name: 'Husky', short: 'Husky', breed: 'husky', price: 1800, pitch: 1.08, tier: 2, blurb: 'Ice-blue eyes, curled tail, built to run.', sw: ['#6f7782', '#f2f0ea'],
+    st: { spd: 8.7, bite: 36, cd: 1.35, alert: 11, reach: 11 } },
+  { id: 'gd_golden', slot: 'd', name: 'Golden Retriever', short: 'Goldie', breed: 'golden', price: 2400, pitch: .95, tier: 3, blurb: 'Big heart, bigger bite. Never leaves your side.', sw: ['#dca547', '#f0cf86'],
+    st: { spd: 9.4, bite: 46, cd: 1.15, alert: 13, reach: 12.5 } },
+  { id: 'gd_tactical', slot: 'd', name: 'Armored Tactical Hound', short: 'Tactical Hound', breed: 'tactical', price: 3500, pitch: .82, tier: 4, blurb: 'Armored K9 vest, red collar light, elite trained.', sw: ['#2c2c30', '#4b5236'],
+    st: { spd: 10.6, bite: 62, cd: .9, alert: 16, reach: 14 } },
+];
+/** Max of each dog stat (for the shop's stat bars). */
+export const DOG_MAX = { spd: 10.6, dps: 62 / .9, alert: 16 };
+
+export const ITEMS = [...SKINS, ...JACKETS, ...HATS, ...PACKS, ...DOGS];
 export const BY_ID = Object.fromEntries(ITEMS.map(x => [x.id, x]));
 export const itemOf = id => (id && Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : null);
 
