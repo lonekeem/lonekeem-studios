@@ -30,10 +30,10 @@
   var KEY='atq.modReload';
   function store(){ try{ return sessionStorage; }catch(e){ return null; } }
   function isModErr(m){ m=String(m||''); return /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Failed to load module script|Unable to preload|vite:preloadError/i.test(m); }
-  function inPlay(){ try{ return !!(window.__atqBooted && (window.__mpTown || window.__mpLobby || (window.__atq && /^(play|paused|loading)$/.test(window.__atq.state||'')))); }catch(e){ return false; } }
+  function inPlay(){ try{ return !!(window.__atqBooted && (window.__mpJoining || window.__mpTown || window.__mpLobby || (window.__atq && /^(play|paused|loading)$/.test(window.__atq.state||'')))); }catch(e){ return false; } }
   function reloadOnce(){
     // v1.9.72: never yank a player out of a running game back to the loading screen because some late file failed; that waits for the menu
-    if(inPlay()){ try{ console.warn('[atq] module load failed during play; not reloading'); window.__atqNeedReload=1; }catch(e){} return true; }
+    if(inPlay()){ try{ console.warn('[atq] module load failed during play; not reloading'); window.__atqNeedReload=1; showUpdateToast(); }catch(e){} return true; }
     var s=store();
     if(s && s.getItem(KEY)==='1') return false;
     try{ if(s) s.setItem(KEY,'1'); }catch(e){}
@@ -44,6 +44,23 @@
     }catch(e){ location.reload(); }
     return true;
   }
+  // v1.9.230: a file failed to load while joining / playing online -> a small non-destructive toast instead of a page reload
+  function showUpdateToast(){
+    try{
+      if(!document.body || document.getElementById('atqUpdToast')) return;
+      var d=document.createElement('div'); d.id='atqUpdToast'; d.setAttribute('role','status');
+      d.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 54px);transform:translateX(-50%);z-index:100001;display:flex;align-items:center;gap:10px;max-width:min(92vw,460px);padding:8px 8px 8px 14px;background:rgba(14,18,24,.95);color:#fff;border:1px solid rgba(233,185,73,.85);border-radius:12px;font:600 13px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.5)';
+      var t=document.createElement('span'); t.textContent='Update ready \u2014 finish your game or tap Reload';
+      var b=document.createElement('button'); b.type='button'; b.textContent='Reload'; b.style.cssText='font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #e9b949;background:#2a2210;color:#ffe9b0';
+      b.onclick=function(){ try{ var u=new URL(location.href); u.searchParams.set('atq', Date.now().toString(36)); location.replace(u.href); }catch(e){ location.reload(); } };
+      var x=document.createElement('button'); x.type='button'; x.textContent='\u2715'; x.setAttribute('aria-label','Dismiss'); x.style.cssText='font:inherit;padding:4px 8px;border:0;background:transparent;color:#cbd5e1';
+      x.onclick=function(){ try{ d.remove(); }catch(e){} };
+      ['touchstart','pointerdown','mousedown'].forEach(function(ev){ d.addEventListener(ev, function(e){ e.stopPropagation(); }, {passive:true}); });
+      d.appendChild(t); d.appendChild(b); d.appendChild(x); document.body.appendChild(d);
+      setTimeout(function(){ try{ d.remove(); }catch(e){} }, 15000);
+    }catch(e){}
+  }
+  window.__atqUpdateToast=showUpdateToast;
   // Drop the one-reload guard after a good boot so a later update can recover the same way.
   (function clearWhenBooted(){
     var n=0, t=setInterval(function(){
@@ -67,6 +84,7 @@
   function checkStaleHtml(){
     try{
       if(!/^https?:$/.test(location.protocol)) return;
+      if(inPlay()) return; // v1.9.230: never while joining / in an online game
       var curSrc=currentModuleSrc();
       if(!curSrc || !/assets\/index-/.test(curSrc)) return;
       fetch('./?atqcheck='+Date.now().toString(36), { cache:'no-store', headers:{ 'Cache-Control':'no-cache', 'Pragma':'no-cache' } })

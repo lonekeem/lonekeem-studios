@@ -48,6 +48,45 @@ export function writeCrumb(game, reason) {
   return row;
 }
 
+// v1.9.230 MP stability: the online town writes its own crumb (mode 'mp') every 10 s and on its own context loss, so a phone
+// killing an MP session finally shows up in atq_mp.crash_crumbs (the story-game crumb never covered the town).
+export function writeMpCrumb(renderer, reason, extra = {}) {
+  const snap = memSnap(renderer);
+  const ver = (typeof window !== 'undefined' && (window.ATQ_VER || window.__ATQ_VER)) || '';
+  const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+  const row = {
+    ver: String(ver || '').slice(0, 24),
+    reason: String(reason || 'play').slice(0, 24),
+    mode: 'mp',
+    wave: null,
+    qual: extra.qual ? String(extra.qual).slice(0, 16) : null,
+    heap: snap.heap || null,
+    heap_total: snap.heapTotal || null,
+    geo: snap.geo,
+    tex: snap.tex,
+    prog: snap.prog,
+    live_z: num(extra.liveZ),
+    dead_z: num(extra.deadZ),
+    plat: devicePlat(),
+    vw: typeof innerWidth === 'number' ? innerWidth | 0 : null,
+    vh: typeof innerHeight === 'number' ? innerHeight | 0 : null,
+    dpr: typeof devicePixelRatio === 'number' ? Math.round(devicePixelRatio * 100) / 100 : null,
+    pr: renderer && renderer.getPixelRatio ? Math.round(renderer.getPixelRatio() * 100) / 100 : null,
+    sm: num(extra.sm),
+  };
+  try { localStorage.setItem(KEY, JSON.stringify({ ...row, t: Date.now() })); } catch (e) { /* ignore */ }
+  return row;
+}
+
+// "The last MP session on this device died" flag (live marker left behind, or the town lost its GL context). The next join runs
+// a one-visit low-memory mode while it is fresh (30 min); a long clean session clears it.
+const MP_CRASH_KEY = 'atq.mp.crashAt', MP_CRASH_MS = 30 * 60e3;
+export function noteMpCrash(why) { try { localStorage.setItem(MP_CRASH_KEY, JSON.stringify({ t: Date.now(), why: String(why || 'crash').slice(0, 16) })); } catch (e) { /* ignore */ } }
+export function mpCrashRecent(now = Date.now()) {
+  try { const o = JSON.parse(localStorage.getItem(MP_CRASH_KEY) || 'null'); return o && o.t && now - o.t >= 0 && now - o.t < MP_CRASH_MS ? o : null; } catch (e) { return null; }
+}
+export function clearMpCrash() { try { localStorage.removeItem(MP_CRASH_KEY); } catch (e) { /* ignore */ } }
+
 export function readCrumb() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -66,6 +105,7 @@ const INTERESTING = new Set(['play', 'contextlost', 'pagehide', 'pressure', 'boo
 export async function uploadPendingCrumb() {
   const o = readCrumb();
   clearCrumb();
+  if (o && o.mode === 'mp' && (o.reason === 'contextlost' || o.reason === 'pressure')) noteMpCrash('gl'); // v1.9.230: next join starts in low-memory mode
   if (!o || !INTERESTING.has(o.reason)) return false;
   if (o.t && Date.now() - o.t > 7 * 86400000) return false;
   try {

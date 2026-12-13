@@ -154,6 +154,12 @@ export function persistQual(name) {
   } catch (e) { /* ignore */ }
 }
 
+// v1.9.230 MP crash recovery: a one-visit cap (one tier lower + optional pixel-ratio ceiling) for the online town after the
+// last MP session on this device was killed. Lives in memory only (never written to settings); the town clears it on exit.
+let SESSION_CAP = null;
+export function setSessionQualCap(cap) { SESSION_CAP = cap || null; }
+export function getSessionQualCap() { return SESSION_CAP; }
+
 export function resolveQuality(settings, caps) {
   const s = readSettings(settings);
   // AQG-145: Auto resolves to Low or High only (autoQuality never returns the old heavy presets).
@@ -164,6 +170,12 @@ export function resolveQuality(settings, caps) {
   const raw = id === 'low' ? PRESETS.low : PRESETS.high;
   const c = caps && (caps.cssW || caps.phone != null) ? caps : deviceCaps(caps);
   const Q = budgetQuality(raw, c);
+  if (SESSION_CAP) {
+    const Q2 = Object.assign({}, id === 'low' ? Q : budgetQuality(PRESETS.low, c));
+    if (SESSION_CAP.prMax > 0) Q2._pr = Math.min(pixelRatioFor(Q2), SESSION_CAP.prMax);
+    Q2._lowMem = 1;
+    return { id: 'low', auto, Q: Q2, caps: c, setting: saved, picked: id, lowMem: true };
+  }
   return { id: raw.name, auto, Q, caps: c, setting: saved, picked: id };
 }
 
