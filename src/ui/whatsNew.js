@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.230 update
+export const HIGHLIGHTS = [ // v1.9.231 update
+  { ic: '📦', b: 'Upgraded Online Multiplayer Air-Drop Supply Crates', s: 'Air-drop supply crates in Online Multiplayer now drop guns, melee weapons, generous ammo, and health supplies (med kits, bandages, canned food), and your weapon bar and Medkit button update right away when you open one' },
   { ic: '🔌', b: 'Online Multiplayer Stability & Disconnect Fix', s: 'Fixed players getting dropped out of Online Multiplayer: memory is now cleared between matches, the game no longer reloads itself while you are in the lobby or loading, graphics step down to low-memory mode after a crash, and connections are smoother with 3 or more players. Your player also stays in the game during brief app switches' },
   { ic: '📲', b: 'Get the App Moved Under QR on the Home Screen', s: 'The Get the App button now sits right under the QR button on the Home Screen, stacked with Messages and QR on the top-left for a cleaner layout' },
   { ic: '📱', b: 'Share QR Code on the Home Screen', s: 'Tap the small QR button on the Home Screen to open a scannable QR code for After the Quiet. Friends can scan it with their phone camera to open the game, or you can tap Copy Link or Share to send it to them' },
