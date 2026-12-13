@@ -39,8 +39,12 @@ function roadGraph() {
  *  hp / dmg: every ordinary zombie has 2.1x the health (night runners 1.8x, Brute 1.5x) and bites for 14 (was 11); night runners 17 (13), Brute 28 (24). cd / wind: the next punch comes 1.0-1.5 s (was 1.2-1.8) after a .28 s wind-up (.35).
  *  det: notice radius 18 m / 9 m crouched (14 / 7). chase: +12% chase speed (+6% for runners). Packs of 4-7 roam together; one pack member noticing / being hit / hearing a shot wakes the rest. */
 export const MP_TUNE = { hp: 2.1, nhp: 1.8, dmg: 14, ndmg: 17, bdmg: 28, cdLo: 1.0, cdHi: 1.5, wind: .28, det: 18, detCrouch: 9, loseK: 2.6, chase: 1.12, runChase: 1.06, packMin: 4, packMax: 7, alertR: 18, packLo: 52, packHi: 100, mixDay: [.05, .06, .30], mixNight: [.07, .06, .38] };
-/** town zombie kind roll for tuned multiplayer: [tank, spitter, runner] shares (walkers are the rest). Day 30% runners (was 15%), night 38%. */
-export function mixPackKind(r, night) { const m = night ? MP_TUNE.mixNight : MP_TUNE.mixDay; if (r < m[0]) return 'tank'; if (r < m[0] + m[1]) return 'spitter'; if (r < m[0] + m[1] + m[2]) return 'runner'; return 'walker'; }
+/** town zombie kind roll for tuned multiplayer: [tank, spitter, runner] shares (walkers are the rest). Day 30% runners (was 15%), night 38%.
+ *  v1.9.231: Online Multiplayer has no throwing / spitting zombies, so the old Spitter share now rolls a plain walker. */
+export function mixPackKind(r, night) { const m = night ? MP_TUNE.mixNight : MP_TUNE.mixDay; if (r < m[0]) return 'tank'; if (r < m[0] + m[1]) return 'walker'; if (r < m[0] + m[1] + m[2]) return 'runner'; return 'walker'; }
+/** v1.9.231: kinds that throw / spit projectiles are never allowed in the multiplayer town (free roam, solo practice, co-op story missions in town). Story Mode and Survival keep their Spitters (src/game). */
+export const MP_NO_THROW = new Set(['spitter']);
+export const mpSafeKind = (k) => (MP_NO_THROW.has(k) ? 'walker' : k);
 let blood = null; const BLOOD_MAX = 14; /* AQG-149: tight blood-pool recycle (70 -> 28 -> 14); map-corpse pools are permanent and never counted */
 // lying bodies must rest ON the road: measure the lowest skinned vertex once the fall animation is over and lift the root by what sank in (+3.5 cm)
 const _sv = new THREE.Vector3();
@@ -86,7 +90,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     if (out.noSpawn && o.sid == null) { const q = out.noSpawn(x, z); if (q) { x = q[0]; z = q[1]; } } // AQG-98: never inside the family farm
     const lseed = o.lseed != null ? (o.lseed | 0) : ((zseed++ * 7919 + (seed * 104729)) | 0);
     const look = Object.assign(randomLook(lseed, true), { grime: 1, blood: R(.5, 1) }); if (o.rig !== undefined) look.rig = o.rig; /* same override as story spawnZ */
-    const kind = o.kind || (o.runner === true ? 'runner' : o.runner === false ? 'walker' : tuned ? mixPackKind(rnd(), nightMul > 1.2) : mixTownKind(rnd()));
+    const kind = mpSafeKind(o.kind || (o.runner === true ? 'runner' : o.runner === false ? 'walker' : tuned ? mixPackKind(rnd(), nightMul > 1.2) : mixTownKind(rnd()))); /* v1.9.231: every town spawn (ambient, packs, horde, night, missions, activities, infestations, synced rows from older clients) goes through make(): a Spitter becomes a plain walker */
     applyKindLook(look, kind);
     const ks = kindStats(kind, o, 0, look); const hpm = ks.brute ? 1 : kind === 'nrunner' ? (tuned ? TU.nhp : 1) : nightMul * (tuned ? TU.hp : 1); /* AQG-116: night packs keep their own fixed hp */
     const c = new Char(lib, look, ks.scale); c.root.position.set(x, 0, z); c.root.rotation.y = R(0, 6.28); scene.add(c.root);
