@@ -56,11 +56,11 @@ export function rollKinds(n, r, buildingKind) {
     const x = r();
     if (buildingKind === 'shed') out.push(x < .35 ? 'runner' : 'walker');
     else if (x < .1) out.push('tank');
-    else if (x < .26) out.push('spitter');
+    else if (x < .26) out.push('walker'); /* v1.9.231: no Spitters in Online Multiplayer */
     else if (x < .52) out.push('runner');
     else out.push('walker');
   }
-  if (n >= 4 && buildingKind !== 'shed' && !out.includes('tank') && !out.includes('spitter')) out[n - 1] = r() < .45 ? 'tank' : 'spitter';
+  if (n >= 4 && buildingKind !== 'shed' && !out.includes('tank') && !out.includes('spitter')) out[n - 1] = r() < .45 ? 'tank' : 'walker'; /* v1.9.231: no Spitters in Online Multiplayer */
   return out;
 }
 
