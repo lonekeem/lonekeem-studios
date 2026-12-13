@@ -135,7 +135,10 @@ export function attachClanTurf(o) {
     const flag = new THREE.Mesh(flagGeo, flagMat); flag.position.y = 7.05 - FH / 2; flag.name = 'clanTurfFlag'; pole.add(flag);
     sp.cols.push(col.add(fx - .3, fx + .3, fz - .3, fz + .3, 'prop', true));
     // entrance sign on a post beside the door (to the other side), facing out
-    const sx = sp.x + sp.nx * 1.15 - sp.px * 1.65, sz = sp.z + sp.nz * 1.15 - sp.pz * 1.65; const sy = heightAt ? heightAt(sx, sz) : sp.y;
+    // Fire Station 1 has its engine parked right where the sign would stand (inside the truck), so pick the first free spot beside the door
+    let so = 1.15, sl = -1.65;
+    for (const [co, cl] of [[1.15, -1.65], [1.15, -3.4], [2.6, -2.6], [3.6, -1.2], [1.15, 4.6], [2.8, 4.4], [1.15, 1.65]]) { const tx = sp.x + sp.nx * co + sp.px * cl, tz = sp.z + sp.nz * co + sp.pz * cl; if (!col.hit(tx, tz, .8)) { so = co; sl = cl; break; } }
+    const sx = sp.x + sp.nx * so + sp.px * sl, sz = sp.z + sp.nz * so + sp.pz * sl; const sy = heightAt ? heightAt(sx, sz) : sp.y;
     const sign = new THREE.Group(); sign.position.set(sx, sy, sz); sign.rotation.y = yaw; grp.add(sign);
     const post = new THREE.Mesh(G.post, M.wood); post.position.y = .62; sign.add(post);
     const signMat = new THREE.MeshStandardMaterial({ roughness: .8, emissive: 0xffffff, emissiveIntensity: .32 });
