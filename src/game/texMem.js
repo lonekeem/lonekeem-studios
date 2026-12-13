@@ -14,7 +14,7 @@ export function dropCpuTextures(renderer, root) {
     return !!(img.width && img.height && typeof img.getContext === 'function');
   };
   const dropTex = (tex) => {
-    if (!tex || !tex.isTexture || seen.has(tex) || tex.userData.cpuDropped) return;
+    if (!tex || !tex.isTexture || seen.has(tex) || tex.userData.cpuDropped || tex.userData.keepCpu) return; // keepCpu: live canvases redrawn during play (e.g. vault status tags)
     seen.add(tex);
     const img = tex.image || (tex.source && tex.source.data);
     if (!img) return;
