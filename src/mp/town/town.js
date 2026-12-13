@@ -379,16 +379,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
         if (W && W.streamWilds) W.streamWilds(me.x, me.z, n >= 2 ? 140 : 180);
       } catch (e) { /* ignore */ }
     },
-    setQual: (name) => {
-      try {
-        name = normalizeQual(name); // AQG-145: only 'auto' / 'low' / 'high' are saved
-        const s = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {};
-        s.qual = name;
-        localStorage.setItem('atq3.settings', JSON.stringify(s));
-        if (SET) SET.qual = name;
-        applyTownQuality();
-      } catch (e) { /* ignore */ }
-    },
+    // v1.9.240: no setQual hook. Memory pressure only lowers this session (dropQuality); it never writes the saved Graphics setting.
   });
     const carSpot = new THREE.SpotLight('#fff1d6', 0, 34, .5, .5, 1.3); carSpot.castShadow = false; scene.add(carSpot, carSpot.target); // ONE real headlight beam for the car you drive (created up front: no shader recompiles)
   try { patchCutaway(W.M); roomL = makeRoomLights(scene); } catch (e) { /* indoor look */ }
