@@ -54,11 +54,16 @@ function swDefs(id, sw) {
   <linearGradient id="cg_${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset=".55" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
   <pattern id="cc_${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${a}"/><rect width="4" height="4" fill="${b}"/><rect x="4" y="4" width="4" height="4" fill="${b}"/></pattern></defs>`;
 }
+let pvGun = (() => { try { return localStorage.getItem('atq.cos.pvGun') || 'rifle'; } catch (e) { return 'rifle'; } })();
+let PV = null; // ./gunPreview.js once loaded (three.js renderer for the real gun pictures)
+const PV_GUNS = [['rifle', 'Rifle'], ['pistol', 'Pistol'], ['shotgun', 'Shotgun'], ['smg', 'SMG']];
 function icon(it) {
   const sw = it.sw || ['#555'];
   if (it.slot === 's') {
+    const url = PV && PV.previewCached(pvGun, it.id);
+    if (url) return `<img class="csGun" src="${url}" alt="${esc(it.name)} on the ${pvGun}" draggable="false">`;
     const fill = it.id === 'ws_std' ? '#2c2f33' : it.mode === 1 ? `url(#cg_${it.id})` : it.mode === 2 ? `url(#cc_${it.id})` : `url(#cp_${it.id})`;
-    return `<svg viewBox="0 0 120 56" aria-hidden="true">${swDefs(it.id, sw)}<path d="M6 20h62l4-6h20l2 6h20v9H96l-3 4H74l-6 18H52l5-18H34l-6 10H14l3-14H6z" fill="${fill}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><rect x="66" y="9" width="22" height="5" rx="2" fill="#1a1b1e"/><circle cx="104" cy="24.5" r="2" fill="#0b0c0d"/></svg>`;
+    return `<svg class="csSvg" viewBox="0 0 120 56" aria-hidden="true">${swDefs(it.id, sw)}<path d="M6 20h62l4-6h20l2 6h20v9H96l-3 4H74l-6 18H52l5-18H34l-6 10H14l3-14H6z" fill="${fill}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><rect x="66" y="9" width="22" height="5" rx="2" fill="#1a1b1e"/><circle cx="104" cy="24.5" r="2" fill="#0b0c0d"/></svg>`;
   }
   const a = sw[0], b = sw[1] || sw[0];
   const fill = it.id === 'cj_camo_jacket' || it.id === 'cp_scout_camo' ? `url(#cp_${it.id})` : a;
@@ -80,6 +85,7 @@ function ensurePanel() {
   panel.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target.closest('button') : null; if (!t) return; e.preventDefault(); e.stopPropagation();
     if (t.id === 'csClose') return closeCosShop();
+    if (t.dataset.pv) { pvGun = t.dataset.pv; try { localStorage.setItem('atq.cos.pvGun', pvGun); } catch (e) { /* private mode */ } render(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; render(); const g = panel.querySelector('.csBody'); if (g) g.scrollTop = 0; return; }
     if (t.dataset.buy) return void buy(t.dataset.buy);
     if (t.dataset.off) return void takeOff(t.dataset.off);
@@ -106,13 +112,25 @@ function render() {
   const s = liveSave(); const eq = equippedOf(s); for (const k of Object.keys(eq)) if (!ownsItem(s, eq[k])) delete eq[k];
   const sec = (name, list) => `<h3>${name}</h3><div class="csGrid">${list.map(it => card(it, s, eq)).join('')}</div>`;
   const body = tab === 'skins'
-    ? `<p class="csNote">Skins show on your guns in first and third person, in Survival and in Quiet Falls (other players see them too). Story Mode keeps the factory look.</p><div class="csGrid">${SKINS.map(it => card(it, s, eq)).join('')}</div>`
+    ? `<div class="csPvRow"><span class="csPvL">Preview on</span>${PV_GUNS.map(([id, n]) => `<button type="button" data-pv="${id}" class="csPv${pvGun === id ? ' on' : ''}">${n}</button>`).join('')}</div><p class="csNote">One skin covers every gun you hold, first and third person, in Survival and Quiet Falls (other players see it too). Story Mode keeps the factory look.</p><div class="csGrid csSkins">${SKINS.map(it => card(it, s, eq)).join('')}</div>`
     : `<p class="csNote">Wear them in Quiet Falls; other players see your look. Nothing changes your character unless you equip it. Backpacks are look-only (carry space still comes from Armory bags).</p>${sec('Jackets &amp; Hoodies', JACKETS)}${sec('Hats &amp; Caps', HATS)}${sec('Backpacks', PACKS)}`;
   const keepScroll = panel.querySelector('.csBody'); const st = keepScroll ? keepScroll.scrollTop : 0;
   panel.innerHTML = `<div class="csCard0"><div class="csHead"><h2>Cosmetics Shop</h2><span class="csCash" id="csCash">${money(walletCash())}</span><button type="button" id="csClose" aria-label="Close">✕</button></div>
     <div class="csTabs"><button type="button" data-tab="skins" class="${tab === 'skins' ? 'on' : ''}">Weapon Skins</button><button type="button" data-tab="gear" class="${tab === 'gear' ? 'on' : ''}">Outfits &amp; Gear</button><span class="csHint">Shared cash · in-game money only</span></div>
     <div class="csBody">${body}</div></div>`;
   const nb = panel.querySelector('.csBody'); if (nb && st) nb.scrollTop = st;
+  if (tab === 'skins') fillGuns();
+}
+// real 3D gun pictures (rendered once per gun + skin, then cached); the flat icon shows until they are ready or if WebGL is off
+let pvBusy = 0;
+function fillGuns() {
+  const gun = pvGun; const ids = SKINS.map(x => x.id);
+  if (PV && ids.every(id => PV.previewCached(gun, id))) return;
+  const tok = ++pvBusy;
+  import('./gunPreview.js').then(m => { PV = m; return m.renderSkinPreviews(gun, ids); }).then(urls => {
+    if (!panel || tok !== pvBusy || gun !== pvGun || tab !== 'skins') return;
+    for (const id of ids) { const u = urls[id]; const box = panel.querySelector(`.csCard[data-id="${id}"] .csIc`); if (u && box) { const it = itemOf(id); box.innerHTML = `<img class="csGun" src="${u}" alt="${esc(it.name)} on the ${gun}" draggable="false">`; } }
+  }).catch(e => console.warn('gun preview', e));
 }
 
 // ---------- toast ----------
@@ -139,12 +157,18 @@ const CSS = `
 #cosShop .csCard.on{border-color:#ffd34a;box-shadow:0 0 0 1px #ffd34a55 inset}
 #cosShop .csIc{height:58px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:radial-gradient(circle,rgba(230,240,232,.16),rgba(230,240,232,.03) 70%)}
 #cosShop .csIc svg{height:100%;max-width:100%}
+#cosShop .csSkins .csIc{height:66px;background:radial-gradient(ellipse at 50% 55%,rgba(230,240,232,.26),rgba(230,240,232,.04) 72%)}
+#cosShop .csIc img.csGun{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#cosShop .csPvRow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 0 5px}
+#cosShop .csPvL{font:700 12px system-ui,sans-serif;opacity:.8;margin-right:2px}
+#cosShop .csPv{width:auto;margin:0;min-height:32px;padding:2px 12px;border-radius:999px;border:1px solid #2f6b45;background:rgba(0,0,0,.28);color:#cfe3d5;font:700 12.5px system-ui,sans-serif;cursor:pointer}
+#cosShop .csPv.on{background:#2f6b45;border-color:#7fd49a;color:#fff}
 #cosShop .csCard b{font:800 13.5px/1.2 system-ui,sans-serif;color:#fff}
 #cosShop .csBl{font:11px/1.25 system-ui,sans-serif;opacity:.78;flex:1}
-#cosShop .csRow{display:flex;align-items:center;gap:6px;margin-top:2px}
-#cosShop .csPrice{font:800 14px system-ui,sans-serif;color:#ffd34a;flex:1}
+#cosShop .csRow{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:2px;min-width:0}
+#cosShop .csPrice{font:800 14px system-ui,sans-serif;color:#ffd34a;min-width:0}
 #cosShop .csPrice.own{color:#9be37a;font-size:12.5px}
-#cosShop .csBtn{width:auto;margin:0;min-height:36px;padding:3px 10px;border-radius:9px;font:800 12.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;border:1px solid #2f6b45;background:rgba(0,0,0,.3);color:#e6efe8}
+#cosShop .csBtn{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;margin:0;min-height:36px;padding:3px 8px;border-radius:9px;font:800 12.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;border:1px solid #2f6b45;background:rgba(0,0,0,.3);color:#e6efe8}
 #cosShop .csBtn.buy{background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;border-color:#ffd34a}
 #cosShop .csBtn.eqb{background:#2f6b45;border-color:#7fd49a}
 #cosShop .csBtn:disabled{opacity:.55;cursor:default}
@@ -152,7 +176,7 @@ const CSS = `
 #cosShop .csBadge{position:absolute;top:5px;right:6px;font:900 9.5px system-ui,sans-serif;font-style:normal;letter-spacing:.06em;padding:2px 6px;border-radius:999px;z-index:1}
 #cosShop .csBadge.eq{background:#ffd34a;color:#1b1404}
 #cosShop .csBadge.own{background:#2f6b45;color:#dff5e6}
-@media (max-height:430px){#cosShop .csCard0{padding:6px 10px;gap:5px}#cosShop h2{font-size:16px}#cosShop .csTabs button{min-height:34px;padding:3px 12px}#cosShop .csIc{height:46px}#cosShop .csBl{display:none}#cosShop .csGrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
+@media (max-height:430px){#cosShop .csCard0{padding:6px 10px;gap:5px}#cosShop h2{font-size:16px}#cosShop .csTabs button{min-height:34px;padding:3px 12px}#cosShop .csIc{height:46px}#cosShop .csSkins .csIc{height:58px}#cosShop .csPv{min-height:30px}#cosShop .csBl{display:none}#cosShop .csGrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
 #csToast{position:fixed;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 10px);transform:translate(-50%,8px);z-index:121;max-width:min(88vw,620px);padding:6px 14px;border-radius:999px;background:rgba(6,20,12,.96);border:1px solid #ffd34a;color:#ffe9a8;font:650 12.5px/1.25 system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #csToast.on{opacity:1;transform:translate(-50%,0)}`;
 

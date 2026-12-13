@@ -463,7 +463,10 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       if (lift > .02 && lift < 1.8) { root.position.y += lift; root.updateMatrixWorld(true); }
     } catch (e) { /* bounds */ }
   };
-  const besideCar = (c) => { const s = Math.sin(c.ry), cc = Math.cos(c.ry); const sides = [[cc, -s], [-cc, s]]; for (const [dx, dz] of sides) { const nx = c.x + dx * 2.3, nz = c.z + dz * 2.3; if (!col.hit(nx, nz, .4)) { me.x = nx; me.z = nz; me.y = heightAt(W, nx, nz); return; } } me.x = c.x + cc * 2.3; me.z = c.z - s * 2.3; me.y = heightAt(W, me.x, me.z); };
+  // v1.9.233: step out just clear of the car's box (driver side first, then passenger, front, back), never inside this or another car / a wall
+  const besideCar = (c) => { const s = Math.sin(c.ry), cc = Math.cos(c.ry); const off = (c.hw || .95) + .62, hl = (c.L || 4.5) / 2 + .62; const spots = [[cc * off, -s * off], [-cc * off, s * off], [cc * (off + .6), -s * (off + .6)], [-cc * (off + .6), s * (off + .6)], [s * hl, cc * hl], [-s * hl, -cc * hl]];
+    for (const [dx, dz] of spots) { const nx = c.x + dx, nz = c.z + dz; if (!col.hit(nx, nz, .4) && !insideCar(nx, nz, .38)) { me.x = nx; me.z = nz; me.y = heightAt(W, nx, nz); return; } }
+    me.x = c.x + cc * off; me.z = c.z - s * off; me.y = heightAt(W, me.x, me.z); };
   const playStoryCarHit = (kind, pos, killed) => {
     try {
       if (typeof window !== 'undefined') {
@@ -764,12 +767,26 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const offLeave = onAppLeave(() => { if (!townOn) return; try { net.away(true); } catch (e) { /* v1.9.230: peers keep us (marked away) instead of dropping us after 15 s */ } openPause(); try { aud.suspendAll(); } catch (e) { /* ignore */ } });
   const offReturn = onAppReturn(() => { if (!townOn) return; try { net.resumed(); net.away(false); } catch (e) { /* v1.9.230: fresh grace for everyone before the pruner runs */ } openPause(); });
   net.onAway = (p, on) => { const r = remotes.get(p.id); const m = r && r.tag && r.tag.material; if (m) { m.transparent = true; m.opacity = on ? .45 : 1; } }; /* v1.9.230: an away player's name tag dims */
-  const collideMe = (p, dx, dz, r, lift) => { const twIn = W.towerAt && W.towerAt(p.x, p.z); let [px, pz] = twIn && insideTower(twIn, p.x, p.z) ? [p.x + dx, p.z + dz] : col.push(p.x + dx, p.z + dz, r, undefined, lift); for (const k of cars) { if (lift != null && carTop(k) && carTop(k) <= lift) continue; /* AQG-146: you are on / above this parked car */ for (const [cx, cz] of k.circles()) { const ddx = px - cx, ddz = pz - cz, d = Math.hypot(ddx, ddz); if (d < k.rad + r && d > 1e-4) { px = cx + ddx / d * (k.rad + r); pz = cz + ddz / d * (k.rad + r); } } } if (slopeBlocked(W, p.x, p.z, px, pz)) return; p.x = clamp(px, -BOUNDS.x + 3, BOUNDS.x - 3); p.z = clamp(pz, -BOUNDS.z + 3, BOUNDS.z - 3); };
+  // v1.9.233: on-foot players vs cars use the car's real footprint (a rotated box: length x body width) instead of the two bumper circles,
+  // which left a gap at the doors you could walk straight through. Trailers keep their circles. Returns the pushed-out point or null.
+  const carObbPush = (k, px, pz, r) => {
+    const s = Math.sin(k.ry || 0), c = Math.cos(k.ry || 0); const dx = px - k.x, dz = pz - k.z;
+    const hl = (k.L || 4.5) / 2 - .04, hw = k.hw || .95; if (Math.abs(dx) > hl + hw + r + .5 || Math.abs(dz) > hl + hw + r + .5) return null;
+    const u = dx * s + dz * c, v = dx * c - dz * s; // along the car / across it
+    const cu = clamp(u, -hl, hl), cv = clamp(v, -hw, hw); let nu, nv;
+    if (u === cu && v === cv) { const eu = hl - Math.abs(u), ev = hw - Math.abs(v); if (ev <= eu) { nu = u; nv = (v >= 0 ? 1 : -1) * (hw + r); } else { nu = (u >= 0 ? 1 : -1) * (hl + r); nv = v; } } // centre inside: out through the nearest side
+    else { const du = u - cu, dv = v - cv, d = Math.hypot(du, dv); if (d >= r - 1e-4) return null; nu = cu + du / d * r; nv = cv + dv / d * r; } // slide along the side / round the corner
+    return [k.x + nu * s + nv * c, k.z + nu * c - nv * s];
+  };
+  const trailerCircles = (k) => (k.trailer && k.trailer.circles ? k.trailer.circles() : []);
+  const pushFromCars = (px, pz, r, lift) => { for (let it = 0; it < 2; it++) { let moved = false; for (const k of cars) { if (k === me.drv) continue; if (lift != null && carTop(k) && carTop(k) <= lift) continue; /* AQG-146: you are on / above this parked car */ const o = carObbPush(k, px, pz, r); if (o) { px = o[0]; pz = o[1]; moved = true; } for (const [cx, cz] of trailerCircles(k)) { const ddx = px - cx, ddz = pz - cz, d = Math.hypot(ddx, ddz), rr = (k.trailer.rad || k.rad) + r; if (d < rr && d > 1e-4) { px = cx + ddx / d * rr; pz = cz + ddz / d * rr; moved = true; } } } if (!moved) break; } return [px, pz]; };
+  const insideCar = (x, z, r, skip) => cars.some(k => k !== skip && k !== me.drv && !!carObbPush(k, x, z, r));
+  const collideMe = (p, dx, dz, r, lift) => { const twIn = W.towerAt && W.towerAt(p.x, p.z); let [px, pz] = twIn && insideTower(twIn, p.x, p.z) ? [p.x + dx, p.z + dz] : col.push(p.x + dx, p.z + dz, r, undefined, lift); { const q = pushFromCars(px, pz, r, lift); if (q[0] !== px || q[1] !== pz) { if (col.push(q[0], q[1], r * .8, undefined, lift)[2] && !col.push(p.x, p.z, r * .8, undefined, lift)[2]) return; /* a car would push you into a wall: stay put instead of clipping in */ px = q[0]; pz = q[1]; } } if (slopeBlocked(W, p.x, p.z, px, pz)) return; p.x = clamp(px, -BOUNDS.x + 3, BOUNDS.x - 3); p.z = clamp(pz, -BOUNDS.z + 3, BOUNDS.z - 3); };
   /* AQG-146 climbing: parked cars and low props (crates, dumpsters, tyre stacks, benches, picnic tables, hay bales, low fences) have a top you can
      jump onto / vault over. Cars only while parked (a car that drives off just pushes you away again); trucks, semis and buses stay walls. */
   const carTop = (k) => { if (!k || k.heavy || k.trailer || Math.abs(k.v || 0) > .6 || k === me.drv) return 0; const ry = k.roofY || 1.45; if (ry > 1.85 || (k.L || 4.5) > 6.2) return 0; return Math.min(1.3, Math.max(.95, ry - .22)); };
   const climbables = (x, z, R) => { const out = col.near ? col.near(x, z, R).filter(c => c.h != null) : []; for (const k of cars) { const top = carTop(k); if (!top || Math.abs(k.x - x) > R + 4 || Math.abs(k.z - z) > R + 4) continue; const sn = Math.sin(k.ry), cs = Math.cos(k.ry), hl = (k.L || 4.5) / 2 - .45, e = .8; for (let u = -hl; u <= hl + 1e-3; u += Math.max(.3, hl / 3)) { const cx = k.x + sn * u, cz = k.z + cs * u; out.push({ x0: cx - e, x1: cx + e, z0: cz - e, z1: cz + e, h: top, car: k }); } /* squares along the body = the whole roof / hood, not just the two bumper circles */ } return out; };
-  const solidAt = (x, z, r, lift) => { if (col.push(x, z, r, undefined, lift)[2]) return true; for (const k of cars) { const top = carTop(k); if (top && top <= lift) continue; for (const [cx, cz] of k.circles()) if (Math.hypot(x - cx, z - cz) < k.rad + r) return true; } return false; };
+  const solidAt = (x, z, r, lift) => { if (col.push(x, z, r, undefined, lift)[2]) return true; for (const k of cars) { if (k === me.drv) continue; const top = carTop(k); if (top && top <= lift) continue; if (carObbPush(k, x, z, r)) return true; for (const [cx, cz] of trailerCircles(k)) if (Math.hypot(x - cx, z - cz) < (k.trailer.rad || k.rad) + r) return true; } return false; };
   const stubP = { root: { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } }, oneShot: null, play() {}, locomote() { return true; } };
   const CTX = () => ({ P: me.av.motion || (stubP.root = me.av.root, stubP), s: S, I: inp, set: shim.settings || SET, yaw: camYaw + Math.PI, fp, gun: !!curGun(), holdId: heldId(), aimTwist: true, runMul: 1, audio: aud, onMeleeHit: meleeLand, collide: collideMe, climbables: me.ly == null ? climbables : null, solidAt, uncrouch: () => { shim.state.crouch = false; }, onBufferedJump: () => { if (!me.drv && !me.ride && !me.rest && me.dead <= 0) tryJump(CTX()); } });
   // footsteps: two per locomotion cycle, surface by location (road / grass / indoors), positional
