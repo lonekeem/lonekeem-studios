@@ -49,7 +49,7 @@ const CSS = `#hzBanner{position:absolute;left:50%;top:calc(max(6px,env(safe-area
 #obj .dnclk.hz{color:#ff9a7a;font-weight:700}
 @media (max-height:430px){#hzBanner{top:calc(max(4px,env(safe-area-inset-top)) + 92px)}#hzBanner .hzt{font-size:15px;padding:4px 12px}#hzBanner .hzs{font-size:11px}}`;
 
-export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCash, blocked, resolve = resolveQuality }) {
+export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCash, blocked, turfSpawn, resolve = resolveQuality }) {
   const ST = { n: 0, mode: MODE.NONE, tier: 0, wave: 0, rem: 0, killed: 0, total: 0, timer: 0 };
   try { const d = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (d && d.n >= 0) ST.n = d.n | 0; } catch (e) { /* private mode */ }
   let armed = false, spawnAcc = 0, tanksLeft = 0, banT = 0, dawnT = 0, died = false, inHorde = false, paid = 0, capScale = 1, sirenT = 0, lastHzAt = 0, kills0 = 0;
@@ -104,7 +104,7 @@ export function attachHorde({ DN, Z, getMe, getPlayers, toast, aud, root, payCas
         ST.timer += dt; const T0 = T();
         if (ST.wave < T0.waves.length && ST.timer >= ST.wave * T0.gap) { const k = 1 + .25 * Math.min(3, players() - 1); const n = Math.round(T0.waves[ST.wave] * HORDE_MUL * k); ST.rem += n; tanksLeft += Math.min(n, T0.tank[ST.wave] | 0); ST.wave++; if (ST.wave > 1) { banner('WAVE ' + ST.wave + ' OF ' + T0.waves.length, n + ' more are coming in.', 4); try { aud && aud.hordeSiren && ST.wave === T0.waves.length && siren('start'); } catch (e) { /* sfx */ } } }
         spawnAcc += dt; const alive = (Z.stats && Z.stats().alive) || 0, cap = capNow();
-        if (spawnAcc >= .7 && ST.rem > 0) { spawnAcc = 0; let can = Math.min(cap - alive, alive < cap * .5 ? 3 : 2); /* AQG-124: 3 / 2 per tick (was 2 / 1) */ while (can-- > 0 && ST.rem > 0) { const wi = Math.max(0, ST.wave - 1); let kind = 'walker'; const r = Math.random(); if (tanksLeft > 0 && r < tanksLeft / Math.max(1, ST.rem)) { kind = 'tank'; tanksLeft--; } else if (r < .22 + .05 * wi) kind = 'runner'; /* v1.9.231: no Spitters in Online Multiplayer (late waves stay walkers / runners / tanks) */ if (Z.hordeSpawn(kind)) ST.rem--; else break; } }
+        if (spawnAcc >= .7 && ST.rem > 0) { spawnAcc = 0; let can = Math.min(cap - alive, alive < cap * .5 ? 3 : 2); /* AQG-124: 3 / 2 per tick (was 2 / 1) */ while (can-- > 0 && ST.rem > 0) { const wi = Math.max(0, ST.wave - 1); let kind = 'walker'; const r = Math.random(); if (tanksLeft > 0 && r < tanksLeft / Math.max(1, ST.rem)) { kind = 'tank'; tanksLeft--; } else if (r < .22 + .05 * wi) kind = 'runner'; /* v1.9.231: no Spitters in Online Multiplayer (late waves stay walkers / runners / tanks) */ if ((turfSpawn && turfSpawn(kind)) || Z.hordeSpawn(kind)) ST.rem--; else break; /* AQG-160: part of the horde pushes on claimed clan safehouses */ } }
         if (ST.wave >= T0.waves.length && ST.rem <= 0 && Z.hordeAlive() === 0) { setMode(MODE.CLEAR); }
       }
     } else if (ST.mode === MODE.DAWN) { dawnT += dt; if (dawnT > 30) setMode(MODE.NONE); }
