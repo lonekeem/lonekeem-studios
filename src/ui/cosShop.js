@@ -4,7 +4,7 @@
 // Bought ids ride in save.cosmetics, worn ids in save.cosEq (local save + the Google cloud save, merged in mp/savemerge.js).
 // In-game cash only: there are no real-money purchases.
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
-import { SKINS, JACKETS, HATS, PACKS, itemOf, ownsItem, equippedOf, buyAndEquip, unequipSlot } from '../game/cosItems.js';
+import { SKINS, JACKETS, HATS, PACKS, DOGS, DOG_MAX, itemOf, ownsItem, equippedOf, buyAndEquip, unequipSlot } from '../game/cosItems.js';
 import { landCss } from './landCss.js';
 
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
@@ -40,12 +40,13 @@ export function buy(id) { // buy if needed + equip
     const r = buyAndEquip(s, id, pay);
     if (r.ok) {
       commit(s); try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('confirm'); } catch (e) { /* sfx */ }
-      toast((r.bought ? 'Bought & equipped · ' : 'Equipped · ') + it.name + (r.bought && it.price ? ' · −' + money(it.price) : ''));
+      if (it.slot === 'd') toast((r.bought ? 'Adopted · ' : 'Bringing · ') + it.name + (r.bought && it.price ? ' · −' + money(it.price) : '') + ' · joins you in Quiet Falls & Survival');
+      else toast((r.bought ? 'Bought & equipped · ' : 'Equipped · ') + it.name + (r.bought && it.price ? ' · −' + money(it.price) : ''));
     }
     render(); return r;
   } finally { busy = false; }
 }
-export function takeOff(slot) { const s = liveSave(); unequipSlot(s, slot); commit(s); toast('Taken off'); render(); }
+export function takeOff(slot) { const s = liveSave(); const had = equippedOf(s)[slot]; unequipSlot(s, slot); commit(s); toast(slot === 'd' ? (had ? 'Going solo · your dog waits safely at home' : 'Going solo') : 'Taken off'); render(); }
 
 // ---------- icons ----------
 function swDefs(id, sw) {
@@ -55,7 +56,7 @@ function swDefs(id, sw) {
   <pattern id="cc_${id}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${a}"/><rect width="4" height="4" fill="${b}"/><rect x="4" y="4" width="4" height="4" fill="${b}"/></pattern></defs>`;
 }
 let pvGun = (() => { try { return localStorage.getItem('atq.cos.pvGun') || 'rifle'; } catch (e) { return 'rifle'; } })();
-let PV = null; // ./gunPreview.js once loaded (three.js renderer for the real gun pictures)
+let PV = null; let DPV = null; // ./dogPreview.js once loaded (3D guard dog pictures) // ./gunPreview.js once loaded (three.js renderer for the real gun pictures)
 const PV_GUNS = [['rifle', 'Rifle'], ['pistol', 'Pistol'], ['shotgun', 'Shotgun'], ['smg', 'SMG']];
 function icon(it) {
   const sw = it.sw || ['#555'];
@@ -66,6 +67,11 @@ function icon(it) {
     return `<svg class="csSvg" viewBox="0 0 120 56" aria-hidden="true">${swDefs(it.id, sw)}<path d="M6 20h62l4-6h20l2 6h20v9H96l-3 4H74l-6 18H52l5-18H34l-6 10H14l3-14H6z" fill="${fill}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><rect x="66" y="9" width="22" height="5" rx="2" fill="#1a1b1e"/><circle cx="104" cy="24.5" r="2" fill="#0b0c0d"/></svg>`;
   }
   const a = sw[0], b = sw[1] || sw[0];
+  if (it.slot === 'd') {
+    const url = DPV && DPV.dogCached(it.id);
+    if (url) return `<img class="csDog" src="${url}" alt="${esc(it.name)}" draggable="false">`;
+    return `<svg viewBox="0 0 96 64" aria-hidden="true"><path d="M18 30c8-4 30-4 46-2l8-12 4 4 2-8 6 10c4 2 6 6 4 9l-10 3-4 10v18h-7l-2-15H34l-4 15h-7l1-17c-6-2-8-6-6-13z" fill="${a}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><path d="M18 30c-6-2-10-8-8-14" fill="none" stroke="${a}" stroke-width="5" stroke-linecap="round"/><path d="M40 28c8 2 18 2 24 0" stroke="${b}" stroke-width="5"/><circle cx="80" cy="25" r="1.8" fill="#0b0c0d"/></svg>`;
+  }
   const fill = it.id === 'cj_camo_jacket' || it.id === 'cp_scout_camo' ? `url(#cp_${it.id})` : a;
   if (it.slot === 'j') return `<svg viewBox="0 0 80 64" aria-hidden="true">${swDefs(it.id, sw)}<path d="M28 6c4 5 20 5 24 0l14 6 10 26-9 4-6-14v32H19V28l-6 14-9-4 10-26z" fill="${fill}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><path d="M30 6c2 9 18 9 20 0" fill="none" stroke="${b}" stroke-width="3"/><path d="M40 13v45" stroke="${b}" stroke-width="2"/><path d="M36 14v10M44 14v10" stroke="${b}" stroke-width="1.6"/></svg>`;
   if (it.slot === 'h') {
@@ -107,19 +113,47 @@ function card(it, s, eq) {
   else btn = `<button type="button" class="csBtn buy" data-buy="${it.id}"${short ? ' disabled' : ''}>${short ? 'Need ' + money(it.price) : 'Buy & Equip'}</button>`;
   return `<div class="csCard${on ? ' on' : ''}" data-id="${it.id}">${badge}<div class="csIc">${icon(it)}</div><b>${esc(it.name)}</b><span class="csBl">${esc(it.blurb)}</span><div class="csRow">${price}${btn}</div></div>`;
 }
+const DOG_NONE = { id: 'gd_none', name: 'No Dog', blurb: 'Go solo. Your dogs wait safely at home.' };
+function dogStats(it) {
+  const st = it.st; const rows = [['Speed', st.spd / DOG_MAX.spd, st.spd.toFixed(1) + ' m/s'], ['Bite', (st.bite / st.cd) / DOG_MAX.dps, st.bite + ' / ' + st.cd + 's'], ['Alert', st.alert / DOG_MAX.alert, st.alert + ' m']];
+  return `<div class="csSt">${rows.map(([n, f, v]) => `<div class="csStR"><span>${n}</span><i><u style="width:${Math.max(8, Math.round(f * 100))}%"></u></i><em>${v}</em></div>`).join('')}</div>`;
+}
+function dogCard(it, s, eq) {
+  if (it === DOG_NONE) {
+    const on = !eq.d;
+    return `<div class="csCard csDogC${on ? ' on' : ''}" data-id="gd_none">${on ? '<i class="csBadge eq">SELECTED</i>' : ''}<div class="csIc"><svg viewBox="0 0 80 64" aria-hidden="true"><path d="M12 32 40 10l28 22v24H12z" fill="#3a4a3e" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><rect x="33" y="38" width="14" height="18" rx="2" fill="#20291f" stroke="#0b0c0d" stroke-width="2"/><g fill="#9be37a"><circle cx="58" cy="44" r="3"/><circle cx="64" cy="40" r="2"/><circle cx="66" cy="47" r="2"/><circle cx="60" cy="51" r="2"/></g></svg></div><b>${DOG_NONE.name}</b><span class="csBl">${DOG_NONE.blurb}</span><div class="csSt csSolo">Solo run · no companion</div><div class="csRow"><span class="csPrice own">Free</span>${on ? '<button type="button" class="csBtn done" disabled>Going solo ✓</button>' : '<button type="button" class="csBtn eqb" data-off="d">Go solo</button>'}</div></div>`;
+  }
+  const own = ownsItem(s, it.id), on = eq.d === it.id, short = !own && walletCash() < (it.price | 0);
+  const badge = on ? '<i class="csBadge eq">WITH YOU</i>' : own ? '<i class="csBadge own">OWNED</i>' : '';
+  const price = own ? '<span class="csPrice own">Owned</span>' : `<span class="csPrice">${money(it.price)}</span>`;
+  const btn = on ? '<button type="button" class="csBtn off" data-off="d">Leave at home</button>' : own ? `<button type="button" class="csBtn eqb" data-buy="${it.id}">Bring this dog</button>` : `<button type="button" class="csBtn buy" data-buy="${it.id}"${short ? ' disabled' : ''}>${short ? 'Need ' + money(it.price) : 'Adopt & Bring'}</button>`;
+  return `<div class="csCard csDogC${on ? ' on' : ''}" data-id="${it.id}">${badge}<div class="csIc">${icon(it)}</div><b>${esc(it.name)} <span class="csTier" title="Tier ${it.tier}">${'★'.repeat(it.tier)}</span></b><span class="csBl">${esc(it.blurb)}</span>${dogStats(it)}<div class="csRow">${price}${btn}</div></div>`;
+}
 function render() {
   if (!panel) return;
   const s = liveSave(); const eq = equippedOf(s); for (const k of Object.keys(eq)) if (!ownsItem(s, eq[k])) delete eq[k];
   const sec = (name, list) => `<h3>${name}</h3><div class="csGrid">${list.map(it => card(it, s, eq)).join('')}</div>`;
-  const body = tab === 'skins'
+  const body = tab === 'dogs'
+    ? `<p class="csNote">Bring a loyal guard dog into Quiet Falls (Online Multiplayer) and Survival, or go solo. It barks when a zombie sneaks up behind you and bites walkers near you. Better dogs run faster, bite harder and faster, and spot sneak attacks from farther away. Other players see your dog too.</p><div class="csGrid csDogs">${[DOG_NONE, ...DOGS].map(it => dogCard(it, s, eq)).join('')}</div>`
+    : tab === 'skins'
     ? `<div class="csPvRow"><span class="csPvL">Preview on</span>${PV_GUNS.map(([id, n]) => `<button type="button" data-pv="${id}" class="csPv${pvGun === id ? ' on' : ''}">${n}</button>`).join('')}</div><p class="csNote">One skin covers every gun you hold, first and third person, in Survival and Quiet Falls (other players see it too). Story Mode keeps the factory look.</p><div class="csGrid csSkins">${SKINS.map(it => card(it, s, eq)).join('')}</div>`
     : `<p class="csNote">Wear them in Quiet Falls; other players see your look. Nothing changes your character unless you equip it. Backpacks are look-only (carry space still comes from Armory bags).</p>${sec('Jackets &amp; Hoodies', JACKETS)}${sec('Hats &amp; Caps', HATS)}${sec('Backpacks', PACKS)}`;
   const keepScroll = panel.querySelector('.csBody'); const st = keepScroll ? keepScroll.scrollTop : 0;
   panel.innerHTML = `<div class="csCard0"><div class="csHead"><h2>Cosmetics Shop</h2><span class="csCash" id="csCash">${money(walletCash())}</span><button type="button" id="csClose" aria-label="Close">✕</button></div>
-    <div class="csTabs"><button type="button" data-tab="skins" class="${tab === 'skins' ? 'on' : ''}">Weapon Skins</button><button type="button" data-tab="gear" class="${tab === 'gear' ? 'on' : ''}">Outfits &amp; Gear</button><span class="csHint">Shared cash · in-game money only</span></div>
+    <div class="csTabs"><button type="button" data-tab="skins" class="${tab === 'skins' ? 'on' : ''}">Weapon Skins</button><button type="button" data-tab="gear" class="${tab === 'gear' ? 'on' : ''}">Outfits &amp; Gear</button><button type="button" data-tab="dogs" class="${tab === 'dogs' ? 'on' : ''}">Guard Dogs</button><span class="csHint">Shared cash · in-game money only</span></div>
     <div class="csBody">${body}</div></div>`;
   const nb = panel.querySelector('.csBody'); if (nb && st) nb.scrollTop = st;
   if (tab === 'skins') fillGuns();
+  if (tab === 'dogs') fillDogs();
+}
+let dpvBusy = 0;
+function fillDogs() {
+  const ids = DOGS.map(x => x.id); if (DPV && ids.every(id => DPV.dogCached(id))) return;
+  const tok = ++dpvBusy;
+  import('./dogPreview.js').then(m => { DPV = m; return m.renderDogPreviews(ids); }).then(urls => {
+    if (!panel || tok !== dpvBusy || tab !== 'dogs') return;
+    for (const id of ids) { const u = urls[id]; const box = panel.querySelector(`.csCard[data-id="${id}"] .csIc`); if (u && box) box.innerHTML = `<img class="csDog" src="${u}" alt="${esc(itemOf(id).name)}" draggable="false">`; }
+  }).catch(e => console.warn('dog preview', e));
 }
 // real 3D gun pictures (rendered once per gun + skin, then cached); the flat icon shows until they are ready or if WebGL is off
 let pvBusy = 0;
@@ -173,10 +207,20 @@ const CSS = `
 #cosShop .csBtn.eqb{background:#2f6b45;border-color:#7fd49a}
 #cosShop .csBtn:disabled{opacity:.55;cursor:default}
 #cosShop .csBtn.done{opacity:1;color:#ffd34a;border-color:#ffd34a}
+#cosShop .csDogs .csIc{height:70px;background:radial-gradient(ellipse at 50% 70%,rgba(230,240,232,.24),rgba(230,240,232,.03) 72%)}
+#cosShop .csIc img.csDog{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#cosShop .csTier{color:#ffd34a;font-size:10.5px;letter-spacing:-.5px;white-space:nowrap}
+#cosShop .csSt{display:flex;flex-direction:column;gap:2px;margin-top:1px}
+#cosShop .csSolo{font:700 11px/1.3 system-ui,sans-serif;color:#9fc4aa;min-height:42px;justify-content:center}
+#cosShop .csStR{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:5px;font:700 10.5px/1.2 system-ui,sans-serif;min-width:0}
+#cosShop .csStR span{opacity:.8}
+#cosShop .csStR i{display:block;height:6px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+#cosShop .csStR u{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#7fd49a,#ffd34a)}
+#cosShop .csStR em{font-style:normal;color:#e6efe8;opacity:.92;white-space:nowrap;font-size:10px}
 #cosShop .csBadge{position:absolute;top:5px;right:6px;font:900 9.5px system-ui,sans-serif;font-style:normal;letter-spacing:.06em;padding:2px 6px;border-radius:999px;z-index:1}
 #cosShop .csBadge.eq{background:#ffd34a;color:#1b1404}
 #cosShop .csBadge.own{background:#2f6b45;color:#dff5e6}
-@media (max-height:430px){#cosShop .csCard0{padding:6px 10px;gap:5px}#cosShop h2{font-size:16px}#cosShop .csTabs button{min-height:34px;padding:3px 12px}#cosShop .csIc{height:46px}#cosShop .csSkins .csIc{height:58px}#cosShop .csPv{min-height:30px}#cosShop .csBl{display:none}#cosShop .csGrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
+@media (max-height:430px){#cosShop .csCard0{padding:6px 10px;gap:5px}#cosShop h2{font-size:16px}#cosShop .csTabs button{min-height:34px;padding:3px 12px}#cosShop .csIc{height:46px}#cosShop .csSkins .csIc{height:58px}#cosShop .csDogs .csIc{height:54px}#cosShop .csTabs button{padding:3px 10px}#cosShop .csPv{min-height:30px}#cosShop .csBl{display:none}#cosShop .csGrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
 #csToast{position:fixed;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 10px);transform:translate(-50%,8px);z-index:121;max-width:min(88vw,620px);padding:6px 14px;border-radius:999px;background:rgba(6,20,12,.96);border:1px solid #ffd34a;color:#ffe9a8;font:650 12.5px/1.25 system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #csToast.on{opacity:1;transform:translate(-50%,0)}`;
 
