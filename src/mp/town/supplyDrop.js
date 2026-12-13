@@ -45,6 +45,7 @@ export function rollLoot(id, owned) {
   if (m) { out.melee = m; out.items.push([m, 1]); } else { out.dupMelee = true; out.cash += DUP_BONUS.melee.cash; }
   out.items.push(['food', 2]);
   if (r() < .5) out.items.push(['ammo_bolt', 6 + Math.floor(r() * 5)]); else out.items.push(['ammo_gl', 2 + Math.floor(r() * 2)]);
+  if (ITEMS.keycard && rng(hash('sdk:' + id))() < .45) out.items.push(['keycard', 1]); // Locked Vaults: a Vault Keycard in ~45 % of crates
   return out;
 }
 /** Human list of what a crate gave, grouped: gun, melee, ammo, health supplies. L = rollLoot result, got = Map/object id -> count actually added. */

@@ -28,7 +28,7 @@ export const ITEMS = {
   bat: meleeItem('bat'), crowbar: Object.assign(meleeItem('crowbar'), { pry: true }), pan: meleeItem('pan'),
   machete: meleeItem('machete'), axe: meleeItem('axe'), chainsaw: meleeItem('chainsaw'), katana: meleeItem('katana'), tomahawk: meleeItem('tomahawk'), longsword: meleeItem('longsword'),
   raw_venison: { n: 'Raw venison', w: 1, ic: '🥩', cat: 'supply', heal: 2, eat: true, raw: true }, cooked_venison: { n: 'Cooked venison', w: .8, ic: '🍖', cat: 'supply', heal: 30, eat: true }, // AQG-84 hunting
-  keys: { n: 'Car keys', w: .1, ic: '🔑', cat: 'tool' }, battery: { n: 'Car battery', w: 6, ic: '🔋', cat: 'material' },
+  keys: { n: 'Car keys', w: .1, ic: '🔑', cat: 'tool' }, keycard: { n: 'Vault Keycard', w: .05, ic: '💳', cat: 'tool' }, // Locked Vaults (vaults.js) battery: { n: 'Car battery', w: 6, ic: '🔋', cat: 'material' },
 };
 // Every Story weapon must have an ITEMS entry so town seedLoadout() can copy it.
 const AMMO_ITEM = { light: 'ammo_light', shell: 'ammo_shell', rifle: 'ammo_rifle', bolt: 'ammo_bolt', fuel: 'ammo_fuel', gl: 'ammo_gl' };
@@ -49,7 +49,7 @@ export const TABLES = {
   shed: [['wood', 6, 3, 6], ['nails', 3, 1, 2], ['scrap', 3, 1, 2], ['gascan', 2.5, 1, 1], ['emptycan', 2, 1, 1], ['crowbar', 1, 1, 1], ['tools', 1.5, 1, 1], ['ammo_shell', .7, 2, 5]],
   store: [['cash', 3, 10, 30], ['food', 8, 2, 5], ['water', 7, 2, 4], ['bandage', 3, 1, 3], ['medkit', 1.5, 1, 1], ['rags', 1.5, 1, 2], ['emptycan', 1, 1, 1], ['bat', .5, 1, 1], ['ammo_light', .8, 6, 12], ['ammo_shell', .4, 3, 6], ['revolver', .15, 1, 1], ['smg', .08, 1, 1]],
   stockroom: [['food', 7, 3, 6], ['water', 6, 3, 5], ['tools', 2, 1, 1], ['gascan', 2, 1, 1], ['wood', 3, 2, 4], ['scrap', 2, 1, 2], ['medkit', 1.5, 1, 1]],
-  station: [['cash', 3, 10, 30], ['gascan', 5, 1, 2], ['emptycan', 4, 1, 1], ['tools', 2.5, 1, 1], ['scrap', 2, 1, 2], ['water', 3, 1, 3], ['food', 3, 1, 3], ['rags', 2, 1, 2], ['crowbar', 1.2, 1, 1], ['battery', 1, 1, 1]],
+  station: [['cash', 3, 10, 30], ['gascan', 5, 1, 2], ['emptycan', 4, 1, 1], ['tools', 2.5, 1, 1], ['scrap', 2, 1, 2], ['water', 3, 1, 3], ['food', 3, 1, 3], ['rags', 2, 1, 2], ['crowbar', 1.2, 1, 1], ['battery', 1, 1, 1], ['keycard', .35, 1, 1]],
   car: [['keys', 1.2, 1, 1], ['rags', 3, 1, 2], ['water', 3, 1, 1], ['food', 2, 1, 2], ['emptycan', 1.5, 1, 1], ['gascan', 1.2, 1, 1], ['tools', 1.4, 1, 1], ['bandage', 1.5, 1, 1], ['scrap', 1, 1, 1], ['ammo_light', .8, 4, 10]],
   trunk: [['gascan', 3, 1, 1], ['wood', 2, 1, 3], ['tools', 2, 1, 1], ['scrap', 2, 1, 2], ['food', 2, 1, 3], ['medkit', 1, 1, 1], ['crowbar', 1, 1, 1], ['emptycan', 1.5, 1, 1]],
 };
@@ -61,7 +61,7 @@ Object.assign(TABLES, {
   // gun case: the story guns, common ones likely, the chapter-8+ toys rare
   arms: [['revolver', 3, 1, 1], ['smg', 3, 1, 1], ['rifle', 2.5, 1, 1], ['shotgun', 2.5, 1, 1], ['lever', 1.5, 1, 1], ['crossbow', 1.5, 1, 1], ['sniper', 1.2, 1, 1], ['saw', 1, 1, 1], ['auto12', 1, 1, 1], ['handcannon', 1, 1, 1], ['harpoon', .6, 1, 1], ['flamer', .6, 1, 1], ['launcher', .5, 1, 1], ['minigun', .4, 1, 1],
     ['ammo_light', 4, 12, 30], ['ammo_shell', 3, 6, 12], ['ammo_rifle', 4, 20, 50], ['ammo_bolt', 1.5, 5, 10], ['ammo_fuel', 1, 40, 100], ['ammo_gl', .8, 3, 6], ['grenade', 1.5, 1, 2]],
-  duffel: [['cash', 3, 15, 40], ['revolver', .5, 1, 1], ['smg', .35, 1, 1], ['rifle', .25, 1, 1], ['ammo_rifle', 1, 10, 24], ['crossbow', .15, 1, 1], ['ammo_bolt', .3, 3, 6], ['medkit', 2, 1, 1], ['bandage', 3, 1, 3], ['bat', 1, 1, 1], ['crowbar', 1, 1, 1], ['gascan', 1.5, 1, 1], ['keys', 1, 1, 1], ['pistol', 1.2, 1, 1], ['ammo_light', 2, 8, 18], ['shotgun', .6, 1, 1], ['ammo_shell', 1.4, 3, 8], ['grenade', 1.2, 1, 2]],
+  duffel: [['cash', 3, 15, 40], ['revolver', .5, 1, 1], ['smg', .35, 1, 1], ['rifle', .25, 1, 1], ['ammo_rifle', 1, 10, 24], ['crossbow', .15, 1, 1], ['ammo_bolt', .3, 3, 6], ['medkit', 2, 1, 1], ['bandage', 3, 1, 3], ['bat', 1, 1, 1], ['crowbar', 1, 1, 1], ['gascan', 1.5, 1, 1], ['keys', 1, 1, 1], ['keycard', .5, 1, 1], ['pistol', 1.2, 1, 1], ['ammo_light', 2, 8, 18], ['shotgun', .6, 1, 1], ['ammo_shell', 1.4, 3, 8], ['grenade', 1.2, 1, 2]],
   clear: [['cash', 3, 8, 20], ['ammo_light', 4, 6, 14], ['bandage', 2, 1, 2], ['food', 2, 1, 2], ['ammo_shell', 2, 2, 6], ['water', 1, 1, 1], ['rags', 1, 1, 2]],
 });
 export function rollTable(name, rnd) { const T = TABLES[name] || TABLES.living; const out = []; const n = 1 + Math.floor(rnd() * 3); const tot = T.reduce((s, r) => s + r[1], 0);
