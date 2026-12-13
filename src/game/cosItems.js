@@ -24,7 +24,9 @@ export const SKINS = [
   { id: 'ws_midnight', slot: 's', name: 'Midnight Carbon', price: 2200, blurb: 'Woven carbon fibre with a blue night sheen.', sw: ['#16181d', '#2a3040', '#4a5a7a'],
     mode: 2, cols: ['#14161b', '#2a3142', '#3c4a68', '#0b0c0f'], mt: .45, ro: .36, f: 90 },
   { id: 'ws_gold', slot: 's', name: 'Solid Gold', price: 5000, blurb: 'Polished gold, end to end. Loud and proud.', sw: ['#f2c94c', '#c9a227', '#fff1a8'],
-    mode: 1, cols: ['#e8b93a', '#b88a1c', '#ffe58a', '#8a6410'], mt: .95, ro: .22, f: 6, em: '#2a1c02' },
+    mode: 1, cols: ['#e8b93a', '#b88a1c', '#ffe58a', '#8a6410'], mt: .95, ro: .22, f: 6, em: '#2a1c02' },  // Weekend Survival Tournament trophy (trophy: true = never for sale; unlocked at the weekend milestone or a Top 3 finish, see src/mp/tournament.js)
+  { id: 'ws_champion', slot: 's', name: "Champion's Obsidian-Gold", price: 0, trophy: true, blurb: 'Black obsidian veined with molten gold. Weekend Tournament trophy only.', sw: ['#0b0a0f', '#e9b83a', '#2a2233', '#f6d77a'],
+    mode: 1, cols: ['#0b0a0f', '#3a2c12', '#e9b83a', '#0b0a0f'], mt: .88, ro: .26, f: 9, em: '#120c02' },
 ];
 
 // Jackets / hoodies. av = modular character jacket (catalog JACKETS id), sk = Story Keem colour zones (jacket body + sleeves).
@@ -40,7 +42,8 @@ export const JACKETS = [
   { id: 'cj_camo_jacket', slot: 'j', name: 'Woodland Field Jacket', price: 1500, blurb: 'Camo field jacket to match the Woodland skin.', sw: ['#4b5a33', '#6f6440', '#2a321d'],
     av: { id: 'shacket', c: '#4b5a33', c2: '#2a321d', p: 5 }, sk: { jacket: '#3f4c2b', sleeves: '#6f6440' } },
   { id: 'cj_parka_white', slot: 'j', name: 'Arctic Parka', price: 1800, blurb: 'Snow-white parka with a warm fur-look trim.', sw: ['#e8e6e0', '#b9a98a'],
-    av: { id: 'parka', c: '#e8e6e0', c2: '#b9a98a', p: 0 }, sk: { jacket: '#dcdad4', sleeves: '#e8e6e0' } },
+    av: { id: 'parka', c: '#e8e6e0', c2: '#b9a98a', p: 0 }, sk: { jacket: '#dcdad4', sleeves: '#e8e6e0' } },  { id: 'cj_champion', slot: 'j', name: 'Champion Jacket', price: 0, trophy: true, blurb: 'Black and gold champion bomber. Weekend Tournament trophy only.', sw: ['#141217', '#e0b23c'],
+    av: { id: 'bomber', c: '#141217', c2: '#e0b23c', p: 0 }, sk: { jacket: '#141217', sleeves: '#c99a2a' } },
 ];
 
 // Hats. av = modular character hat (catalog HATS id); Story Keem keeps his sculpted cap and it takes the hat colour.
@@ -54,7 +57,8 @@ export const HATS = [
   { id: 'ch_back_cap', slot: 'h', name: 'Crimson Backwards Cap', price: 450, blurb: 'Red cap, worn backwards. Pairs with Crimson Tactical.', sw: ['#a01c22', '#141416'],
     av: { id: 'capback', c: '#a01c22', c2: '#141416' }, sk: { cap: '#a01c22' } },
   { id: 'ch_bucket_tan', slot: 'h', name: 'Desert Bucket Hat', price: 550, blurb: 'Wide soft brim to keep the sun (and rain) off.', sw: ['#c8a27a', '#8b5a3c'],
-    av: { id: 'bucket', c: '#c8a27a', c2: '#8b5a3c' }, sk: { cap: '#c8a27a' } },
+    av: { id: 'bucket', c: '#c8a27a', c2: '#8b5a3c' }, sk: { cap: '#c8a27a' } },  { id: 'ch_crown', slot: 'h', name: 'Golden Crown', price: 0, trophy: true, blurb: 'A real champion\'s crown. Weekend Tournament trophy only.', sw: ['#e9b83a', '#fff4c2'],
+    av: { id: 'crown', c: '#e9b83a', c2: '#fff4c2' }, sk: { cap: '#e9b83a' } },
 ];
 
 // Backpacks: a look-only back accessory (carry capacity still comes from the Armory bag tiers).
@@ -79,7 +83,7 @@ export function cleanEq(eq) {
   for (const { k } of SLOTS) { const it = itemOf(eq[k]); if (it && it.slot === k && !(k === 's' && it.id === 'ws_std')) out[k] = it.id; }
   return out;
 }
-export function ownsItem(save, id) { const it = itemOf(id); if (!it) return false; if (!it.price) return true; return !!(save && Array.isArray(save.cosmetics) && save.cosmetics.includes(id)); }
+export function ownsItem(save, id) { const it = itemOf(id); if (!it) return false; if (!it.price && !it.trophy) return true; return !!(save && Array.isArray(save.cosmetics) && save.cosmetics.includes(id)); }
 export function equippedOf(save) { return cleanEq(save && save.cosEq); }
 /** The short ids that go on the player's look (and to other players). Unowned ids are dropped. */
 export function lookCos(save) { const e = equippedOf(save); for (const k of Object.keys(e)) if (!ownsItem(save, e[k])) delete e[k]; return e; }
@@ -90,6 +94,7 @@ export function buyAndEquip(save, id, pay) {
   const it = itemOf(id); if (!it || !save) return { ok: false, why: 'unknown' };
   let bought = false;
   if (!ownsItem(save, id)) {
+    if (it.trophy) return { ok: false, why: 'trophy' }; // tournament trophies are won, never bought
     if ((it.price | 0) > 0 && !pay(it.price | 0)) return { ok: false, why: 'cash' };
     save.cosmetics = [...new Set([...(Array.isArray(save.cosmetics) ? save.cosmetics : []), id])]; bought = true;
   }

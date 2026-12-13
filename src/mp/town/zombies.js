@@ -13,6 +13,7 @@ import { BASE, mulberry, bloodTex, angDiff } from './kit.js';
 import { CFG, BOUNDS, TOWN } from './map.js';
 import { towerMove, towerSteer, insideTower, levelAt } from './stairs.js';
 import { noteKill } from '../lifetime.js';
+import { tnKill } from '../tournament.js'; // Weekend Survival Tournament kills + streak
 import { hullDist, drivenCarOf, wearCar } from './carHp.js';
 
 let _models = null;
@@ -146,6 +147,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     if (!(o && o.player) || o.remote || o.npc || !z || z._lifeCred) return;
     z._lifeCred = true;
     try { noteKill({ hs: !!hs }); } catch (e) { /* ignore */ }
+    try { tnKill('town', { hs: !!hs }); } catch (e) { /* tournament */ }
     try { dispatchEvent(new CustomEvent('atq:clanpts', { detail: { kind: 'kill', n: 1 } })); } catch (e) { /* clan points */ }
     try { out.onMyKill && out.onMyKill(z, { head: !!hs }); } catch (e) { /* AQG-116 night-pack drops */ }
   }

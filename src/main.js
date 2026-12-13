@@ -21,6 +21,8 @@ import { initWhatsNew } from './ui/whatsNew.js'; // What's New update screen (on
 import { installGetApp } from './ui/getApp.js'; // AQG-158 Get the App install guide (Home Screen)
 import { installShareQr } from './ui/shareQr.js'; // Home Screen Share QR button (scannable QR to share the app)
 import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Skins Shop
+import { installTournament, tnHookGame } from './mp/tournament.js'; // Weekend Survival Tournaments (kills + no-death streak, Quiet Falls + Survival)
+import { initTournamentUi } from './ui/tournamentUi.js';
 import { initRanks, rankCardHTML } from './ui/ranks.js'; // AQG-127 Rank Levels & Prestige Badges
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
@@ -107,6 +109,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
       $('#endH').textContent = 'End of Chapter ' + ch + ' · ' + C[ch].title; $('#endQ').textContent = C[ch].endQuote; $('#endNext').textContent = last ? (C[ch].nextTeaser || 'To be continued — Chapter ' + (ch + 1) + ' coming soon.') : 'Chapter ' + (ch + 1) + ' · ' + C[ch + 1].title + ' is unlocked. Your level, cash and weapons carry over.'; $('#btnEndNext').textContent = 'Continue to Chapter ' + nx; $('#btnEndNext').classList.toggle('hidden', last); showScreen('#ending'); { const ep = $('#ending .panel'); if (ep) ep.scrollTop = 0; } audio.setMood('sad'); };
     try { trackGame(g, i => i === SURVIVAL_STEP); } catch (e) { console.warn('leaderboard tracking off', e); }
     try { hookGame(g); } catch (e) { console.warn('lifetime tracking off', e); }
+    try { tnHookGame(g); } catch (e) { console.warn('tournament tracking off', e); }
     try { attachDailies(g); } catch (e) { console.warn('dailies tracking off', e); }
     try { attachWeekly(g); } catch (e) { console.warn('weekly tracking off', e); }
     try { attachRewards(g); } catch (e) { console.warn('rewards tracking off', e); }
@@ -791,6 +794,7 @@ initDailies();
 initRewards();
 try { initWeekly(); } catch (e) { console.warn('weekly off', e); }
 try { initCosShop(); } catch (e) { console.warn('cosmetics shop off', e); } // AQG-121
+try { installTournament(); initTournamentUi(); } catch (e) { console.warn('tournament off', e); } // Weekend Survival Tournaments
 try { initPass(); } catch (e) { console.warn('survivor pass off', e); }
 try { initRanks(); } catch (e) { console.warn('ranks off', e); }
 try { initAchievements(); } catch (e) { console.warn('achievements off', e); } // AQG-139

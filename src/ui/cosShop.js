@@ -57,6 +57,7 @@ function swDefs(id, sw) {
 let pvGun = (() => { try { return localStorage.getItem('atq.cos.pvGun') || 'rifle'; } catch (e) { return 'rifle'; } })();
 let PV = null; // ./gunPreview.js once loaded (three.js renderer for the real gun pictures)
 const PV_GUNS = [['rifle', 'Rifle'], ['pistol', 'Pistol'], ['shotgun', 'Shotgun'], ['smg', 'SMG']];
+export function cosIcon(it) { return icon(it); }
 function icon(it) {
   const sw = it.sw || ['#555'];
   if (it.slot === 's') {
@@ -69,6 +70,7 @@ function icon(it) {
   const fill = it.id === 'cj_camo_jacket' || it.id === 'cp_scout_camo' ? `url(#cp_${it.id})` : a;
   if (it.slot === 'j') return `<svg viewBox="0 0 80 64" aria-hidden="true">${swDefs(it.id, sw)}<path d="M28 6c4 5 20 5 24 0l14 6 10 26-9 4-6-14v32H19V28l-6 14-9-4 10-26z" fill="${fill}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><path d="M30 6c2 9 18 9 20 0" fill="none" stroke="${b}" stroke-width="3"/><path d="M40 13v45" stroke="${b}" stroke-width="2"/><path d="M36 14v10M44 14v10" stroke="${b}" stroke-width="1.6"/></svg>`;
   if (it.slot === 'h') {
+    if (/crown/.test(it.id)) return `<svg viewBox="0 0 80 64" aria-hidden="true"><path d="M12 48 8 16l18 14 14-22 14 22 18-14-4 32z" fill="${a}" stroke="#0b0c0d" stroke-width="2" stroke-linejoin="round"/><rect x="12" y="46" width="56" height="9" rx="2" fill="${a}" stroke="#0b0c0d" stroke-width="2"/><circle cx="40" cy="38" r="4" fill="#c0262d" stroke="#0b0c0d" stroke-width="1.4"/><circle cx="25" cy="40" r="3" fill="#2f6bd0"/><circle cx="55" cy="40" r="3" fill="#2f6bd0"/><path d="M16 50h48" stroke="${b}" stroke-width="2"/></svg>`;
     if (/beanie/.test(it.id)) return `<svg viewBox="0 0 80 64" aria-hidden="true"><path d="M14 44c0-22 12-32 26-32s26 10 26 32z" fill="${a}" stroke="#0b0c0d" stroke-width="2"/><rect x="11" y="42" width="58" height="12" rx="4" fill="${a}" stroke="#0b0c0d" stroke-width="2"/><path d="M20 44v10M28 44v10M36 44v10M44 44v10M52 44v10M60 44v10" stroke="#0005" stroke-width="2"/>${/orange/.test(it.id) ? `<circle cx="40" cy="10" r="7" fill="${b}" stroke="#0b0c0d" stroke-width="2"/>` : ''}</svg>`;
     if (/bucket/.test(it.id)) return `<svg viewBox="0 0 80 64" aria-hidden="true"><path d="M22 40l4-22c1-5 27-5 28 0l4 22z" fill="${a}" stroke="#0b0c0d" stroke-width="2"/><ellipse cx="40" cy="44" rx="34" ry="9" fill="${a}" stroke="#0b0c0d" stroke-width="2"/><path d="M23 36h34" stroke="${b}" stroke-width="4"/></svg>`;
     const back = /back/.test(it.id);
@@ -87,6 +89,7 @@ function ensurePanel() {
     if (t.id === 'csClose') return closeCosShop();
     if (t.dataset.pv) { pvGun = t.dataset.pv; try { localStorage.setItem('atq.cos.pvGun', pvGun); } catch (e) { /* private mode */ } render(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; render(); const g = panel.querySelector('.csBody'); if (g) g.scrollTop = 0; return; }
+    if (t.dataset.tn) { closeCosShop(); import('./tournamentUi.js').then(m => m.openTournament('shop')).catch(e => console.warn('tournament', e)); return; }
     if (t.dataset.buy) return void buy(t.dataset.buy);
     if (t.dataset.off) return void takeOff(t.dataset.off);
   });
@@ -100,12 +103,13 @@ function card(it, s, eq) {
   const own = ownsItem(s, it.id); const on = it.slot === 's' ? (eq.s || 'ws_std') === it.id : eq[it.slot] === it.id;
   const cash = walletCash(); const short = !own && cash < (it.price | 0);
   const badge = on ? '<i class="csBadge eq">EQUIPPED</i>' : own ? '<i class="csBadge own">OWNED</i>' : '';
-  const price = it.price ? (own ? '<span class="csPrice own">Owned</span>' : `<span class="csPrice">${money(it.price)}</span>`) : '<span class="csPrice own">Free</span>';
+  const price = it.trophy ? `<span class="csPrice tr">${own ? 'Unlocked · trophy' : 'Not for sale'}</span>` : it.price ? (own ? '<span class="csPrice own">Owned</span>' : `<span class="csPrice">${money(it.price)}</span>`) : '<span class="csPrice own">Free</span>';
   let btn;
-  if (on) btn = it.slot === 's' || it.id === 'ws_std' ? '<button type="button" class="csBtn done" disabled>Equipped ✓</button>' : `<button type="button" class="csBtn off" data-off="${it.slot}">Take off</button>`;
+  if (it.trophy && !own) btn = `<button type="button" class="csBtn tn" data-tn="1">🏆 Weekend Tournament</button>`;
+  else if (on) btn = it.slot === 's' || it.id === 'ws_std' ? '<button type="button" class="csBtn done" disabled>Equipped ✓</button>' : `<button type="button" class="csBtn off" data-off="${it.slot}">Take off</button>`;
   else if (own) btn = `<button type="button" class="csBtn eqb" data-buy="${it.id}">Equip</button>`;
   else btn = `<button type="button" class="csBtn buy" data-buy="${it.id}"${short ? ' disabled' : ''}>${short ? 'Need ' + money(it.price) : 'Buy & Equip'}</button>`;
-  return `<div class="csCard${on ? ' on' : ''}" data-id="${it.id}">${badge}<div class="csIc">${icon(it)}</div><b>${esc(it.name)}</b><span class="csBl">${esc(it.blurb)}</span><div class="csRow">${price}${btn}</div></div>`;
+  return `<div class="csCard${on ? ' on' : ''}${it.trophy ? ' trophy' : ''}" data-id="${it.id}">${badge}<div class="csIc">${icon(it)}</div>${it.trophy ? '<i class="csTrophy">🏆 Tournament Trophy</i>' : ''}<b>${esc(it.name)}</b><span class="csBl">${esc(it.blurb)}</span><div class="csRow">${price}${btn}</div></div>`;
 }
 function render() {
   if (!panel) return;
@@ -176,6 +180,11 @@ const CSS = `
 #cosShop .csBadge{position:absolute;top:5px;right:6px;font:900 9.5px system-ui,sans-serif;font-style:normal;letter-spacing:.06em;padding:2px 6px;border-radius:999px;z-index:1}
 #cosShop .csBadge.eq{background:#ffd34a;color:#1b1404}
 #cosShop .csBadge.own{background:#2f6b45;color:#dff5e6}
+#cosShop .csCard.trophy{border-color:#c9a227;background:linear-gradient(170deg,rgba(60,44,8,.55),rgba(0,0,0,.4))}
+#cosShop .csCard.trophy.on{border-color:#ffd34a}
+#cosShop .csTrophy{align-self:flex-start;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:900 9px/1.4 system-ui,sans-serif;font-style:normal;letter-spacing:0;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:linear-gradient(#ffd34a,#c9a227);color:#1b1404}
+#cosShop .csPrice.tr{color:#ffd34a;font-size:12px}
+#cosShop .csBtn.tn{background:rgba(201,162,39,.16);border-color:#c9a227;color:#ffe9a8}
 @media (max-height:430px){#cosShop .csCard0{padding:6px 10px;gap:5px}#cosShop h2{font-size:16px}#cosShop .csTabs button{min-height:34px;padding:3px 12px}#cosShop .csIc{height:46px}#cosShop .csSkins .csIc{height:58px}#cosShop .csPv{min-height:30px}#cosShop .csBl{display:none}#cosShop .csGrid{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}}
 #csToast{position:fixed;left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 10px);transform:translate(-50%,8px);z-index:121;max-width:min(88vw,620px);padding:6px 14px;border-radius:999px;background:rgba(6,20,12,.96);border:1px solid #ffd34a;color:#ffe9a8;font:650 12.5px/1.25 system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #csToast.on{opacity:1;transform:translate(-50%,0)}`;
