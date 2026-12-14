@@ -23,13 +23,18 @@ export function startRoomBeat(room, mission) {
   if (!hasSession() || !joinableRoom(room)) return false;
   const B = beat = { room, mission: mission || null, iv: 0 };
   send(room, B.mission);
+  // FRIENDS-PARTY: also publish the mode label (town / prophunt / mission) for the Friends list.
+  import('./friends/live.js').then(m => m.notePlay({ room, mission: B.mission || null })).catch(() => {});
   B.iv = setInterval(() => { if (beat === B && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) send(room, B.mission); }, 60000);
   return true;
 }
 export function stopRoomBeat(silent) {
   const B = beat; beat = null; if (!B) return;
   clearInterval(B.iv);
-  if (!silent) send(null, null);
+  if (!silent) {
+    send(null, null);
+    import('./friends/live.js').then(m => m.notePlay(null)).catch(() => {}); // FRIENDS-PARTY: clear in-game status on exit
+  }
 }
 export const currentBeat = () => beat && { room: beat.room, mission: beat.mission };
 
@@ -39,7 +44,7 @@ export async function fetchFriendRooms() {
   if (!hasSession()) return {};
   try {
     const rows = await rpc('friends_rooms');
-    const out = {}; for (const r of Array.isArray(rows) ? rows : []) if (r && r.id && joinableRoom(r.room)) out[r.id] = { room: r.room, mission: r.mission || null, at: r.at || null };
+    const out = {}; for (const r of Array.isArray(rows) ? rows : []) if (r && r.id && joinableRoom(r.room)) out[r.id] = { room: r.room, mission: r.mission || null, mode: r.mode || null, at: r.at || null };
     return out;
   } catch (e) { return {}; }
 }

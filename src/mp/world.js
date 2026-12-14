@@ -264,6 +264,15 @@ export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
   joinRoom(room, who + (code ? "'s friend room" : "'s game"), ui, o);
   return true;
 }
+/** FRIENDS-PARTY: party leader opens one shared room (town, Prop Hunt, or a co-op mission) and is the host. */
+export async function startSharedRoom({ room, mode, mission, title, propHunt = false } = {}) {
+  const ok = /^(w-[a-z0-9]{1,16}|code-[0-9]{4})$/.test(String(room || ''));
+  if (!ok) return false;
+  const ui = openOnlineQuiet();
+  const ph = !!(propHunt || mode === 'prophunt');
+  await joinRoom(room, title || (ph ? 'Prop Hunt' : 'Town'), ui, { created: true, mission: mission || null, propHunt: ph });
+  return true;
+}
 // ---------- v1.9.240: Paint & Prop Hunt is its own multiplayer mode, entered from its own main-menu box ----------
 let phEntry = false; // the join in progress started from the Prop Hunt home screen
 let PHHOME = null, PHCONNECT = null, PHROOMS = () => [];
