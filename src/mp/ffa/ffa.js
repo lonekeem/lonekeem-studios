@@ -217,8 +217,8 @@ export function attachFfa(ctx) {
     if (zombie) {
       root.add(mesh(geo.zbody, mat.z, 0, 0.7, 0));
       root.add(mesh(geo.head, mat.zh, 0, 1.22, 0.04));
-      root.add(mesh(geo.head, mat.eye, 0.06, 1.26, 0.16).scale.setScalar(0.28));
-      root.add(mesh(geo.head, mat.eye, -0.06, 1.26, 0.16).scale.setScalar(0.28));
+      const eyeL = mesh(geo.head, mat.eye, 0.06, 1.26, 0.16); eyeL.scale.setScalar(0.28); root.add(eyeL);
+      const eyeR = mesh(geo.head, mat.eye, -0.06, 1.26, 0.16); eyeR.scale.setScalar(0.28); root.add(eyeR);
     } else {
       root.add(mesh(geo.body, mat.bot[colorIdx % mat.bot.length], 0, 0.85, 0));
       root.add(mesh(geo.head, mat.skin, 0, 1.5, 0));
