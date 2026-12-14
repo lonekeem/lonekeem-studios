@@ -32,6 +32,7 @@ import { syncWounds, addWound, bloodyMouth, makePool, tickPools, setHandBlood } 
 import { STORY, LOOT, chOf, TOTAL_PAGES, SPEAKER_NAMES, CH_START } from './story.js';
 import { buddyUpdate, buddyReset } from './biscuitBuddy.js';
 import { survivalDogUpdate, survivalDogReset } from './guardDog.js'; // Loyal Survivor Dogs in Survival
+import { petStoryUpdate, petStoryReset } from './pets/story.js'; // PETS: companion in story / survival
 import { lookCos } from './cosItems.js';
 import { photoApply } from './photoMode.js';
 import { diffOf, diffId, loadRun, saveRun, newRun } from './difficulty.js';
@@ -265,6 +266,7 @@ export class Game {
     }
   }
   evictForTown() {
+    try { petStoryReset(this); } catch (e) { /* PETS: drop the companion before scene geometries are freed */ }
     try { this.running = false; } catch (e) { /* ignore */ }
     try { this.park(); } catch (e) { /* ignore */ }
     const drop = (root) => {
@@ -551,7 +553,7 @@ export class Game {
       try { this.disposeTree(c.root); } catch (e) { /* ignore */ }
     });
   }
-  clearActors() { buddyReset(this); survivalDogReset(this); townReset(this); this.zombies.forEach(z => { this.scene.remove(z.root); z.mixer.stopAllAction(); z.mixer.uncacheRoot(z.model); this.disposeTree(z.root); }); this.zombies = []; for (const k in this.npcs) { const n = this.npcs[k]; this.scene.remove(n.root); n.mixer.stopAllAction(); n.mixer.uncacheRoot(n.model); this.disposeTree(n.root); } this.npcs = {};
+  clearActors() { buddyReset(this); survivalDogReset(this); try { petStoryReset(this); } catch (e) { /* PETS */ } townReset(this); this.zombies.forEach(z => { this.scene.remove(z.root); z.mixer.stopAllAction(); z.mixer.uncacheRoot(z.model); this.disposeTree(z.root); }); this.zombies = []; for (const k in this.npcs) { const n = this.npcs[k]; this.scene.remove(n.root); n.mixer.stopAllAction(); n.mixer.uncacheRoot(n.model); this.disposeTree(n.root); } this.npcs = {};
     this.pickups.forEach(p => this.scene.remove(p.mesh)); this.pickups = []; this.props.forEach(p => { this.scene.remove(p); this.disposeTree(p); }); this.props = []; this.decalN = 0; this.decals.forEach(d => d.visible = false); (this.pools || []).forEach(o => { this.scene.remove(o); o.material.dispose(); }); this.pools = [];
     if (this.truck) this.truck.driving = false; document.body.classList.remove('driving'); $('#drive')?.classList.add('hidden'); this.drv = {}; this.boss = null; $('#boss').classList.add('hidden'); this.dlgQ = []; this.dlgCur = null; $('#dlg').classList.remove('on'); }
   // v1.9.17: lighting modes for the hospital chapters. null = the usual night; 'dark' = Sublevel B (flashlight + emergency lights); 'ward' = lit upper floors.
@@ -1144,7 +1146,7 @@ export class Game {
     if (this.dying) { this.updateDying(dt); if (this.boss && !this.boss.propped) { this.boss.propped = 1; bossProp(this, this.boss, document.querySelector('#bossn')?.textContent); }
     this.updateZ(dt); this.updateFX(dt); tickPools(this, dt); tickGfx(this, dt); return; }
     // cutscene camera
-    if (this.run && !this.cut && !this.survival) { this.run.t += rdt; if ((this._runSv = (this._runSv || 0) + rdt) > 5) { this._runSv = 0; saveRun(this.LS, this.run); } } if (this.pro) this.pro.tick(rdt); const st = STORY[this.step]; st.update && st.update(this, dt); partnerUpdate(this, dt); buddyUpdate(this, dt); if (this.survival || this._dog) { try { survivalDogUpdate(this, dt, this.survival ? (lookCos(this.save).d || null) : null); } catch (e) { if (!this._dogW) { this._dogW = 1; console.warn('[dog]', e); } } } this.failsafe(dt);
+    if (this.run && !this.cut && !this.survival) { this.run.t += rdt; if ((this._runSv = (this._runSv || 0) + rdt) > 5) { this._runSv = 0; saveRun(this.LS, this.run); } } if (this.pro) this.pro.tick(rdt); const st = STORY[this.step]; st.update && st.update(this, dt); partnerUpdate(this, dt); buddyUpdate(this, dt); try { petStoryUpdate(this, dt); } catch (e) { if (!this._petW) { this._petW = 1; console.warn('[pets]', e); } } if (this.survival || this._dog) { try { survivalDogUpdate(this, dt, this.survival ? (lookCos(this.save).d || null) : null); } catch (e) { if (!this._dogW) { this._dogW = 1; console.warn('[dog]', e); } } } this.failsafe(dt);
     if (s.fireCd > 0) s.fireCd -= dt; if (s.reload > 0) { s.reload -= dt; if (s.reload <= 0) this.finishReload(); }
     if (s.comboT > 0) { s.comboT -= dt; if (s.comboT <= 0) s.combo = 0; }
     if (this.hp < this.maxHp && this.t - (this.lastHurt || 0) > 5) this.hp = Math.min(this.maxHp, this.hp + dt * 4);
@@ -1161,7 +1163,7 @@ export class Game {
     townUpdate(this, dt);
     // pickups
     for (let i = this.pickups.length - 1; i >= 0; i--) { const p = this.pickups[i]; if (p.l.drop && (p.l.drop -= dt) <= 0) this.killPickup(p); }
-    this.pickups.forEach(p => { p.m.rotation.y += dt * 1.6; p.m.position.y = Math.sin(this.t * 3) * .05; if (!p.l.story && !p.l.manual) { const d = Math.hypot(p.mesh.position.x - P.root.position.x, p.mesh.position.z - P.root.position.z); if (d < 1.0 && !(T && T.driving)) this.takePickup(p); } });
+    this.pickups.forEach(p => { p.m.rotation.y += dt * 1.6; p.m.position.y = Math.sin(this.t * 3) * .05; if (!p.l.story && !p.l.manual && !p.l.petHeld) { const d = Math.hypot(p.mesh.position.x - P.root.position.x, p.mesh.position.z - P.root.position.z); if (d < 1.0 && !(T && T.driving)) this.takePickup(p); } /* PETS: a carried fetch is not vacuumed until the dog delivers it */ });
     this.updateFX(dt);
     if (this.stepData.tankerBoom && !this.stepData.tankerDone) { this.stepData.tankerDone = true; const tp = this.world.tanker.position.clone(); tp.y = 1.5; this.explode(tp, 12, 500); this.world.tanker.children.forEach(c => c.material && c.material.color && c.material.color.set('#151210')); this.world.tankCol.x0 = 999; this.world.tanker.rotation.z = 0.25; }
     this.world.env.pl = (this.truck && this.truck.driving) ? this.truck.g.position : this.player.root.position; this.world.update(dt, this.t, this.camera.position); try { if (!this.bars && this.world.barSpots) this.bars = attachBarricadesSP(this); this.bars && this.bars.update(dt); } catch (e) { if (!this._barW) { this._barW = 1; console.warn('[barricades]', e); } } }
