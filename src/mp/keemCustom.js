@@ -70,6 +70,10 @@ export function isDefaultKeemDress(look) {
   if ((look.stache && look.stache.id) !== 'none') return false;
   if ((look.brows && look.brows.s) !== D.brows.s) return false;
   if ((look.eyes && look.eyes.s) !== D.eyes.s || low(look.eyes && look.eyes.col) !== low(D.eyes.col)) return false;
+  if (look.skin && D.skin && (Math.abs((look.skin.t || 0) - D.skin.t) > 0.03 || Math.abs((look.skin.u || 0) - (D.skin.u || 0)) > 0.08)) return false;
+  if (look.voice && look.voice !== 'jamal') return false;
+  const mk = look.makeup || {};
+  if ((mk.shadow | 0) || (mk.liner | 0) || (mk.blush | 0) || (mk.lip | 0)) return false;
   if ((look.nose && look.nose.s) !== D.nose.s) return false;
   if ((look.mouth && look.mouth.s) !== D.mouth.s) return false;
   for (const sl of ['top', 'jacket', 'pants', 'shoes']) {

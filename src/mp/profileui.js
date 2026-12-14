@@ -7,7 +7,7 @@ import { loadBase, Avatar } from './avatar.js';
 import { dress } from './dress.js';
 import { animate } from './anim.js';
 import * as K from './look.js';
-import { applySel, ALL_PARTS, LEGACY_HAIR } from './storeLook.js';
+import { applySel, patchLook, ALL_PARTS, LEGACY_HAIR } from './storeLook.js';
 import { getProfile, saveProfile, hasProfile, pullProfile, DEFAULT_SEL } from './profile.js';
 import { upsertChar, setActiveId, getChar, KEEM_ID, editTargetId } from './chars.js';
 import { keemDefaultLook, KEEM_DEFAULT_SEL, isDefaultKeemDress, isKeemCustomLook, loadKeemCustom, saveKeemCustom, clearKeemCustom, selFromKeemLook } from './keemCustom.js';
@@ -38,12 +38,12 @@ const CSS = `
 #prof .body{flex:1;overflow-y:auto;padding:4px 12px 12px;min-height:0}
 #prof .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 #prof .card{position:relative;text-align:left;background:#17251d;border:1.5px solid #2a4033;border-radius:12px;padding:8px 9px;min-height:48px;display:flex;flex-direction:column;gap:5px}
-#prof .card.on{border-color:#6fd394;background:#1d3526;box-shadow:0 0 0 2px #6fd39433}#prof .card.lock{opacity:.62}
+#prof .card.on{border-color:#ffe08a;background:#243628;box-shadow:0 0 0 3px #ffe08a}#prof .card.lock{opacity:.62}
 #prof .card,#prof .welcome button,#prof .steps button{color:#eef2ee;opacity:1}#prof .welcome .g{color:#222}#prof .card b{font-size:13.5px;line-height:1.15}#prof .chips{display:flex;height:12px;border-radius:4px;overflow:hidden;border:1px solid #0006}#prof .chips i{flex:1}
 #prof .tag{font-style:normal;opacity:1;align-self:flex-start;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:#2a3a31;color:#c9d6ce}
 #prof .tag.wear{background:#3d8f5c;color:#fff}#prof .tag.price{background:#4a3a12;color:#ffd77a}#prof .tag.lockt{background:#4a1e1e;color:#ffb0a8}#prof .tag.own{background:#23402f;color:#9fe0b4}
 #prof .lbl{margin:12px 2px 6px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#8fa898}
-#prof .sws{display:flex;flex-wrap:wrap;gap:8px}#prof .sw{width:38px;height:38px;border-radius:50%;border:3px solid #0000;box-shadow:0 0 0 1px #0008 inset}#prof .sw.on{border-color:#fff;box-shadow:0 0 0 2px #6fd394}
+#prof .sws{display:flex;flex-wrap:wrap;gap:8px}#prof .sw{width:38px;height:38px;border-radius:50%;border:3px solid #0000;box-shadow:0 0 0 1px #0008 inset}#prof .sw.on{border-color:#ffe08a;box-shadow:0 0 0 3px #ffe08a}
 #prof .foot{opacity:1;font:inherit;text-align:center;flex:none;display:flex;gap:8px;padding:10px 12px;border-top:1px solid #22362a}#prof .foot button{flex:1;border-radius:12px;padding:11px;font-weight:700;font-size:15px;background:#1d2b23;border:1px solid #2f4a3a;color:#eef2ee;opacity:1}
 #prof .foot button.pri{background:#3d8f5c;border-color:#5fc086;color:#fff}#prof input.name{width:100%;font:inherit;font-size:20px;font-weight:700;color:#fff;background:#0c1410;border:1.5px solid #2f5a40;border-radius:12px;padding:12px 14px;outline:none}
 #prof .welcome{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center}
@@ -74,10 +74,10 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
     if (!asNew && !slotId && hasProfile()) { try { slotId = editTargetId() || undefined; } catch (e) { /* roster */ } }
     if (mode === 'auto' && !asNew && !slotId) mode = hasProfile() ? 'edit' : 'welcome';
     const P0 = getProfile(); let sel = Object.assign({}, DEFAULT_SEL, (P0 && P0.sel) || readOldSel()); let name = (P0 && P0.name) || ''; let base = (P0 && P0.look) || K.loadLook() || K.defaultLook('mp_m1');
-    let touched = new Set(P0 && K.loadLook() ? [] : ALL_PARTS); let step = 0; const done = new Set();
+    let step = 0; const done = new Set();
     let storyAdmin = false; // v1.9.103: the admin may give a saved character the real Story Keem body (set once the role is known)
-    if (asNew) { mode = 'create'; sel = Object.assign({}, DEFAULT_SEL); name = ''; base = K.defaultLook('mp_m1'); touched = new Set(ALL_PARTS); }
-    else if (slotId && slotId !== KEEM_ID) { const ch = getChar(slotId); if (ch) { mode = mode === 'auto' ? 'edit' : mode; sel = Object.assign({}, DEFAULT_SEL, ch.sel || {}); name = ch.name || name; base = ch.look || base; touched = new Set(ALL_PARTS); } }
+    if (asNew) { mode = 'create'; sel = Object.assign({}, DEFAULT_SEL); name = ''; base = K.defaultLook('mp_m1'); }
+    else if (slotId && slotId !== KEEM_ID) { const ch = getChar(slotId); if (ch) { mode = mode === 'auto' ? 'edit' : mode; sel = Object.assign({}, DEFAULT_SEL, ch.sel || {}); name = ch.name || name; base = ch.look || base; } }
     const editingKeem = slotId === KEEM_ID;
     if (editingKeem) {
       mode = 'edit';
@@ -85,8 +85,11 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
       const saved = loadKeemCustom();
       base = saved ? saved : keemDefaultLook();
       sel = selFromKeemLook(base);
-      touched = new Set();
     }
+    const cloneO = (o) => JSON.parse(JSON.stringify(o));
+    // The preview is the saved mesh. Re-applying the short sel list on open used to replace clothes, colours, and the face.
+    let live = (editingKeem || (base && base.exact && base.worn)) ? cloneO(base) : applySel(base, sel, ALL_PARTS, OUTFIT);
+    let ownedLive = cloneO(live), ownedSel = cloneO(sel);
     const storyAtOpen = !!sel.story; const storyOK = () => storyAdmin || storyAtOpen;
     const wallet = () => { const s = (window.__atq && window.__atq.save) || {}; return s; };
     const root = el('div', { id: 'prof' }); document.body.append(root);
@@ -124,16 +127,17 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         const onGear = STEPS[step] && STEPS[step][0] === 'gear'; bagFill.intensity = onGear ? 2.15 : 0; if (auto) { swayT += dt; rot = (onGear ? Math.PI : 0) + .45 * Math.sin(swayT * .5); } /* gear shows the back so the bag is visible; other tabs stay on the front */ const zf = CLOSE[STEPS[step][0]] && !(av && av.isKeem && STEPS[step][0] === 'skin') ? 1 : 0; /* Story Keem colours: show the whole outfit */ zoom += (zf - zoom) * Math.min(1, dt * 5); const s = av ? av.root.scale.y : 1; const fit = Math.max(1, .9 / cam.aspect);
         if (av) { av.root.rotation.y = rot; if (av.isKeem) { try { av.mixer.update(dt); } catch (e) { /* ignore */ } } else { try { animate(av, t, 0); } catch (e) { /* ignore */ } try { if (look().acc && look().acc.chair) poseChair(av, t); } catch (e) { /* ignore */ } } } cam.position.set(0, (1.0 + zoom * .56) * s, (3.9 - zoom * 2.0) * fit); cam.lookAt(0, (.9 + zoom * .6) * s, 0); renderer.render(scene, cam); };
       requestAnimationFrame(frame);
-      const look = (opts = {}) => { const L = applySel(base, sel, [...touched], OUTFIT); L.name = editingKeem ? 'Keem' : (name || 'Survivor');
+      const look = (opts = {}) => { const L = cloneO(live); L.name = editingKeem ? 'Keem' : (name || 'Survivor');
         if (editingKeem) {
           L.exclusive = KEEM_SKIN; L.name = 'Keem'; L.base = 'mp_m1';
           if (L.acc && L.acc.hat && L.acc.hat.id === 'hijab') L.acc.hat = null;
           L.keemCustom = !isDefaultKeemDress(L);
           if (!L.keemCustom) delete L.keemCustom;
           L.voice = KEEM_VOICE;
+          if (sel.outfit) L.outfit = sel.outfit;
           return attachBag(L, opts);
         }
-        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; L.voice = KEEM_VOICE; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; L.voice = resolveVoice(Object.assign({}, L, { voice: sel.voice || L.voice || (base && base.voice) })); } return attachBag(L, opts); };
+        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; L.voice = KEEM_VOICE; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; if (sel.base === 'mp_m1' || sel.base === 'mp_f1') L.base = sel.base; if (sel.outfit) L.outfit = sel.outfit; L.voice = resolveVoice(Object.assign({}, L, { voice: sel.voice || L.voice || (base && base.voice) })); } return attachBag(L, opts); };
       const persistBag = () => { const s = wallet(); try { const LS = (typeof window !== 'undefined' && window.__atq && window.__atq.LS) || localStorage; writeSave(LS, s); } catch (e) { /* ignore */ } try { if (window.__mpTown && window.__mpTown.applyShopBag) window.__mpTown.applyShopBag(); } catch (e) { /* visual */ } };
       const attachBag = (L, opts = {}) => { if (opts.preview === false || opts.forSave) return L; try { const s = wallet(); const preview = hasShopBag(s) || (STEPS[step] && STEPS[step][0] === 'gear'); const bag = shopBagAcc(s, { preview }); if (bag) L.acc = Object.assign({}, L.acc || {}, { bag }); } catch (e) { /* bag */ } return L; };
       const wearBagOnAv = async (A, L) => { try { const { applyBackBag } = await import('./bagWear.js'); await applyBackBag(A, L, wallet()); } catch (e) { /* bag */ } };
@@ -141,8 +145,43 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         const useStoryMesh = L.exclusive === KEEM_SKIN && !isKeemCustomLook(L) && !(editingKeem && L.keemCustom);
         if (useStoryMesh) { L.outfit = sel.outfit; if (av && av.isKeem) { try { applyStoryTints(av, L); } catch (e) {} try { const { applyStoryShopLook } = await import('../game/shopVisuals.js'); applyStoryShopLook(av, { outfitId: sel.outfit, baseLook: L }); } catch (e) {} if (g === gen && running) await wearBagOnAv(av, L); return; } const { makeKeemChar } = await import('./motion.js'); const P = await makeKeemChar(L); if (g !== gen || !running) { P.dispose(); return; } if (av) { scene.remove(av.root); av.dispose(); } av = P; P.play('Idle_Loop', { fade: 0 }); scene.add(av.root); if (g === gen && running) await wearBagOnAv(av, L); return; }
         const tpl = await loadBase(L.base); if (g !== gen || !running) return; if (!av || av.isKeem || av.tpl !== tpl) { if (av) { scene.remove(av.root); av.dispose(); } av = new Avatar(tpl); scene.add(av.root); } try { dress(av, L); } catch (e) { console.error('dress', e); } if (g === gen && running) await wearBagOnAv(av, L); };
-      const set = (part, fn) => { if (fn() === false) return; touched.add(part); rebuild(); render(); };
-      const card = (title, { on, tag, tagCls = '', chips, lock, click }) => el('button', { cls: 'card' + (on ? ' on' : '') + (lock ? ' lock' : ''), on: { click } }, chips ? el('div', { cls: 'chips' }, chips.map(c => el('i', { style: 'background:' + c }))) : null, el('b', {}, title), tag ? el('span', { cls: 'tag ' + tagCls }, tag) : null);
+      const selHasUnpaid = () => {
+        if (sel.outfit) { const o = OUTFITS.find(x => x.id === sel.outfit); if (o && o.price && !owned(o)) return true; }
+        const parts = sel.parts || {};
+        for (const k of Object.keys(parts)) {
+          if (k === 'pierce') { if ((Array.isArray(parts.pierce) ? parts.pierce : []).some(isUnpaid)) return true; continue; }
+          const id = typeof parts[k] === 'string' ? parts[k] : parts[k] && parts[k].id;
+          if (isUnpaid(id)) return true;
+        }
+        return false;
+      };
+      const remember = () => { if (!selHasUnpaid()) { ownedLive = cloneO(live); ownedSel = cloneO(sel); } };
+      let clothTouch = null;
+      const set = (part, fn) => {
+        if (fn() === false) return;
+        const patchSel = Object.assign({}, sel);
+        if (part === 'clothes' && clothTouch) {
+          const only = {};
+          for (const k of clothTouch) only[k] = sel.parts[k];
+          patchSel.parts = only;
+        }
+        live = patchLook(live, patchSel, part, OUTFIT);
+        if (part === 'clothes' && clothTouch) {
+          for (const slot of clothTouch) {
+            if (slot === 'pierce' || slot === 'chair') continue;
+            const src = (live.worn && slot in (live.worn || {}) && live.worn[slot]) || (live.acc && live.acc[slot]);
+            if (sel.parts[slot] === 'none' || sel.parts[slot] == null) sel.parts[slot] = 'none';
+            else if (src && src.id) sel.parts[slot] = { id: src.id, c: src.c, c2: src.c2, p: src.p || 0, sole: src.sole, lace: src.lace, sp: src.sp, m: src.m, g: src.g };
+          }
+        }
+        clothTouch = null;
+        if (sel.voice) live.voice = sel.voice;
+        if (sel.base === 'mp_m1' || sel.base === 'mp_f1') live.base = sel.base;
+        remember();
+        rebuild();
+        render();
+      };
+      const card = (title, { on, tag, tagCls = '', chips, lock, click, pick }) => { const b = el('button', { cls: 'card' + (on ? ' on' : '') + (lock ? ' lock' : ''), on: { click } }, chips ? el('div', { cls: 'chips' }, chips.map(c => el('i', { style: 'background:' + c }))) : null, el('b', {}, title), tag ? el('span', { cls: 'tag ' + tagCls }, tag) : null); if (pick) b.dataset.pick = pick; return b; };
       const swatches = (key, arr, part) => el('div', { cls: 'sws' }, arr.map(c => el('button', { cls: 'sw' + (sel[key] === c ? ' on' : ''), style: 'background:' + c, title: c, on: { click: () => set(part, () => { sel[key] = c; }) } })));
       const owned = (o) => !o.price || ((wallet().outfits || []).includes(o.id));
       sel.parts = sel.parts || {};
@@ -151,14 +190,14 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
       let previewId = null;
       const isUnpaid = (id) => !!(id && id !== 'none' && COS.priceOf(id) > 0 && !COS.ownedCosmetic(wallet(), id));
       const wearId = (slot) => { const v = sel.parts[slot]; if (v == null) return null; return typeof v === 'string' ? v : v.id; };
-      const pickPiece = (slot, id, extra) => set('clothes', () => { sel.parts = sel.parts || {}; sel.parts[slot] = (id == null || id === 'none') ? 'none' : id; if (extra && extra.mirror) sel.parts[extra.mirror] = sel.parts[slot]; if (slot === 'glasses') sel.glasses = id !== 'none'; if (isUnpaid(id)) previewId = id; });
+      const pickPiece = (slot, id, extra) => { clothTouch = [slot]; if (extra && extra.mirror) clothTouch.push(extra.mirror); return set('clothes', () => { sel.parts = sel.parts || {}; sel.parts[slot] = (id == null || id === 'none') ? 'none' : id; if (extra && extra.mirror) sel.parts[extra.mirror] = sel.parts[slot]; if (slot === 'glasses') sel.glasses = id !== 'none'; if (isUnpaid(id)) previewId = id; }); };
       const pieceCards = (list, slot, { none = true, current, extra } = {}) => {
         const W = wallet(); const cur = current != null ? current : wearId(slot); const items = [];
         if (none) items.push(['none', 'None']);
         for (const row of list) items.push([row[0], row[1]]);
         return el('div', { cls: 'grid' }, items.map(([id, label]) => { const p = COS.priceOf(id), own = COS.ownedCosmetic(W, id), on = (id === 'none' ? (cur == null || cur === 'none') : cur === id);
           const trying = on && !own && p; const tag = trying ? 'Trying on · $' + p : (on ? 'Wearing' : own || !p ? (id === 'none' ? '' : 'Free') : '$' + p);
-          return card(label, { on, lock: false, tag: tag || undefined, tagCls: trying ? 'price' : (on ? 'wear' : (!own && p ? 'price' : 'own')), click: () => pickPiece(slot, id, extra) }); }));
+          const b = card(label, { on, lock: false, pick: id, tag: tag || undefined, tagCls: trying ? 'price' : (on ? 'wear' : (!own && p ? 'price' : 'own')), click: () => pickPiece(slot, id, extra) }); return b; }));
       };
       const PAGES = {
         name: () => { const inp = el('input', { cls: 'name', value: name, maxLength: 18, placeholder: 'Your name', on: { input: e => { name = e.target.value; nm.textContent = name; } } }); setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 50);
@@ -175,7 +214,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           return out; },
         voice: () => {
           const L = look();
-          return [voicePickerEl(el, L, { locked: editingKeem || !!(sel.story && storyOK()), onChange: id => { sel.voice = id; if (base) base.voice = id; setPlayerVoice(id, L); } })];
+          return [voicePickerEl(el, L, { locked: editingKeem || !!(sel.story && storyOK()), onChange: id => { sel.voice = id; live.voice = id; if (base) base.voice = id; setPlayerVoice(id, L); remember(); } })];
         },
         face: () => { const tabs = [['shape', 'Shape'], ['eyes', 'Eyes'], ['brows', 'Brows'], ['nose', 'Nose'], ['mouth', 'Mouth'], ['makeup', 'Makeup'], ['hairf', 'Facial hair']];
           const faceIdx = () => ({ keem: 0, soft: 1, strong: 2, narrow: 3, round: 4, sharp: 5, elder: 6 }[sel.face] );
@@ -213,7 +252,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
             shown.length ? el('div', { cls: 'grid' }, shown.map(([k, n, , nw]) => { const b = card(n, { on: sel.hair === k, tag: nw === 2 ? 'NEW' : null, tagCls: 'own', click: () => set('hair', () => { sel.hair = k; }) }); b.dataset.hair = k; return b; })) : el('div', { cls: 'lbl' }, 'No styles match — try another filter.')]; },
         outfit: () => { const W = wallet(); const sorted = [...OUTFITS].sort((a, b) => (owned(b) - owned(a)) || ((a.price || 0) - (b.price || 0)));
           return [el('div', { cls: 'grid' }, sorted.map(o => { const own = owned(o), lockLv = !own && o.lvl && (W.level || 1) < o.lvl, wear = sel.outfit === o.id && !Object.keys(sel.parts || {}).length;
-            return card(o.name, { on: wear, lock: !own, chips: [o.jacket || o.shirt, o.shirt, o.pants, o.shoes], tag: wear ? 'Wearing' : own ? 'Owned' : lockLv ? '🔒 Level ' + o.lvl : '$' + o.price, tagCls: wear ? 'wear' : own ? 'own' : lockLv ? 'lockt' : 'price',
+            return card(o.name, { on: wear, lock: !own, pick: o.id, chips: [o.jacket || o.shirt, o.shirt, o.pants, o.shoes], tag: wear ? 'Wearing' : own ? 'Owned' : lockLv ? '🔒 Level ' + o.lvl : '$' + o.price, tagCls: wear ? 'wear' : own ? 'own' : lockLv ? 'lockt' : 'price',
               click: () => set('outfit', () => { if (lockLv && !own) { toast(`You can try it on. Reach level ${o.lvl} to keep it.`); } if (!own && o.price) previewId = o.id; sel.outfit = o.id; sel.parts = {}; }) }); }))]; },
         clothes: () => { const tabs = [['top', 'Shirts'], ['jacket', 'Jackets'], ['pants', 'Pants'], ['shoes', 'Shoes']];
           const lists = { top: COS.catalogEntries('TOPS'), jacket: COS.catalogEntries('JACKETS'), pants: COS.catalogEntries('PANTS'), shoes: COS.catalogEntries('SHOES') };
@@ -258,7 +297,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
             return el('div', { cls: 'grid' }, [['none', 'None'], ...lists.pierce.map(r => [r[0], r[1]])].map(([id, label]) => {
               const on = id === 'none' ? cur.size === 0 : cur.has(id), p = COS.priceOf(id), own = COS.ownedCosmetic(W, id);
               return card(label, { on, lock: !own && p, tag: on ? 'On' : own || !p ? (id === 'none' ? '' : 'Free') : '$' + p, tagCls: on ? 'wear' : (!own && p ? 'price' : 'own'),
-                click: () => set('clothes', () => { if (id === 'none') { sel.parts.pierce = []; return; } if (!buyPiece(id)) return false; const a = new Set(Array.isArray(sel.parts.pierce) ? sel.parts.pierce : []); if (a.has(id)) a.delete(id); else a.add(id); sel.parts.pierce = [...a]; }) }); })); };
+                click: () => { clothTouch = ['pierce']; set('clothes', () => { if (id === 'none') { sel.parts.pierce = []; return; } if (!buyPiece(id)) return false; const a = new Set(Array.isArray(sel.parts.pierce) ? sel.parts.pierce : []); if (a.has(id)) a.delete(id); else a.add(id); sel.parts.pierce = [...a]; }); } }); })); };
           return [
             el('div', { cls: 'subs' }, tabs.map(([k, n]) => el('button', { cls: accSub === k ? 'on' : '', on: { click: () => { accSub = k; render(); } } }, n))),
             accSub === 'pierce' ? pier() : pieceCards(lists[accSub], accSub, { none: true, extra: accSub === 'earL' ? { mirror: 'earR' } : null }),
@@ -268,22 +307,14 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           ]; },
       };
       let toastT = 0; const toast = (m) => { sub.textContent = m; sub.style.color = '#ffb0a8'; clearTimeout(toastT); toastT = setTimeout(() => { sub.style.color = ''; sub.textContent = SUB[STEPS[step][0]]; }, 2600); };
-      const dropUnpaid = (L) => {
-        const parts = (sel.parts && { ...sel.parts }) || {};
-        for (const k of Object.keys(parts)) {
-          if (k === 'pierce') { parts.pierce = (Array.isArray(parts.pierce) ? parts.pierce : []).filter(id => !isUnpaid(id)); continue; }
-          const id = typeof parts[k] === 'string' ? parts[k] : parts[k] && parts[k].id;
-          if (isUnpaid(id)) delete parts[k];
-        }
-        sel.parts = parts;
-        if (sel.outfit) { const o = (typeof OUTFITS !== 'undefined' ? OUTFITS : []).find(x => x.id === sel.outfit); if (o && o.price && !owned(o)) sel.outfit = 'classic'; }
-        const clean = look({ forSave: true }); clean.name = name || 'Survivor'; return clean;
-      };
       const save = () => {
         persistBag();
         try { import('./cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) { /* ignore */ }
         if (sel.story && !storyOK()) sel.story = false;
-        const L = dropUnpaid();
+        if (selHasUnpaid()) { live = cloneO(ownedLive); sel = cloneO(ownedSel); }
+        const L = look({ forSave: true });
+        L.exact = true;
+        L.name = editingKeem ? 'Keem' : (name || 'Survivor');
         if (editingKeem) {
           L.name = 'Keem'; L.exclusive = KEEM_SKIN; L.base = 'mp_m1';
           if (L.acc && L.acc.hat && L.acc.hat.id === 'hijab') L.acc.hat = null;
@@ -304,8 +335,10 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         if (!editingKeem) return;
         clearKeemCustom();
         base = keemDefaultLook();
+        live = cloneO(base);
         sel = selFromKeemLook(base);
-        touched = new Set();
+        ownedLive = cloneO(live);
+        ownedSel = cloneO(sel);
         previewId = null;
         rebuild().then(render);
       };
@@ -313,7 +346,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         stepsEl.innerHTML = ''; STEPS.forEach(([k, n], i) => stepsEl.append(el('button', { cls: (i === step ? 'on' : '') + (done.has(i) ? ' done' : ''), on: { click: () => { if (mode === 'create' && i > step && !name.trim()) return; const was = STEPS[step][0]; step = i; if (STEPS[i][0] === 'gear') { auto = true; swayT = 0; } render(); if (was === 'gear' || STEPS[i][0] === 'gear') rebuild(); } } }, (mode === 'create' ? (i + 1) + '. ' : '') + n)));
         h3.textContent = (mode === 'create' ? `Step ${step + 1} of ${STEPS.length} · ` : '') + label; sub.textContent = SUB[key]; const sc = body.scrollTop; body.innerHTML = ''; if (editingKeem && key !== 'name') body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Default is the original v1.9.70 look. Hair, brows, clothes, hats and earrings are real swaps. Earrings hide when hair covers the ears. Reset to go back to the original.')); else if (sel.story && storyOK() && !/^(skin|name)$/.test(key)) body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Wearing the Story Keem body. Outfits you own can be worn on Keem — his face, hair, cap and glasses stay the same. Colour tints are in Skin & eyes.')); body.append(...PAGES[key]()); body.scrollTop = sc; foot.innerHTML = '';
         const pid = previewId && isUnpaid(previewId) ? previewId : null;
-        if (pid) foot.append(el('button', { cls: 'pri', on: { click: () => { if (buyPiece(pid)) { previewId = null; render(); } } } }, 'Buy ' + COS.itemName(pid) + ' · $' + COS.priceOf(pid)));
+        if (pid) foot.append(el('button', { cls: 'pri', on: { click: () => { if (buyPiece(pid)) { previewId = null; remember(); render(); } } } }, 'Buy ' + COS.itemName(pid) + ' · $' + COS.priceOf(pid)));
         if (mode === 'create') {
           if (key === 'gear') { const s = wallet(); const matchOn = !!(s && s.bagMatchOutfit); foot.append(el('button', { cls: 'matchBtn' + (matchOn ? ' on' : ''), on: { click: () => { if (matchBagToOutfit(s, look())) { persistBag(); rebuild(); render(); } } } }, matchOn ? 'Matched ✓' : 'Match outfit')); }
           foot.append(el('button', { on: { click: () => { if (step) { step--; body.scrollTop = 0; render(); } else finish(null); } } }, step ? '‹ Back' : 'Cancel'),
@@ -322,7 +355,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           if (key === 'gear') { const s = wallet(); const matchOn = !!(s && s.bagMatchOutfit); foot.append(el('button', { cls: 'matchBtn' + (matchOn ? ' on' : ''), on: { click: () => { if (matchBagToOutfit(s, look())) { persistBag(); rebuild(); render(); } } } }, matchOn ? 'Matched ✓' : 'Match outfit')); }
           foot.append(el('button', { on: { click: () => finish(null) } }, 'Cancel'), el('button', { cls: 'pri', on: { click: save } }, 'Save')); }
       }
-      window.__profUI = { get step() { return step; }, setStep: i => { const was = STEPS[step][0]; step = i; if (STEPS[i] && STEPS[i][0] === 'gear') { auto = true; swayT = 0; } render(); if (was === 'gear' || (STEPS[i] && STEPS[i][0] === 'gear')) rebuild(); }, get sel() { return sel; }, rot: v => { rot = v; auto = false; }, av: () => av, look, resetKeem, editingKeem, apply: (o, parts = ALL_PARTS) => { Object.assign(sel, o); if (o.parts) sel.parts = Object.assign({}, sel.parts || {}, o.parts); parts.forEach(x => touched.add(x)); return rebuild().then(render); } }; // test hook
+      window.__profUI = { get step() { return step; }, setStep: i => { const was = STEPS[step][0]; step = i; if (STEPS[i] && STEPS[i][0] === 'gear') { auto = true; swayT = 0; } render(); if (was === 'gear' || (STEPS[i] && STEPS[i][0] === 'gear')) rebuild(); }, get sel() { return sel; }, rot: v => { rot = v; auto = false; }, av: () => av, look, resetKeem, editingKeem, apply: (o, parts = ALL_PARTS) => { Object.assign(sel, o); if (o.parts) sel.parts = Object.assign({}, sel.parts || {}, o.parts); for (const p of parts) live = patchLook(live, p === 'clothes' ? Object.assign({}, sel, { parts: o.parts || sel.parts }) : sel, p, OUTFIT); if (sel.base === 'mp_m1' || sel.base === 'mp_f1') live.base = sel.base; remember(); return rebuild().then(render); } }; // test hook
       rebuild(); render();
     }
   });
