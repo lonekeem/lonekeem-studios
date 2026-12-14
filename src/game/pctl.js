@@ -6,6 +6,10 @@ import { holdIdleClip } from './holdPose.js';
 
 // ---- on-foot movement + locomotion animation (extracted verbatim from Game.updatePlayer, v2.x) ----
 // C: { P: Char, s: state, I: Input, set: settings, yaw: camera yaw, fp: first person, gun: holding a gun, runMul, audio, onMeleeHit(), collide(p, dx, dz, r) }
+// v1.9.241 collision: one frame never moves more than ~0.2 m (< the .35 radius and < half of a .3 m wall) between collision pushes, so a run / roll /
+// big frame step (slow phone, hitch, dt cap raised) can not tunnel through thin walls, poles, fences or props
+const SUB_MAX = .2;
+function subCollide(C, p, dx, dz, r, lift) { const L = Math.hypot(dx, dz); if (!(L > SUB_MAX)) { C.collide(p, dx, dz, r, lift); return; } const n = Math.min(16, Math.ceil(L / SUB_MAX)), ix = dx / n, iz = dz / n; for (let k = 0; k < n; k++) C.collide(p, ix, iz, r, lift); }
 export function stepMove(C, dt) {
   const { P, s, I, set, gun } = C;
     const mv = I.move; const mag = Math.min(1, mv.length()); const run = (I.run || mag > .95 && I.touchRun) && !s.crouch && !s.aim;
@@ -25,7 +29,7 @@ export function stepMove(C, dt) {
     const MV = s.mv || (s.mv = { x: 0, z: 0 }); if (!set.smoothMove || s.roll > 0 || s.stun > 0 || dt <= 0) { MV.x = dx; MV.z = dz; } else { const ex = dx - MV.x, ez = dz - MV.z, el = Math.hypot(ex, ez), acc = ((dx * dx + dz * dz) > (MV.x * MV.x + MV.z * MV.z) ? 34 : 46) * dt; if (el <= acc) { MV.x = dx; MV.z = dz; } else { MV.x += ex / el * acc; MV.z += ez / el * acc; } }
     const p = P.root.position; const px0 = p.x, pz0 = p.z;
     // AQG-146: collision knows how high your feet are, so a low fence / crate / car top stops blocking once you are above it (tall walls never do)
-    const air0 = isAirborne(s); if (s.climb) stepClimb(C, dt); else C.collide(p, MV.x * dt, MV.z * dt, 0.35, (s.y || 0) + (air0 ? STEP_AIR : STEP_GND));
+    const air0 = isAirborne(s); if (s.climb) stepClimb(C, dt); else subCollide(C, p, MV.x * dt, MV.z * dt, 0.35, (s.y || 0) + (air0 ? STEP_AIR : STEP_GND));
     // airborne and pushing into a waist/chest-high ledge -> grab it and mantle / vault (the jump already lifted you most of the way)
     if (!s.climb && air0 && C.climbables && mag > .3 && dt > 0) { const want = Math.hypot(MV.x, MV.z) * dt, got = Math.hypot(p.x - px0, p.z - pz0); if (want > 1e-4 && got < want * .7) { const l = Math.hypot(MV.x, MV.z); const L = findLedge(C, p.x, p.z, MV.x / l, MV.z / l, s.y || 0, .6, 1.05); if (L) startClimb(C, L); } } if (dt > 0) s.spd = lerp(s.spd || 0, Math.hypot(p.x - px0, p.z - pz0) / dt, Math.min(1, dt * 14));
     // turn toward travel. v1.9.26: when a wall deflects the move (sliding along it), face the way he actually goes so the walk cycle matches
@@ -93,7 +97,7 @@ const ease = (u) => u * u * (3 - 2 * u);
 function stepClimb(C, dt) { const { P, s } = C; const cl = s.climb, p = P.root.position; cl.t += dt; const u = Math.min(1, cl.t / cl.dur);
   // vault: up and forward together, top of the arc right over the bar. mantle: lift first, then step forward onto the top
   const hu = cl.vault ? u : ease(Math.max(0, Math.min(1, (u - .3) / .7))); const want = cl.dist * hu - cl.done;
-  if (want > 0) { const bx = p.x, bz = p.z; C.collide(p, cl.dx * want, cl.dz * want, .35, cl.y1 + STEP_AIR); cl.done += Math.hypot(p.x - bx, p.z - bz) > want * .3 ? want : 0; }
+  if (want > 0) { const bx = p.x, bz = p.z; subCollide(C, p, cl.dx * want, cl.dz * want, .35, cl.y1 + STEP_AIR); cl.done += Math.hypot(p.x - bx, p.z - bz) > want * .3 ? want : 0; }
   if (cl.vault) { const pk = cl.y1 + .18; s.y = u < .5 ? cl.y0 + (pk - cl.y0) * Math.sin(u / .5 * Math.PI / 2) : pk - (u - .5) * .25; }
   else s.y = cl.y0 + (cl.y1 + .04 - cl.y0) * Math.sin(Math.min(1, u / .55) * Math.PI / 2);
   s._lean = 1; if (P.root && P.root.rotation) P.root.rotation.x = cl.vault ? -Math.sin(u * Math.PI) * .22 : -Math.sin(Math.min(1, u * 1.4) * Math.PI) * .18; // lean into it

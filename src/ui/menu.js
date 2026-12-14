@@ -101,6 +101,9 @@ export function initMenu() {
     toggle('surv');
   }, true);
   const play = $('#btnPlay'); if (play) play.addEventListener('click', () => $('#btnNew').click());
+  const bph = $('#btnPropHuntMenu'); if (bph) bph.addEventListener('click', () => world().then(m => m.openPropHunt && m.openPropHunt())); // v1.9.240: Prop Hunt, its own mode
+  const bpets = $('#btnPets'); if (bpets) bpets.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: main menu
+  const bpetsC = $('#btnPetsChar'); if (bpetsC) bpetsC.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: My Character
   $('#btnLobby').addEventListener('click', () => world().then(m => m.openOnline('games')));
   $('#btnBoard').addEventListener('click', () => world().then(m => m.openOnline('board')));
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));

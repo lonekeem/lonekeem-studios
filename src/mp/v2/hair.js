@@ -4,6 +4,7 @@
 // and hang down as a closed slab. Extras (braids, buns, ponytails, puffs, locs) are separate lofted shapes on the same surface.
 import * as THREE from 'three';
 import { rayR, sdfNormal } from './head.js';
+import { STYLES_X, CROWN_LOCS, CROWN_BRAIDS } from '../styleExtra.js'; // Style Pack
 
 const D2R = Math.PI / 180; const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -165,6 +166,10 @@ export const STYLES = {
   crownlocs: S({ T: .006, top: .003, side: 1, line: 'nat', tilt: 20, mane: { len: -.2, front: 62, flare: .014, th: .007 }, ex: [['gstrands', { n: 58, r0: .0115, r1: .0095, rVar: .15, kind: 'loc', layer: .008, lenVar: .2, uMax: .95 }]] }),
   rowsneat: S({ T: .004, top: 0, side: 1, line: 'std', tilt: 30, ex: [['rows3d', { n: 7, r: .0105 }]] }),
 };
+// ---- Style Pack (Dec 2026): crown-rooted locs on every locs/dreads style (no bare scalp on top) + the extra hairstyles (src/mp/styleExtra.js)
+for (const k of ['dreads', 'longlocs', 'freeform', 'crownlocs']) if (STYLES[k]) STYLES[k].ex.push(CROWN_LOCS);
+STYLES.boxlong.ex.push(CROWN_BRAIDS);
+Object.assign(STYLES, STYLES_X(S));
 // aliases for old saved ids (removed styles -> closest kept style)
 export const ALIAS = { dreadsshort: 'twists', afrotaper: 'afromini', wavefade: 'waves', hitop: 'curlfade', fauxhawk: 'mohawk', balding: 'receding', boxbraids: 'braids2', bobbraids: 'braids2', fringe: 'bowl' };
 export const styleOf = id => STYLES[id] !== undefined ? STYLES[id] : STYLES[ALIAS[id]] !== undefined ? STYLES[ALIAS[id]] : STYLES.crew;

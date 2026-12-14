@@ -72,7 +72,7 @@
   try{
     var native=window.Capacitor&&(window.Capacitor.isNativePlatform?window.Capacitor.isNativePlatform():window.Capacitor.isNative);
     if(!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
-      navigator.serviceWorker.register('./sw.js?v=1.9.239',{scope:'./'}).catch(function(){});
+      navigator.serviceWorker.register('./sw.js?v=1.9.245',{scope:'./'}).catch(function(){});
     }
   }catch(e){}
   // Home-screen / Safari can keep a stale index.html after a deploy. Compare the hashed bundle name with a no-store fetch and reload once if they differ. Skip Capacitor / file:// (bundled locally).
@@ -112,7 +112,7 @@
   setTimeout(function(){ watchModuleScripts(); checkStaleHtml(); }, 0);
   // v1.9.132: fetch version.json with no-store on launch and on resume. If the live
   // site is newer, unregister the service worker, clear Cache Storage, and reload once.
-  window.ATQ_VER='1.9.239'; var ATQ_VER=window.ATQ_VER;
+  window.ATQ_VER='1.9.245'; var ATQ_VER=window.ATQ_VER;
   function verNewer(remote, local){
     var a=String(remote||'').split('.').map(function(n){return parseInt(n,10)||0;});
     var b=String(local||'').split('.').map(function(n){return parseInt(n,10)||0;});
@@ -264,6 +264,8 @@
         <button id="btnCosMenu" type="button">Cosmetics Shop</button>
         <button id="btnCustom">My Character</button>
       </div>
+
+      <button id="btnPropHuntMenu" class="mplay" type="button">Prop Hunt<small>🎨 Its own online mode · paint, hide &amp; hunt</small><span class="phNewChip" aria-hidden="true">NEW</span></button>
       <button id="btnStory" class="mplay">Story</button>
       <div class="mpane" id="paneStory" data-pane="story">
         <button id="btnNew">New Game</button>
@@ -277,13 +279,14 @@
         <button type="button" id="btnSurvCustom" class="wide">Customize character</button>
       </div>
       <button id="btnLeaderboard" class="mplay">Leaderboard</button>
+      <button id="btnPets" class="mplay" type="button">Pets<small>A companion that follows you</small></button>
       <button id="btnSettings" class="mplay">Settings</button>
       <button id="btnPlay" class="mplay hidden" tabindex="-1" aria-hidden="true">Play</button>
     </div>
   </div>
   <button type="button" id="btnInstall" class="atq-install hidden" aria-haspopup="dialog" aria-controls="getAppModal"><span class="gaIco" aria-hidden="true">📲</span> Get the App</button>
   <p id="installHint" class="atq-install-hint hidden">Open in Chrome to install</p>
-  <div class="foot" id="foot">v1.9.239 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
+  <div class="foot" id="foot">v1.9.245 · Story Mode · Chapters 1–24 · The Good Kind · Multiplayer (Beta)</div>
 </div>
 <button type="button" id="btnRotate" class="atq-rotate-btn hidden" aria-label="Rotate screen">Rotate</button>
 <div id="settings" class="screen hidden">
@@ -395,7 +398,7 @@
 <div id="custom" class="screen hidden"><div class="panel wide cust"><h2>My Character</h2><div class="cashline" id="cCash"></div>
   <div class="cwrap"><div class="cprev"><canvas id="cPrev" width="360" height="460"></canvas><div class="small">Drag to rotate</div></div>
   <div class="cside"><div class="tabs" id="cTabs"></div><div id="cList" class="clist"></div></div></div>
-  <div class="crow"><button id="cReset">Reset to default</button><button id="cSave" class="primary">Save &amp; back</button><button class="back">Cancel</button></div></div></div>
+  <div class="crow"><button type="button" id="btnPetsChar">Pets</button><button id="cReset">Reset to default</button><button id="cSave" class="primary">Save &amp; back</button><button class="back">Cancel</button></div></div></div>
 <div id="inv" class="screen hidden"><div class="panel wide"><h2>Inventory</h2><div id="invStats" class="cashline"></div><div id="invList" class="glist"></div><button class="back primary">Back</button></div></div>
 <div id="chapters" class="screen hidden"><div class="panel wide chsel"><h2>Chapter Select</h2><div class="diffRow"><span>Difficulty</span><div id="diffSel" class="seg"></div></div><p id="diffBlurb" class="small"></p><p id="starRules" class="small dim"></p><div id="chList"></div><p class="small">Your level, cash, weapons and comic pages carry over between chapters.</p><button class="back">Back</button></div></div>
 <div id="ending" class="screen hidden"><div class="panel"><h2 id="endH">End of Chapter 1</h2><p id="endQ">“He said he'd be right behind us.”</p><div id="endStats" class="small"></div><p id="endNext" class="small"></p><button id="btnEndNext" class="primary">Continue</button><button id="btnEndSel" class="primary hidden">Chapter Select</button><button id="btnEndTitle">Back to title</button></div></div>
