@@ -101,6 +101,7 @@ export function initMenu() {
     toggle('surv');
   }, true);
   const play = $('#btnPlay'); if (play) play.addEventListener('click', () => $('#btnNew').click());
+  const binf = $('#btnInfectionMenu'); if (binf) binf.addEventListener('click', () => import('../mp/infection/infectionHome.js').then(m => m.openInfectionHome())); // INFECTION: its own mode
   $('#btnLobby').addEventListener('click', () => world().then(m => m.openOnline('games')));
   $('#btnBoard').addEventListener('click', () => world().then(m => m.openOnline('board')));
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));

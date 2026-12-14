@@ -183,7 +183,7 @@ export function joinOpenRoom(r) { if (!r || !r.room || isTestRoom(r.room)) retur
 /** TEAM UP from the drawer: the same flow as World Lobby > Create Game. */
 export async function createGameFlow() { const pick = await pickMode({ title: 'Team Up' }); if (!pick) return false; const p = await profile(); const mi = pick.mission ? missionLabel(pick.mission).replace(/^.*· /, '') : ''; joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s " + (mi || 'game'), UI, { mission: pick.mission }); return true; }
 /** QUICK JOIN from the drawer: best open room (most players, not full), else start a new public game. */
-export async function quickJoinFrom(rooms) { const open = (rooms || []).filter(r => r.players && r.players.length < roomMax(r) && !isTestRoom(r.room) && !isPhRoom(r.room)); if (open.length) { joinRoom(open[0].room, open[0].title, UI, { mission: open[0].mission || null }); return open[0]; } const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", UI); return null; }
+export async function quickJoinFrom(rooms) { const open = (rooms || []).filter(r => r.players && r.players.length < roomMax(r) && !isTestRoom(r.room) && !isPhRoom(r.room) && !/^w-inf/.test(r.room)); /* INFECTION rooms are not free roam */ if (open.length) { joinRoom(open[0].room, open[0].title, UI, { mission: open[0].mission || null }); return open[0]; } const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", UI); return null; }
 
 // ---------- joining: pick a saved character, then enter the town ----------
 async function chooseLook(opts = {}) {
@@ -246,6 +246,8 @@ async function joinRoomNow(room, title, ui, opts = {}) {
 // ---------- UI ----------
 let UI = null;
 /** 1-Tap Join Friend: drop straight into a friend's active Quiet Falls room (public lobby room or 4-digit friend room) through the normal join flow. */
+/** INFECTION hook: join a mode room (infection/infectionHome.js) with the normal join flow */
+export function joinModeRoom(room, title, opts = {}) { if (!UI) { UI = buildUI(); hookFriendJoin(); } return joinRoom(room, title, UI, opts); }
 export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
   const ok = /^(w-[a-z0-9]{1,16}|code-[0-9]{4})$/.test(String(room || '')) || (isLocalHost() && isTestRoom(room));
   if (!ok) return false;
