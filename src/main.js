@@ -816,4 +816,5 @@ import('./mp/installs.js').then(m => m.scheduleInstallPing()).catch(() => {}); /
 import('./mp/dmui.js').then(m => m.bootDmUi()).catch(() => {}); // AQG-121: Messages button + unread badge on the main page, live DMs ('atq:dm-received')
 import('./mp/worldChatUi.js').then(m => m.bootWorldChat()).catch(e => console.warn('world chat off', e && e.message)); // AQG-147: CoD-style World Chat + Quick Team drawer (title screen bottom-left)
 Promise.all([import('./mp/storeLook.js'), import('./game/looks.js')]).then(([SL, LK]) => SL.migrateOnce(LK.OUTFIT)).catch(() => {}); // v1.9.28: old Customize Keem look -> multiplayer character (once)
+import('./ui/seasonMenu.js').then(m => m.initSeasonMenu()).catch(e => console.warn('season menu off', e)); // seasonal events: menu look + banner (date based, see src/game/seasons.js)
 import('./ui/notify.js').then(m => m.installNotify()).catch(e => console.warn('notify off', e)); // AQG-122: daily come-back reminders + message alerts (Settings > Notifications)
