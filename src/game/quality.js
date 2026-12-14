@@ -5,6 +5,9 @@
 // Auto (default for new players) picks Low or High for the device — never the old heavy presets.
 // Saved values are 'auto' | 'low' | 'high'. Internally the High preset keeps name 'med' so every
 // "med"-level branch (pixel ratio, phone caps, post, car detail, zombie caps) behaves exactly like old Medium.
+// v1.9.240 (feat/qual-auto): the SAVED setting only changes when the player picks something in Settings (flag qualUser:true), or via ?q=.
+// Every automatic safety fallback (boot-crash recovery, lost WebGL context, memory pressure, the MP-town low-memory cap, the perf governor) is
+// SESSION-ONLY: it lowers what this page runs, never what is saved. A reload (or picking a quality in Settings) lifts it.
 export const QUAL_IDS = ['auto', 'low', 'high'];
 export const QUAL_LABELS = { auto: 'Auto', low: 'Low', high: 'High', med: 'High', medium: 'High', ultra: 'High' };
 export const DEFAULT_QUAL = 'auto';
@@ -47,6 +50,8 @@ export function deviceCaps(info) {
   const native = !!(info && info.native != null ? info.native : (typeof win.Capacitor !== 'undefined' || /\bwv\b/i.test(ua) || /; wv\)/i.test(ua)));
   const coarse = !!(info && info.coarse != null ? info.coarse : (mm && mm('(pointer:coarse)').matches));
   const touch = (nav.maxTouchPoints || 0) > 0 || ('ontouchstart' in win);
+  // A touchscreen laptop / 2-in-1 (e.g. HP Envy x360) has touch but its PRIMARY pointer is a mouse/trackpad (pointer:fine). It is not a phone.
+  const fine = !!(info && info.fine != null ? info.fine : (mm && mm('(pointer:fine)').matches));
   const dpr = (info && info.dpr) || win.devicePixelRatio || 1;
   const cssW = Math.max(1, (info && info.cssW) || win.innerWidth || scr.width || 1280);
   const cssH = Math.max(1, (info && info.cssH) || win.innerHeight || scr.height || 720);
@@ -56,7 +61,7 @@ export function deviceCaps(info) {
   const mem = memKnown ? (info && info.mem != null ? info.mem : nav.deviceMemory) : null;
   const cores = (info && info.cores) || nav.hardwareConcurrency || 4;
   // Phones, tablets, Android WebView / Chrome, Capacitor APK — budget by memory and pixels, not iOS alone.
-  const phone = !!(info && info.phone != null ? info.phone : (ios || android || coarse || (touch && a <= 1366)));
+  const phone = !!(info && info.phone != null ? info.phone : (ios || android || coarse || (touch && a <= 1366 && !fine)));
   return { ios, android, native, coarse, touch, phone, dpr, cssW: a, cssH: b, mem, memKnown, cores };
 }
 
@@ -127,18 +132,17 @@ export function budgetQuality(Q, caps) {
 }
 
 export function autoQuality(info) {
+  // Auto = the best tier this device can run: High everywhere except genuinely weak phones (those stay Low).
+  // The High preset is already phone-budgeted by budgetQuality (pixel ratio <= 1.25, 512 px shadows, capped vegetation), which is what
+  // keeps iPhone / Android WebView inside their memory limits, so High is safe on every modern phone.
   const c = deviceCaps(info);
-  const memKnown = c.memKnown, mem = c.mem != null ? c.mem : 4, cores = c.cores, dpr = c.dpr, coarse = c.phone;
-  if (!c.phone) {
-    return 'high';
-  }
-  const weak = (memKnown && mem <= 2) || cores <= 2;
-  const flagship = (memKnown && mem >= 8 && cores >= 6);
-  if (weak) return 'low';
-  // iOS hides deviceMemory. Do not treat a typical iPhone as High — that OOMs the
-  // standalone web app / WebView after the bigger wilds map.
-  void flagship;
-  return 'high';
+  if (!c.phone) return 'high';
+  // Android / Chrome report deviceMemory (rounded: a 2-3 GB phone says 2). That class dies at Survival load on High, so it stays Low.
+  if (c.memKnown && c.mem <= 2) return 'low';
+  // iOS hides deviceMemory, and some WebKit builds report only 2 cores. Cores alone must never demote an iPhone 12-16 class phone
+  // (390+ px portrait / Dynamic Island). Only the old small-screen iPhones (6/7/8/SE class, long edge <= 736 CSS px) with <= 2 cores are Low.
+  if (c.ios) return (c.cores <= 2 && c.cssW <= 736) ? 'low' : 'high';
+  return c.cores <= 2 ? 'low' : 'high';
 }
 
 export function readSettings(settings) {
@@ -154,11 +158,20 @@ export function persistQual(name) {
   } catch (e) { /* ignore */ }
 }
 
-// v1.9.230 MP crash recovery: a one-visit cap (one tier lower + optional pixel-ratio ceiling) for the online town after the
-// last MP session on this device was killed. Lives in memory only (never written to settings); the town clears it on exit.
-let SESSION_CAP = null;
-export function setSessionQualCap(cap) { SESSION_CAP = cap || null; }
-export function getSessionQualCap() { return SESSION_CAP; }
+// Session-only caps (memory only, never written to settings; a reload or picking a quality in Settings lifts them):
+//  - TOWN cap: v1.9.230 MP crash recovery. The last MP session on this device was killed, so the online town runs lighter this visit.
+//  - BOOT cap: the previous page start ended in a crash / lost context, so this page session runs lighter (applyQualBoot sets it).
+// Shape: { prMax, gentle, why }. gentle = same tier and look (only the pixel ratio is capped); not gentle = Low tier.
+let TOWN_CAP = null, BOOT_CAP = null;
+export function setSessionQualCap(cap) { TOWN_CAP = cap || null; }
+export function setBootQualCap(cap) { BOOT_CAP = cap || null; }
+export function clearSessionQualCaps() { TOWN_CAP = null; BOOT_CAP = null; }
+export function getSessionQualCap() {
+  const a = TOWN_CAP, b = BOOT_CAP;
+  if (!a) return b; if (!b) return a;
+  const pr = [a.prMax, b.prMax].filter(x => x > 0);
+  return { prMax: pr.length ? Math.min(...pr) : 0, gentle: !!(a.gentle && b.gentle), why: a.why || b.why };
+}
 
 export function resolveQuality(settings, caps) {
   const s = readSettings(settings);
@@ -170,6 +183,7 @@ export function resolveQuality(settings, caps) {
   const raw = id === 'low' ? PRESETS.low : PRESETS.high;
   const c = caps && (caps.cssW || caps.phone != null) ? caps : deviceCaps(caps);
   const Q = budgetQuality(raw, c);
+  const SESSION_CAP = getSessionQualCap();
   if (SESSION_CAP && SESSION_CAP.gentle) {
     // v1.9.233 gentle crash recovery: same tier and look (shadows, trees, fog, textures); only the pixel ratio is capped a little.
     const Q2 = Object.assign({}, Q);
@@ -214,8 +228,8 @@ export function applyAnisotropy(root, aniso, maxAniso) {
 export function qualHintText(settings) {
   const { id, auto, caps, setting } = resolveQuality(settings);
   if (auto || setting === 'auto') {
-    const picked = id === 'low' ? 'Low' : 'High';
-    return 'Auto picked ' + picked + ' for this device. It lowers detail by itself if the game slows down or the phone heats up.' + (caps && caps.phone ? ' Phones stay at 60 fps or less.' : '');
+    const R = resolveQuality(settings); const picked = R.picked === 'low' ? 'Low' : 'High'; const temp = R.lowMem ? ' Graphics are a little lighter for this visit only because the game closed unexpectedly last time; your setting did not change.' : '';
+    return 'Auto picked ' + picked + ' for this device.' + temp + ' It lowers detail by itself if the game slows down or the phone heats up.' + (caps && caps.phone ? ' Phones stay at 60 fps or less.' : '');
   }
   if (id === 'low') return 'Low runs at 30 fps with no shadows and a shorter view, so phones stay cooler and the battery lasts longer.';
   return 'High is the smooth, stable setting' + (caps && caps.phone ? ' (capped at 60 fps on phones)' : '') + '. Resolution, shadows and effects update now. Vegetation density applies after you reload the app.';
@@ -237,6 +251,7 @@ export const OK_KEY = 'atq_qual_ok';
 export const PREV_KEY = 'atq_qual_prev';
 export const FAILED_KEY = 'atq_qual_failed';
 export const RESTORE137_KEY = 'atq137_qual_restore';
+export const AUTO_MIG_KEY = 'atq_qual_auto_mig1';
 
 export function readQualOk() {
   try {
@@ -342,7 +357,7 @@ export function applyQualBoot(S, saveS, search, caps) {
     return false;
   };
   if (urlQ) {
-    S.qual = urlQ;
+    S.qual = urlQ; S.qualUser = urlQ !== 'auto'; // a ?q= link is a deliberate choice
     try { saveS && saveS(); } catch (e) { /* ignore */ }
     clearContextLost();
     // Do not set the launch flag until a WebGL renderer actually starts.
@@ -351,21 +366,23 @@ export function applyQualBoot(S, saveS, search, caps) {
   }
   const pending = readBootPending();
   const lost = readContextLost();
-  const realCrash = !!(lost || (pending && pending.renderer));
+  // Desktop browsers do not OOM-kill a page the way iOS / Android WebViews do, so a boot flag left over from closing a desktop tab inside the first 20 s is NOT a crash. A lost WebGL context always counts.
+  const realCrash = !!(lost || (pending && pending.renderer && c.phone));
   if (realCrash) {
+    // v1.9.240: a crash / lost context NEVER rewrites the saved setting any more. It only caps THIS page session (see setBootQualCap).
+    // First crash: gentle (same tier and look, phone pixel ratio capped a little). A repeat inside 30 min (or a crash that already ran Low): Low for this visit.
     // Boot flags store the preset that was running ('low' or internal 'med' = High).
     const crashed = normalizeQual((pending && pending.qual) || (lost && lost.qual) || S.qual || DEFAULT_QUAL);
-    const next = stepDown(crashed, c);
-    try { localStorage.setItem(PREV_KEY, JSON.stringify({ from: crashed, to: next, t: Date.now() })); } catch (e) { /* ignore */ }
+    let prev = null; try { prev = JSON.parse(localStorage.getItem(PREV_KEY) || 'null'); } catch (e) { /* ignore */ }
+    const repeat = crashed === 'low' || !!(prev && prev.t && Date.now() - prev.t >= 0 && Date.now() - prev.t < 30 * 60e3);
+    try { localStorage.setItem(PREV_KEY, JSON.stringify({ from: crashed, to: repeat ? 'low' : crashed, t: Date.now(), session: 1 })); } catch (e) { /* ignore */ }
     markQualFailed(crashed);
-    S.qual = next;
-    try { saveS && saveS(); } catch (e) { /* ignore */ }
+    setBootQualCap({ prMax: c.phone ? (repeat ? 1.25 : 1.1) : 0, gentle: !repeat, why: lost ? 'gl-lost' : 'boot-crash' });
     fromCrash = crashed;
     source = 'crash';
-    const b = QUAL_LABELS[normalizeQual(next)] || next;
-    toast = next === crashed
-      ? ('The game did not finish opening last time. Using ' + b + '.')
-      : ('The game did not finish opening last time, so graphics is now ' + b + '.');
+    toast = repeat
+      ? 'The game closed unexpectedly again, so graphics are lighter for this visit only. Your Graphics setting did not change.'
+      : 'The game closed unexpectedly last time, so this visit uses slightly lighter graphics. Your Graphics setting did not change.';
     clearContextLost();
     clearRendererBoot({ ok: false });
   } else if (pending) {
@@ -375,21 +392,21 @@ export function applyQualBoot(S, saveS, search, caps) {
     source = 'ident';
   }
 
-  // One-time: if the ident false-trip (or a pre-renderer close) already saved Low, put them back.
+  // One-time (v1.9.240): older builds saved 'low' automatically after a crash / false boot trip, and nothing marked who chose it. A saved 'low'
+  // without qualUser:true (set only when the player picks in Settings or via ?q=) goes back to Auto. A deliberate Low from an old build has to be
+  // picked once more; that is the tradeoff of not being able to tell the two apart.
+  let migratedAuto = false;
   try {
-    if (typeof localStorage !== 'undefined' && !localStorage.getItem(RESTORE137_KEY)) {
-      localStorage.setItem(RESTORE137_KEY, '1');
-      const ok = readQualOk();
-      if (S.qual === 'low' && !ok.low && !ok.med && !ok.high && !toast) {
-        const back = 'auto';
-        S.qual = back;
+    if (typeof localStorage !== 'undefined' && !localStorage.getItem(AUTO_MIG_KEY)) {
+      localStorage.setItem(AUTO_MIG_KEY, '1');
+      if (normalizeQual(S.qual) === 'low' && !S.qualUser) {
+        S.qual = 'auto'; migratedAuto = true;
         try { saveS && saveS(); } catch (e) { /* ignore */ }
-        source = 'restore';
-        toast = 'Graphics is back to ' + (QUAL_LABELS[back] || back) + '.';
+        if (source === 'saved') source = 'migrate-auto';
       }
     }
   } catch (e) { /* ignore */ }
 
   if (migrateSaved() && !toast) source = source === 'saved' ? 'migrate' : source;
-  return { toast, fromCrash, qual: S.qual, source };
+  return { toast, fromCrash, qual: S.qual, source, migratedAuto };
 }
