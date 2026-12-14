@@ -9,6 +9,7 @@ import { WEAPONS } from '../../game/data.js';
 import { LADDER, GG, weaponAt, tierLabel, onKill, pickWinner, mvpOf } from './rules.js';
 import { mapById } from './maps.js';
 import { createGgSfx } from './sfx.js';
+import { createBotCrowd } from '../botChars.js';
 import { grantMatchRewards } from './rewards.js';
 
 export { isGgRoom } from './rules.js';
@@ -214,20 +215,27 @@ export function attachGunGame(ctx) {
     arena = null; spawns.length = 0;
   }
 
+  /* realistic bots: creator characters (men + women, random looks) holding their current ladder gun (botChars.js) */
+  let crowd = null;
   function ensureVis(b) {
     let v = vis.get(b.id);
     if (v) return v;
-    const S = shared();
-    const mesh = new THREE.Mesh(S.geo, S.mats[bots.indexOf(b) % S.mats.length] || S.mats[0]);
-    mesh.castShadow = false; mesh.receiveShadow = false; mesh.name = 'gg-bot';
-    mesh.position.y = 0.77;
-    scene.add(mesh);
+    if (!crowd) crowd = createBotCrowd({ scene, aud: ctx.aud, salt: 9001, gun: weaponAt(0) });
+    const idx = Math.max(0, bots.indexOf(b));
+    const F = crowd.get(b.id, { slot: idx, gun: weaponAt((scores.get(b.id) || {}).tier | 0), fallback: () => {
+      const S = shared();
+      const m = new THREE.Mesh(S.geo, S.mats[idx % S.mats.length] || S.mats[0]);
+      m.castShadow = false; m.receiveShadow = false; m.name = 'gg-bot'; m.position.y = 0.77 - ((map.origin && map.origin.y) || 0);
+      return m;
+    } });
+    const mesh = F.root; mesh.position.y = (map.origin && map.origin.y) || 0;
     v = { mesh };
     vis.set(b.id, v);
     return v;
   }
   function dropVis(id) {
     const v = vis.get(id); if (!v) return;
+    if (crowd) crowd.drop(id);
     try { scene.remove(v.mesh); } catch (e) { /* gl */ }
     vis.delete(id);
   }
@@ -273,7 +281,7 @@ export function attachGunGame(ctx) {
   }
   function broadcastBots() {
     if (!isHost()) return;
-    send({ t: 'ggb', b: bots.map(b => ({ id: b.id, x: +b.x.toFixed(1), z: +b.z.toFixed(1), ry: +((b.ry || 0).toFixed(2)), dead: b.dead > 0 ? 1 : 0 })) });
+    send({ t: 'ggb', b: bots.map(b => ({ id: b.id, x: +b.x.toFixed(1), z: +b.z.toFixed(1), ry: +((b.ry || 0).toFixed(2)), dead: b.dead > 0 ? 1 : 0, s: b.sh | 0 })) });
   }
 
   function showKill(k) {
@@ -488,7 +496,7 @@ export function attachGunGame(ctx) {
       const nx = b.x + vx * dt, nz = b.z + vz * dt;
       let x = nx, z = nz;
       try { const p = col.push(nx, nz, 0.36); if (p) { x = p[0]; z = p[1]; } } catch (e) { /* col */ }
-      b.x = x; b.z = z; b.ry = Math.atan2(vx, vz);
+      b.x = x; b.z = z; if (b.faceT > 0) b.faceT -= dt; else b.ry = Math.atan2(vx, vz);
       if (R.ph !== 'live' || b.prot > 0) continue;
       b.shot -= dt;
       if (b.shot > 0) continue;
@@ -499,7 +507,10 @@ export function attachGunGame(ctx) {
       b.shot = w.type === 'melee' ? 0.7 : 0.85 + Math.random() * 0.5;
       if (!foe || foe.d > range) continue;
       try { if (col.los && !col.los(b.x, b.z, foe.x, foe.z)) continue; } catch (e) { /* los */ }
-      if (Math.random() < 0.42) continue; // easy: they miss a lot
+      const miss = Math.random() < 0.42; // easy: they miss a lot
+      b.ry = Math.atan2(foe.x - b.x, foe.z - b.z); b.faceT = .7; b.sh = (b.sh | 0) + 1;
+      if (crowd) { const gy = (map.origin && map.origin.y) || 0, mx = miss ? (Math.random() - .5) * 1.6 : 0; try { crowd.shoot(b.id, foe.x + mx, gy + (miss ? .5 + Math.random() * 1.3 : 1.2), foe.z + mx, { melee: w.type === 'melee' }); } catch (e) { /* fx */ } }
+      if (miss) continue;
       const dmg = Math.max(8, Math.round((w.dmg || 20) * (w.type === 'melee' ? 0.55 : 0.4)));
       const melee = w.type === 'melee';
       if (foe.kind === 'me') { me._ggBy = b.id; me._ggMelee = melee; try { ctx.hurtMe(dmg, b.id, melee); } catch (e) { /* hurt */ } }
@@ -512,7 +523,7 @@ export function attachGunGame(ctx) {
     if (!e || typeof e.t !== 'string' || !e.t.startsWith('gg')) return false;
     if (e.t === 'ggs') { applyNetState(e); return true; }
     if (e.t === 'ggb') {
-      for (const q of e.b || []) { const b = bots.find(x => x.id === q.id); if (b && !isHost()) { b.x = q.x; b.z = q.z; b.ry = q.ry || 0; b.dead = q.dead ? Math.max(b.dead, 0.2) : 0; } }
+      for (const q of e.b || []) { const b = bots.find(x => x.id === q.id); if (b && !isHost()) { b.x = q.x; b.z = q.z; b.ry = q.ry || 0; b.dead = q.dead ? Math.max(b.dead, 0.2) : 0; if (q.s != null) { const n = q.s | 0; if (n > (b.sh | 0) && (b.sh | 0) > 0 && !q.dead && crowd) { const gy = (map.origin && map.origin.y) || 0; try { crowd.shoot(b.id, b.x + Math.sin(b.ry) * 12, gy + 1.1, b.z + Math.cos(b.ry) * 12, { melee: (WEAPONS[weaponAt((scores.get(b.id) || {}).tier | 0)] || {}).type === 'melee' }); } catch (e) { /* fx */ } } b.sh = n; } } }
       return true;
     }
     if (e.t === 'gghit') {
@@ -577,7 +588,9 @@ export function attachGunGame(ctx) {
       const v = ensureVis(b);
       v.mesh.visible = b.dead <= 0;
       v.mesh.position.x = b.x; v.mesh.position.z = b.z; v.mesh.rotation.y = b.ry || 0;
+      if (crowd) crowd.setGun(b.id, weaponAt((scores.get(b.id) || {}).tier | 0));
     }
+    if (crowd) { try { crowd.update(dt, me); } catch (e) { /* bots */ } }
     paintHud();
     if (me.dead > 0 && ctx.deadEl && !deadTxt) {
       deadTxt = true;
@@ -595,6 +608,7 @@ export function attachGunGame(ctx) {
     const o = document.getElementById('obj');
     if (o && startMode._obj != null) o.style.visibility = startMode._obj;
     for (const id of [...vis.keys()]) dropVis(id);
+    if (crowd) { try { crowd.dispose(); } catch (e) { /* bots */ } crowd = null; }
     freeArena();
     freeShared();
     for (const e of Object.values(D)) try { e.remove(); } catch (err) { /* dom */ }

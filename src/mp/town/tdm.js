@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { TDM_MAPS, TDM_ROTATION, tdmMap } from './tdmMaps.js';
 import { createTdmSfx } from './tdmSfx.js';
 import { showPodium } from '../podium.js';
+import { createBotCrowd } from '../botChars.js';
 import { weaponMesh } from '../../game/chars.js';
 import { WEAPONS, writeSave } from '../../game/data.js';
 import { ITEMS } from './loot.js';
@@ -222,7 +223,17 @@ export function attachTdm(ctx) {
     else { addBox(g, teamMat, .42, .58, .26, 0, 1.05, 0); addBox(g, G.mat.skin, .28, .28, .28, 0, 1.55, 0); addBox(g, G.mat.cloth, .15, .52, .15, -.12, .4, 0); addBox(g, G.mat.cloth, .15, .52, .15, .12, .4, 0); try { const gun = gunFor('rifle'); gun.traverse(o => { if (o.isMesh) o.castShadow = false; }); gun.position.set(.2, 1.02, .25); gun.scale.setScalar(.65); g.add(gun); } catch (e) { addBox(g, G.mat.dark, .08, .08, .5, .22, 1.05, .25); } const chev = new THREE.Sprite(tm === 'B' ? G.mat.chevB : G.mat.chevR); chev.position.set(0, 2.1, 0); chev.scale.set(.42, .42, 1); g.add(chev); }
     g.visible = false; scene.add(g); return g;
   }
-  function clearWorld() { for (const m of BOT.values()) dropMesh(m); BOT.clear(); for (const z of zeds) dropMesh(z.mesh); zeds.length = 0; for (const s of SENT.values()) dropMesh(s.mesh); SENT.clear(); for (const d of DRONE.values()) dropMesh(d.mesh); DRONE.clear(); }
+  /* realistic bots: creator characters (men + women, random looks) holding a real rifle, with a team chevron over the head (botChars.js) */
+  let crowd = null;
+  function botFig(b) {
+    if (!crowd) crowd = createBotCrowd({ scene, aud, salt: 777, gun: 'rifle' });
+    const had = crowd.has(b.id);
+    const F = crowd.get(b.id, { slot: parseInt(String(b.id).slice(2), 10) || 0, gun: b.gun || 'rifle', fallback: () => { const m = actorMesh(b.tm, false); for (const c of m.children.slice()) if (c.isSprite) m.remove(c); return m; } });
+    if (!had) { shared(); const chev = new THREE.Sprite(b.tm === 'B' ? G.mat.chevB : G.mat.chevR); chev.position.set(0, 2.1, 0); chev.scale.set(.42, .42, 1); F.root.add(chev); }
+    F.root.visible = true; return F.root;
+  }
+  function botShot(b, tx, ty, tz) { b.sh = (b.sh | 0) + 1; if (crowd && crowd.fig(b.id) && crowd.fig(b.id).P) crowd.shoot(b.id, tx, ty, tz); else { const fy = floorY(); tracer(b.x, fy + 1.3, b.z, tx, ty, tz); sfxAt('sentry', b.x, b.z, .15, 80); } }
+  function clearWorld() { for (const [id, m] of BOT) { if (crowd) crowd.drop(id); dropMesh(m); } BOT.clear(); for (const z of zeds) dropMesh(z.mesh); zeds.length = 0; for (const s of SENT.values()) dropMesh(s.mesh); SENT.clear(); for (const d of DRONE.values()) dropMesh(d.mesh); DRONE.clear(); }
   function spawnPointFor(id) {
     const tm = teamOf(id) || 'R'; const list = (MAP && MAP.spawns && MAP.spawns[tm] && MAP.spawns[tm].length) ? MAP.spawns[tm] : [freePoint(Math.random)];
     const ids = [...humans().filter(q => teamOf(q) === tm), ...R.bots.filter(b => b.tm === tm).map(b => b.id)];
@@ -234,7 +245,7 @@ export function attachTdm(ctx) {
     clearWorld(); const ids = humans(); const tm = {}; ids.forEach((id, i) => { tm[id] = i % 2 ? 'B' : 'R'; }); if (ids.length === 1) tm[ids[0]] = 'R'; R.tm = tm; R.bots = [];
     let n = 0; for (const side of ['R', 'B']) { const have = ids.filter(id => tm[id] === side).length; for (let k = 0; k < TD.FILL - have; k++) { const id = 'tb' + n; R.bots.push({ id, name: BOT_NAMES[n % BOT_NAMES.length], tm: side, gun: 'rifle', ks: DEFAULT_LOAD.ks.slice(), x: 0, z: 0, ry: side === 'R' ? 1.57 : -1.57, hp: TD.HP, prot: TD.PROT, dead: 0, ksN: 0, ready: [], used: new Set(), cd: .8 + n * .05, skCd: 2 }); R.tm[id] = side; n++; } }
     const sideN = { R: 0, B: 0 };
-    for (const b of R.bots) { const p = spawnPointFor(b.id); const i = sideN[b.tm]++; b.x = clamp(p.x + (i % 4) * 2.4 - 1.2, MAP.center.x - MAP.hw + 2, MAP.center.x + MAP.hw - 2); b.z = clamp(p.z + Math.floor(i / 4) * 2.4, MAP.center.z - MAP.hd + 2, MAP.center.z + MAP.hd - 2); const mesh = actorMesh(b.tm, false); mesh.position.set(b.x, floorY(), b.z); mesh.rotation.y = b.ry; mesh.visible = true; BOT.set(b.id, mesh); }
+    for (const b of R.bots) { const p = spawnPointFor(b.id); const i = sideN[b.tm]++; b.x = clamp(p.x + (i % 4) * 2.4 - 1.2, MAP.center.x - MAP.hw + 2, MAP.center.x + MAP.hw - 2); b.z = clamp(p.z + Math.floor(i / 4) * 2.4, MAP.center.z - MAP.hd + 2, MAP.center.z + MAP.hd - 2); const mesh = botFig(b); mesh.position.set(b.x, floorY(), b.z); mesh.rotation.y = b.ry; mesh.visible = true; BOT.set(b.id, mesh); }
     const spots = (MAP.zspawns && MAP.zspawns.length) ? MAP.zspawns : [freePoint(Math.random)]; const nz = clamp(Math.round((MAP.hw * MAP.hd) / 180), TD.Z_MIN, TD.Z_MAX); const step = Math.max(1, Math.floor(spots.length / nz));
     for (let i = 0; i < nz; i++) { const p = spots[(i * step) % spots.length]; const z = { id: 'tz' + i, x: p.x, z: p.z, home: { x: p.x, z: p.z }, ry: 0, hp: zedMaxHp(), dead: 0, cd: .6, mesh: actorMesh(null, true) }; z.mesh.position.set(z.x, floorY(), z.z); z.mesh.visible = true; zeds.push(z); ZED.set(z.id, z); stats.zSpawned++; }
   }
@@ -340,7 +351,7 @@ export function attachTdm(ctx) {
       if (playing()) {
         if (b.ready && b.ready.length && b.skCd <= 0) { b.skCd = 4; useStreak(b, b.ready[b.ready.length - 1]); }
         const foe = nearestFoe(b, 30); const zz = nearestZed(b, 8); const tgt = (zz && (!foe || zz.d < foe.d && zz.d < 7)) ? zz : foe;
-        if (tgt) { const dx = tgt.x - b.x, dz = tgt.z - b.z, d = Math.hypot(dx, dz) || 1; b.ry = Math.atan2(dx, dz); if (d > 7) slide(b, dx / d * 3.1 * dt, dz / d * 3.1 * dt, .34); if (d < 26 && b.cd <= 0 && los(b.x, fy + 1.3, b.z, tgt.x, fy + 1.2, tgt.z)) { b.cd = .62; if (Math.random() > .38) deal(b.id, tgt.id, 13, false); tracer(b.x, fy + 1.3, b.z, tgt.x, fy + 1.15, tgt.z); sfxAt('sentry', b.x, b.z, .15, 80); } }
+        if (tgt) { const dx = tgt.x - b.x, dz = tgt.z - b.z, d = Math.hypot(dx, dz) || 1; b.ry = Math.atan2(dx, dz); if (d > 7) slide(b, dx / d * 3.1 * dt, dz / d * 3.1 * dt, .34); if (d < 26 && b.cd <= 0 && los(b.x, fy + 1.3, b.z, tgt.x, fy + 1.2, tgt.z)) { b.cd = .62; const hit = Math.random() > .38; if (hit) deal(b.id, tgt.id, 13, false); const mx = hit ? 0 : (Math.random() - .5) * 1.4; botShot(b, tgt.x + mx, fy + (hit ? 1.15 : .5 + Math.random() * 1.3), tgt.z + mx); } }
         else { b.ry += dt * .4; slide(b, Math.sin(b.ry) * 1.4 * dt, Math.cos(b.ry) * 1.4 * dt, .34); }
       }
       if (mesh) { mesh.position.set(b.x, fy, b.z); mesh.rotation.y = b.ry || 0; mesh.visible = show && !(b.dead > 0); }
@@ -396,7 +407,7 @@ export function attachTdm(ctx) {
   function broadcast() {
     const slim = {}; for (const id of combatants()) { const s = R.st[id]; if (s) slim[id] = { k: s.k | 0, d: s.d | 0, zk: s.zk | 0, hp: Math.ceil(s.hp || 0) }; }
     send({ t: 'tdr', map: mapId, n: R.n, ph: R.ph, left: Math.max(0, R.end - now()), sc: { R: R.sc.R | 0, B: R.sc.B | 0 }, tm: R.tm, st: slim, win: R.win, top: R.top, bots: R.bots.map(b => ({ id: b.id, name: b.name, tm: b.tm, gun: b.gun })) });
-    send({ t: 'tdb', b: R.bots.map(b => [b.id, +b.x.toFixed(2), +b.z.toFixed(2), +((b.ry || 0).toFixed(2)), Math.ceil(b.hp), b.dead > 0 ? 1 : 0]), z: zeds.map(z => [z.id, +z.x.toFixed(2), +z.z.toFixed(2), +((z.ry || 0).toFixed(2)), Math.ceil(z.hp), z.dead > 0 ? 1 : 0]) });
+    send({ t: 'tdb', b: R.bots.map(b => [b.id, +b.x.toFixed(2), +b.z.toFixed(2), +((b.ry || 0).toFixed(2)), Math.ceil(b.hp), b.dead > 0 ? 1 : 0, b.sh | 0]), z: zeds.map(z => [z.id, +z.x.toFixed(2), +z.z.toFixed(2), +((z.ry || 0).toFixed(2)), Math.ceil(z.hp), z.dead > 0 ? 1 : 0]) });
   }
   function show(el, onn) { if (el) el.style.display = onn ? 'flex' : 'none'; }
   function buildDom() {
@@ -480,7 +491,7 @@ export function attachTdm(ctx) {
   function cullTownZeds() { const Z = ctx.getZ && ctx.getZ(); if (!Z || !Z.zombies || !MAP) return; for (const z of Z.zombies) { if (!z || z.dead || !z.root) continue; const p = z.root.position; if (Math.abs(p.x - MAP.center.x) < MAP.hw + 22 && Math.abs(p.z - MAP.center.z) < MAP.hd + 22) { try { Z.hurt(z, 999999, { x: 1, z: 0 }, {}); } catch (e) { /* zed */ } } } }
   function applyRound(e) {
     const prev = R.ph; if (!isHost() && e.map && e.map !== mapId) { swapMap(e.map); try { placeMe(spawnPointFor(myId())); } catch (e2) { /* spawn */ } } R.n = e.n | 0; R.ph = e.ph || R.ph; R.end = now() + (+e.left || 0); if (e.sc) R.sc = { R: e.sc.R | 0, B: e.sc.B | 0 }; if (e.tm) R.tm = e.tm; if (e.st) R.st = e.st; R.win = e.win || null; R.top = e.top || R.top;
-    if (!isHost() && Array.isArray(e.bots)) { const keep = new Map(R.bots.map(b => [b.id, b])); R.bots = e.bots.map(b => Object.assign(keep.get(b.id) || { hp: 100, dead: 0, x: MAP.center.x, z: MAP.center.z, ry: 0, ksN: 0, ready: [], used: new Set(), ks: DEFAULT_LOAD.ks.slice() }, b)); for (const b of R.bots) if (!BOT.get(b.id)) { const m = actorMesh(b.tm, false); m.visible = true; BOT.set(b.id, m); } }
+    if (!isHost() && Array.isArray(e.bots)) { const keep = new Map(R.bots.map(b => [b.id, b])); R.bots = e.bots.map(b => Object.assign(keep.get(b.id) || { hp: 100, dead: 0, x: MAP.center.x, z: MAP.center.z, ry: 0, ksN: 0, ready: [], used: new Set(), ks: DEFAULT_LOAD.ks.slice() }, b)); for (const b of R.bots) if (!BOT.get(b.id)) { const m = botFig(b); m.visible = true; BOT.set(b.id, m); } }
     if (prev !== R.ph) { if (R.ph === 'pod') showPod(); if (R.ph === 'res') { hidePod(); maybePayMatch(); showResults(); } if (prev === 'pod' && R.ph !== 'pod' && R.ph !== 'res') hidePod(); }
   }
   function onEvt(e, from) {
@@ -491,7 +502,7 @@ export function attachTdm(ctx) {
     if (from) active.set(from, now());
     if (e.t === 'tdr') { if (isHost() && from !== myId() && humans().length > 1 && String(myId()) < String(from)) { broadcast(); return true; } if (!isHost() || from !== myId()) applyRound(e); return true; }
     if (e.t === 'tdb' && !isHost()) {
-      for (const row of e.b || []) { const b = R.bots.find(q => q.id === row[0]); if (!b) continue; b.x = +row[1]; b.z = +row[2]; b.ry = +row[3]; b.hp = +row[4]; b.dead = row[5] ? Math.max(b.dead, .01) : 0; const m = BOT.get(b.id); if (m) { m.position.set(b.x, floorY(), b.z); m.rotation.y = b.ry; m.visible = !row[5] && (R.ph === 'play' || R.ph === 'lobby'); } }
+      for (const row of e.b || []) { const b = R.bots.find(q => q.id === row[0]); if (!b) continue; b.x = +row[1]; b.z = +row[2]; b.ry = +row[3]; b.hp = +row[4]; b.dead = row[5] ? Math.max(b.dead, .01) : 0; if (row[6] != null) { const n = row[6] | 0; if (n > (b.sh | 0) && (b.sh | 0) > 0 && !row[5] && crowd) crowd.shoot(b.id, b.x + Math.sin(b.ry) * 14, floorY() + 1.1, b.z + Math.cos(b.ry) * 14); b.sh = n; } const m = BOT.get(b.id); if (m) { m.position.set(b.x, floorY(), b.z); m.rotation.y = b.ry; m.visible = !row[5] && (R.ph === 'play' || R.ph === 'lobby'); } }
       for (const row of e.z || []) { let z = zeds.find(q => q.id === row[0]); if (!z) { z = { id: row[0], x: +row[1], z: +row[2], ry: 0, hp: TD.Z_HP, dead: 0, cd: 1, mesh: actorMesh(null, true) }; zeds.push(z); } z.x = +row[1]; z.z = +row[2]; z.ry = +row[3]; z.hp = +row[4]; z.dead = row[5] ? 1 : 0; if (z.mesh) { z.mesh.position.set(z.x, floorY(), z.z); z.mesh.rotation.y = z.ry; z.mesh.visible = !row[5]; } }
       return true;
     }
@@ -506,7 +517,7 @@ export function attachTdm(ctx) {
     return true;
   }
   function update(dt) {
-    if (!on || !MAP) return; lastDt = dt; fxTick(dt); const left = (R.end - now()) / 1000;
+    if (!on || !MAP) return; lastDt = dt; fxTick(dt); if (crowd) { try { crowd.update(dt, me); } catch (e) { /* bots */ } } const left = (R.end - now()) / 1000;
     if (isHost()) { stats.hostTicks++; if (R.ph === 'lobby' && (loadOpen || tipOpen)) R.end = Math.max(R.end, now() + 1500); else if (left <= 0) { if (R.ph === 'lobby') setPhase('play', TD.MATCH_S); else if (R.ph === 'play') endMatch(); else if (R.ph === 'pod') setPhase('res', TD.RES_S); else if (R.ph === 'res') setPhase('lobby', TD.LOBBY_S); } if (playing()) { botsTick(dt); zedsTick(dt); gadgetsTick(dt); } else botsTick(0); }
     if (R.ph === 'pod' || R.ph === 'res') { for (const b of R.bots) { const m = BOT.get(b.id); if (m) m.visible = false; } for (const z of zeds) if (z.mesh) z.mesh.visible = false; for (const s of SENT.values()) if (s.mesh) s.mesh.visible = false; for (const d of DRONE.values()) if (d.mesh) d.mesh.visible = false; }
     else if (playing()) { /* remote visuals are applied from tdb */ }
@@ -531,7 +542,7 @@ export function attachTdm(ctx) {
     if (isHost()) setPhase('lobby', TD.LOBBY_S); send({ t: 'tdon' }); if (seen) { try { toast('Team Deathmatch · Red vs Blue', 2.2); } catch (e) { /* toast */ } }
   }
   function stopMode() {
-    if (!on && !MAP) return; on = false; hidePod(); clearWorld(); for (const k of Object.keys(D)) { try { D[k].remove(); } catch (e) { /* dom */ } delete D[k]; }
+    if (!on && !MAP) return; on = false; hidePod(); clearWorld(); if (crowd) { try { crowd.dispose(); } catch (e) { /* bots */ } crowd = null; } for (const k of Object.keys(D)) { try { D[k].remove(); } catch (e) { /* dom */ } delete D[k]; }
     document.body.classList.remove('mptdm'); markExit(false); restoreDead();
     try { const VC = ctx.vc && ctx.vc(); if (VC && VC.setPeerMute && voiceTick._m) for (const [id, muted] of voiceTick._m) if (muted) VC.setPeerMute(id, false); } catch (e) { /* vc */ }
     if (MAP) { try { MAP.dispose(); } catch (e) { /* map */ } MAP = null; } mapId = ''; grid = null; freeShared();
