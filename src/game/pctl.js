@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, rnd, angLerp, V3 } from './util.js';
 import { holdIdleClip } from './holdPose.js';
+import { padDrive, rumbleKind } from './gamepad.js'; // PAD-HOOK
 
 // ---- on-foot movement + locomotion animation (extracted verbatim from Game.updatePlayer, v2.x) ----
 // C: { P: Char, s: state, I: Input, set: settings, yaw: camera yaw, fp: first person, gun: holding a gun, runMul, audio, onMeleeHit(), collide(p, dx, dz, r) }
@@ -127,7 +128,7 @@ export function tryJump(C) { const { P, s, I } = C; if (s.climb) return '';
 export function stepVehicle(T, I, D, dt, hooks) {
   let gas = D.gas ? 1 : 0, brk = D.brake ? 1 : 0, st = (D.r ? 1 : 0) - (D.l ? 1 : 0);
   if (!D.gas && !D.brake) { gas = Math.max(0, -I.move.y) + (I.atk ? 1 : 0); brk = Math.max(0, I.move.y); } if (!st) st = clamp(I.move.x, -1, 1);
-  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(x => x) : null; if (gp) { const rt = gp.buttons[7]?.value || 0, lt = gp.buttons[6]?.value || 0; if (rt > .05) gas = rt; if (lt > .05) brk = lt; if (Math.abs(gp.axes[0]) > .15) st = gp.axes[0]; }
+  { const pd = padDrive(); if (pd && pd.use) { if (!D.gas && !D.brake) { gas = pd.gas; brk = pd.brk; } if (pd.steer) st = pd.steer; } } // PAD-HOOK: R2 gas, L2 brake, left stick steer (game/gamepad.js)
   const tu = hooks.tune || null; // hooks.tune (v1.9.163 AQG-83): per-vehicle numbers, used by the sports cars (faster, still controllable). Defaults = every other car.
   // AQG-99 heavy trucks: sr = steering response (slower wheel), lag = air-brake pressure build-up, drag = coast-down, rev = reverse top speed, rmin = tightest turning radius (m)
   gas = clamp(gas, 0, 1); brk = clamp(brk, 0, 1); T.st = T.st || 0; T.st += (st - T.st) * Math.min(1, dt * (tu && tu.sr ? (st ? tu.sr : tu.sr * 1.6) : (st ? 5 : 8)));
@@ -139,7 +140,7 @@ export function stepVehicle(T, I, D, dt, hooks) {
   // fast cars move in small steps so they cannot jump through a wall in one frame
   const nStep = tu ? Math.min(4, Math.max(1, Math.ceil(sp * dt / .6))) : 1; let hit = false;
   for (let k = 0; k < nStep && !hit; k++) { const fx = Math.sin(T.head) * T.v * dt / nStep, fz = Math.cos(T.head) * T.v * dt / nStep; hit = hooks.move(fx, fz); }
-  if (hit) { if (hooks.onHit) hooks.onHit(sp); T.v *= -0.15; }
+  if (hit) { if (hooks.onHit) hooks.onHit(sp); if (sp > 5) rumbleKind('crash', Math.min(1, sp / 14)); /* PAD-HOOK */ T.v *= -0.15; }
   T.spin = (T.spin || 0) + T.v * dt / .38;
   return { gas, brk, sp, hit };
 }

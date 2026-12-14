@@ -1,4 +1,4 @@
-// AQG-139 Achievements & Milestone Trophies: 12 lifetime trophies across Story, Survival and Quiet Falls.
+// AQG-139 Achievements & Milestone Trophies: 43 lifetime trophies (12 original + 31 AQG-META) across Story, Survival, Quiet Falls, Prop Hunt and the Season Pass.
 // Progress comes from the same counters as Weekly Challenges (window 'atq:stat' events) plus a few town hooks
 // (supply drop, clanmate revive, Most Wanted bounty, boss kill, Keem Family Farm visit).
 // Unlock -> "Trophy Unlocked!" banner. Claim -> cash into the ONE shared wallet, once per trophy (claim is written before paying,
@@ -74,7 +74,7 @@ export function claimAllAch() {
 
 // ---------- "Trophy Unlocked!" banner (top centre, queued, never blocks touch) ----------
 let tq = [], tEl = null, tBusy = false;
-function trophyToast(id) { const a = ACH_BY_ID[id]; if (!a) return; tq.push({ a }); pump(); }
+export function trophyToast(id) { /* AQG-META: exported for unlockAchievement */ const a = ACH_BY_ID[id]; if (!a) return; tq.push({ a }); pump(); }
 function summaryToast(n) { tq.push({ more: n }); pump(); }
 function pump() {
   if (tBusy || !tq.length || !document.body) return; tBusy = true;
@@ -168,13 +168,13 @@ const CSS = `
 #achPanel .achAct{flex-shrink:0}
 #achPanel .achRew{font:700 12.5px system-ui;color:#ffd34a;opacity:.85}
 #achPanel .achDone{font:700 11.5px system-ui;color:#7fd49a}
-#achPanel .achClaim{min-height:32px;padding:4px 9px;border-radius:8px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 12px system-ui;cursor:pointer;margin:0;width:auto}
-#achPanel .achFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px}
+#achPanel .achClaim{min-height:54px;min-width:54px;padding:4px 12px;border-radius:8px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 14px system-ui;cursor:pointer;margin:0;width:auto;flex-shrink:0} /* AQG-META: tap targets at least 54px */
+#achPanel .achFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;flex-shrink:0}
 #achPanel .achNoteTx{font:10.5px system-ui;opacity:.65}
-#achPanel .achBtns{display:flex;gap:8px}
-#achPanel .achAll{min-height:38px;margin:0;width:auto;padding:6px 16px;border-radius:8px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 14px system-ui;cursor:pointer}
+#achPanel .achBtns{display:flex;gap:8px;flex-shrink:0}
+#achPanel .achAll{min-height:54px;min-width:54px;margin:0;width:auto;padding:6px 16px;border-radius:8px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 15px system-ui;cursor:pointer;flex-shrink:0}
 #achPanel .achAll:disabled{opacity:.4;cursor:default}
-#achPanel .achFoot .back{min-height:38px;min-width:100px;margin:0;width:auto;font:600 15px system-ui;color:#eafff0;background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));border:1px solid #7fd49a;border-radius:8px;padding:6px 18px;cursor:pointer}
+#achPanel .achFoot .back{min-height:54px;min-width:54px;margin:0;width:auto;font:700 16px system-ui;color:#eafff0;background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));border:1px solid #7fd49a;border-radius:8px;padding:6px 18px;cursor:pointer;flex-shrink:0}
 @media (max-height:430px){#achPanel .achCard{padding:7px 10px}#achPanel h2{font-size:16px}#achPanel .achFoot{margin-top:5px}}
 @media (max-width:560px){#achPanel .achNoteTx{display:none}}
 #achToast{position:fixed;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 6px);transform:translate(-50%,-140%);z-index:99;display:flex;align-items:center;gap:10px;min-width:min(380px,70vw);max-width:min(470px,74vw);padding:7px 14px 7px 9px;border-radius:14px;background:linear-gradient(180deg,rgba(40,30,6,.96),rgba(18,14,4,.96));border:1.5px solid #ffd34a;box-shadow:0 6px 24px #000b,0 0 18px rgba(255,211,74,.35);color:#fff3cf;pointer-events:none;opacity:0;transition:transform .35s cubic-bezier(.2,1.3,.4,1),opacity .3s;box-sizing:border-box}
@@ -200,7 +200,7 @@ function injectButtons() {
   const pane = document.getElementById('paneOnline');
   if (pane && !document.getElementById('btnAch')) {
     const b = document.createElement('button'); b.id = 'btnAch'; b.type = 'button';
-    b.innerHTML = 'Achievements<small id="achPaneTxt">12 trophies</small><span class="achBadge"></span>';
+    b.innerHTML = 'Achievements<small id="achPaneTxt">' + ACH.length + ' trophies</small><span class="achBadge"></span>';
     const after = document.getElementById('btnWeekly') || document.getElementById('btnRewards') || document.getElementById('btnDailies');
     if (after && after.nextSibling) pane.insertBefore(b, after.nextSibling); else pane.appendChild(b);
     b.addEventListener('click', () => openAch());

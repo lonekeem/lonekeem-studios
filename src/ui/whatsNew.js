@@ -8,7 +8,19 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.251 update
+export const HIGHLIGHTS = [ // v1.9.263 update
+  { ic: '🛠️', b: 'Small fixes', s: 'Friends: pressing Enter after typing a friend code now updates the list. Team Deathmatch: bullets and bots can no longer see or shoot through thin walls and fences. Free-for-all: zombies no longer fail to appear. Bullets now stop at the inside walls of the farmhouse.' },
+  { ic: '🎯', b: 'Prop Hunt hit feedback', s: 'Prop Hunt: hits now flash and glow on props for everyone, with damage numbers, a CAUGHT banner and bigger confetti.' },
+  { ic: '🧱', b: 'Infection and bullet fixes', s: 'Zombies can now roam the whole town just like survivors. Bullets and bot shots are stopped by house walls in every mode.' },
+  { ic: '☣', b: 'Infection mode', s: 'Infection: survive the zombie horde online. Stay alive as a survivor, or turn everyone as a zombie. Tap the green Infection box in the main menu to play.' },
+  { ic: '🎮', b: 'Controller support and photo mode', s: 'Play with a PlayStation or Xbox controller, and take pictures with the new photo mode. Open photo mode from the pause menu.' },
+  { ic: '🚨', b: 'Town horde nights, boss raids and bounties', s: 'Town horde nights, boss raids and bounties: sirens warn the town before a big zombie horde, the World Boss charges in a red lane, and a Bounty Board in the plaza gives you jobs. Team up and share the rewards.' },
+  { ic: '👥', b: 'Add friends with a code', s: 'Friends: there is now a clear Add Friend box where you can type or paste a friend code and tap Add. Your own code is big and easy to copy, and party invites can be accepted right on the Friends screen.' },
+  { ic: '🏅', b: 'Ranked seasons', s: 'Ranked is here: win online matches to climb from Bronze to Legend each month and earn badges, frames and weapon finishes.' },
+  { ic: '👥', b: 'Friends and parties', s: 'Friends and parties: add friends with a short code, team up in a party of up to 6, and jump into a game together.' },
+  { ic: '🏆', b: 'Free Season Pass and trophies', s: 'A free Season Pass is here, with daily login rewards and 43 trophies to collect. Keep playing any mode to earn your way up.' },
+  { ic: '⏰', b: 'Friendly reminders', s: 'Friendly reminders: the game can now remind you when your daily streak is about to end and when a seasonal event starts. You can switch them off in Settings.' },
+  { ic: '🤝', b: 'Town trading and crews', s: 'Safer trading in town: both players check the deal and both tap confirm, so nobody gets cheated. Plus a weekly crew board for zombie kills and cash.' },
   { ic: '🎨', b: 'Big Prop Hunt Update', s: 'Big Prop Hunt Update: 10 stages, paintball pistol, confetti pops, new objects, private codes and more' },
   { ic: '🎣', b: 'Races, fishing and cooking', s: 'New things to do in town: street races, fishing and cooking. Catch a fish, cook it at a campfire and eat it for a tasty boost.' },
   { ic: '🎯', b: 'Free-for-all', s: 'Free-for-all is here: every player for themselves, bots fill empty spots, first to 30 kills wins. Tap Free-for-all in the main menu to jump in.' },

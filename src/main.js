@@ -7,6 +7,7 @@ import { survivalOpen, markSurvivalPlayed, saveSurvChar, clearSurvCk, readSurvCk
 import { initTutorial, offerTutorial, onGameReady as onTutReady } from './ui/tutorial.js';
 import { installHardwareBack } from './ui/hwBack.js';
 import { installPadNav } from './ui/padnav.js';
+import { padKind } from './game/gamepad.js'; // PAD-HOOK
 import { installDeviceWatch, installControlsScreen } from './ui/controls.js';
 import { runLaunchFlow, playIntroThen, applySafeDefaults, installGateSettings, isUnder13 } from './ui/gate.js';
 import { playStudioIdent } from './ui/studioIdent.js';
@@ -16,6 +17,7 @@ import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initAchievements } from './ui/achievements.js';
 import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
 import { initPass } from './ui/survivorPass.js'; // AQG-SP Free Survivor Pass
+import { initMeta } from './game/meta/index.js'; // AQG-META Season Pass + Daily Login hooks + extra Achievements
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
 import { initWhatsNew } from './ui/whatsNew.js'; // What's New update screen (once per version + Settings)
 import { installGetApp } from './ui/getApp.js'; // AQG-158 Get the App install guide (Home Screen)
@@ -24,6 +26,7 @@ import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Ski
 import { installTournament, tnHookGame } from './mp/tournament.js'; // Weekend Survival Tournaments (kills + no-death streak, Quiet Falls + Survival)
 import { initTournamentUi } from './ui/tournamentUi.js';
 import { initRanks, rankCardHTML } from './ui/ranks.js'; // AQG-127 Rank Levels & Prestige Badges
+import { initRankedUi } from './ui/rankedUi.js'; // RANKED-HOOK
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
@@ -37,7 +40,7 @@ import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEF = { vol: 0.9, auto: true, music: 0.6, text: 1, subs: true, playSubs: false, gore: true, lang: 'on', qteEasy: false, still: false, hints: true, qual: 'auto', sens: 1, fp: false, sfxVol: 1, voiceVol: 1, voices: true, qcVoice: 'male', showFps: false,
-  ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, btnLay: {}, hudv2: false, smoothMove: false, ctlRev: 0 };
+  ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, padVib: true, btnLay: {}, hudv2: false, smoothMove: false, ctlRev: 0 };
 const LS = (() => { try { const k = '__t'; localStorage.setItem(k, 1); localStorage.removeItem(k); return localStorage; } catch { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
 let _saved = {}; try { _saved = JSON.parse(LS.getItem('atq3.settings') || '{}') || {}; } catch {}
 const S = Object.assign({}, DEF, _saved); const saveS = () => LS.setItem('atq3.settings', JSON.stringify(S));
@@ -105,7 +108,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
       const starHtml = `<div class="endStars" aria-label="${rs.s} of 3 stars">${starStr(rs.s)}</div><div class="small endRun">${STAR_RULES.map((t, i) => `<span class="${rs.got[i] ? 'ok' : 'no'}">${rs.got[i] ? '★' : '☆'} ${t}</span>`).join('')}</div><div class="small">${run ? 'Time ' + fmtT(run.t) + ' · Damage taken ' + Math.round(run.dmg) + ' · Deaths ' + (run.deaths | 0) + ' · ' + DIFF[run.diff].name : ''}${rs.newBest && save.stars[ch] && run ? ' · <b>New best!</b>' : ''}</div>`;
       if (g.replay) { save.rp = null; writeSave(LS, save); state = 'ending'; g.paused = true; $('#endStats').innerHTML = starHtml; $('#endH').textContent = 'Replay complete · Chapter ' + ch + ' · ' + C[ch].title; $('#endQ').textContent = C[ch].endQuote; $('#endNext').textContent = 'Your story progress is unchanged. Best: ' + starStr(save.stars[ch].s) + (save.stars[ch].t ? ' in ' + fmtT(save.stars[ch].t) : '') + '.'; $('#btnEndNext').classList.add('hidden'); $('#btnEndSel').classList.remove('hidden'); showScreen('#ending'); { const ep = $('#ending .panel'); if (ep) ep.scrollTop = 0; } audio.setMood('sad'); return; }
       $('#btnEndSel').classList.add('hidden');
-      save.done = true; if (ch >= 2) save.done2 = true; save.maxCh = Math.max(save.maxCh || 1, nx); save.ch = nx; save.step = last ? LAST_STORY_STEP : CH_START[nx]; writeSave(LS, save); state = 'ending'; g.paused = true; $('#endStats').innerHTML = starHtml + `<div class="small">Kills: ${save.kills} · Level ${save.level} · Cash $${save.cash} · Comic pages ${save.pages.length}/${TOTAL_PAGES}</div>`;
+      save.done = true; if (ch >= 2) save.done2 = true; try { dispatchEvent(new CustomEvent('atq:chapter', { detail: { ch } })); } catch (e) { /* AQG-META */ } save.maxCh = Math.max(save.maxCh || 1, nx); save.ch = nx; save.step = last ? LAST_STORY_STEP : CH_START[nx]; writeSave(LS, save); state = 'ending'; g.paused = true; $('#endStats').innerHTML = starHtml + `<div class="small">Kills: ${save.kills} · Level ${save.level} · Cash $${save.cash} · Comic pages ${save.pages.length}/${TOTAL_PAGES}</div>`;
       $('#endH').textContent = 'End of Chapter ' + ch + ' · ' + C[ch].title; $('#endQ').textContent = C[ch].endQuote; $('#endNext').textContent = last ? (C[ch].nextTeaser || 'To be continued — Chapter ' + (ch + 1) + ' coming soon.') : 'Chapter ' + (ch + 1) + ' · ' + C[ch + 1].title + ' is unlocked. Your level, cash and weapons carry over.'; $('#btnEndNext').textContent = 'Continue to Chapter ' + nx; $('#btnEndNext').classList.toggle('hidden', last); showScreen('#ending'); { const ep = $('#ending .panel'); if (ep) ep.scrollTop = 0; } audio.setMood('sad'); };
     try { trackGame(g, i => i === SURVIVAL_STEP); } catch (e) { console.warn('leaderboard tracking off', e); }
     try { hookGame(g); } catch (e) { console.warn('lifetime tracking off', e); }
@@ -660,7 +663,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.251 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.263 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -708,7 +711,7 @@ $('#btnCustom').textContent = 'My Character'; $('#btnCustom').onclick = () => op
 $('#btnArmory').onclick = () => { back = '#title'; openShop(); }; $('#btnInvT').onclick = () => { back = '#title'; openInv(); };
 $('#btnPShop').onclick = () => { back = '#pause'; openShop(); }; $('#btnPInv').onclick = () => { back = '#pause'; openInv(); };
 $('#btnSettings').onclick = () => { back = '#title'; state = 'settings'; showScreen('#settings'); }; $('#btnControls').onclick = () => { subFrom = '#settings'; showScreen('#controls'); }; $('#btnCredits').onclick = () => { subFrom = '#settings'; showScreen('#credits'); };
-$('#btnPhoto').onclick = () => { if (!game || state !== 'paused') return; state = 'photo'; showScreen(null); photoOpen(game, () => { state = 'paused'; showScreen('#pause'); }); };
+$('#btnPhoto').onclick = () => { if (!game || state !== 'paused') return; state = 'photo'; game.paused = true; /* PHOTO-HOOK: story photo mode keeps the world frozen */ showScreen(null); photoOpen(game, () => { state = 'paused'; game.paused = true; showScreen('#pause'); }); };
 $('#btnPControls').onclick = () => { subFrom = '#pause'; showScreen('#controls'); };
 $('#btnPauseSettings').onclick = () => { back = '#pause'; state = 'settings'; showScreen('#settings'); };
 $('#btnResume').onclick = resume; $('#btnPause').onclick = e => { e.stopPropagation(); pause(); };
@@ -770,16 +773,16 @@ applySafeDefaults(S, saveS);
 installGateSettings();
 { const langEl = $('#sLang'); if (langEl) { const prev = langEl.onchange; langEl.onchange = ev => { if (isUnder13()) { S.lang = 'clean'; langEl.value = 'clean'; saveS(); return; } prev && prev.call(langEl, ev); }; } }
 // control settings screen (scheme, joystick, layout, sensitivity)
-const CTL_BINDS = () => { bindS('#cCtl', 'ctl', 'sel'); bindS('#cAuto', 'autoFire', 'chk'); bindS('#cAssist', 'assist'); bindS('#cStick', 'stick', 'sel'); bindS('#cHand', 'hand', 'sel'); bindS('#cBtn', 'btnScale'); bindS('#cOp', 'btnOp'); bindS('#cSens', 'sens'); bindS('#cPad', 'padSens'); bindS('#cDead', 'padDead'); bindS('#cInv', 'invertY', 'chk'); bindS('#cHud', 'hudv2', 'chk'); bindS('#cSmooth', 'smoothMove', 'chk'); };
+const CTL_BINDS = () => { bindS('#cCtl', 'ctl', 'sel'); bindS('#cAuto', 'autoFire', 'chk'); bindS('#cAssist', 'assist'); bindS('#cStick', 'stick', 'sel'); bindS('#cHand', 'hand', 'sel'); bindS('#cBtn', 'btnScale'); bindS('#cOp', 'btnOp'); bindS('#cSens', 'sens'); bindS('#cPad', 'padSens'); bindS('#cDead', 'padDead'); bindS('#cInv', 'invertY', 'chk'); if (S.padVib === undefined) S.padVib = true; bindS('#cVib', 'padVib', 'chk'); /* PAD-HOOK */ bindS('#cHud', 'hudv2', 'chk'); bindS('#cSmooth', 'smoothMove', 'chk'); };
 CTL_BINDS();
 $('#cCtl').addEventListener('change', () => { if (S.ctl === 'simple') { S.autoFire = true; S.assist = Math.max(S.assist || 0, 0.8); } else { S.autoFire = false; S.assist = 0; } saveS(); CTL_BINDS(); applyCtl(); });
-const padName = () => { const p = navigator.getGamepads ? [...navigator.getGamepads()].find(q => q && q.connected) : null; $('#cPadState').textContent = (p ? 'Controller connected: ' + p.id.slice(0, 48) + '. ' : 'No controller detected (plug in / pair one and press a button). ') + 'Keyboard + mouse: WASD, mouse (click to lock), left click fire, right click aim.'; };
+const padName = () => { const p = navigator.getGamepads ? [...navigator.getGamepads()].find(q => q && q.connected) : null; $('#cPadState').textContent = (p ? (padKind() === 'xbox' ? 'Xbox controller connected: ' : 'PlayStation controller connected: ') + p.id.slice(0, 48) + '. ' /* PAD-HOOK */ : 'No controller detected (plug in / pair one and press a button). ') + 'Keyboard + mouse: WASD, mouse (click to lock), left click fire, right click aim.'; };
 addEventListener('gamepadconnected', padName); addEventListener('gamepaddisconnected', padName);
 const layoutApi = initLayout(S, saveS, () => showScreen('#ctlset'));
 $('#btnLayEdit').onclick = () => { if (!S.hudv2) { S.hudv2 = true; saveS(); applyCtl(); } showScreen(null); layoutApi.open(); };
 $('#btnCtlSet').onclick = () => { CTL_BINDS(); padName(); showScreen('#ctlset'); };
 $('#btnCtlRef').onclick = () => { showScreen('#controls'); back = back; };
-$('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, sens: 1, btnLay: {}, hudv2: false, smoothMove: false }); saveS(); CTL_BINDS(); applyCtl(); };
+$('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, padVib: true, sens: 1, btnLay: {}, hudv2: false, smoothMove: false }); saveS(); CTL_BINDS(); applyCtl(); };
 $$('.back2').forEach(b => b.onclick = () => { $('#sSens').value = S.sens; showScreen('#settings'); });
 
 // boot
@@ -798,9 +801,11 @@ try { initCosShop(); } catch (e) { console.warn('cosmetics shop off', e); } // A
 try { installTournament(); initTournamentUi(); } catch (e) { console.warn('tournament off', e); } // Weekend Survival Tournaments
 try { initPass(); } catch (e) { console.warn('survivor pass off', e); }
 try { initRanks(); } catch (e) { console.warn('ranks off', e); }
+try { initRankedUi(); } catch (e) { console.warn('ranked off', e); } // RANKED-HOOK
 try { initAchievements(); } catch (e) { console.warn('achievements off', e); } // AQG-139
 try { initWelcome(); } catch (e) { console.warn('welcome pack off', e); } // AQG-120 (before Daily Rewards, which waits while it is open)
 try { initLogin(); } catch (e) { console.warn('daily login off', e); }
+try { initMeta(); } catch (e) { console.warn('meta off', e); } // AQG-META
 try { initWhatsNew(); } catch (e) { console.warn('whats new off', e); }
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
 try { window.__atq.play = (step, o) => play(step, o); window.__atq.audSnapshot = () => audio.audSnapshot && audio.audSnapshot(); window.__atq.audio = audio; } catch (e) {}
@@ -819,3 +824,4 @@ import('./mp/worldChatUi.js').then(m => m.bootWorldChat()).catch(e => console.wa
 Promise.all([import('./mp/storeLook.js'), import('./game/looks.js')]).then(([SL, LK]) => SL.migrateOnce(LK.OUTFIT)).catch(() => {}); // v1.9.28: old Customize Keem look -> multiplayer character (once)
 import('./ui/seasonMenu.js').then(m => m.initSeasonMenu()).catch(e => console.warn('season menu off', e)); // seasonal events: menu look + banner (date based, see src/game/seasons.js)
 import('./ui/notify.js').then(m => m.installNotify()).catch(e => console.warn('notify off', e)); // AQG-122: daily come-back reminders + message alerts (Settings > Notifications)
+import('./ui/reminders.js').then(m => m.installReminders()).catch(e => console.warn('reminders off', e)); // AQG-122b: streak + seasonal-event reminders, polite permission card after the first session; API: window.__atqReminders.scheduleReminder(kind, when) // AQG-122: daily come-back reminders + message alerts (Settings > Notifications)

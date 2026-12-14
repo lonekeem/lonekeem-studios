@@ -6,6 +6,7 @@ import { writeSave } from '../../game/data.js';
 import { addXP } from '../../ui/ranks.js';
 import { addXp } from '../../ui/survivorPass.js';
 import { grantTitle } from '../../ui/weekly.js';
+import { reportRankedResult } from '../ranked.js'; // RANKED-HOOK: report only, this file stays the one payout
 
 const CAREER_KEY = 'atq.ffa.career.v1';
 const ls = () => { try { return localStorage; } catch (e) { return null; } };
@@ -101,6 +102,7 @@ export function grantMatchRewards({ mode = 'ffa', won = false, kills = 0, mvp = 
   // Daily challenges: no Free-for-all dailies yet. A future bump goes here.
   // Ranked ladder: career XP above is the ranked track. A separate ladder would go here.
 
+  try { if (mode === 'ffa') reportRankedResult({ mode: 'ffa', won: !!(won || mvp || pay.place === 1), kills, mvp: !!mvp || pay.place === 1 }); } catch (e) { /* ranked */ } /* RANKED-HOOK */
   lastKey = matchId || '';
   lastResult = { mode, won: !!(won || mvp || pay.place === 1), kills, mvp: !!mvp || pay.place === 1, place: pay.place, cash, xp, unlocks, track, wins: career.wins };
   return lastResult;

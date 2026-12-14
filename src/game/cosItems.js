@@ -28,6 +28,10 @@ export const SKINS = [
     mode: 1, cols: ['#e8b93a', '#b88a1c', '#ffe58a', '#8a6410'], mt: .95, ro: .22, f: 6, em: '#2a1c02' },  // Weekend Survival Tournament trophy (trophy: true = never for sale; unlocked at the weekend milestone or a Top 3 finish, see src/mp/tournament.js)
   { id: 'ws_champion', slot: 's', name: "Champion's Obsidian-Gold", price: 0, trophy: true, blurb: 'Black obsidian veined with molten gold. Weekend Tournament trophy only.', sw: ['#0b0a0f', '#e9b83a', '#2a2233', '#f6d77a'],
     mode: 1, cols: ['#0b0a0f', '#3a2c12', '#e9b83a', '#0b0a0f'], mt: .88, ro: .26, f: 9, em: '#120c02' },
+  { id: 'ws_charge', slot: 's', name: 'Charge Red', price: 0, trophy: true, earn: 'town', blurb: 'Hot red plates. Top damage on a Quiet Falls World Boss.', sw: ['#ff3a1e', '#3a0a06', '#ffb04a'],
+    mode: 1, cols: ['#c4140c', '#3a0a06', '#ff5a2e', '#1a0604'], mt: .55, ro: .38, f: 8 },
+  { id: 'ws_inf_rot', slot: 's', name: 'Rotbloom', price: 0, trophy: true, from: 'infection', blurb: 'Green rot and drip. Down a zombie in Infection.', sw: ['#3d6b32', '#c6ff6a', '#1a2e14', '#0e1a0c'],
+    mode: 0, cols: ['#3f6a34', '#1c2e16', '#b6e86a', '#102010'], mt: .15, ro: .7, f: 14, em: '#14300c' },
   { id: 'ws_ffa', slot: 's', name: 'Pit Violet', price: 0, trophy: true, src: 'ffa', blurb: 'Purple pit finish. Win 10 Free-for-all matches.', sw: ['#7a3cff', '#1a0a33', '#e6c14a'],
     mode: 1, cols: ['#6a2cff', '#1a0a33', '#c9a0ff', '#100818'], mt: .55, ro: .32, f: 8, em: '#1a0830' },
 ];
@@ -47,6 +51,10 @@ export const JACKETS = [
   { id: 'cj_parka_white', slot: 'j', name: 'Arctic Parka', price: 1800, blurb: 'Snow-white parka with a warm fur-look trim.', sw: ['#e8e6e0', '#b9a98a'],
     av: { id: 'parka', c: '#e8e6e0', c2: '#b9a98a', p: 0 }, sk: { jacket: '#dcdad4', sleeves: '#e8e6e0' } },  { id: 'cj_champion', slot: 'j', name: 'Champion Jacket', price: 0, trophy: true, blurb: 'Black and gold champion bomber. Weekend Tournament trophy only.', sw: ['#141217', '#e0b23c'],
     av: { id: 'bomber', c: '#141217', c2: '#e0b23c', p: 0 }, sk: { jacket: '#141217', sleeves: '#c99a2a' } },
+  { id: 'cj_siren', slot: 'j', name: 'Siren Jacket', price: 0, trophy: true, earn: 'town', blurb: 'Hi-vis orange bomber. Most kills in a siren horde.', sw: ['#e25a12', '#1a120c'],
+    av: { id: 'bomber', c: '#e25a12', c2: '#1a120c', p: 0 }, sk: { jacket: '#e25a12', sleeves: '#c4140c' } },
+  { id: 'cj_inf_horde', slot: 'j', name: 'Horde Hoodie', price: 0, trophy: true, from: 'infection', blurb: 'Toxic green hoodie. Win an Infection round.', sw: ['#1f6b28', '#d6ff9a'],
+    av: { id: 'zip', c: '#1f6b28', c2: '#d6ff9a', p: 0 }, sk: { jacket: '#1f6b28', sleeves: '#14381c' } },
 ];
 
 // Hats. av = modular character hat (catalog HATS id); Story Keem keeps his sculpted cap and it takes the hat colour.
@@ -62,6 +70,10 @@ export const HATS = [
   { id: 'ch_bucket_tan', slot: 'h', name: 'Desert Bucket Hat', price: 550, blurb: 'Wide soft brim to keep the sun (and rain) off.', sw: ['#c8a27a', '#8b5a3c'],
     av: { id: 'bucket', c: '#c8a27a', c2: '#8b5a3c' }, sk: { cap: '#c8a27a' } },  { id: 'ch_crown', slot: 'h', name: 'Golden Crown', price: 0, trophy: true, blurb: 'A real champion\'s crown. Weekend Tournament trophy only.', sw: ['#e9b83a', '#fff4c2'],
     av: { id: 'crown', c: '#e9b83a', c2: '#fff4c2' }, sk: { cap: '#e9b83a' } },
+  { id: 'ch_bounty', slot: 'h', name: 'Bounty Cap', price: 0, trophy: true, earn: 'town', blurb: 'Cedar Plaza bounty cap. Finish a town bounty.', sw: ['#2d7a34', '#efe3c6'],
+    av: { id: 'capflat', c: '#2d7a34', c2: '#efe3c6' }, sk: { cap: '#2d7a34' } },
+  { id: 'ch_inf_zero', slot: 'h', name: 'Patient Zero Cap', price: 0, trophy: true, from: 'infection', blurb: 'The first zombie\'s cap. Be the Infection MVP.', sw: ['#145c22', '#d6ff6a'],
+    av: { id: 'capflat', c: '#145c22', c2: '#d6ff6a' }, sk: { cap: '#145c22' } },
   { id: 'ch_ffa_badge', slot: 'h', name: 'Pit Badge Cap', price: 0, trophy: true, src: 'ffa', blurb: 'Purple cap with a gold badge. Win 1 Free-for-all.', sw: ['#7a3cff', '#e6c14a'],
     av: { id: 'capflat', c: '#7a3cff', c2: '#e6c14a' }, sk: { cap: '#7a3cff' } },
 ];

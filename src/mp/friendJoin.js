@@ -3,7 +3,7 @@
 // (world.js joinFriendRoom -> joinRoom: profile, character pick, ban check, lobby listing / friend code chip all unchanged).
 // It decorates the Friends rows (.frow[data-id] inside #fMain) whenever they render, so the Friends screen itself needs no changes.
 import { fetchFriendRooms } from './friendRooms.js';
-import { codeOfRoom } from './roomcode.js';
+import { statusText, warmNames } from './friends/status.js';
 
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CSS = `
@@ -17,19 +17,36 @@ async function getRooms(force) {
   inflight = fetchFriendRooms().then(r => { rooms = r || {}; at = Date.now(); return rooms; }).catch(() => rooms).finally(() => { inflight = null; });
   return inflight;
 }
-const where = r => { const c = codeOfRoom(r.room); return c ? 'In Quiet Falls · Friend room ' + c : 'In Quiet Falls'; };
+const where = r => statusText({ room: r.room, mission: r.mission, mode: r.mode, online: true });
 
 function decorate(main, map, onJoin) {
   main.querySelectorAll('.flist .frow[data-id]').forEach(row => {
     const id = row.dataset.id, r = map[id], facts = row.querySelector('.facts'); if (!facts) return;
     let b = facts.querySelector('.fjoin');
-    if (!r) { if (b) b.remove(); return; }
-    const name = (row.querySelector('.fwho b') && row.querySelector('.fwho b').childNodes[0] && row.querySelector('.fwho b').childNodes[0].textContent || '').trim();
-    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'fbtn fjoin'; b.textContent = 'Join'; facts.insertBefore(b, facts.firstChild); }
-    b.dataset.room = r.room; b.dataset.mission = r.mission || ''; b.setAttribute('aria-label', 'Join ' + (name || 'friend') + "'s game");
-    b.onclick = e => { e.preventDefault(); e.stopPropagation(); if (b.disabled) return; b.disabled = true; b.textContent = 'Joining…'; try { onJoin({ room: r.room, mission: r.mission || null, name }); } finally { setTimeout(() => { b.disabled = false; b.textContent = 'Join'; }, 2500); } };
-    const st = row.querySelector('.fwho .small'); if (st) { st.innerHTML = `<span class="finroom">${esc(where(r))}</span>`; st.classList.add('fon'); }
-    const dot = row.querySelector('.fdot'); if (dot) dot.classList.add('on');
+    // FRIENDS-PARTY: in-game line ("In Prop Hunt") plus Join, and a one-tap party Invite on every friend.
+    if (!r) {
+      if (b) b.remove();
+      const st0 = row.querySelector('.fwho .small');
+      if (st0 && st0.querySelector('.finroom')) { st0.textContent = 'Online'; st0.classList.add('fon'); }
+    } else {
+      const name = (row.querySelector('.fwho b') && row.querySelector('.fwho b').textContent || '').trim();
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'fbtn fjoin'; b.textContent = 'Join'; facts.insertBefore(b, facts.firstChild); }
+      b.dataset.room = r.room; b.dataset.mission = r.mission || ''; b.setAttribute('aria-label', 'Join ' + (name || 'friend') + "'s game");
+      b.onclick = e => { e.preventDefault(); e.stopPropagation(); if (b.disabled) return; b.disabled = true; b.textContent = 'Joining…'; try { onJoin({ room: r.room, mission: r.mission || null, name }); } finally { setTimeout(() => { b.disabled = false; b.textContent = 'Join'; }, 2500); } };
+      const st = row.querySelector('.fwho .small'); if (st) { st.innerHTML = `<span class="finroom">${esc(where(r))}</span>`; st.classList.add('fon'); }
+      const dot = row.querySelector('.fdot'); if (dot) dot.classList.add('on');
+    }
+    let inv = facts.querySelector('.fpinv');
+    if (!inv) {
+      inv = document.createElement('button'); inv.type = 'button'; inv.className = 'fbtn fpinv'; inv.textContent = 'Invite';
+      const join = facts.querySelector('.fjoin');
+      facts.insertBefore(inv, join ? join.nextSibling : facts.firstChild);
+    }
+    inv.onclick = e => {
+      e.preventDefault(); e.stopPropagation(); if (inv.disabled) return;
+      inv.disabled = true; const old = inv.textContent; inv.textContent = '…';
+      import('./friends/party.js').then(P => P.invite(id)).then(() => { inv.textContent = 'Sent'; }).catch(err => { inv.disabled = false; inv.textContent = old; inv.title = (err && err.message) || 'Invite failed'; });
+    };
   });
 }
 
@@ -38,6 +55,7 @@ export function installFriendJoin(root, { onJoin } = {}) {
   if (!root || root.__fjoin || typeof onJoin !== 'function') return;
   root.__fjoin = true;
   if (!document.getElementById('fjoin-css')) { const st = document.createElement('style'); st.id = 'fjoin-css'; st.textContent = CSS; document.head.appendChild(st); }
+  warmNames().catch(() => {});
   let busy = false, again = false;
   const run = async () => {
     if (busy) { again = true; return; } busy = true;

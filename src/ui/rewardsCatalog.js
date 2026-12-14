@@ -5,6 +5,7 @@ export const KINDS = [
   { id: 'finish', label: 'Weapons' },
   { id: 'title', label: 'Titles' },
   { id: 'badge', label: 'Badges' },
+  { id: 'frame', label: 'Frames' }, // RANKED-HOOK: season frames
 ];
 
 const kills = (n) => ({ test: s => (s.kills || 0) >= n, progress: s => ({ have: s.kills || 0, need: n, label: n + ' career kills' }) });
@@ -15,6 +16,27 @@ const days = (n) => ({ test: s => (s.dailiesDays || 0) >= n, progress: s => ({ h
 const streak = (n) => ({ test: s => (s.dailyStreak || 0) >= n, progress: s => ({ have: s.dailyStreak || 0, need: n, label: n + '-day daily streak' }) });
 const weeks = (n) => ({ test: s => (s.loginWeeks || 0) >= n, progress: s => ({ have: s.loginWeeks || 0, need: n, label: 'Claim all 7 Daily Login days in a row' }) });
 const rank = (n) => ({ test: s => s.bestRank && s.bestRank <= n, progress: s => ({ have: s.bestRank ? 'Best #' + s.bestRank : 0, need: 'Top ' + n, label: 'Reach top ' + n + ' on the leaderboard' }) });
+
+const rankedLock = (label) => ({ test: () => false, progress: () => ({ have: 0, need: 1, label }) });
+function rankedSeasonItems() {
+  const rows = [
+    { id: 'bronze', name: 'Bronze', icon: '🥉', swatch: ['#e0a15a', '#6b3e12'] },
+    { id: 'silver', name: 'Silver', icon: '🥈', swatch: ['#d5dbe3', '#5c6770'] },
+    { id: 'gold', name: 'Gold', icon: '🥇', swatch: ['#f2c14e', '#8a6410'] },
+    { id: 'platinum', name: 'Platinum', icon: '💠', swatch: ['#7fd4c8', '#1d6b62'] },
+    { id: 'diamond', name: 'Diamond', icon: '💎', swatch: ['#7ec8ff', '#1a4f86'], paint: { color: '#7ec8ff', mix: .8, metalness: .72, roughness: .28 } },
+    { id: 'master', name: 'Master', icon: '👑', swatch: ['#c58bff', '#5a2a93'], paint: { color: '#c58bff', mix: .82, metalness: .7, roughness: .3, emissive: '#2a1040' } },
+    { id: 'legend', name: 'Legend', icon: '🏆', swatch: ['#ffd34d', '#8a6200'], paint: { color: '#ffd34d', mix: .84, metalness: .85, roughness: .25, emissive: '#3a2e08' } },
+  ];
+  const how = 'Claim it on the Ranked screen when the season ends';
+  const out = [];
+  for (const t of rows) {
+    out.push({ id: 'badge_rk_' + t.id, kind: 'badge', name: t.name + ' Badge', blurb: t.name + ' ranked badge.', icon: t.icon, swatch: t.swatch, ...rankedLock(how) });
+    out.push({ id: 'frame_rk_' + t.id, kind: 'frame', name: t.name + ' Frame', blurb: t.name + ' ranked frame.', icon: '▢', swatch: t.swatch, frame: t.swatch[0], ...rankedLock(how) });
+    if (t.paint) out.push({ id: 'wf_rk_' + t.id, kind: 'finish', name: t.name + ' Finish', blurb: t.name + ' weapon finish. Diamond and above.', icon: '', swatch: t.swatch, paint: t.paint, ...rankedLock(how) });
+  }
+  return out;
+}
 
 export const CATALOG = [
   // ---- skins (recolor the multiplayer outfit you already wear) ----
@@ -107,7 +129,9 @@ export const CATALOG = [
   // GUN GAME: badge for 10 kills in the mode.
   { id: 'badge_gungame', kind: 'badge', name: 'Ladder Badge', blurb: 'Ten kills in Gun Game.', icon: '🏅',
     test: s => (s.ggKills || 0) >= 10, progress: s => ({ have: s.ggKills || 0, need: 10, label: '10 Gun Game kills' }) },
+  // RANKED-HOOK: season cosmetics. Locked until the player taps Claim on the Ranked screen.
+  ...rankedSeasonItems(),
 ];
 
 export const BY_ID = Object.fromEntries(CATALOG.map(x => [x.id, x]));
-export const DEFAULT_EQ = { skin: null, finish: 'wf_stock', title: 'title_survivor', badge: null };
+export const DEFAULT_EQ = { skin: null, finish: 'wf_stock', title: 'title_survivor', badge: null, frame: null };

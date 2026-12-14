@@ -35,6 +35,7 @@ function mirrorToSave(p, mut) {
 let lastMirror = 0, mirrorTm = 0;
 export function addXp(n, why) {
   n = Math.floor(+n || 0); if (n <= 0) return 0;
+  try { window.__atqMeta && window.__atqMeta.addPassXP(n, why); } catch (e) { /* AQG-META: every Survivor Pass XP source also feeds the Season Pass */ }
   const p = load(); if (p.xp >= MAX_XP) return 0;
   const t0 = tierOf(p.xp); p.xp = Math.min(MAX_XP, p.xp + n); const t1 = tierOf(p.xp);
   writeLs(p);

@@ -102,6 +102,7 @@ export function initMenu() {
   }, true);
   const play = $('#btnPlay'); if (play) play.addEventListener('click', () => $('#btnNew').click());
   const bph = $('#btnPropHuntMenu'); if (bph) bph.addEventListener('click', () => world().then(m => m.openPropHunt && m.openPropHunt())); // v1.9.240: Prop Hunt, its own mode
+  const binf = $('#btnInfectionMenu'); if (binf) binf.addEventListener('click', () => import('../mp/infection/infectionHome.js').then(m => m.openInfectionHome())); // INFECTION: its own mode
   const bpets = $('#btnPets'); if (bpets) bpets.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: main menu
   const bpetsC = $('#btnPetsChar'); if (bpetsC) bpetsC.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: My Character
   const bgg = $('#btnGunGameMenu'); if (bgg) bgg.addEventListener('click', () => world().then(m => m.openGunGame && m.openGunGame())); // GUN GAME: one tap into a match
@@ -112,9 +113,14 @@ export function initMenu() {
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));
   const lb = $('#btnLeaderboard'); if (lb) lb.addEventListener('click', () => world().then(m => m.openOnline('board')));
   const bc = $('#btnClans'); if (bc) bc.addEventListener('click', () => world().then(m => m.openOnline('clans')));
-  const bfr = $('#btnFriends'); if (bfr) bfr.addEventListener('click', () => world().then(m => m.openOnline('friends')));
+  // FRIENDS-PARTY: easy Friends screen (codes, party, block). The lobby Friends tab still has clan invites.
+  const bfr = $('#btnFriends'); if (bfr) bfr.addEventListener('click', () => {
+    if (!onlineAllowed()) { world().then(m => m.openOnline('friends')); return; }
+    import('../mp/friends/boot.js').then(m => m.openFriends()).catch(() => world().then(w => w.openOnline('friends')));
+  });
   // AQG-123: green online dot + Friends badge (friend requests + clan invites). Signed-in players only; guests never load Supabase for this.
   setTimeout(() => import('../mp/friends.js').then(m => m.startSocialPresence()).catch(() => {}), 2500);
+  setTimeout(() => import('../mp/friends/boot.js').then(m => m.startFriends()).catch(() => {}), 2600);
   const refresh = () => { renderSurvivalBtn(); fillTitleBoard(); fillSurvPicker(); };
   refresh();
   const title = $('#title');
