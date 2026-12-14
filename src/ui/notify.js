@@ -141,9 +141,9 @@ const CSS = `#ntfToast{position:fixed;left:50%;top:calc(8px + env(safe-area-inse
 #ntfToast span{opacity:.82;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ntfToast .ntfGo{flex:none;font:600 11px system-ui;color:#3ddc84;margin-left:4px}
 #settings .sNotify{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 10px;border:1px solid rgba(61,220,132,.35);border-radius:10px;background:rgba(61,220,132,.06)}
 #settings .sNotify .sNtfH{font:700 13px system-ui;color:#3ddc84;margin-right:2px}
-#settings .sNotify label.chk{margin:0}#settings .sNotify .sNtfSt{flex:1 1 220px;font:12px system-ui;opacity:.85;line-height:1.25;min-width:0}
+#settings .sNotify label.chk{margin:0;white-space:nowrap}#settings .sNotify .sNtfSt{flex:1 1 140px;font:12px system-ui;opacity:.85;line-height:1.25;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #settings .sNotify .sNtfSt.ok{color:#8ff0b5}#settings .sNotify .sNtfSt.bad{color:#ffb4a0}
-#settings .sNotify .sNtfBtns{display:flex;gap:6px}#settings .sNotify .sNtfBtns button{min-height:30px;padding:4px 10px;font-size:12px}
+#settings .sNotify .sNtfBtns{display:flex;gap:6px;flex:0 0 auto}#settings .sNotify .sNtfBtns button{min-height:32px;padding:4px 10px;font-size:12px}
 @media (min-aspect-ratio:4/3) and (max-height:560px){#settings .sNotify{padding:4px 8px;gap:4px 10px;flex:none}#settings .sNotify .sNtfSt{font-size:11px}}`;
 let tEl = null, tTm = 0, tExtra = null;
 export function showToast(title, body, extra) {
@@ -185,7 +185,17 @@ async function renderStatus() {
   else if (!ok) txt = 'Tap Enable to allow notifications';
   else {
     cls = 'ok'; txt = 'Enabled';
-    if (prefs.daily) { const t = planReminders(await dailyStatus(), nowMs())[0]; if (t) txt += (isNative() ? ' · next reminder if you\'re away: ' : ' · next reminder: ') + new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }
+    if (prefs.daily) {
+      let t = null;
+      try { // AQG-122b: next reminder is the 5 PM plan, which also knows if daily challenges are still open
+        const rem = await import('./reminders.js');
+        const open = await rem.challengesWaiting();
+        const row = rem.planAll(await dailyStatus(), nowMs(), { daily: true, extras: false, challengesOpen: open }).find(p => p.kind === 'daily');
+        t = row && row.at;
+      } catch (e) { t = null; }
+      if (!t) t = planReminders(await dailyStatus(), nowMs())[0];
+      if (t) txt += (isNative() ? ' · next reminder if you\'re away: ' : ' · next reminder: ') + new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    }
     if (!isNative()) txt += ' (tab must stay open)';
   }
   stEl.textContent = txt; stEl.className = 'sNtfSt ' + cls;
@@ -203,7 +213,15 @@ function injectSettings() {
   cols.insertBefore(box, cols.firstChild); stEl = box.querySelector('#sNtfSt');
   import('./reminders.js').then(m => m.mountToggle(box)).catch(() => {}); // streak + event reminders switch
   const cd = box.querySelector('#sNtfDaily'), cm = box.querySelector('#sNtfDM'); cd.checked = prefs.daily; cm.checked = prefs.dm;
-  const onToggle = async (k, el) => { prefs[k] = el.checked; writePrefs(prefs); if (el.checked && (await permState()) === 'prompt') await requestPerm(); if (k === 'daily' && !el.checked) cancelDaily(); renderStatus(); };
+  const onToggle = async (k, el) => {
+    prefs[k] = el.checked; writePrefs(prefs);
+    if (el.checked && (await permState()) === 'prompt') await requestPerm();
+    if (k === 'daily' && !el.checked) {
+      cancelDaily();
+      import('./reminders.js').then(m => m.cancelReminder('daily')).catch(() => {}); // AQG-122b: also cancel the 5 PM daily reminder
+    }
+    renderStatus();
+  };
   cd.addEventListener('change', () => onToggle('daily', cd)); cm.addEventListener('change', () => onToggle('dm', cm));
   box.querySelector('#nEnable').addEventListener('click', async () => {
     const p = await permState();
