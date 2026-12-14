@@ -34,7 +34,7 @@ export function createPhSfx(getCtx) {
     whoosh: (ac, d, t) => { noise(ac, d, t, .55, .4, 250, 2600); },
     dash: (ac, d, t) => { noise(ac, d, t, .25, .45, 500, 2200); },
     count: (ac, d, t) => { tone(ac, d, 'sine', t, .12, 880, 880, .35); },
-    hitmark: (ac, d, t) => { tone(ac, d, 'sine', t, .05, 1900, 1700, .25); },
+    hitmark: (ac, d, t) => { tone(ac, d, 'sine', t, .07, 1900, 1700, .5); tone(ac, d, 'triangle', t, .11, 900, 520, .45); noise(ac, d, t, .04, .4, 3200, 1200); },
     popper: (ac, d, t) => { noise(ac, d, t, .08, .9, 2500, 700); tone(ac, d, 'sine', t, .12, 420, 140, .5); noise(ac, d, t + .06, .35, .18, 5000, 3000); },
     reload: (ac, d, t) => { noise(ac, d, t, .05, .5, 3000, 2000); noise(ac, d, t + .5, .06, .5, 2500, 1500); },
     reload_done: (ac, d, t) => { noise(ac, d, t, .05, .6, 3500, 1800); },
