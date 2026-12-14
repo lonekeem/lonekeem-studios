@@ -18,6 +18,7 @@ import { refreshMine, myClanBrief, clanBoard } from './clans.js';
 import { bannerCanvas } from './clanBanner.js'; // AQG-144 clan rows on the full-screen board
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse, isLocalHost } from './roomcode.js';
 import { isPrivPhRoom, mountPhTabs, phRoomOfCode, phLocalTest } from './phPrivate.js'; // PH-SOCIAL: private Prop Hunt rooms (4-letter codes) + menu tabs
+import { isInfRoom } from './infection/rooms.js'; /* INFECTION */
 const isPhRoom = room => /^(w-ph|test-ph|w-test-ph)/i.test(String(room || '')); // Paint & Prop Hunt rooms (town/propHunt.js)
 const isTdmRoom = room => /^(w-tdm|test-tdm|w-test-tdm)/i.test(String(room || '')); // Team Deathmatch rooms (town/tdm.js) — kept out of the public lobby list
 import { isGgRoom } from './gungame/rules.js'; // GUN GAME rooms (w-gg / w-test-gg)
@@ -187,7 +188,7 @@ export function joinOpenRoom(r) { if (!r || !r.room || isTestRoom(r.room)) retur
 /** TEAM UP from the drawer: the same flow as World Lobby > Create Game. */
 export async function createGameFlow() { const pick = await pickMode({ title: 'Team Up' }); if (!pick) return false; const p = await profile(); const mi = pick.mission ? missionLabel(pick.mission).replace(/^.*· /, '') : ''; joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s " + (mi || 'game'), UI, { mission: pick.mission }); return true; }
 /** QUICK JOIN from the drawer: best open room (most players, not full), else start a new public game. */
-export async function quickJoinFrom(rooms) { const open = (rooms || []).filter(r => r.players && r.players.length < roomMax(r) && !isTestRoom(r.room) && !isPhRoom(r.room) && !isGgRoom(r.room) && !isTdmRoom(r.room) && !isFfaRoom(r.room)); /* TDM and FFA rooms stay out of Quick Join */ if (open.length) { joinRoom(open[0].room, open[0].title, UI, { mission: open[0].mission || null }); return open[0]; } const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", UI); return null; }
+export async function quickJoinFrom(rooms) { const open = (rooms || []).filter(r => r.players && r.players.length < roomMax(r) && !isTestRoom(r.room) && !isPhRoom(r.room) && !isGgRoom(r.room) && !isTdmRoom(r.room) && !isFfaRoom(r.room) && !isInfRoom(r.room)); /* mode rooms stay out of free-roam Quick Join */ if (open.length) { joinRoom(open[0].room, open[0].title, UI, { mission: open[0].mission || null }); return open[0]; } const p = await profile(); joinRoom('w-' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s game", UI); return null; }
 
 // ---------- joining: pick a saved character, then enter the town ----------
 async function chooseLook(opts = {}) {
@@ -205,14 +206,15 @@ async function joinRoom(room, title, ui, opts = {}) {
 }
 async function joinRoomNow(room, title, ui, opts = {}) {
   const test = !!(opts.test || isTestRoom(room));
+  const infMode = !!(opts.infection || isInfRoom(room)); /* INFECTION */
   const PR = await profiles();
   const fromPH = phEntry;
   const fromGG = ggEntry; // GUN GAME: one tap from the menu returns to the title, not the free-roam lobby
   const fromFFA = ffaEntry; /* Free-for-all menu tap returns to the title, not the world lobby */
-  const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } if (fromGG) { ggBack(msg); return; } if (fromFFA) { ffaReturn(); return; } if (fromPH) { phReturn(msg); return; } /* v1.9.240: Prop Hunt started from its own home screen returns there */ $('#title').classList.remove('hidden'); if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
+  const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } if (fromGG) { ggBack(msg); return; } if (fromFFA) { ffaReturn(); return; } if (fromPH) { phReturn(msg); return; } /* v1.9.240: Prop Hunt started from its own home screen returns there */ $('#title').classList.remove('hidden'); if (infMode) { if (ui && ui.hide) ui.hide(); return; } /* INFECTION: title screen, not the World Lobby */ if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
   try {
-    if (!PR.hasProfile()) { const made = await openProfileScreen('auto'); if (!made) { if (fromGG) { ggBack(); return; } if (fromFFA) ffaReturn(); else if (fromPH) phReturn(); return; } }
-    const picked = await chooseLook(opts); if (!picked) { if (fromGG) { ggBack(); return; } if (fromFFA) ffaReturn(); else if (fromPH) phReturn(); return; } // stay on the lobby
+    if (!PR.hasProfile()) { const made = await openProfileScreen('auto'); if (!made) { if (fromGG) { ggBack(); return; } if (fromFFA) { ffaReturn(); return; } if (fromPH) { phReturn(); return; } if (infMode) back(); return; } }
+    const picked = await chooseLook(opts); if (!picked) { if (fromGG) { ggBack(); return; } if (fromFFA) { ffaReturn(); return; } if (fromPH) { phReturn(); return; } if (infMode) back(); return; } // stay on the lobby
     if (!test) {
       try {
         const st = await myStatus();
@@ -246,13 +248,15 @@ async function joinRoomNow(room, title, ui, opts = {}) {
       playLook = Object.assign({}, res.look || look, { name: (res.look && res.look.name) || look.name, clan });
     }
     const tw = await import('./town/town.js');
-    await tw.enterTown({ look: playLook, room, local: test, mission: opts.mission || null, clan, propHunt: !!opts.propHunt || isPhRoom(room), gunGame: !!opts.gunGame || isGgRoom(room), tdm: !!opts.tdm || isTdmRoom(room), ffa: !!opts.ffa || isFfaRoom(room), onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } }); /* TDM */
+    await tw.enterTown({ look: playLook, room, local: test, mission: opts.mission || null, clan, infection: !!opts.infection || isInfRoom(room), propHunt: !!opts.propHunt || isPhRoom(room), gunGame: !!opts.gunGame || isGgRoom(room), tdm: !!opts.tdm || isTdmRoom(room), ffa: !!opts.ffa || isFfaRoom(room), onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } }); /* INFECTION + TDM / Gun Game / FFA */
   } catch (e) { try { FRM && FRM.stopRoomBeat(); } catch (x) { /* ignore */ } if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back(isModFail(e) ? "Couldn't start the game: an update is ready. Tap Reload at the top." : "Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
 }
 
 // ---------- UI ----------
 let UI = null;
 /** 1-Tap Join Friend: drop straight into a friend's active Quiet Falls room (public lobby room or 4-digit friend room) through the normal join flow. */
+/** INFECTION hook: join a mode room (infection/infectionHome.js) with the normal join flow */
+export function joinModeRoom(room, title, opts = {}) { if (!UI) { UI = buildUI(); hookFriendJoin(); } return joinRoom(room, title, UI, opts); }
 export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
   const ok = /^(w-[a-z0-9]{1,16}|code-[0-9]{4})$/.test(String(room || '')) || (isLocalHost() && isTestRoom(room));
   if (!ok) return false;

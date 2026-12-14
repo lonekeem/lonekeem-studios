@@ -102,6 +102,7 @@ export function initMenu() {
   }, true);
   const play = $('#btnPlay'); if (play) play.addEventListener('click', () => $('#btnNew').click());
   const bph = $('#btnPropHuntMenu'); if (bph) bph.addEventListener('click', () => world().then(m => m.openPropHunt && m.openPropHunt())); // v1.9.240: Prop Hunt, its own mode
+  const binf = $('#btnInfectionMenu'); if (binf) binf.addEventListener('click', () => import('../mp/infection/infectionHome.js').then(m => m.openInfectionHome())); // INFECTION: its own mode
   const bpets = $('#btnPets'); if (bpets) bpets.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: main menu
   const bpetsC = $('#btnPetsChar'); if (bpetsC) bpetsC.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: My Character
   const bgg = $('#btnGunGameMenu'); if (bgg) bgg.addEventListener('click', () => world().then(m => m.openGunGame && m.openGunGame())); // GUN GAME: one tap into a match
