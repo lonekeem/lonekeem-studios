@@ -5,7 +5,7 @@
 import { defaultSave, loadSave, writeSave } from '../data.js';
 import { grantTitle } from '../../ui/weekly.js';
 import { activeSeason } from './seasonAdapter.js';
-import { SPASS_KEY, TIERS, MAX_XP, CLAIM_ALL_CASH_CAP, XP_SOURCES, tierOf, progress, rewardsFor, rewardText, cleanSP, freshSP, rollover, addXP, readyTiers, mergeSP, grantItems } from './passCore.js';
+import { SPASS_KEY, TIERS, MAX_XP, CLAIM_ALL_CASH_CAP, XP_SOURCES, tierOf, progress, rewardsFor, rewardText, cleanSP, freshSP, rollover, addXP, readyTiers, mergeSP, grantItems, matchPassXP } from './passCore.js';
 
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const listeners = new Set();
@@ -24,19 +24,21 @@ export const currentSeason = () => activeSeason(new Date(now()));
 export function loadPass() {
   const raw = readLs(); const season = currentSeason();
   const r = rollover(raw ? cleanSP(raw) : freshSP(season), season);
-  if (r.rolled || !raw || !raw.season) {
+  if (r.rolled || r.renamed || !raw || !raw.season) {
     writeLs(r.state);
     if (r.rolled) { for (const t of r.titles || []) { try { grantTitle(t); } catch (e) { /* titles */ } } emit('rollover', { season, carried: r.carried }); }
   }
   return r.state;
 }
 
+const MODE_ALIAS = { quietfalls: 'town', qf: 'town', falls: 'town', prop: 'prophunt', hunt: 'prophunt', daily: 'login', dailylogin: 'login', trophy: 'achievement', trophies: 'achievement', achievements: 'achievement', wave: 'survival' };
 function modeNow(source) {
-  if (source && XP_SOURCES[source]) return source;
-  try { if (document.body.classList.contains('mptown')) return /prop/i.test(String(source || '')) ? 'prophunt' : 'town'; } catch (e) { /* dom */ }
-  if (source === 'wave') return 'survival';
+  const raw = String(source || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (XP_SOURCES[raw]) return raw;
+  if (MODE_ALIAS[raw]) return MODE_ALIAS[raw];
+  try { if (document.body.classList.contains('mptown')) return 'town'; } catch (e) { /* dom */ }
   try { const g = window.__atq && window.__atq.game; if (g && g.survival) return 'survival'; } catch (e) { /* game */ }
-  return /prop/i.test(String(source || '')) ? 'prophunt' : /login/i.test(String(source || '')) ? 'login' : 'story';
+  return 'story';
 }
 
 /**
@@ -53,6 +55,22 @@ export function addPassXP(amount, source) {
   try { window.dispatchEvent(new CustomEvent('atq:seasonxp', { detail: { n: r.gained, source: modeNow(source), xp: r.state.xp, tier: r.t1 } })); } catch (e) { /* ignore */ }
   if (r.t1 > r.t0) { try { window.dispatchEvent(new CustomEvent('atq:stat', { detail: { type: 'spassTier', n: 0, max: r.t1 } })); } catch (e) { /* ach */ } }
   return r.gained;
+}
+
+/**
+ * AQG-META hook for match rewards. Every mode keeps ONE grantMatchRewards({ mode, won, kills, mvp }).
+ * From that function, call addPassXP(amount, mode) — mode is 'story' | 'survival' | 'town' | 'prophunt' | 'login' | 'achievement'.
+ * This helper does the same thing: it turns kills, a win and MVP into XP, then calls addPassXP(amount, mode).
+ *
+ *   export function grantMatchRewards({ mode, won, kills, mvp }) {
+ *     // cash, MVP bonus and mode cosmetics go here
+ *     addPassXP(matchPassXP({ won, kills, mvp }), mode);
+ *     // or: onGrantMatchRewards({ mode, won, kills, mvp });
+ *   }
+ */
+export function onGrantMatchRewards(info = {}) {
+  const x = info || {};
+  return addPassXP(matchPassXP(x), x.mode);
 }
 
 // ---------- wallet (the ONE shared wallet: town bag inside Quiet Falls, else the save) ----------
@@ -103,4 +121,4 @@ export function passSummary() {
 }
 /** Cloud pull: merge, never wipe. */
 export function applyCloudSpass(remote) { const m = mergeSP(readLs(), remote); if (m) { try { LSo().setItem(SPASS_KEY, JSON.stringify(m)); } catch (e) { /* ls */ } emit('cloud'); } return m; }
-export { rewardText, rewardsFor, progress, TIERS, MAX_XP, readyTiers };
+export { rewardText, rewardsFor, progress, TIERS, MAX_XP, readyTiers, matchPassXP };

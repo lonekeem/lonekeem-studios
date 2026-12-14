@@ -1,5 +1,5 @@
 // AQG-META Achievements API (Lone Keem Studios): unlockAchievement(id) / progressAchievement(id, n) for every mode, plus the event hooks that feed
-// the 31 extra trophies (game/meta/achList.js) and Season Pass XP from horde nights, story chapters, daily logins and Prop Hunt rounds.
+// the 31 extra trophies (43 with the original 12) and Season Pass XP from horde nights, story chapters, daily logins and Prop Hunt rounds.
 // Trophies, the "Trophy Unlocked!" toast, the panel and the cloud merge all stay in ui/achievements.js + ui/achCore.js (reused, not duplicated).
 import { achBump, getAch, renderAch, trophyToast } from '../../ui/achievements.js';
 import { ACH, ACH_BY_ID, ACH_KEY, normAch } from '../../ui/achCore.js';

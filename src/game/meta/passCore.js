@@ -14,6 +14,18 @@ export const tierCost = n => 150 + 30 * (n - 1);
 export const tierAt = n => { let t = 0; for (let i = 1; i <= n; i++) t += tierCost(i); return t; };
 export const MAX_XP = tierAt(TIERS);
 export const tierOf = xp => { let t = 0; while (t < TIERS && xp >= tierAt(t + 1)) t++; return t; };
+/**
+ * XP a match should add to the Season Pass. Modes call addPassXP(matchPassXP(info), mode) from their
+ * grantMatchRewards({ mode, won, kills, mvp }) — or call onGrantMatchRewards, which does that for them.
+ * 10 XP per kill (up to 200 kills), +200 for a win, +150 for MVP. One call never exceeds MAX_GRANT.
+ */
+export function matchPassXP({ won, kills, mvp } = {}) {
+  const k = Math.max(0, Math.min(200, Math.floor(+kills || 0)));
+  let xp = k * XP_GUIDE.kill;
+  if (won) xp += 200;
+  if (mvp) xp += 150;
+  return Math.min(MAX_GRANT, Math.max(0, xp));
+}
 export function progress(xp) {
   const x = Math.max(0, Math.min(MAX_XP, +xp || 0)); const t = tierOf(x);
   if (t >= TIERS) return { tier: t, into: tierCost(TIERS), need: tierCost(TIERS), pct: 100, max: true };
@@ -100,6 +112,8 @@ export function rewardText(r) {
 // ---------- state ----------
 const okTier = n => Number.isInteger(n) && n >= 1 && n <= TIERS;
 const okSeason = s => typeof s === 'string' && /^\d{4}-\d{2}-[a-z0-9]{1,24}$/.test(s);
+/** "YYYY-MM" of a season id. Same month is the same season window (winter and a later Christmas rename must not wipe XP). */
+const ymOf = s => (okSeason(s) ? s.slice(0, 7) : '');
 const strs = (a, max = 200) => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.length <= 40))].slice(0, max);
 export function freshSP(season) { return { v: 1, season: season && season.id || '', theme: season && season.theme || 'winter', xp: 0, claimed: [], src: {}, owned: { colors: [], patterns: [], badges: [] }, eq: { color: '', pattern: '', badge: '' }, hist: {}, at: 0 }; }
 export function cleanSP(p) {
@@ -129,7 +143,16 @@ export function rollover(p, season) {
   const d = cleanSP(p);
   if (!season || !okSeason(season.id)) return { state: d, rolled: false, carried: [] };
   if (!d.season) { d.season = season.id; d.theme = themeOf(season.theme); return { state: d, rolled: false, carried: [] }; }
-  if (season.id <= d.season) return { state: d, rolled: false, carried: [] }; // same season, or the clock went back: never rewind
+  const ny = ymOf(season.id), oy = ymOf(d.season);
+  if (ny < oy) return { state: d, rolled: false, carried: [] }; // the clock went back: never rewind or re-open an old season
+  if (ny === oy) {
+    // Same month window. A seasons.js rename (winter -> christmas) adopts the new id and does not reset XP.
+    if (d.season !== season.id || d.theme !== themeOf(season.theme)) {
+      d.season = season.id; d.theme = themeOf(season.theme);
+      return { state: d, rolled: false, carried: [], renamed: true };
+    }
+    return { state: d, rolled: false, carried: [] };
+  }
   const t = tierOf(d.xp); if (t > 0) d.hist[d.season] = Math.max(d.hist[d.season] || 0, t);
   const R = rewardsFor(d.theme); const carried = []; const titles = [];
   for (let n = 1; n <= t; n++) if (!d.claimed.includes(n)) { grantItems(d, R[n]); if (R[n].title) titles.push(R[n].title); if (R[n].color || R[n].pattern || R[n].badge || R[n].title) carried.push(n); }
@@ -149,8 +172,11 @@ export function mergeSP(a, b) {
   if (!okA && !okB) return null; if (!okA) return cleanSP(b); if (!okB) return cleanSP(a);
   const A = cleanSP(a), B = cleanSP(b);
   let m;
-  if (A.season !== B.season) { const win = (A.season || '') > (B.season || '') ? A : B, lose = win === A ? B : A; m = cleanSP(win); const lt = tierOf(lose.xp); if (lose.season && lt) m.hist[lose.season] = Math.max(m.hist[lose.season] || 0, lt); }
-  else { m = cleanSP(A); m.xp = Math.max(A.xp, B.xp); m.claimed = [...new Set([...A.claimed, ...B.claimed])].sort((x, y) => x - y); for (const k of Object.keys(B.src)) m.src[k] = Math.max(m.src[k] || 0, B.src[k]); }
+  if (ymOf(A.season) !== ymOf(B.season)) { const win = ymOf(A.season) > ymOf(B.season) ? A : B, lose = win === A ? B : A; m = cleanSP(win); const lt = tierOf(lose.xp); if (lose.season && lt) m.hist[lose.season] = Math.max(m.hist[lose.season] || 0, lt); }
+  else {
+    m = cleanSP(A); m.xp = Math.max(A.xp, B.xp); m.claimed = [...new Set([...A.claimed, ...B.claimed])].sort((x, y) => x - y); for (const k of Object.keys(B.src)) m.src[k] = Math.max(m.src[k] || 0, B.src[k]);
+    const idFrom = (+B.at || 0) > (+A.at || 0) ? B : A; if (idFrom.season) { m.season = idFrom.season; m.theme = THEME_ITEMS[idFrom.theme] ? idFrom.theme : m.theme; }
+  }
   for (const k of ['colors', 'patterns', 'badges']) m.owned[k] = [...new Set([...A.owned[k], ...B.owned[k]])];
   for (const k of Object.keys(B.hist)) m.hist[k] = Math.max(m.hist[k] || 0, B.hist[k]);
   for (const k of Object.keys(A.hist)) m.hist[k] = Math.max(m.hist[k] || 0, A.hist[k]);

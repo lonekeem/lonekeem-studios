@@ -1,4 +1,5 @@
-// AQG-META extra trophies (Lone Keem Studios): 30 more achievements across Story, Survival, Quiet Falls, Prop Hunt and the meta systems.
+// AQG-META extra trophies (Lone Keem Studios): 31 more achievements across Story, Survival, Quiet Falls, Prop Hunt and the meta systems.
+// Together with the 12 original trophies in ui/achCore.js this is 43 trophies.
 // Appended to ui/achCore.js ACH (same shape): stat = lifetime counter that feeds it, need = target, reward = one-time cash (claimed in Achievements).
 // Counters come from 'atq:stat' events ({ type, n } adds, { type, max } raises), game/meta/achApi.js hooks, or progressAchievement / unlockAchievement.
 // Each new mode can simply dispatch 'atq:stat' with its stat name (e.g. raceWins, fish, trades) and its trophies fill in on their own.

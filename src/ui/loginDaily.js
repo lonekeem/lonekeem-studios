@@ -7,7 +7,12 @@ import { LOGIN_KEY, REWARDS, status, claim as claimCore, note, ticked, norm, msT
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TEST = { now: null }; // localhost test hook only (see bottom)
-const nowMs = () => (TEST.now != null ? TEST.now : Date.now());
+const nowMs = () => {
+  if (TEST.now != null) return TEST.now;
+  // AQG-META: window.__atqMetaTest.setClock drives the daily streak in tests (same clock as the Season Pass).
+  try { const c = window.__atqMetaClock; if (typeof c === 'function') { const t = +c(); if (t > 0) return t; } } catch (e) { /* clock */ }
+  return Date.now();
+};
 
 function read() { try { return norm(JSON.parse(LSo().getItem(LOGIN_KEY) || 'null')); } catch (e) { return norm(null); } }
 function write(s) { try { LSo().setItem(LOGIN_KEY, JSON.stringify(s)); } catch (e) { /* private mode */ } }
@@ -112,10 +117,10 @@ const CSS = `
 #loginRw .lgTick{position:absolute;top:3px;right:5px;font:900 14px system-ui;font-style:normal;color:#9be37a}
 #loginRw .lgFoot{display:flex;align-items:center;gap:10px;margin-top:9px}
 #loginRw .lgMsg{flex:1;font:12px/1.35 system-ui;opacity:.92}#loginRw .lgMsg b{color:#ffd34a}
-#loginRw .lgClaim{min-height:44px;padding:6px 20px;border-radius:9px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 15px system-ui;cursor:pointer;margin:0;width:auto;white-space:nowrap}
-#loginRw .lgClose{min-height:44px;min-width:84px;margin:0;width:auto;font:600 14px system-ui;color:#eafff0;background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));border:1px solid var(--g,#7fd49a);border-radius:9px;padding:6px 16px;cursor:pointer}
+#loginRw .lgClaim{min-height:54px;min-width:54px;padding:6px 20px;border-radius:9px;border:1px solid #ffd34a;background:linear-gradient(#ffd34a,#e0a91f);color:#1b1404;font:800 16px system-ui;cursor:pointer;margin:0;width:auto;white-space:nowrap;flex-shrink:0}
+#loginRw .lgClose{min-height:54px;min-width:54px;margin:0;width:auto;font:700 16px system-ui;color:#eafff0;background:linear-gradient(180deg,rgba(64,140,92,.95),rgba(30,84,52,.95));border:1px solid var(--g,#7fd49a);border-radius:9px;padding:6px 16px;cursor:pointer;flex-shrink:0}
 @media (max-width:620px){#loginRw .lgGrid{grid-template-columns:repeat(4,1fr)}}
-@media (max-height:430px){#loginRw .lgPanel{padding:7px 12px}#loginRw h2{font-size:16px}#loginRw .lgCell{min-height:84px;padding:5px 3px}#loginRw .lgCell strong{font-size:16px}#loginRw .lgFoot{margin-top:6px}#loginRw .lgClaim,#loginRw .lgClose{min-height:38px}}
+@media (max-height:430px){#loginRw .lgPanel{padding:7px 12px}#loginRw h2{font-size:16px}#loginRw .lgCell{min-height:72px;padding:4px 3px}#loginRw .lgCell strong{font-size:15px}#loginRw .lgFoot{margin-top:6px}#loginRw .lgClaim,#loginRw .lgClose{min-height:54px;min-width:54px}}
 #lgToast{position:fixed;left:50%;top:calc(max(6px,env(safe-area-inset-top)) + 44px);transform:translate(-50%,-8px);z-index:94;max-width:min(80vw,520px);padding:4px 12px;border-radius:999px;background:rgba(6,20,12,.92);border:1px solid #ffd34a;color:#ffe9a8;font:650 11.5px/1.25 system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lgToast.on{opacity:1;transform:translate(-50%,0)}
 .lgBadge{display:none;position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ffd34a;box-shadow:0 0 8px #ffd34a}.lgBadge.on{display:block}
@@ -139,7 +144,10 @@ function injectButtons() {
 const visible = el => { if (!el || el.classList.contains('hidden')) return false; try { const c = getComputedStyle(el); return c.display !== 'none' && c.visibility !== 'hidden'; } catch (e) { return true; } };
 /** pop the calendar once per app start, when the title screen is up and nothing else (age gate, intro, sign-in) is in the way. Automated browsers (tests) skip it. */
 function autoOpen() {
-  if (autoDone || loginOpen()) return; if (typeof navigator !== 'undefined' && navigator.webdriver) { autoDone = true; return; }
+  if (autoDone || loginOpen()) return;
+  // AQG-META: ?metatest=1 on localhost lets the Playwright proof see the real daily popup. Other automated browsers still skip it.
+  const metaTest = /[?&]metatest=1/.test(location.search) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if (typeof navigator !== 'undefined' && navigator.webdriver && !metaTest) { autoDone = true; return; }
   if (/[?&]nodaily\b/.test(location.search)) { autoDone = true; return; }
   if (!visible(document.getElementById('title'))) return;
   if (['#gateIntro', '#gateAge', '#gateAgree', '#gateKids', '#warning', '#accountGate', '#charSel', '#prof', '#mpc', '#tutOffer', '#online', '#welcomePack.on', '#whatsNew.on'].some(q => visible(document.querySelector(q)))) return;

@@ -1,7 +1,9 @@
 // AQG-META Season adapter (Lone Keem Studios): which season is it right now?
 // Uses the shared seasons module (src/game/seasons.js -> getActiveSeason(date)) when it exists, else a simple local-date fallback.
 // import.meta.glob keeps this file building whether or not seasons.js has been merged yet (a missing file just gives {}).
-const MODS = import.meta.glob('../seasons.js', { eager: true });
+// Direct import.meta.glob so Vite can swap it in. Node (the logic test) has no glob: the catch leaves the local-date fallback.
+let MODS = {};
+try { MODS = import.meta.glob('../seasons.js', { eager: true }); } catch (e) { MODS = {}; }
 const SEASONS_MOD = Object.values(MODS)[0] || null;
 
 /** Season themes the pass knows how to dress (colors, patterns, titles, badge). */
