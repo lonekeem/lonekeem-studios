@@ -145,7 +145,7 @@ export function attachItemTrade(ctx) {
     for (const [id, p] of net.peers) { const q = peerPos(id); if (!q) continue; const d = Math.hypot(q.x - me.x, q.z - me.z); if (d <= IT.TRADE_REACH && inFarm(q.x, q.z)) L.push({ id, name: p.name || 'Survivor', d }); }
     return L.sort((a, b) => a.d - b.d);
   }
-  function tradeActs(px, pz) { if (!on() || me.dead > 0 || !meInFarm() || inc || (out && out.phase === 'sent')) return []; try { if (ctx.panelKind() === 'trade') return []; } catch (e) { /* panel */ } const L = []; for (const P of partners()) if (P.d <= 3.2) L.push({ label: 'Trade with ' + P.name, d: P.d + .4, run: () => openTrade(P.id) }); return L.slice(0, 1); }
+  function tradeActs(px, pz) { if (typeof window !== 'undefined' && window.__atqTT) return []; /* HOOK town-social: the two-sided Town Trade (townTrade.js) replaces this prompt */ if (!on() || me.dead > 0 || !meInFarm() || inc || (out && out.phase === 'sent')) return []; try { if (ctx.panelKind() === 'trade') return []; } catch (e) { /* panel */ } const L = []; for (const P of partners()) if (P.d <= 3.2) L.push({ label: 'Trade with ' + P.name, d: P.d + .4, run: () => openTrade(P.id) }); return L.slice(0, 1); }
   function openTrade(id) {
     if (!on()) { toast('Safe Trade works in Quiet Falls Online'); return; } if (!meInFarm()) { toast('Safe Trade works inside Keem Family Farm (Safe Haven)'); return; }
     const P = partners(); if (!P.length) { toast('No other player close by at Keem Family Farm (Safe Haven)'); return; }
