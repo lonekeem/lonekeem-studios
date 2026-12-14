@@ -17,6 +17,7 @@ import { checkHTML, fillCheckSlots } from './badges.js';
 import { refreshMine, myClanBrief, clanBoard } from './clans.js';
 import { bannerCanvas } from './clanBanner.js'; // AQG-144 clan rows on the full-screen board
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse, isLocalHost } from './roomcode.js';
+import { isPrivPhRoom, mountPhTabs, phRoomOfCode, phLocalTest } from './phPrivate.js'; // PH-SOCIAL: private Prop Hunt rooms (4-letter codes) + menu tabs
 const isPhRoom = room => /^(w-ph|test-ph|w-test-ph)/i.test(String(room || '')); // Paint & Prop Hunt rooms (town/propHunt.js)
 const isTdmRoom = room => /^(w-tdm|test-tdm|w-test-tdm)/i.test(String(room || '')); // Team Deathmatch rooms (town/tdm.js) — kept out of the public lobby list
 import { isGgRoom } from './gungame/rules.js'; // GUN GAME rooms (w-gg / w-test-gg)
@@ -223,7 +224,7 @@ async function joinRoomNow(room, title, ui, opts = {}) {
     const clan = myClanBrief();
     const look = Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor', clan });
     let L = null;
-    if (!test && !codeOfRoom(room)) { // AQG-112: friend rooms are never listed in the public lobby
+    if (!test && !codeOfRoom(room) && !isPrivPhRoom(room)) { /* PH-SOCIAL: private Prop Hunt rooms stay unlisted */ // AQG-112: friend rooms are never listed in the public lobby
       try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, ctag: (clan && clan.tag) || '', char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null, rk: myLv() || 1 }); L.me = { room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, ctag: (clan && clan.tag) || '', char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }; } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
     // 1-Tap Join Friend: let my accepted friends see this room (signed-in only, never test rooms) until I leave it — started before the waiting room so friends can join while we wait
@@ -275,10 +276,11 @@ function phHome() {
     + '<div class="phBtns"><button type="button" class="phPrimary" id="phHomeQuick">Quick Match</button><button type="button" id="phHomeFriend">Friend Room (code)</button><button type="button" class="phBack" id="phHomeBack">‹ Back</button></div></div>';
   document.body.appendChild(el);
   const hide = () => el.classList.add('hidden');
+  try { mountPhTabs(el.querySelector('.phCard'), { create: c => { hide(); phEntry = true; joinPhCode(c, true); }, join: c => { hide(); phEntry = true; joinPhCode(c, false); } }); } catch (e) { console.warn('[ph tabs]', e); } // PH-SOCIAL: private 4-letter codes
   el.querySelector('#phHomeBack').onclick = () => { hide(); if (UI) UI.hide(); $('#title').classList.remove('hidden'); };
   el.querySelector('#phHomeQuick').onclick = async () => {
     const ui = openOnlineQuiet();
-    const open = PHROOMS().filter(r => isPhRoom(r.room) && r.players.length < roomMax(r));
+    const open = PHROOMS().filter(r => isPhRoom(r.room) && !isPrivPhRoom(r.room) && r.players.length < roomMax(r));
     phEntry = true; hide();
     if (open.length) await joinRoom(open[0].room, open[0].title, ui, { propHunt: true });
     else { const p = await profile(); await joinRoom('w-ph' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s Prop Hunt", ui, { created: true, propHunt: true }); }
@@ -362,6 +364,14 @@ export function openPropHunt() {
   const el = phHome(); const m = el.querySelector('#phHomeMsg'); if (m) m.textContent = '';
   el.classList.remove('hidden'); watchTitle();
   return el;
+}
+/** PH-SOCIAL: join (or create) a private Paint & Prop Hunt room by its 4-letter code (also used by ?ph=CODE invite links). */
+export async function joinPhCode(code, created = false) {
+  const room = phRoomOfCode(code, phLocalTest()); if (!/phpv-[a-z2-9]{4}$/.test(room)) return false;
+  if (phLocalTest() && typeof window.__ATQ_PH_JOIN === 'function') { window.__ATQ_PH_JOIN(room, String(code).toUpperCase(), !!created); return true; } // localhost test hook
+  if (!onlineAllowed()) { showKidsOnlineBlock(); return false; } const ui = openOnlineQuiet(); const p = await profile();
+  await joinRoom(room, (p.name || 'Survivor') + "'s private Prop Hunt", ui, { created: !!created, propHunt: true }); phAfterJoin();
+  return true;
 }
 // ---------- GUN GAME: one tap from the main-menu box straight into a match (bots fill empty slots) ----------
 let ggEntry = false;

@@ -54,7 +54,7 @@ export function getSeasonalPropDefs(season) {
 /** Add seasonal decorations to any arena result of buildPropHuntArena. Returns { dispose(), group }. A.dispose() is wrapped to free them too. */
 export function decorateArena(A, season, { quality = 'high' } = {}) {
   const none = { dispose() {} }; if (!A || !A.group || !season || !season.active) return none;
-  const B = seasonBudget(quality), R = G.rng(4242 + season.id.length), ox = A.center ? A.center.x : 0, oz = A.center ? A.center.z : 0, HALF = 30, local = [];
+  const B = seasonBudget(quality), R = G.rng(4242 + season.id.length), ox = A.center ? A.center.x : 0, oz = A.center ? A.center.z : 0, HALF = A.bounds ? Math.max(4, Math.min(A.center ? A.center.x - A.bounds.min.x : 30, A.center ? A.bounds.max.x - A.center.x : 30, A.center ? A.center.z - A.bounds.min.z : 30, A.center ? A.bounds.max.z - A.center.z : 30)) : 30, local = []; // the stage's own size (56 m stages are +-28)
   for (const c of A.colliders || []) local.push([c.x0 - ox, c.x1 - ox, c.z0 - oz, c.z1 - oz]);
   const free = (x, z, r) => { for (const sp of spawns) if (Math.hypot(x + ox - sp.x, z + oz - sp.z) < 2.2 + r) return false; if (Math.abs(x) > HALF - r - .2 || Math.abs(z) > HALF - r - .2) return false; if (x > -6.6 - r && x < 6.6 + r && z < -21 + r) return false; for (const b of local) if (x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r) return false; return true; };
   const mSolid = new THREE.MeshLambertMaterial({ vertexColors: true }), mGlow = new THREE.MeshBasicMaterial({ vertexColors: true }), mBulb = new THREE.MeshBasicMaterial({ color: 0xffffff }); const geos = [], meshes = [];
@@ -76,7 +76,7 @@ export function decorateArena(A, season, { quality = 'high' } = {}) {
     for (const side of [0, 1, 2, 3]) for (let u = -H; u <= H; u += step) { const sag = Math.sin(((u + H) % 3) / 3 * Math.PI) * .25, y = 5.35 - sag; const x = side < 2 ? u : (side === 2 ? -H : H), z = side < 2 ? (side === 0 ? -H : H) : u; if (side === 0 && Math.abs(u) < 5.5) continue; bm.push(mat4(x, y, z, 0, 1)); bc.push(c.clone().set(pal[(k++) % pal.length])); }
     inst(G.bulbGeo(.1), mBulb, bm, bc); }
   const sc = B.scatter, S = (g, n, r, sMin, sMax, glowGeo) => { const list = spots(Math.max(1, Math.round(n * sc)), r).map(([x, z]) => mat4(x, 0, z, R() * 6.28, sMin + R() * (sMax - sMin))); inst(g, mSolid, list); if (glowGeo) inst(glowGeo, mGlow, list); };
-  const corners = [[-27.5, -17.5], [27.5, -17.5], [-27.5, 27.5], [27.5, 27.5]]; const cornerList = (s = 1) => corners.filter(([x, z]) => free(x, z, 1.2)).map(([x, z]) => mat4(x, 0, z, R() * 6.28, s));
+  const CX = HALF - 2.5, CZ0 = -HALF + 12.5, CZ1 = HALF - 2.5; const corners = [[-CX, CZ0], [CX, CZ0], [-CX, CZ1], [CX, CZ1]]; const cornerList = (s = 1) => corners.filter(([x, z]) => free(x, z, 1.2)).map(([x, z]) => mat4(x, 0, z, R() * 6.28, s));
   const id = season.id;
   if (id === 'christmas' || id === 'newyear') { const cl = cornerList(1); inst(G.xmasTree(3.2), mSolid, cl); inst(G.treeGlow(3.2), mGlow, cl); S(G.giftBox('#d32f2f', '#ffd54a', 1), 4, .7, .9, 1.4); S(G.giftBox('#1f8a4c', '#d32f2f', 1), 3, .7, .9, 1.3); if (id === 'christmas') S(G.snowman(1), 2, .8, .9, 1.2); }
   else if (id === 'winter') { S(G.snowman(1), 3, .8, .9, 1.3); S(G.snowMound(1), 8, .9, .8, 1.6); }
