@@ -186,11 +186,49 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
       const owned = (o) => !o.price || ((wallet().outfits || []).includes(o.id));
       sel.parts = sel.parts || {};
       let clothSub = 'top', accSub = 'hat', faceSub = 'shape', hairSub = 'all', hairLen = 'any';
-      const buyPiece = (id) => { const W = wallet(); if (COS.ownedCosmetic(W, id)) return true; const p = COS.priceOf(id); if ((W.cash | 0) < p) { toast(`You need $${p}. Earn cash in Story, Survival or Online.`); return false; } if (!confirm(`Buy ${COS.itemName(id)} for $${p} (in-game cash)?`)) return false; COS.buyCosmetic(W, id); saveProfile({ cash: W.cash, cosmetics: W.cosmetics }, { silent: true }); try { window.__atq.audio.pickup(); } catch (e) { /* ignore */ } return true; };
-      let previewId = null;
+      const buyPiece = (id) => { const W = wallet(); if (COS.ownedCosmetic(W, id)) return true; const p = COS.priceOf(id); if ((W.cash | 0) < p) { toast(`You need $${p}. Earn cash in Story, Survival or Online.`); return false; } if (!confirm(`Buy ${COS.itemName(id)} for $${p} (in-game cash)?`)) return false; COS.buyCosmetic(W, id); saveProfile({ cash: W.cash, cosmetics: W.cosmetics }, { silent: true }); persistBag(); flushCloud(); try { window.__atq.audio.pickup(); } catch (e) { /* ignore */ } return true; };
+      // v1.9.268: what the player is trying on. An outfit preview is kept apart from a single piece, because some outfit ids are also
+      // piece ids (the 'work' outfit is the Work Jacket, but 'work' is also the Work boots), so the Buy button used to sell the boots.
+      let preview = null; // { kind: 'outfit' | 'piece', id }
       const isUnpaid = (id) => !!(id && id !== 'none' && COS.priceOf(id) > 0 && !COS.ownedCosmetic(wallet(), id));
+      const outfitById = (id) => OUTFITS.find(x => x.id === id) || null;
+      const outfitUnpaid = (id) => { const o = outfitById(id); return !!(o && o.price && !owned(o)); };
+      const flushCloud = () => { try { import('./cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) { /* ignore */ } };
+      const buyOutfit = (id) => { const o = outfitById(id); if (!o) return false; const W = wallet(); if (owned(o)) return true;
+        if (o.lvl && (W.level || 1) < o.lvl) { toast(`Reach level ${o.lvl} to keep the ${o.name}.`); return false; }
+        const p = o.price | 0; if ((W.cash | 0) < p) { toast(`You need $${p}. Earn cash in Story, Survival or Online.`); return false; }
+        if (!confirm(`Buy ${o.name} for $${p} (in-game cash)?`)) return false;
+        W.cash = (W.cash | 0) - p; W.outfits = [...new Set(['classic', ...(W.outfits || []), id])];
+        saveProfile({ cash: W.cash, owned: [id] }, { silent: true }); persistBag(); flushCloud();
+        try { window.__atq.audio.pickup(); } catch (e) { /* ignore */ } return true; };
+      // Everything previewed that is not owned yet: the picked outfit (if it is not owned) plus any single pieces tried on.
+      const unpaidList = () => { const out = [];
+        if (sel.outfit && outfitUnpaid(sel.outfit)) out.push({ kind: 'outfit', id: sel.outfit });
+        const parts = sel.parts || {};
+        for (const k of Object.keys(parts)) {
+          const vals = k === 'pierce' ? (Array.isArray(parts.pierce) ? parts.pierce : [parts.pierce]) : [parts[k]];
+          for (const v of vals) { const id = typeof v === 'string' ? v : v && v.id; if (isUnpaid(id) && !out.some(x => x.kind === 'piece' && x.id === id)) out.push({ kind: 'piece', id }); }
+        }
+        return out; };
+      const buyLabel = (x) => x.kind === 'outfit' ? [(outfitById(x.id) || {}).name || x.id, (outfitById(x.id) || {}).price | 0] : [COS.itemName(x.id), COS.priceOf(x.id)];
+      const buyOne = (x) => x.kind === 'outfit' ? buyOutfit(x.id) : buyPiece(x.id);
+      // Save with something tried on that is not owned: offer to buy it in one tap, otherwise go back to the last owned look.
+      const settleUnpaid = () => { const list = unpaidList(); if (!list.length) return;
+        const names = list.map(x => buyLabel(x)[0]).join(' + '), total = list.reduce((n, x) => n + buyLabel(x)[1], 0), W = wallet();
+        let bought = false;
+        if ((W.cash | 0) >= total && confirm(`You have not bought ${names} yet. Buy ${names} for $${total} (in-game cash) to wear it?`)) {
+          bought = true;
+          for (const x of list) {
+            if (x.kind === 'outfit') { const o = outfitById(x.id); if (owned(o)) continue; if (o.lvl && (W.level || 1) < o.lvl) { bought = false; toast(`Reach level ${o.lvl} to keep the ${o.name}.`); break; }
+              W.cash = (W.cash | 0) - (o.price | 0); W.outfits = [...new Set(['classic', ...(W.outfits || []), x.id])]; saveProfile({ cash: W.cash, owned: [x.id] }, { silent: true }); }
+            else { if (COS.ownedCosmetic(W, x.id)) continue; if (!COS.buyCosmetic(W, x.id)) { bought = false; break; } saveProfile({ cash: W.cash, cosmetics: W.cosmetics }, { silent: true }); }
+          }
+          if (bought) { persistBag(); flushCloud(); preview = null; remember(); try { window.__atq.audio.pickup(); } catch (e) { /* ignore */ } }
+        }
+        if (!bought || unpaidList().length) { live = cloneO(ownedLive); sel = cloneO(ownedSel); preview = null; }
+      };
       const wearId = (slot) => { const v = sel.parts[slot]; if (v == null) return null; return typeof v === 'string' ? v : v.id; };
-      const pickPiece = (slot, id, extra) => { clothTouch = [slot]; if (extra && extra.mirror) clothTouch.push(extra.mirror); return set('clothes', () => { sel.parts = sel.parts || {}; sel.parts[slot] = (id == null || id === 'none') ? 'none' : id; if (extra && extra.mirror) sel.parts[extra.mirror] = sel.parts[slot]; if (slot === 'glasses') sel.glasses = id !== 'none'; if (isUnpaid(id)) previewId = id; }); };
+      const pickPiece = (slot, id, extra) => { clothTouch = [slot]; if (extra && extra.mirror) clothTouch.push(extra.mirror); return set('clothes', () => { sel.parts = sel.parts || {}; sel.parts[slot] = (id == null || id === 'none') ? 'none' : id; if (extra && extra.mirror) sel.parts[extra.mirror] = sel.parts[slot]; if (slot === 'glasses') sel.glasses = id !== 'none'; preview = isUnpaid(id) ? { kind: 'piece', id } : null; }); };
       const pieceCards = (list, slot, { none = true, current, extra } = {}) => {
         const W = wallet(); const cur = current != null ? current : wearId(slot); const items = [];
         if (none) items.push(['none', 'None']);
@@ -253,7 +291,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         outfit: () => { const W = wallet(); const sorted = [...OUTFITS].sort((a, b) => (owned(b) - owned(a)) || ((a.price || 0) - (b.price || 0)));
           return [el('div', { cls: 'grid' }, sorted.map(o => { const own = owned(o), lockLv = !own && o.lvl && (W.level || 1) < o.lvl, wear = sel.outfit === o.id && !Object.keys(sel.parts || {}).length;
             return card(o.name, { on: wear, lock: !own, pick: o.id, chips: [o.jacket || o.shirt, o.shirt, o.pants, o.shoes], tag: wear ? 'Wearing' : own ? 'Owned' : lockLv ? '🔒 Level ' + o.lvl : '$' + o.price, tagCls: wear ? 'wear' : own ? 'own' : lockLv ? 'lockt' : 'price',
-              click: () => set('outfit', () => { if (lockLv && !own) { toast(`You can try it on. Reach level ${o.lvl} to keep it.`); } if (!own && o.price) previewId = o.id; sel.outfit = o.id; sel.parts = {}; }) }); }))]; },
+              click: () => set('outfit', () => { if (lockLv && !own) { toast(`You can try it on. Reach level ${o.lvl} to keep it.`); } preview = (!own && o.price) ? { kind: 'outfit', id: o.id } : null; sel.outfit = o.id; sel.parts = {}; }) }); }))]; },
         clothes: () => { const tabs = [['top', 'Shirts'], ['jacket', 'Jackets'], ['pants', 'Pants'], ['shoes', 'Shoes']];
           const lists = { top: COS.catalogEntries('TOPS'), jacket: COS.catalogEntries('JACKETS'), pants: COS.catalogEntries('PANTS'), shoes: COS.catalogEntries('SHOES') };
           return [el('div', { cls: 'subs' }, tabs.map(([k, n]) => el('button', { cls: clothSub === k ? 'on' : '', on: { click: () => { clothSub = k; render(); } } }, n))), pieceCards(lists[clothSub], clothSub, { none: clothSub === 'jacket' })]; },
@@ -311,7 +349,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         persistBag();
         try { import('./cloud.js').then(m => m.flushCloudSave && m.flushCloudSave()).catch(() => {}); } catch (e) { /* ignore */ }
         if (sel.story && !storyOK()) sel.story = false;
-        if (selHasUnpaid()) { live = cloneO(ownedLive); sel = cloneO(ownedSel); }
+        settleUnpaid();
         const L = look({ forSave: true });
         L.exact = true;
         L.name = editingKeem ? 'Keem' : (name || 'Survivor');
@@ -339,14 +377,16 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         sel = selFromKeemLook(base);
         ownedLive = cloneO(live);
         ownedSel = cloneO(sel);
-        previewId = null;
+        preview = null;
         rebuild().then(render);
       };
       function render() { const [key, label] = STEPS[step]; const W = wallet(); document.getElementById('profCash').textContent = '$' + (W.cash | 0); nm.textContent = name;
         stepsEl.innerHTML = ''; STEPS.forEach(([k, n], i) => stepsEl.append(el('button', { cls: (i === step ? 'on' : '') + (done.has(i) ? ' done' : ''), on: { click: () => { if (mode === 'create' && i > step && !name.trim()) return; const was = STEPS[step][0]; step = i; if (STEPS[i][0] === 'gear') { auto = true; swayT = 0; } render(); if (was === 'gear' || STEPS[i][0] === 'gear') rebuild(); } } }, (mode === 'create' ? (i + 1) + '. ' : '') + n)));
         h3.textContent = (mode === 'create' ? `Step ${step + 1} of ${STEPS.length} · ` : '') + label; sub.textContent = SUB[key]; const sc = body.scrollTop; body.innerHTML = ''; if (editingKeem && key !== 'name') body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Default is the original v1.9.70 look. Hair, brows, clothes, hats and earrings are real swaps. Earrings hide when hair covers the ears. Reset to go back to the original.')); else if (sel.story && storyOK() && !/^(skin|name)$/.test(key)) body.append(el('div', { cls: 'note storyNote', style: 'font-size:12px;color:#f0c070;margin:2px 0 8px' }, 'Wearing the Story Keem body. Outfits you own can be worn on Keem — his face, hair, cap and glasses stay the same. Colour tints are in Skin & eyes.')); body.append(...PAGES[key]()); body.scrollTop = sc; foot.innerHTML = '';
-        const pid = previewId && isUnpaid(previewId) ? previewId : null;
-        if (pid) foot.append(el('button', { cls: 'pri', on: { click: () => { if (buyPiece(pid)) { previewId = null; remember(); render(); } } } }, 'Buy ' + COS.itemName(pid) + ' · $' + COS.priceOf(pid)));
+        let bx = preview && (preview.kind === 'outfit' ? outfitUnpaid(preview.id) : isUnpaid(preview.id)) ? preview : null;
+        if (!bx) { const ul = unpaidList(); if (ul.length === 1) bx = ul[0]; }
+        if (bx) { const [bn, bp] = buyLabel(bx); const b = el('button', { cls: 'pri', on: { click: () => { if (buyOne(bx)) { preview = null; remember(); render(); } } } }, 'Buy ' + bn + ' \u2013 $' + bp); b.id = 'profBuy'; foot.append(b); }
+        else { const ul = unpaidList(); if (ul.length > 1) { const total = ul.reduce((n, x) => n + buyLabel(x)[1], 0); const b = el('button', { cls: 'pri', on: { click: () => { for (const x of ul) { if (!(x.kind === 'outfit' ? outfitUnpaid(x.id) : isUnpaid(x.id))) continue; if (!buyOne(x)) break; } preview = null; remember(); render(); } } }, 'Buy ' + ul.length + ' items \u2013 $' + total); b.id = 'profBuy'; foot.append(b); } }
         if (mode === 'create') {
           if (key === 'gear') { const s = wallet(); const matchOn = !!(s && s.bagMatchOutfit); foot.append(el('button', { cls: 'matchBtn' + (matchOn ? ' on' : ''), on: { click: () => { if (matchBagToOutfit(s, look())) { persistBag(); rebuild(); render(); } } } }, matchOn ? 'Matched ✓' : 'Match outfit')); }
           foot.append(el('button', { on: { click: () => { if (step) { step--; body.scrollTop = 0; render(); } else finish(null); } } }, step ? '‹ Back' : 'Cancel'),
