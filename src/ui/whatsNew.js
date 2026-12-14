@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.249 update
+export const HIGHLIGHTS = [ // v1.9.250 update
+  { ic: '🎣', b: 'Races, fishing and cooking', s: 'New things to do in town: street races, fishing and cooking. Catch a fish, cook it at a campfire and eat it for a tasty boost.' },
   { ic: '🎯', b: 'Free-for-all', s: 'Free-for-all is here: every player for themselves, bots fill empty spots, first to 30 kills wins. Tap Free-for-all in the main menu to jump in.' },
   { ic: '⚔️', b: 'Team Deathmatch + 4 new maps', s: 'Team Deathmatch is here: Red vs Blue with zombies in the mix. Every match is played on a different map: Ghost Block, Crossfire Mall, Dockyard, Overgrown Station or the Film Studio. Tap Team Deathmatch in the main menu to jump in.' },
   { ic: '🔫', b: 'Gun Game', s: 'New mode on the main menu! Everyone plays for themselves. Every kill gives you the next gun on the ladder, and the first player to finish the ladder wins. Bots fill empty spots, and you earn XP, cash and Gun Game rewards.' },
