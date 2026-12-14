@@ -1,7 +1,7 @@
 // v2 hood: a soft hood lying down behind the neck for hoodies / zip hoodies. Original procedural geometry, © Lone Keem Studios.
 import * as THREE from 'three';
 import { skinTo, bindMesh } from './headrig.js';
-export const HOODED = new Set(['cropzip', 'zip', 'hoodie', 'parka']);
+export const HOODED = new Set(['cropzip', 'zip', 'hoodie', 'parka', 'bighood', 'crophood', 'hoodiedress', 'hoodvest']); // Style Pack: + 4 hooded tops
 function backZ(av, y, xr) { const p = av.skin.geometry.attributes.position, n = p.count; let zb = 9, zf = -9, xm = 0; for (let i = 0; i < n; i++) { const yy = p.getY(i); if (Math.abs(yy - y) > .016) continue; const x = p.getX(i); if (Math.abs(x) > xr) continue; const w = av.tpl.aW; if (w[i * 8 + 4] > .5 || av.tpl.headW[i] > .4) continue; const z = p.getZ(i); zb = Math.min(zb, z); zf = Math.max(zf, z); xm = Math.max(xm, Math.abs(x)); } return { zb, zf, xm }; }
 export function buildHood(av, piece, mat) {
   if (av.hood2) { av.hood2.parent && av.hood2.parent.remove(av.hood2); av.hood2.geometry.dispose(); av.hood2 = null; }
