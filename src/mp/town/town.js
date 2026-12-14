@@ -95,6 +95,7 @@ import { isBlocked as vcBlocked } from '../blocklist.js';
 import { dropCpuTextures } from '../../game/texMem.js';
 import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from '../../game/glRecover.js';
 import { attachBarricades } from './barricades.js'; // AQG-143 board up any door / window
+import { attachTownBase } from './townBase.js'; // AQG-172 co-op base building (hook)
 import { flushClanPoints, cachedTagFor, lookupTags, cleanClanTag, clanPts } from '../clans.js'; // Keem t1064u: clan points + [TAG] in chat
 
 /** v1.9.211: take a nametag / bubble sprite out of the scene AND free its CanvasTexture + SpriteMaterial (retags, rank-ups and leaves used to leak one texture each) */
@@ -624,6 +625,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     try { if (SH) L.push(...SH.acts(px, pz)); } catch (e) { /* safehouse */ }
     try { if (CT && me.dead <= 0) L.push(...CT.acts(px, pz)); } catch (e) { /* AQG-160 clan turf */ }
     try { if (BAR) L.push(...BAR.acts(px, pz)); } catch (e) { /* AQG-143 barricades */ }
+    try { if (TB) L.push(...TB.acts(px, pz)); } catch (e) { /* AQG-172 base building (hook) */ }
     try { if (FARM) L.push(...FARM.acts(px, pz)); } catch (e) { /* farm */ }
     try { if (PV && me.dead <= 0) L.push(...PV.acts(px, pz)); } catch (e) { /* pvp loot boxes */ }
     try { if (SDR && me.dead <= 0) L.push(...SDR.acts(px, pz)); } catch (e) { /* AQG-115 supply crates */ }
@@ -1283,6 +1285,10 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (ACT) ACT.barNear = (x, z) => !!(BAR && BAR.near(x, z));
     const prevEvtBAR = net.onEvt; net.onEvt = (e, id) => { try { if (BAR && BAR.onEvt(e, id)) return; } catch (err) { console.warn('[barricades] evt', err); } return prevEvtBAR && prevEvtBAR(e, id); };
   } catch (e) { console.warn('[barricades]', e); }
+  let TB = null; if (!mission) try { /* AQG-172 co-op base building (hook): all logic in townBase.js; own frame loop, disposes itself when the town closes */
+    TB = attachTownBase({ scene, W, col, me, bag, toast, aud, net, root, canvas, cam, insideB, remotes, heightAt: (x, z) => heightAt(W, x, z), save: () => syncBagToSave(), isHost: () => !(net.peers && net.peers.size) || !!(ZED && ZED.authority), getZ: () => Z, getHd: () => HD, getClan: () => (net.me && net.me.clan) || clan || null, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', alive: () => townOn });
+    const prevEvtTB = net.onEvt; net.onEvt = (e, id) => { try { if (TB && TB.onEvt(e, id)) return; } catch (err) { console.warn('[townbase] evt', err); } return prevEvtTB && prevEvtTB(e, id); };
+  } catch (e) { console.warn('[townbase]', e); }
   if (!mission) try {
     const prevEvtSH = net.onEvt; net.onEvt = (e, id) => { try { if (SH && SH.onEvt(e, id)) return; } catch (err) { /* safehouse */ } return prevEvtSH && prevEvtSH(e, id); };
   } catch (e) { console.warn('[safehouse]', e); }
@@ -1423,6 +1429,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
 
   Object.defineProperty(api, 'VLT', { get: () => VLT, enumerable: true }); // Locked Vaults
   Object.defineProperty(api, 'PH', { get: () => PH, enumerable: true }); // Paint & Prop Hunt
+  Object.defineProperty(api, 'TB', { get: () => TB, enumerable: true }); // AQG-172 base building (hook): TB.getBaseTargets() / TB.damageBasePiece(id, amount)
   window.__mpTown = api; window.__mpLobby = api; window.__mpChat = { send: sendChat, log: () => chatLog.slice() };
  try { window.__atqTexDrop = dropCpuTextures(renderer, scene); } catch (e) { window.__atqTexDrop = { n: 0, err: String(e) }; } try { aud.setMood('day'); } catch (e) { /* ignore */ } try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } requestAnimationFrame(frame); return api;
 }
