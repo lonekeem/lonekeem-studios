@@ -16,6 +16,7 @@ import { initWeekly, attachWeekly } from './ui/weekly.js';
 import { initAchievements } from './ui/achievements.js';
 import { initLogin } from './ui/loginDaily.js'; // AQG-106 Daily Login Rewards
 import { initPass } from './ui/survivorPass.js'; // AQG-SP Free Survivor Pass
+import { initMeta } from './game/meta/index.js'; // AQG-META Season Pass + Daily Login hooks + extra Achievements
 import { initWelcome } from './ui/welcomePack.js'; // AQG-120 New Player Welcome Starter Pack
 import { initWhatsNew } from './ui/whatsNew.js'; // What's New update screen (once per version + Settings)
 import { installGetApp } from './ui/getApp.js'; // AQG-158 Get the App install guide (Home Screen)
@@ -105,7 +106,7 @@ async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) r
       const starHtml = `<div class="endStars" aria-label="${rs.s} of 3 stars">${starStr(rs.s)}</div><div class="small endRun">${STAR_RULES.map((t, i) => `<span class="${rs.got[i] ? 'ok' : 'no'}">${rs.got[i] ? '★' : '☆'} ${t}</span>`).join('')}</div><div class="small">${run ? 'Time ' + fmtT(run.t) + ' · Damage taken ' + Math.round(run.dmg) + ' · Deaths ' + (run.deaths | 0) + ' · ' + DIFF[run.diff].name : ''}${rs.newBest && save.stars[ch] && run ? ' · <b>New best!</b>' : ''}</div>`;
       if (g.replay) { save.rp = null; writeSave(LS, save); state = 'ending'; g.paused = true; $('#endStats').innerHTML = starHtml; $('#endH').textContent = 'Replay complete · Chapter ' + ch + ' · ' + C[ch].title; $('#endQ').textContent = C[ch].endQuote; $('#endNext').textContent = 'Your story progress is unchanged. Best: ' + starStr(save.stars[ch].s) + (save.stars[ch].t ? ' in ' + fmtT(save.stars[ch].t) : '') + '.'; $('#btnEndNext').classList.add('hidden'); $('#btnEndSel').classList.remove('hidden'); showScreen('#ending'); { const ep = $('#ending .panel'); if (ep) ep.scrollTop = 0; } audio.setMood('sad'); return; }
       $('#btnEndSel').classList.add('hidden');
-      save.done = true; if (ch >= 2) save.done2 = true; save.maxCh = Math.max(save.maxCh || 1, nx); save.ch = nx; save.step = last ? LAST_STORY_STEP : CH_START[nx]; writeSave(LS, save); state = 'ending'; g.paused = true; $('#endStats').innerHTML = starHtml + `<div class="small">Kills: ${save.kills} · Level ${save.level} · Cash $${save.cash} · Comic pages ${save.pages.length}/${TOTAL_PAGES}</div>`;
+      save.done = true; if (ch >= 2) save.done2 = true; try { dispatchEvent(new CustomEvent('atq:chapter', { detail: { ch } })); } catch (e) { /* AQG-META */ } save.maxCh = Math.max(save.maxCh || 1, nx); save.ch = nx; save.step = last ? LAST_STORY_STEP : CH_START[nx]; writeSave(LS, save); state = 'ending'; g.paused = true; $('#endStats').innerHTML = starHtml + `<div class="small">Kills: ${save.kills} · Level ${save.level} · Cash $${save.cash} · Comic pages ${save.pages.length}/${TOTAL_PAGES}</div>`;
       $('#endH').textContent = 'End of Chapter ' + ch + ' · ' + C[ch].title; $('#endQ').textContent = C[ch].endQuote; $('#endNext').textContent = last ? (C[ch].nextTeaser || 'To be continued — Chapter ' + (ch + 1) + ' coming soon.') : 'Chapter ' + (ch + 1) + ' · ' + C[ch + 1].title + ' is unlocked. Your level, cash and weapons carry over.'; $('#btnEndNext').textContent = 'Continue to Chapter ' + nx; $('#btnEndNext').classList.toggle('hidden', last); showScreen('#ending'); { const ep = $('#ending .panel'); if (ep) ep.scrollTop = 0; } audio.setMood('sad'); };
     try { trackGame(g, i => i === SURVIVAL_STEP); } catch (e) { console.warn('leaderboard tracking off', e); }
     try { hookGame(g); } catch (e) { console.warn('lifetime tracking off', e); }
@@ -801,6 +802,7 @@ try { initRanks(); } catch (e) { console.warn('ranks off', e); }
 try { initAchievements(); } catch (e) { console.warn('achievements off', e); } // AQG-139
 try { initWelcome(); } catch (e) { console.warn('welcome pack off', e); } // AQG-120 (before Daily Rewards, which waits while it is open)
 try { initLogin(); } catch (e) { console.warn('daily login off', e); }
+try { initMeta(); } catch (e) { console.warn('meta off', e); } // AQG-META
 try { initWhatsNew(); } catch (e) { console.warn('whats new off', e); }
 initTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle });
 try { window.__atq.play = (step, o) => play(step, o); window.__atq.audSnapshot = () => audio.audSnapshot && audio.audSnapshot(); window.__atq.audio = audio; } catch (e) {}

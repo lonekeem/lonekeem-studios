@@ -2,6 +2,7 @@
 // State (localStorage atq.ach.v1, rides the cloud save as `ach`): { st: lifetime stats, un: {id: unlockedAt}, cl: {id: claimedAt}, at }
 export const ACH_KEY = 'atq.ach.v1';
 // stat = lifetime counter that feeds it; need = target. mode = where it counts (panel hint).
+import { ACH_EXTRA } from '../game/meta/achList.js'; // AQG-META: 31 extra trophies
 export const ACH = [
   { id: 'first_blood', name: 'First Blood', how: 'Take down your first zombie', stat: 'kills', need: 1, reward: 100, mode: 'Any mode' },
   { id: 'sharpshooter', name: 'Sharpshooter', how: 'Land 25 headshots', stat: 'headshots', need: 25, reward: 250, mode: 'Any mode' },
@@ -16,6 +17,7 @@ export const ACH = [
   { id: 'bounty_hunter', name: 'Bounty Hunter', how: 'Claim a Most Wanted bounty', stat: 'bounties', need: 1, reward: 400, mode: 'Quiet Falls online' },
   { id: 'boss_slayer', name: 'Boss Slayer', how: 'Help defeat a World Boss', stat: 'bosses', need: 1, reward: 500, mode: 'Quiet Falls' }
 ];
+ACH.push(...ACH_EXTRA); // AQG-META
 export const ACH_BY_ID = Object.fromEntries(ACH.map(a => [a.id, a]));
 export const STATS = [...new Set(ACH.map(a => a.stat))];
 export const ACH_TOTAL = ACH.reduce((n, a) => n + a.reward, 0);

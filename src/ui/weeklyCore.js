@@ -1,5 +1,6 @@
 // v1.9.164 Weekly Challenges — pure logic (no DOM): week key, rotation, units, merge.
 // The week runs Monday 00:00 → Sunday 23:59 America/New_York, so every player sees the same set at the same time.
+import { SEASON_TITLES } from '../game/meta/passCore.js'; // AQG-META
 export const MILE = 1609.344; // metres (the town map is in metres)
 export const FOOT = 0.3048;
 export const WEEK_N = 6;
@@ -131,6 +132,7 @@ export const TITLES = [
   { id: 'season_legend', name: 'Season Legend', how: 'Claim Survivor Pass Tier 20', pass: 20 },
   { id: 'ffa_ace', name: 'Free-for-all Ace', how: 'Win 5 Free-for-all matches', ffa: true, need: 5 },
 ];
+TITLES.push(...SEASON_TITLES); // AQG-META Season Pass titles (granted only by claiming that tier)
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map(t => [t.id, t]));
 /** Display name for a title id ('' when none / unknown). Sanitised, max 20 chars, so remote data can never inject markup. */
 export function titleName(id) { const t = id && TITLE_BY_ID[String(id)]; return t ? t.name : ''; }
