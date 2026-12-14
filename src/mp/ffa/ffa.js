@@ -9,7 +9,7 @@ import { pickMap } from './maps.js';
 import { createFfaSfx } from './sfx.js';
 import { DEFAULT_GUN, loadoutList } from './loadout.js';
 import { grantMatchRewards } from './rewards.js';
-import { createBotCrowd } from '../botChars.js';
+import { createBotCrowd, turnToward, engageBand, engageStep } from '../botChars.js';
 
 export const RULES = { MAX: 8, KILLS: 30, TIME: 600, RESPAWN: 2, PROT: 2.5, ZEDS: 5 };
 export const isFfaRoom = room => /^(w-ffa|test-ffa|w-test-ffa)/i.test(String(room || ''));
@@ -17,7 +17,6 @@ export const isFfaRoom = room => /^(w-ffa|test-ffa|w-test-ffa)/i.test(String(roo
 const FAST = () => { try { return /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /(?:\?|&)ffaFast=1(?:&|$)/.test(location.search); } catch (e) { return false; } };
 const BOT_NAMES = ['Ace', 'Nova', 'Brick', 'Lux', 'Vex', 'Juno', 'Pike'];
 const BOT_GUNS = ['rifle', 'pistol', 'smg', 'shotgun', 'rifle', 'revolver', 'smg'];
-const BOT_COLORS = ['#3d7dff', '#ff5a3c', '#ffd23a', '#3dcc7a', '#c56bff', '#ff8a1e', '#4ad4d4'];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -25,18 +24,9 @@ let G = null;
 function shared() {
   if (G) return G;
   const geo = {
-    body: new THREE.CapsuleGeometry(0.28, 0.72, 4, 8),
-    head: new THREE.SphereGeometry(0.16, 10, 8),
-    arm: new THREE.CapsuleGeometry(0.07, 0.32, 3, 6),
     pod: new THREE.BoxGeometry(1.15, 1, 1.15),
-    zbody: new THREE.CapsuleGeometry(0.26, 0.5, 4, 8),
   };
   const mat = {
-    bot: BOT_COLORS.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05 })),
-    skin: new THREE.MeshStandardMaterial({ color: '#e6d2b5', roughness: 0.7 }),
-    z: new THREE.MeshStandardMaterial({ color: '#6d8f45', roughness: 0.82 }),
-    zh: new THREE.MeshStandardMaterial({ color: '#c5c0b0', roughness: 0.75 }),
-    eye: new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.4 }),
     pod: [
       new THREE.MeshStandardMaterial({ color: '#e6c14a', metalness: 0.35, roughness: 0.42 }),
       new THREE.MeshStandardMaterial({ color: '#d5d8e0', metalness: 0.4, roughness: 0.45 }),
@@ -215,23 +205,6 @@ export function attachFfa(ctx) {
       const p = mesh(geo.pod, mat.pod[i], 0, 0.2 + i * 0.02, 0); p.visible = false; p.scale.y = 0.28 + (2 - i) * 0.16; scene.add(p); pods.push(p);
     }
   }
-  function fighter(colorIdx, zombie) {
-    const { geo, mat } = shared();
-    const root = new THREE.Group();
-    if (zombie) {
-      root.add(mesh(geo.zbody, mat.z, 0, 0.7, 0));
-      root.add(mesh(geo.head, mat.zh, 0, 1.22, 0.04));
-      root.add(mesh(geo.head, mat.eye, 0.06, 1.26, 0.16).scale.setScalar(0.28));
-      root.add(mesh(geo.head, mat.eye, -0.06, 1.26, 0.16).scale.setScalar(0.28));
-    } else {
-      root.add(mesh(geo.body, mat.bot[colorIdx % mat.bot.length], 0, 0.85, 0));
-      root.add(mesh(geo.head, mat.skin, 0, 1.5, 0));
-      const aL = mesh(geo.arm, mat.bot[colorIdx % mat.bot.length], 0.32, 1.05, 0); aL.rotation.z = 0.5; root.add(aL);
-      const aR = mesh(geo.arm, mat.bot[colorIdx % mat.bot.length], -0.32, 1.05, 0); aR.rotation.z = -0.5; root.add(aR);
-    }
-    scene.add(root);
-    return root;
-  }
   function plate(text) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
     const g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 10, 256, 44);
@@ -248,7 +221,7 @@ export function attachFfa(ctx) {
     while (bots.length < need) {
       const i = bots.length;
       const b = { id: 'bot' + (i + 1), name: 'Bot ' + BOT_NAMES[i % BOT_NAMES.length], hp: 100, dead: false, prot: RULES.PROT, x: 0, z: 0, ry: 0, mag: 12, cd: 0.4 + i * 0.05, reload: 0, root: null, tag: null, sh: 0 };
-      b.root = crowdOn().get(b.id, { slot: i, gun: BOT_GUNS[i % BOT_GUNS.length], fallback: () => fighter(i, false) }).root;
+      b.root = crowdOn().get(b.id, { slot: i, gun: BOT_GUNS[i % BOT_GUNS.length] }).root; /* no placeholder body: the bot appears once its character is ready */
       const s = spawns[(i + 1) % spawns.length]; b.x = s.x; b.z = s.z; bots.push(b);
     }
     while (bots.length > need) { const b = bots.pop(); if (crowd) crowd.drop(b.id); else if (b.root) scene.remove(b.root); }
@@ -258,7 +231,7 @@ export function attachFfa(ctx) {
     while (zeds.length < Math.min(6, Math.max(4, want))) {
       const i = zeds.length;
       const s = spawns[(spawns.length - 1 - i) % spawns.length];
-      zeds.push({ id: 'z' + (i + 1), hp: 70, alive: true, x: s.x, z: s.z, ry: 0, cd: 0.6, root: fighter(0, true) });
+      zeds.push({ id: 'z' + (i + 1), hp: 70, alive: true, x: s.x, z: s.z, ry: 0, cd: 0.6, root: crowdOn().get('z' + (i + 1), { slot: i + 3, gun: 'fists' }).root });
     }
   }
 
@@ -441,15 +414,15 @@ export function attachFfa(ctx) {
       b.prot = Math.max(0, b.prot - dt);
       if (fast) { b.root.position.set(b.x, map.origin.y, b.z); continue; }
       let tgt = null, td = 1e9;
-      for (const p of living()) { if (p.id === b.id || p.prot) continue; const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < td) { td = d; tgt = p; } }
-      if (tgt) {
-        b.ry = Math.atan2(tgt.x - b.x, tgt.z - b.z);
-        const sp = td > 8 ? 4.2 : td > 2.6 ? 2.4 : 0; /* stop at arm's length: bodies never walk into each other */
-        if (sp) tryMove(b, Math.sin(b.ry) * sp * dt, Math.cos(b.ry) * sp * dt);
+      for (const p of living()) { if (p.id === b.id || p.prot) continue; const d0 = Math.hypot(p.x - b.x, p.z - b.z), d = p.bot ? d0 : d0 * 0.55; /* bots like going after real people, so fights happen around the player */ if (d < td) { td = d; tgt = p; } }
+      if (tgt) { td = Math.hypot(tgt.x - b.x, tgt.z - b.z);
+        b.ry = turnToward(b.ry || 0, Math.atan2(tgt.x - b.x, tgt.z - b.z), dt, 14);
+        /* fight from mid range: close in when far, back off when too close, otherwise strafe (never run up into someone's face) */
+        { const bi = bots.indexOf(b), st = engageStep(b, td, b.ry, dt, engageBand(BOT_GUNS[bi % BOT_GUNS.length]), td > 25 ? 4.4 : 3.2); tryMove(b, st[0], st[1]); }
         for (const o of bots) { if (o === b || o.dead) continue; const ox = b.x - o.x, oz = b.z - o.z, od = Math.hypot(ox, oz); if (od < 0.9) { const k = od > 1e-3 ? (0.9 - od) / od * 0.5 : 0.45; tryMove(b, od > 1e-3 ? ox * k : Math.sin(b.ry + 1.57) * k, od > 1e-3 ? oz * k : Math.cos(b.ry + 1.57) * k); } }
         if (b.reload > 0) b.reload -= dt;
         else if (b.mag <= 0) { b.reload = 1.4; b.mag = 12; }
-        else { b.cd -= dt; if (b.cd <= 0 && td < 28 && !solidMid(b.x, b.z, tgt.x, tgt.z)) { b.cd = 0.48; b.mag--; const hit = Math.random() < 0.38; botShotFx(b, tgt.x, tgt.z, hit); if (hit) shootAt(b, tgt); } }
+        else { b.cd -= dt; const can = td < 28 && !solidMid(b.x, b.z, tgt.x, tgt.z); const ready = can ? (crowd ? crowd.aim(b.id, tgt.x, map.origin.y + 1.2, tgt.z) : true) : false; /* raise the gun and hold aim before the first shot */ if (b.cd <= 0 && can && ready) { b.cd = 0.48; b.mag--; const hit = Math.random() < 0.38; botShotFx(b, tgt.x, tgt.z, hit); if (hit) shootAt(b, tgt); } }
       }
       b.root.position.set(b.x, map.origin.y, b.z); b.root.rotation.y = b.ry;
     }

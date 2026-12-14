@@ -30,6 +30,21 @@ function gunClone(id) {
 const LIVE = new Set(); // live crowds (debug / tests: botCrowds())
 export function botCrowds() { return [...LIVE]; }
 function lowQ() { try { const Q = resolveQuality().Q; return !Q || Q.name === 'low'; } catch (e) { return true; } }
+const wrapA = a => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
+/** turn an angle toward a wanted angle at `rate` rad/s (shortest way): bots visibly swing round to face their target */
+export function turnToward(cur, want, dt, rate = 12) { const d = wrapA(want - cur), st = rate * dt; return Math.abs(d) <= st ? want : cur + Math.sign(d) * st; }
+/** comfortable fighting distance for a weapon: [too close, too far] in metres (bots back off inside the first, close in past the second) */
+export function engageBand(gun) { return gun === 'shotgun' || gun === 'auto12' ? [5, 11] : (gun === 'pistol' || gun === 'revolver' || gun === 'smg' || gun === 'handcannon') ? [7, 14] : (gun === 'sniper' || gun === 'lever') ? [12, 24] : [9, 19]; }
+/** one frame of fighting movement: approach when far, back off when too close, otherwise strafe side to side. Returns [dx, dz] to feed the mode's own collision-safe mover. */
+export function engageStep(b, d, ry, dt, band, sp = 3.2) {
+  b.strafeT = (b.strafeT || 0) - dt; if (b.strafeT <= 0) { b.strafeT = 1 + Math.random() * 1.8; b.strafeDir = Math.random() < .5 ? -1 : 1; }
+  const fx = Math.sin(ry), fz = Math.cos(ry), sx = Math.cos(ry), sz = -Math.sin(ry);
+  const f = d > band[1] ? 1 : d < band[0] ? -.85 : 0, s = d > band[1] + 4 ? 0 : (d < band[0] ? .5 : .65) * (b.strafeDir || 1);
+  return [(fx * f + sx * s) * sp * dt, (fz * f + sz * s) * sp * dt];
+}
+/** personal space: a push (dx, dz) away from a person closer than r metres (teammates and friendly bots never hug the player) */
+export function personalSpace(x, z, px, pz, dt, r = 3.6, sp = 3) { const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz); if (d >= r) return null; const k = (1 - d / r) * sp * dt / (d || 1); return d > 1e-3 ? [dx * k, dz * k] : [sp * dt, 0]; }
+export const AIM_IN = .28; // seconds the gun must be up and on target before the first shot
 const yieldFrame = () => new Promise(r => setTimeout(r, 0));
 const hashStr = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
@@ -38,6 +53,7 @@ function botLook(i, salt) {
   const base = i % 2 ? 'mp_f1' : 'mp_m1';
   const L = randomLook(base, (salt + i * 7919) >>> 0);
   if (L.acc) { L.acc.chair = null; L.acc.bag = null; }
+  L.morph = L.morph || {}; L.morph.headSize = -.55 + ((salt * 31 + i * 17) % 40) / 100; /* natural adult head proportions (no chibi big heads) */
   L.mask = null; L.height = Math.max(-.35, Math.min(.35, L.height || 0));
   L.name = 'Bot';
   return L;
@@ -94,7 +110,7 @@ export function createBotCrowd({ scene, aud = null, salt = 1, gun = 'rifle', sou
       const pseudo = { root: body, obj, skin };
       const P = await makeMotion(pseudo); if (!alive || F.gone) { scene.remove(body); return; }
       P.root = body; F.P = P; F.body = body; F.obj = obj;
-      F.root.add(body); if (F.fallback) { F.root.remove(F.fallback); F.fallback = null; }
+      F.root.add(body); if (F.fallback) { F.root.remove(F.fallback); F.fallback = null; } if (F.onReady) { try { F.onReady(F); } catch (e) { /* ready */ } }
       mountGun(F, F.gun);
       P.play('Idle_Loop', { force: true, fade: 0 });
     } catch (e) { console.warn('[bots] fig', e); }
@@ -121,9 +137,17 @@ export function createBotCrowd({ scene, aud = null, salt = 1, gun = 'rifle', sou
   function get(id, opts = {}) {
     let F = figs.get(id); if (F) return F;
     const root = new THREE.Group(); root.name = 'bot-char'; scene.add(root);
-    F = { id, root, slot: opts.slot != null ? opts.slot : (hashStr(id) + figs.size), P: null, gun: opts.gun || gun, gunMake: opts.gunMake || null, spd: 0, lx: null, lz: null, aimT: 0, kick: 0, dead: false, acc: 0, gone: false, fallback: null };
+    F = { id, root, slot: opts.slot != null ? opts.slot : (hashStr(id) + figs.size), P: null, gun: opts.gun || gun, gunMake: opts.gunMake || null, onReady: opts.onReady || null, spd: 0, lx: null, lz: null, aimT: 0, kick: 0, dead: false, acc: 0, gone: false, fallback: null };
     if (opts.fallback) { try { F.fallback = opts.fallback(); if (F.fallback) { if (F.fallback.parent) F.fallback.parent.remove(F.fallback); F.fallback.position.x = 0; F.fallback.position.z = 0; F.fallback.rotation.set(0, 0, 0); F.fallback.visible = true; root.add(F.fallback); } } catch (e) { F.fallback = null; } }
     figs.set(id, F); makeFig(F); return F;
+  }
+  /** call every frame while a bot has a target: raises the gun at it. Returns true once the bot is turned toward it and has held aim for AIM_IN seconds (then it may fire). */
+  function aim(id, tx, ty, tz) {
+    const F = figs.get(id); if (!F) return true; if (!F.P) return true;
+    if (!F.tgt) F.tgt = new THREE.Vector3(); F.tgt.set(tx, ty, tz); F.aimHold = 1.1; F.aimT = Math.max(F.aimT, 1.3);
+    const p = F.root.position, want = Math.atan2(tx - p.x, tz - p.z); const err = Math.abs(wrapA(want - F.root.rotation.y));
+    if (err > .35) F.aimIn = 0;
+    return F.aimIn >= AIM_IN && err <= .35;
   }
   function setGun(id, g) { const F = figs.get(id); if (!F || F.gun === g) return; F.gun = g; mountGun(F, g); }
   function setDead(id, d) { const F = figs.get(id); if (F) F.dead = !!d; }
@@ -166,6 +190,7 @@ export function createBotCrowd({ scene, aud = null, salt = 1, gun = 'rifle', sou
       F.acc += dt; let need = 0; if (camPos) { const cd = Math.hypot(p.x - camPos.x, p.z - camPos.z); need = cd > 45 ? .05 : cd > 25 ? .032 : 0; }
       if (F.acc < need) continue; const step = F.acc; F.acc = 0;
       const P = F.P;
+      if (F.aimHold > 0) { F.aimHold -= step; if (F.aimIn < 5) F.aimIn += step; } else { F.aimIn = 0; F.tgt = null; }
       try {
         let aiming = false;
         if (F.aimT > 0) { F.aimT -= step; aiming = true; if (!P.oneShot && (F.spd < 2.6 || F.aimT > 1)) { if (P.curName !== 'Pistol_Aim_Neutral') P.play('Pistol_Aim_Neutral', { fade: .12 }); P.mixer.update(step); } else driveRemote(P, step, { spd: F.spd, f: 0, g: F.gun }); }
@@ -177,12 +202,16 @@ export function createBotCrowd({ scene, aud = null, salt = 1, gun = 'rifle', sou
 
   // while aiming / firing, point the gun straight down the bot's line of fire (the shared clips were made for a pistol grip,
   // so a long gun would otherwise tip up at the sky); low-ready carry is restored after
-  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+  const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
   function aimGun(F, aiming) {
     const h = F.hold; if (!h || !h.parent) return;
     if (!F.holdQ) F.holdQ = h.quaternion.clone();
     if (!aiming) { if (F.aimed) { h.quaternion.copy(F.holdQ); F.aimed = false; } return; }
     F.root.updateMatrixWorld(true); h.parent.getWorldQuaternion(_q2); F.root.getWorldQuaternion(_q);
+    if (F.tgt) { // barrel straight at the target (pitch limited so it never points at the sky or the floor)
+      h.getWorldPosition(_v); _d.copy(F.tgt).sub(_v); const hl = Math.hypot(_d.x, _d.z) || 1; _d.y = Math.max(-.5 * hl, Math.min(.5 * hl, _d.y)); _d.normalize();
+      _q.setFromUnitVectors(_z, _d);
+    }
     h.quaternion.copy(_q2.invert().multiply(_q)); F.aimed = true;
   }
   function drop(id) {
@@ -204,7 +233,7 @@ export function createBotCrowd({ scene, aud = null, salt = 1, gun = 'rifle', sou
   }
 
   buildMasters();
-  const api = { muzzle, get, has: id => figs.has(id), fig: id => figs.get(id), shoot, setGun, setDead, update, drop, dispose, get count() { return figs.size; }, get ready() { return [...figs.values()].filter(F => !!F.P).length; } };
+  const api = { aim, muzzle, get, has: id => figs.has(id), fig: id => figs.get(id), shoot, setGun, setDead, update, drop, dispose, get count() { return figs.size; }, get ready() { return [...figs.values()].filter(F => !!F.P).length; } };
   LIVE.add(api); const disp0 = api.dispose; api.dispose = () => { LIVE.delete(api); disp0(); };
   return api;
 }

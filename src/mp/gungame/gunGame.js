@@ -9,7 +9,7 @@ import { WEAPONS } from '../../game/data.js';
 import { LADDER, GG, weaponAt, tierLabel, onKill, pickWinner, mvpOf } from './rules.js';
 import { mapById } from './maps.js';
 import { createGgSfx } from './sfx.js';
-import { createBotCrowd } from '../botChars.js';
+import { createBotCrowd, turnToward, engageBand, personalSpace } from '../botChars.js';
 import { grantMatchRewards } from './rewards.js';
 
 export { isGgRoom } from './rules.js';
@@ -46,22 +46,6 @@ const CSS = `
 body.mpgg #wbar,body.mpgg #hudr2,body.mpgg #mini,body.mpgg .actTut,body.mpgg #townTutRing{display:none!important}
 @media (max-height:430px){#ggRes .card{display:grid;grid-template-columns:1.15fr .9fr;gap:6px 16px;align-items:center;text-align:left;padding:8px 14px;max-height:94vh}#ggRes .prize{text-align:center}#ggRes h2{font-size:18px;margin:0}#ggRes .mvp{font-size:14px;margin:2px 0 4px}#ggRes .winline{font-size:12px;margin-bottom:4px}#ggRes table{font-size:11px}#ggRes td{padding:1px 4px}#ggRes .pay{font-size:15px;margin:2px 0}#ggRes .cos{font-size:11px;margin:2px 0}#ggRes .hint{font-size:11px;opacity:.8}#ggRes button{margin-top:6px;padding:8px 12px}}
 `;
-
-let SHARED = null;
-function shared() {
-  if (SHARED) return SHARED;
-  const geo = new THREE.CapsuleGeometry(0.32, 0.9, 4, 8);
-  const colors = ['#e85d04', '#faa307', '#dc2f02', '#6a994e', '#4cc9f0', '#f72585', '#ffd60a', '#90e0ef'];
-  const mats = colors.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.08 }));
-  SHARED = { geo, mats };
-  return SHARED;
-}
-function freeShared() {
-  if (!SHARED) return;
-  try { SHARED.geo.dispose(); } catch (e) { /* gl */ }
-  for (const m of SHARED.mats) try { m.dispose(); } catch (e) { /* gl */ }
-  SHARED = null;
-}
 
 export function attachGunGame(ctx) {
   const { scene, net, me, remotes, col, toast } = ctx;
@@ -195,7 +179,6 @@ export function attachGunGame(ctx) {
   function buildArena() {
     if (built) return;
     built = true;
-    shared();
     arena = map.build(scene, arenaQuality());
     clearTownInside(arena.group);
     try { const hs = map.register(col, arena); for (const h of hs) if (h) cols.push(h); } catch (e) { console.warn('[gungame] colliders', e); }
@@ -222,12 +205,7 @@ export function attachGunGame(ctx) {
     if (v) return v;
     if (!crowd) crowd = createBotCrowd({ scene, aud: ctx.aud, salt: 9001, gun: weaponAt(0) });
     const idx = Math.max(0, bots.indexOf(b));
-    const F = crowd.get(b.id, { slot: idx, gun: weaponAt((scores.get(b.id) || {}).tier | 0), fallback: () => {
-      const S = shared();
-      const m = new THREE.Mesh(S.geo, S.mats[idx % S.mats.length] || S.mats[0]);
-      m.castShadow = false; m.receiveShadow = false; m.name = 'gg-bot'; m.position.y = 0.77 - ((map.origin && map.origin.y) || 0);
-      return m;
-    } });
+    const F = crowd.get(b.id, { slot: idx, gun: weaponAt((scores.get(b.id) || {}).tier | 0) }); /* no placeholder body: the bot appears once its character is ready */
     const mesh = F.root; mesh.position.y = (map.origin && map.origin.y) || 0;
     v = { mesh };
     vis.set(b.id, v);
@@ -493,20 +471,35 @@ export function attachGunGame(ctx) {
       const d = Math.hypot(vx, vz) || 1;
       if (d < 1.4) pickWander(b);
       vx = vx / d * 3.3; vz = vz / d * 3.3;
+      { /* keep a fighting distance: ranged bots back away from anyone who gets too close, and stop to aim while they have a target */
+        const fo = nearestEnemy(b), wd = weaponAt((scores.get(b.id) || {}).tier | 0), rangedB = !((WEAPONS[wd] || {}).type === 'melee'); b.fo = fo;
+        if (rangedB && fo && fo.d < engageBand(wd)[0]) { const ax = b.x - fo.x, az = b.z - fo.z, al = Math.hypot(ax, az) || 1; vx = ax / al * 3.3; vz = az / al * 3.3; }
+        else if (b.aimLeft > 0 && fo) { vx = 0; vz = 0; }
+        const ps = me.dead <= 0 ? personalSpace(b.x, b.z, me.x, me.z, 1, 3.6, 3.3) : null; if (ps && !(rangedB === false)) { vx += ps[0]; vz += ps[1]; }
+      }
       const nx = b.x + vx * dt, nz = b.z + vz * dt;
       let x = nx, z = nz;
       try { const p = col.push(nx, nz, 0.36); if (p) { x = p[0]; z = p[1]; } } catch (e) { /* col */ }
-      b.x = x; b.z = z; if (b.faceT > 0) b.faceT -= dt; else b.ry = Math.atan2(vx, vz);
+      b.x = x; b.z = z; if (b.faceT > 0) b.faceT -= dt; else if (vx || vz) b.ry = turnToward(b.ry || 0, Math.atan2(vx, vz), dt, 10);
       if (R.ph !== 'live' || b.prot > 0) continue;
       b.shot -= dt;
       if (b.shot > 0) continue;
-      const foe = nearestEnemy(b);
+      const foe = b.fo || nearestEnemy(b);
       const wid = weaponAt((scores.get(b.id) || {}).tier | 0);
       const w = WEAPONS[wid] || WEAPONS.pistol;
       const range = w.type === 'melee' ? 2.3 : Math.min(28, w.range || 24);
-      b.shot = w.type === 'melee' ? 0.7 : 0.85 + Math.random() * 0.5;
-      if (!foe || foe.d > range) continue;
-      try { if (col.los && !col.los(b.x, b.z, foe.x, foe.z)) continue; } catch (e) { /* los */ }
+      const reset = () => { b.shot = w.type === 'melee' ? 0.7 : 0.85 + Math.random() * 0.5; b.aimLeft = 0; b.aimOn = 0; };
+      if (!foe || foe.d > range) { reset(); continue; }
+      try { if (col.los && !col.los(b.x, b.z, foe.x, foe.z)) { reset(); continue; } } catch (e) { /* los */ }
+      if (w.type !== 'melee') { /* turn to the target, raise the gun and hold aim for a moment before the shot (never fire at nothing) */
+        if (!(b.aimLeft > 0) && !b.aimOn) { b.aimOn = 1; b.aimLeft = .3 + Math.random() * .12; }
+        b.ry = turnToward(b.ry || 0, Math.atan2(foe.x - b.x, foe.z - b.z), dt, 14); b.faceT = .3;
+        const gy0 = (map.origin && map.origin.y) || 0; const onT = crowd ? crowd.aim(b.id, foe.x, gy0 + 1.2, foe.z) : true;
+        if (b.aimLeft > 0) b.aimLeft -= dt;
+        if (b.aimLeft > 0 || !onT) continue;
+        b.aimOn = 0;
+      }
+      reset();
       const miss = Math.random() < 0.42; // easy: they miss a lot
       b.ry = Math.atan2(foe.x - b.x, foe.z - b.z); b.faceT = .7; b.sh = (b.sh | 0) + 1;
       if (crowd) { const gy = (map.origin && map.origin.y) || 0, mx = miss ? (Math.random() - .5) * 1.6 : 0; try { crowd.shoot(b.id, foe.x + mx, gy + (miss ? .5 + Math.random() * 1.3 : 1.2), foe.z + mx, { melee: w.type === 'melee' }); } catch (e) { /* fx */ } }
@@ -610,7 +603,6 @@ export function attachGunGame(ctx) {
     for (const id of [...vis.keys()]) dropVis(id);
     if (crowd) { try { crowd.dispose(); } catch (e) { /* bots */ } crowd = null; }
     freeArena();
-    freeShared();
     for (const e of Object.values(D)) try { e.remove(); } catch (err) { /* dom */ }
     bots.length = 0; scores.clear();
   }

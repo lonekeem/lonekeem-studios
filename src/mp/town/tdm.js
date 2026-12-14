@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { TDM_MAPS, TDM_ROTATION, tdmMap } from './tdmMaps.js';
 import { createTdmSfx } from './tdmSfx.js';
 import { showPodium } from '../podium.js';
-import { createBotCrowd } from '../botChars.js';
+import { createBotCrowd, turnToward, engageBand, engageStep, personalSpace } from '../botChars.js';
 import { weaponMesh } from '../../game/chars.js';
 import { WEAPONS, writeSave } from '../../game/data.js';
 import { ITEMS } from './loot.js';
@@ -228,8 +228,7 @@ export function attachTdm(ctx) {
   function botFig(b) {
     if (!crowd) crowd = createBotCrowd({ scene, aud, salt: 777, gun: 'rifle' });
     const had = crowd.has(b.id);
-    const F = crowd.get(b.id, { slot: parseInt(String(b.id).slice(2), 10) || 0, gun: b.gun || 'rifle', fallback: () => { const m = actorMesh(b.tm, false); for (const c of m.children.slice()) if (c.isSprite) m.remove(c); return m; } });
-    if (!had) { shared(); const chev = new THREE.Sprite(b.tm === 'B' ? G.mat.chevB : G.mat.chevR); chev.position.set(0, 2.1, 0); chev.scale.set(.42, .42, 1); F.root.add(chev); }
+    const F = crowd.get(b.id, { slot: parseInt(String(b.id).slice(2), 10) || 0, gun: b.gun || 'rifle', onReady: Fg => { shared(); const chev = new THREE.Sprite(b.tm === 'B' ? G.mat.chevB : G.mat.chevR); chev.position.set(0, 2.1, 0); chev.scale.set(.42, .42, 1); Fg.root.add(chev); } }); /* no placeholder body: the bot appears once its character is ready */
     F.root.visible = true; return F.root;
   }
   function botShot(b, tx, ty, tz) { b.sh = (b.sh | 0) + 1; if (crowd && crowd.fig(b.id) && crowd.fig(b.id).P) crowd.shoot(b.id, tx, ty, tz); else { const fy = floorY(); tracer(b.x, fy + 1.3, b.z, tx, ty, tz); sfxAt('sentry', b.x, b.z, .15, 80); } }
@@ -351,9 +350,10 @@ export function attachTdm(ctx) {
       if (playing()) {
         if (b.ready && b.ready.length && b.skCd <= 0) { b.skCd = 4; useStreak(b, b.ready[b.ready.length - 1]); }
         const foe = nearestFoe(b, 30); const zz = nearestZed(b, 8); const tgt = (zz && (!foe || zz.d < foe.d && zz.d < 7)) ? zz : foe;
-        if (tgt) { const dx = tgt.x - b.x, dz = tgt.z - b.z, d = Math.hypot(dx, dz) || 1; b.ry = Math.atan2(dx, dz); if (d > 7) slide(b, dx / d * 3.1 * dt, dz / d * 3.1 * dt, .34); if (d < 26 && b.cd <= 0 && los(b.x, fy + 1.3, b.z, tgt.x, fy + 1.2, tgt.z)) { b.cd = .62; const hit = Math.random() > .38; if (hit) deal(b.id, tgt.id, 13, false); const mx = hit ? 0 : (Math.random() - .5) * 1.4; botShot(b, tgt.x + mx, fy + (hit ? 1.15 : .5 + Math.random() * 1.3), tgt.z + mx); } }
+        if (tgt) { const dx = tgt.x - b.x, dz = tgt.z - b.z, d = Math.hypot(dx, dz) || 1; b.ry = turnToward(b.ry || 0, Math.atan2(dx, dz), dt, 14); { const st = engageStep(b, d, b.ry, dt, engageBand(b.gun || 'rifle'), d > 30 ? 4.2 : 3.1); slide(b, st[0], st[1], .34); } /* mid-range fight: close in when far, back off when close, strafe in between */ const seen = d < 26 && los(b.x, fy + 1.3, b.z, tgt.x, fy + 1.2, tgt.z); const ready = seen ? (crowd ? crowd.aim(b.id, tgt.x, fy + 1.15, tgt.z) : true) : false; /* raise the gun and hold aim before the first shot */ if (seen && ready && b.cd <= 0) { b.cd = .62; const hit = Math.random() > .38; if (hit) deal(b.id, tgt.id, 13, false); const mx = hit ? 0 : (Math.random() - .5) * 1.4; botShot(b, tgt.x + mx, fy + (hit ? 1.15 : .5 + Math.random() * 1.3), tgt.z + mx); } }
         else { b.ry += dt * .4; slide(b, Math.sin(b.ry) * 1.4 * dt, Math.cos(b.ry) * 1.4 * dt, .34); }
       }
+      if (me.dead <= 0) { const ps = personalSpace(b.x, b.z, me.x, me.z, dt); if (ps) slide(b, ps[0], ps[1], .34); } /* nobody crowds the player */
       if (mesh) { mesh.position.set(b.x, fy, b.z); mesh.rotation.y = b.ry || 0; mesh.visible = show && !(b.dead > 0); }
     }
   }
@@ -381,7 +381,7 @@ export function attachTdm(ctx) {
   function showPod() {
     hidePod(); if (me.dead > 0) { try { ctx.respawn && ctx.respawn(); } catch (e) { /* up */ } }
     const ids = (R.top && R.top.length) ? R.top : topThree(R.st, combatants()); R.top = ids; const win = R.win || winnerOf(R.sc);
-    const players = ids.map(id => { const s = R.st[id] || {}; let obj = null, P = null; if (id === myId() && me.av && me.av.root) { obj = me.av.root; P = me.av.motion || null; } else if (remotes.get(id) && remotes.get(id).av && remotes.get(id).av.root) { obj = remotes.get(id).av.root; P = remotes.get(id).av.motion || null; } else { obj = actorMesh(teamOf(id) || 'R', false); obj.visible = true; figs.push(obj); } return { name: nameOf(id), k: s.k | 0, d: s.d | 0, zk: s.zk | 0, mvp: id === ids[0], team: teamOf(id), obj, P }; });
+    const players = ids.map(id => { const s = R.st[id] || {}; let obj = null, P = null; if (id === myId() && me.av && me.av.root) { obj = me.av.root; P = me.av.motion || null; } else if (remotes.get(id) && remotes.get(id).av && remotes.get(id).av.root) { obj = remotes.get(id).av.root; P = remotes.get(id).av.motion || null; } else if (BOT.get(id)) { obj = BOT.get(id); obj.visible = true; } else { obj = actorMesh(teamOf(id) || 'R', false); obj.visible = true; figs.push(obj); } return { name: nameOf(id), k: s.k | 0, d: s.d | 0, zk: s.zk | 0, mvp: id === ids[0], team: teamOf(id), obj, P }; });
     const at = { x: MAP.center.x, y: floorY() + 9, z: MAP.center.z };
     try { POD = showPodium(scene, players, { at, color: TCOL[win] || '#ffd54f', title: win === 'D' ? 'DRAW' : (TNAME[win] || 'TEAM') + ' WINS', sub: (R.sc.R | 0) + '  –  ' + (R.sc.B | 0), mount: document.body, audioCtx: () => aud && aud.ctx, dur: TD.POD_S, bannerS: 0.45, confetti: 180 }); } catch (e) { console.warn('[tdm] podium', e); }
   }
@@ -519,7 +519,7 @@ export function attachTdm(ctx) {
   function update(dt) {
     if (!on || !MAP) return; lastDt = dt; fxTick(dt); if (crowd) { try { crowd.update(dt, me); } catch (e) { /* bots */ } } const left = (R.end - now()) / 1000;
     if (isHost()) { stats.hostTicks++; if (R.ph === 'lobby' && (loadOpen || tipOpen)) R.end = Math.max(R.end, now() + 1500); else if (left <= 0) { if (R.ph === 'lobby') setPhase('play', TD.MATCH_S); else if (R.ph === 'play') endMatch(); else if (R.ph === 'pod') setPhase('res', TD.RES_S); else if (R.ph === 'res') setPhase('lobby', TD.LOBBY_S); } if (playing()) { botsTick(dt); zedsTick(dt); gadgetsTick(dt); } else botsTick(0); }
-    if (R.ph === 'pod' || R.ph === 'res') { for (const b of R.bots) { const m = BOT.get(b.id); if (m) m.visible = false; } for (const z of zeds) if (z.mesh) z.mesh.visible = false; for (const s of SENT.values()) if (s.mesh) s.mesh.visible = false; for (const d of DRONE.values()) if (d.mesh) d.mesh.visible = false; }
+    if (R.ph === 'pod' || R.ph === 'res') { for (const b of R.bots) { const m = BOT.get(b.id); if (m && !(R.ph === 'pod' && R.top && R.top.includes(b.id))) m.visible = false; } for (const z of zeds) if (z.mesh) z.mesh.visible = false; for (const s of SENT.values()) if (s.mesh) s.mesh.visible = false; for (const d of DRONE.values()) if (d.mesh) d.mesh.visible = false; }
     else if (playing()) { /* remote visuals are applied from tdb */ }
     if (me.hp < lastHp - .2) lastDmgT = now(); lastHp = me.hp;
     if (playing() && me.dead <= 0 && me.hp > 0 && me.hp < 100 && now() - lastDmgT > TD.REGEN_DELAY * 1000) me.hp = Math.min(100, me.hp + TD.REGEN * dt);
