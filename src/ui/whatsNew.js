@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.258 update
+export const HIGHLIGHTS = [ // v1.9.259 update
+  { ic: '🎮', b: 'Controller support and photo mode', s: 'Play with a PlayStation or Xbox controller, and take pictures with the new photo mode. Open photo mode from the pause menu.' },
   { ic: '🚨', b: 'Town horde nights, boss raids and bounties', s: 'Town horde nights, boss raids and bounties: sirens warn the town before a big zombie horde, the World Boss charges in a red lane, and a Bounty Board in the plaza gives you jobs. Team up and share the rewards.' },
   { ic: '👥', b: 'Add friends with a code', s: 'Friends: there is now a clear Add Friend box where you can type or paste a friend code and tap Add. Your own code is big and easy to copy, and party invites can be accepted right on the Friends screen.' },
   { ic: '🏅', b: 'Ranked seasons', s: 'Ranked is here: win online matches to climb from Bronze to Legend each month and earn badges, frames and weapon finishes.' },
