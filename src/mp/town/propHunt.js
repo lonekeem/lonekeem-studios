@@ -13,6 +13,9 @@ import * as THREE from 'three';
 import { buildPropHuntArena, registerArenaColliders, ARENA_HALF, makePropGeo, makePropMaterial } from './propHuntArena.js';
 import { createPhSfx } from './propHuntSfx.js';
 import { resolveQuality } from '../../game/quality.js';
+import { arenaById } from './propHuntArenas.js'; // stage registry (map vote): per-stage disguise kinds
+import { makeKitDisguise, disguiseInfo } from './propHuntArenaKit.js';
+import { makeStageProps } from './propHuntArenaKit2.js';
 import { initPHProgress } from './propHuntProgress.js'; /* XP, levels, locker, daily challenges, MVP */
 import { attachPhSocial } from './propHuntSocial.js'; // PH-SOCIAL: whistle timer, map vote, clips, private code chip, weekly board
 
@@ -92,7 +95,24 @@ function shared() {
 function freeShared() { if (!G) return; const { geo, mat, tex } = G; for (const g of Object.values(G.pgeo)) g && g.dispose(); for (const m of Object.values(G.ptint)) m.dispose(); for (const [k, g] of Object.entries(geo)) { if (k === 'mq') for (const q of Object.values(g)) q.dispose(); else g.dispose(); } for (const m of Object.values(mat)) { if (Array.isArray(m)) m.forEach(q => q.dispose()); else m.dispose(); } for (const t of tex) t.dispose(); G = null; }
 const mesh = (geo, mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); return m; };
 /** one prop of kind k (shared geometry + materials, a few meshes) */
+const BASE_PROPS = Object.assign({}, PROPS); let DP = null; // DP = the current stage's disguise provider (kit stages); null = classic PROPS models
+const niceName = k => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+/** switch the disguisable kinds to the stage's own objects (hit shape r/h from the stage model footprint). Shared geometry per kind, one material per tint. */
+function setStageProps(ent, quality) {
+  try { DP && DP.dispose(); } catch (e) { /* gl */ } DP = null; for (const k of Object.keys(PROPS)) if (!(k in BASE_PROPS)) delete PROPS[k]; Object.assign(PROPS, BASE_PROPS);
+  if (!ent || !ent.kit) return; const tints = new Map(); const tinted = (base, tn) => { const key = base.uuid + tn; let m = tints.get(key); if (!m) { m = base.clone(); m.color = new THREE.Color(tn); tints.set(key, m); } return m; };
+  if (ent.kit === 1) {
+    for (const d of disguiseInfo(ent.kinds)) PROPS[d.kind] = { n: d.n || niceName(d.kind), r: d.r, h: d.h };
+    const cache = {}; DP = { id: ent.id, parts(k) { if (!ent.kinds.includes(k)) return null; if (!cache[k]) { const d = makeKitDisguise(k, { quality }); if (!d) return null; cache[k] = { d, list: d.group.children.map((m, i) => ({ geo: m.geometry, mat: m.material, glow: i > 0 })) }; } return cache[k].list; }, tinted,
+      dispose() { for (const c of Object.values(cache)) try { c.d.dispose(); } catch (e) { /* gl */ } for (const m of tints.values()) m.dispose(); tints.clear(); } };
+  } else if (ent.kit === 2) {
+    const sp = makeStageProps(ent.kinds, quality); for (const k of sp.kinds) { const f = sp.size(k); PROPS[k] = { n: niceName(k), r: +(Math.max(f[0], f[1]) / 2 * .8).toFixed(2), h: f[2] }; }
+    const cache = {}; DP = { id: ent.id, parts(k) { if (!sp.kinds.includes(k)) return null; if (!cache[k]) { const L = [{ geo: sp.geometry(k), mat: sp.material(k), glow: false }]; const gg = sp.glowGeometry(k); if (gg) L.push({ geo: gg, mat: sp.glowMaterial, glow: true }); cache[k] = L; } return cache[k]; }, tinted,
+      dispose() { for (const m of tints.values()) m.dispose(); tints.clear(); sp.dispose(); } };
+  }
+}
 function buildProp(k, tint) {
+  if (DP) { const L = DP.parts(k); if (L) { const o = new THREE.Group(); o.name = 'ph-' + k; const tn = tint || '#ffffff'; for (const p of L) { const q = new THREE.Mesh(p.geo, p.glow ? p.mat : DP.tinted(p.mat, tn)); q.castShadow = false; q.receiveShadow = false; o.add(q); } return o; } }
   const o = new THREE.Group(); o.name = 'ph-' + k; if (!G.pgeo[k]) G.pgeo[k] = makePropGeo(k); const tn = tint || '#ffffff'; let m = G.ptint[k + tn]; if (!m) m = G.ptint[k + tn] = makePropMaterial(tn);
   if (G.pgeo[k]) { const q = new THREE.Mesh(G.pgeo[k], m); q.castShadow = false; q.receiveShadow = false; o.add(q); } return o;
 }
@@ -241,6 +261,9 @@ export function attachPropHunt(ctx) {
   function buildArena() {
     if (built) return; built = true; shared(); const { geo, mat } = G;
     A = (SOC && SOC.arenaBuild ? SOC.arenaBuild() : (arenaB.build || buildPropHuntArena))(scene, { origin: new THREE.Vector3(ARENA.x, ARENA.y, ARENA.z), quality: arenaQuality() }); arena = A.group; stats.arena = A.stats; stats.quality = arenaQuality();
+    try { const ent = SOC && SOC.arenaId ? arenaById(SOC.arenaId()) : null; stats.stage = ent ? ent.id : 'studio'; setStageProps(ent, arenaQuality()); } catch (e) { console.warn('[ph] stage props', e); setStageProps(null); }
+    if (A.bounds) { ARENA.hw = (A.bounds.max.x - A.bounds.min.x) / 2; ARENA.hd = (A.bounds.max.z - A.bounds.min.z) / 2; } else { ARENA.hw = ARENA.hd = ARENA_HALF; } // each stage's own size (Kit2 stages are 56 m)
+    stripIcons.clear(); stripKey = '';
     A.group.traverse(q => { if (q.isMesh && q.name !== 'ground') arenaMeshes.push(q); });
     clearTownInside(A.group);
     try { const hs = (arenaB.colliders || registerArenaColliders)(col, A); for (const h of hs) if (h) cols.push(h); cols.gate = hs.gate; } catch (e) { console.warn('ph colliders', e); }
@@ -255,7 +278,7 @@ export function attachPropHunt(ctx) {
   const solidAt = (x, z, pad = .3) => !!A && A.colliders.some(c => c.active !== false && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
   const gateOpen = v => { try { if (A) v ? A.openGate() : A.closeGate(); } catch (e) { /* gate */ } };
   function freeArena() {
-    if (!built) return; built = false; restoreTown(); try { ctx.grassUnscan && ctx.grassUnscan(arena); } catch (e) { /* grass */ } for (const c of cols) try { col.set(c, false); } catch (e) { /* col */ } try { A && A.dispose(); } catch (e) { /* gl */ } A = null; spots = []; cols.length = 0; arenaMeshes.length = 0; sceneProps.length = 0;
+    if (!built) return; built = false; restoreTown(); try { ctx.grassUnscan && ctx.grassUnscan(arena); } catch (e) { /* grass */ } for (const c of cols) try { col.set(c, false); } catch (e) { /* col */ } try { A && A.dispose(); } catch (e) { /* gl */ } A = null; ARENA.hw = ARENA.hd = ARENA_HALF; spots = []; cols.length = 0; arenaMeshes.length = 0; sceneProps.length = 0;
     try { scene.remove(tracer); tracer.geometry.dispose(); } catch (e) { /* gl */ } tracer = null; freeFx(); for (const s of splats) try { scene.remove(s); } catch (e) { /* gl */ } splats.length = 0; for (const f of scanFx) try { scene.remove(f.m); } catch (e) { /* gl */ } scanFx.length = 0; arena = null;
   }
   // ---------- my disguise ----------
@@ -361,7 +384,7 @@ export function attachPropHunt(ctx) {
     const r = rr || ctx.aimRay(); const o = r.origin, d = rr ? r.direction : assist(r.origin, r.direction.clone()); let best = null, bt = PH.RANGE; kick = 1; shake = Math.max(shake, .5);
     for (const T of hiderTargets()) { const t = rayCyl(o, d, T); if (t > 0 && t < bt) { bt = t; best = { T }; } }
     for (const [id, dc] of decoyOf) { if (id === myId()) continue; const T = { x: dc.x, z: dc.z, y: 0, r: dc.k ? PROPS[dc.k].r : .36, h: dc.k ? PROPS[dc.k].h : 1.8 }; const t = rayCyl(o, d, T); if (t > 0 && t < bt) { bt = t; best = { decoy: id }; } }
-    const sh = arenaMeshes.length ? (ray.set(o, d), ray.far = PH.RANGE, ray.intersectObjects(arenaMeshes, false)[0]) : null; if (!sh && d.y < -1e-4 && o.y > ARENA.y) { const tf = (ARENA.y - o.y) / d.y; if (tf > 0 && tf < bt) { sh = { distance: tf, point: o.clone().addScaledVector(d, tf), face: { normal: new THREE.Vector3(0, 1, 0) }, object: { name: 'floor', matrixWorld: new THREE.Matrix4() } }; } } /* floor plane fallback */
+    let sh = arenaMeshes.length ? (ray.set(o, d), ray.far = PH.RANGE, ray.intersectObjects(arenaMeshes, false)[0]) : null; if (!sh && d.y < -1e-4 && o.y > ARENA.y) { const tf = (ARENA.y - o.y) / d.y; if (tf > 0 && tf < bt) { sh = { distance: tf, point: o.clone().addScaledVector(d, tf), face: { normal: new THREE.Vector3(0, 1, 0) }, object: { name: 'floor', matrixWorld: new THREE.Matrix4() } }; } } /* floor plane fallback */
     ray.far = Infinity; let floorHit = false; if (sh && sh.distance < bt) { bt = sh.distance; best = null; floorHit = sh.object.name === 'floor' || sh.object.name === 'ground'; }
     const end = o.clone().addScaledVector(d, bt); showShot(o, end, d, sh && !best ? sh : null, myCi(), true, !!(best && best.T)); SFX.play('blast', .85);
     send({ t: 'phshot', c: myId(), o: [+o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)], e: [+end.x.toFixed(2), +end.y.toFixed(2), +end.z.toFixed(2)] });
@@ -604,7 +627,7 @@ export function attachPropHunt(ctx) {
   // ---------- object strip: example objects you can become on THIS map (icons drawn once per kind from the arena's own prop models) ----------
   const stripIcons = new Map(); let stripKey = ''; const SHORT = { cone: 'Cone', chair: 'Chair', plant: 'Plant', extinguisher: 'Extinguisher', tires: 'Tires' };
   function objIcon(k) { if (stripIcons.has(k)) return stripIcons.get(k); const W = 72; const cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
-    try { if (!G.pgeo[k]) G.pgeo[k] = makePropGeo(k); const g = G.pgeo[k]; if (g) { const pos = g.attributes.position, col = g.attributes.color, idx = g.index, n = idx ? idx.count : pos.count; const ix = i => idx ? idx.getX(i) : i;
+    try { const dl = DP && DP.parts(k); if (!dl && !G.pgeo[k]) G.pgeo[k] = makePropGeo(k); const g = dl ? dl[0].geo : G.pgeo[k]; if (g) { const pos = g.attributes.position, col = g.attributes.color, idx = g.index, n = idx ? idx.count : pos.count; const ix = i => idx ? idx.getX(i) : i;
       g.computeBoundingBox(); const bb = g.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, cz = (bb.min.z + bb.max.z) / 2; const yaw = .6, pit = .38, sy = Math.sin(yaw), cyw = Math.cos(yaw), sp = Math.sin(pit), cp = Math.cos(pit);
       const pr = (i) => { const X = pos.getX(i) - cx, Y = pos.getY(i) - cy, Z = pos.getZ(i) - cz; const x1 = X * cyw + Z * sy, z1 = -X * sy + Z * cyw, y1 = Y * cp - z1 * sp, z2 = Y * sp + z1 * cp; return [x1, y1, z2]; };
       const T = []; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let t = 0; t + 2 < n; t += 3) { const a = ix(t), b = ix(t + 1), c = ix(t + 2); const A = pr(a), B = pr(b), C = pr(c); for (const P of [A, B, C]) { mn[0] = Math.min(mn[0], P[0]); mx[0] = Math.max(mx[0], P[0]); mn[1] = Math.min(mn[1], P[1]); mx[1] = Math.max(mx[1], P[1]); }
@@ -648,7 +671,7 @@ export function attachPropHunt(ctx) {
     document.body.classList.remove('mpph'); const o = document.getElementById('obj'); if (o) o.style.visibility = objVis || ''; freeArena(); freeShared(); Object.assign(R, { n: 0, ph: 'off', end: 0, tm: {}, out: {}, st: {}, win: null, bots: [] }); active.clear(); lastPh = ''; lastN = -1;
     if (me.av && me.av.root) me.av.root.visible = true; try { ctx.setTagVisible('me', true); } catch (e) { /* tag */ } for (const [id, r] of remotes) { if (r.av && r.av.root) r.av.root.visible = true; try { ctx.setTagVisible(id, true); } catch (e) { /* tag */ } }
     try { ctx.onStop && ctx.onStop(); } catch (e) { /* back to town */ } }
-  function dispose() { stopMode(); PROG.dispose(); try { document.getElementById('ph-css') && document.getElementById('ph-css').remove(); } catch (e) { /* css */ } stripIcons.clear(); stripKey = ''; }
+  function dispose() { stopMode(); PROG.dispose(); try { setStageProps(null); } catch (e) { /* gl */ } try { document.getElementById('ph-css') && document.getElementById('ph-css').remove(); } catch (e) { /* css */ } stripIcons.clear(); stripKey = ''; }
   const SOC = attachPhSocial({ scene, me, room: ctx.room, toast, aud, send, R, PH, mount, SFX, cam: () => ctx.cam(), canvas: () => (mount && mount.querySelector('canvas')) || document.querySelector('#mpt canvas'), myId, myTeam, isHost, participants, posOf, active: () => on, feed, broadcastRound, rebuild: () => { if (built) { freeArena(); buildArena(); } } }); /* PH-SOCIAL */
   if (ctx.autoStart) setTimeout(() => startMode(true), 50);
   return { PH, ARENA, prog: PROG, POSES, PROPS, stats, R, st, onEvent: fn => { evL.add(fn); return () => evL.delete(fn); }, setArena: b => { if (built) return false; arenaB = b || {}; return true; }, onEvt, onFire, update, camHook, freezeMove, acts, dispose, start: () => { left = false; startMode(true); }, stop: () => { send({ t: 'phoff' }); left = true; stopMode(); }, active: () => on, isHost,
