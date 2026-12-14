@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { buildPropHuntArena, registerArenaColliders, ARENA_HALF, makePropGeo, makePropMaterial } from './propHuntArena.js';
 import { createPhSfx } from './propHuntSfx.js';
+import { grantMatchRewards } from './propHuntRewards.js'; // every end-of-round payout goes through here
 import { resolveQuality } from '../../game/quality.js';
 import { arenaById } from './propHuntArenas.js'; // stage registry (map vote): per-stage disguise kinds
 import { makeKitDisguise, disguiseInfo } from './propHuntArenaKit.js';
@@ -98,6 +99,7 @@ function freeShared() { if (!G) return; const { geo, mat, tex } = G; for (const 
 const mesh = (geo, mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); return m; };
 /** one prop of kind k (shared geometry + materials, a few meshes) */
 const BASE_PROPS = Object.assign({}, PROPS); let DP = null; // DP = the current stage's disguise provider (kit stages); null = classic PROPS models
+const KIND_NAMES = { ammobox: 'Ammo Box', jerrycan: 'Jerry Can', footlocker: 'Foot Locker', wetsign: 'Wet Floor Sign', ticketmachine: 'Ticket Machine', nightstand: 'Nightstand', patiotable: 'Patio Table', icemachine: 'Ice Machine', foodtable: 'Food Table', salesign: 'Sale Sign', vending: 'Vending Machine', tv: 'TV' };
 const niceName = k => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 /** switch the disguisable kinds to the stage's own objects (hit shape r/h from the stage model footprint). Shared geometry per kind, one material per tint. */
 function setStageProps(ent, quality) {
@@ -108,7 +110,7 @@ function setStageProps(ent, quality) {
     const cache = {}; DP = { id: ent.id, parts(k) { if (!ent.kinds.includes(k)) return null; if (!cache[k]) { const d = makeKitDisguise(k, { quality }); if (!d) return null; cache[k] = { d, list: d.group.children.map((m, i) => ({ geo: m.geometry, mat: m.material, glow: i > 0 })) }; } return cache[k].list; }, tinted,
       dispose() { for (const c of Object.values(cache)) try { c.d.dispose(); } catch (e) { /* gl */ } for (const m of tints.values()) m.dispose(); tints.clear(); } };
   } else if (ent.kit === 2) {
-    const sp = makeStageProps(ent.kinds, quality); for (const k of sp.kinds) { const f = sp.size(k); PROPS[k] = { n: niceName(k), r: +(Math.max(f[0], f[1]) / 2 * .8).toFixed(2), h: f[2] }; }
+    const sp = makeStageProps(ent.kinds, quality); for (const k of sp.kinds) { const f = sp.size(k); PROPS[k] = { n: KIND_NAMES[k] || niceName(k), r: +(Math.max(f[0], f[1]) / 2 * .8).toFixed(2), h: f[2] }; }
     const cache = {}; DP = { id: ent.id, parts(k) { if (!sp.kinds.includes(k)) return null; if (!cache[k]) { const L = [{ geo: sp.geometry(k), mat: sp.material(k), glow: false }]; const gg = sp.glowGeometry(k); if (gg) L.push({ geo: gg, mat: sp.glowMaterial, glow: true }); cache[k] = L; } return cache[k]; }, tinted,
       dispose() { for (const m of tints.values()) m.dispose(); tints.clear(); sp.dispose(); } };
   }
@@ -490,8 +492,9 @@ export function attachPropHunt(ctx) {
   function showResults() {
     if (paintOpen) openPaint(false); const t = myTeam(); const survived = t === 'S' && !R.out[myId()]; let pay = 0; const parts = [];
     if (paidRound !== R.n && t !== 'W') { paidRound = R.n; if (survived) { pay += PH.PAY_SURV; parts.push('survived $' + PH.PAY_SURV); } if (t === 'S' && R.win === 'S') { pay += PH.PAY_WIN; parts.push('hiders win $' + PH.PAY_WIN); } if (survived && R.win === 'S') { pay += PH.PAY_CLUTCH; parts.push('last-10s survive bonus $' + PH.PAY_CLUTCH); } const c = (R.st[myId()] && R.st[myId()].c) || myCatches; if (t === 'H' && c) { pay += c * PH.PAY_CATCH; parts.push(c + ' catch' + (c > 1 ? 'es' : '') + ' $' + c * PH.PAY_CATCH); } if (t === 'H' && R.win === 'H') { pay += PH.PAY_HWIN; parts.push('hunters win $' + PH.PAY_HWIN); }
-      if (tauntsThisRound) parts.push(tauntsThisRound + ' taunt' + (tauntsThisRound > 1 ? 's' : '') + ' $' + tauntsThisRound * PH.TAUNT_PAY + ' (paid)'); if (pay) { try { ctx.payCash(pay, 'Prop Hunt round ' + R.n); } catch (e) { /* cash */ } stats.pays.push(pay); } }
-    let RW = null; if (t !== 'W' && progRound !== R.n) { progRound = R.n; RW = PROG.rewardsForRound({ team: t, survived, win: R.win === t, catches: (R.st[myId()] && R.st[myId()].c) || myCatches, taunts: tauntsThisRound, asProp: st.m === 'p' }); if (RW.cash) { try { ctx.payCash(RW.cash, 'Prop Hunt bonus'); } catch (e) { /* cash */ } stats.pays.push(RW.cash); } } /* progression */
+      if (tauntsThisRound) parts.push(tauntsThisRound + ' taunt' + (tauntsThisRound > 1 ? 's' : '') + ' $' + tauntsThisRound * PH.TAUNT_PAY + ' (paid)'); }
+    let RW = null, GR = null; if (t !== 'W' && progRound !== R.n) { progRound = R.n; paidRound = R.n; const isMvp = (() => { let b = null, bc = 0; for (const [id, q] of Object.entries(R.st)) if (R.tm[id] === 'H' && (q.c || 0) > bc) { bc = q.c; b = id; } if (b) return b; return Object.keys(R.tm).find(id => R.tm[id] === 'S' && !R.out[id]) || null; })() === myId(); /* ALL end-of-round payouts (round cash, progression bonus, MVP bonus, XP, locker cosmetics) go through grantMatchRewards once per round */
+      GR = grantMatchRewards({ mode: 'prophunt', won: R.win === t, kills: (R.st[myId()] && R.st[myId()].c) || myCatches, mvp: isMvp, baseCash: pay, prog: PROG, progInput: { team: t, survived, win: R.win === t, catches: (R.st[myId()] && R.st[myId()].c) || myCatches, taunts: tauntsThisRound, asProp: st.m === 'p' }, payCash: (n, w) => ctx.payCash(n, w) }); RW = GR.RW; if (GR.cash) stats.pays.push(GR.cash); if (isMvp) parts.push('MVP +$' + GR.mvpCash); stats.grant = GR; }
     const rows = participants().filter(id => R.tm[id]).map(id => { const tm = R.tm[id], c = (R.st[id] && R.st[id].c) || 0; return '<tr class="' + (id === myId() ? 'me' : '') + '"><td>' + (tm === 'H' ? '🔫 Hunter' : '🎨 Hider') + '</td><td><b>' + esc(nameOf(id)) + '</b>' + (id.startsWith('bot') ? ' <small>(bot)</small>' : '') + '</td><td>' + (tm === 'S' ? (R.out[id] ? '❌ Caught' : '✅ Survived') : c + ' catch' + (c === 1 ? '' : 'es')) + '</td></tr>'; }).join('');
     const mvp = (() => { let b = null, bc = 0; for (const [id, q] of Object.entries(R.st)) if (R.tm[id] === 'H' && (q.c || 0) > bc) { bc = q.c; b = id; } if (b) return nameOf(b) + ' · ' + bc + ' catch' + (bc > 1 ? 'es' : ''); const sv = Object.keys(R.tm).find(id => R.tm[id] === 'S' && !R.out[id]); return sv ? nameOf(sv) + ' · survived' : ''; })();
     const resRound = Math.max(1, R.resN || R.n); emit('roundEnd', { n: resRound, win: R.win, team: t, survived, catches: (R.st[myId()] && R.st[myId()].c) || myCatches, pay }); if (survived) emit('survive', { n: resRound, pay });
