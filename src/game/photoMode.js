@@ -4,6 +4,7 @@
 // Saving: native app -> Filesystem + Share sheet; browsers with file sharing (iPhone Safari / home-screen app) -> share
 // sheet ("Save Image"); everything else -> a normal download.
 import * as THREE from 'three';
+import { photoPadStep } from './photoPad.js'; // PAD-HOOK: controller control of the free camera
 
 export const FILTERS = [
   { id: 'none', name: 'Original', ops: [] },
@@ -13,6 +14,7 @@ export const FILTERS = [
   { id: 'bw', name: 'B&W', ops: [['grayscale', 1], ['contrast', 1.1]] },
   { id: 'noir', name: 'Noir', ops: [['grayscale', 1], ['contrast', 1.35], ['brightness', 1.02]], vig: true },
   { id: 'sepia', name: 'Sepia', ops: [['sepia', .9], ['contrast', 1.05]] },
+  { id: 'vintage', name: 'Vintage', ops: [['sepia', .5], ['contrast', .92], ['saturate', .85], ['brightness', 1.06]], vig: true },
 ];
 const cssOf = (f) => f.ops.map(([k, v]) => k === 'hue-rotate' ? `hue-rotate(${v}deg)` : `${k}(${v})`).join(' ');
 
@@ -45,10 +47,10 @@ function stamp() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); 
 export function photoOpen(g, onExit) {
   const cam = g.camera, P = g.player.root.position, tgt = new THREE.Vector3(P.x, P.y + 1.1, P.z);
   const off = cam.position.clone().sub(tgt); let dist = Math.max(1, off.length());
-  const S = g.photo = { tgt, home: tgt.clone(), dist, yaw: Math.atan2(off.x, off.z), pitch: Math.asin(Math.max(-.99, Math.min(.99, off.y / dist))), fov0: cam.fov, filter: FILTERS[0], vig: false, keys: {}, onExit, roll0: cam.rotation.z };
+  const S = g.photo = { tgt, home: tgt.clone(), dist, yaw: Math.atan2(off.x, off.z), pitch: Math.asin(Math.max(-.99, Math.min(.99, off.y / dist))), fov0: cam.fov, filter: FILTERS[0], vig: false, keys: {}, mv: { f: 0, r: 0, u: 0 }, clean: false, onExit, roll0: cam.rotation.z };
   S.home0 = { dist: S.dist, yaw: S.yaw, pitch: S.pitch }; S.fdir = new THREE.Vector3(); cam.getWorldDirection(S.fdir);
-  document.body.classList.add('photo');
-  if (!ui) build(g); ui.root.classList.remove('hidden'); setFilter(g, FILTERS[0]); ui.vig.classList.remove('on'); $('#phVig').classList.add('hidden');
+  document.body.classList.add('photo'); cssOnce();
+  if (!ui) build(g); ui.root.classList.remove('clean'); S.clean = false; S.padT = 0; ui.root.classList.remove('hidden'); setFilter(g, FILTERS[0]); ui.vig.classList.remove('on'); $('#phVig').classList.add('hidden');
   ui.hint.classList.remove('fade'); clearTimeout(ui.ht); ui.ht = setTimeout(() => ui.hint.classList.add('fade'), 4200);
   photoApply(g);
 }
@@ -59,7 +61,9 @@ export function photoClose(g) {
 // called every rendered frame while photo mode is open (after the game's own camera code, before render)
 export function photoApply(g) {
   const S = g.photo; if (!S) return; const cam = g.camera, k = S.keys, sp = .08 * Math.max(1, S.dist * .25);
-  if (k.w || k.s || k.a || k.d || k.q || k.e) { const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); S.tgt.x += (fx * ((k.w ? 1 : 0) - (k.s ? 1 : 0)) + -fz * ((k.d ? 1 : 0) - (k.a ? 1 : 0))) * sp; S.tgt.z += (fz * ((k.w ? 1 : 0) - (k.s ? 1 : 0)) + fx * ((k.d ? 1 : 0) - (k.a ? 1 : 0))) * sp; S.tgt.y += ((k.e ? 1 : 0) - (k.q ? 1 : 0)) * sp * .6; clampT(g); }
+  photoPadStep(g, S, PAD_API); // PAD-HOOK (sets S.mv, orbits, zooms, filters, snaps)
+  const mf = (k.w ? 1 : 0) - (k.s ? 1 : 0) + S.mv.f, mr = (k.d ? 1 : 0) - (k.a ? 1 : 0) + S.mv.r, mu = (k.e ? 1 : 0) - (k.q ? 1 : 0) + S.mv.u;
+  if (mf || mr || mu) { const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw); S.tgt.x += (fx * mf + -fz * mr) * sp; S.tgt.z += (fz * mf + fx * mr) * sp; S.tgt.y += mu * sp * .6; clampT(g); }
   const cp = Math.cos(S.pitch); cam.position.set(S.tgt.x + Math.sin(S.yaw) * cp * S.dist, S.tgt.y + Math.sin(S.pitch) * S.dist, S.tgt.z + Math.cos(S.yaw) * cp * S.dist);
   const floor = g.player.root.position.y + .15; if (cam.position.y < floor) cam.position.y = floor;
   cam.up.set(0, 1, 0); cam.lookAt(S.tgt);
@@ -76,6 +80,7 @@ function build(g) {
   <div class="phTop"><div class="phChips">${FILTERS.map(f => `<button data-f="${f.id}">${f.name}</button>`).join('')}</div></div>
   <div class="phHint">Drag to orbit · pinch to zoom · two fingers to move</div>
   <div class="phBot"><button id="phDone">✕ Done</button><button id="phShot" aria-label="Take photo"><span></span></button><div class="phR"><button id="phVigB">Vignette</button><button id="phReset">Reset</button></div></div>
+  <button id="phEye" aria-label="Hide or show the buttons">👁 Hide HUD</button>
   <div id="phMsg"></div>`;
   document.body.appendChild(root);
   ui = { root, chips: root.querySelector('.phChips'), hint: root.querySelector('.phHint'), vig: root.querySelector('#phVigB') };
@@ -83,6 +88,7 @@ function build(g) {
   ui.vig.onclick = () => { if (!g.photo) return; g.photo.vig = !g.photo.vig; ui.vig.classList.toggle('on', g.photo.vig); setFilter(g, g.photo.filter); };
   root.querySelector('#phReset').onclick = () => { const S = g.photo; if (!S) return; S.tgt.copy(S.home); Object.assign(S, S.home0); };
   root.querySelector('#phDone').onclick = () => photoClose(g);
+  root.querySelector('#phEye').onclick = () => toggleHud(g);
   root.querySelector('#phShot').onclick = () => { if (g.photo) snap(g); };
   // free camera input on the pad (pointer events cover touch + mouse)
   const pad = root.querySelector('#phPad'), pts = new Map(); let last2 = null;
@@ -94,9 +100,26 @@ function build(g) {
   const up = (e) => { pts.delete(e.pointerId); last2 = pts.size === 2 ? two() : null; };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); pad.addEventListener('contextmenu', (e) => e.preventDefault());
   pad.addEventListener('wheel', (e) => { if (!g.photo) return; zoom(g, Math.exp(e.deltaY * .0012)); e.preventDefault(); }, { passive: false });
-  addEventListener('keydown', (e) => { if (!g.photo) return; const k = e.key.toLowerCase(); if ('wasdqe'.includes(k) && k.length === 1) { g.photo.keys[k] = true; e.stopPropagation(); } if (k === ' ' || k === 'enter') { snap(g); e.preventDefault(); } }, true);
+  addEventListener('keydown', (e) => { if (!g.photo) return; const k = e.key.toLowerCase(); if (k === 'escape') { photoClose(g); e.stopPropagation(); e.preventDefault(); return; } if (k === 'h') { toggleHud(g); e.stopPropagation(); return; } if ('wasdqe'.includes(k) && k.length === 1) { g.photo.keys[k] = true; e.stopPropagation(); } if (k === ' ' || k === 'enter') { snap(g); e.preventDefault(); } }, true);
   addEventListener('keyup', (e) => { if (g.photo) g.photo.keys[e.key.toLowerCase()] = false; }, true);
 }
+
+// ---- PAD-HOOK / v1.9.240 additions ----
+export function toggleHud(g) { const S = g.photo; if (!S || !ui) return; S.clean = !S.clean; ui.root.classList.toggle('clean', S.clean); const b = ui.root.querySelector('#phEye'); if (b) b.textContent = S.clean ? '👁 Show HUD' : '👁 Hide HUD'; }
+export function stepFilter(g, d) { const S = g.photo; if (!S) return; const i = FILTERS.findIndex(f => f.id === S.filter.id); setFilter(g, FILTERS[(i + d + FILTERS.length) % FILTERS.length]); msg(S.filter.name); }
+export function toggleVig(g) { if (ui && g.photo) ui.vig.onclick(); }
+export function resetCam(g) { const S = g.photo; if (!S) return; S.tgt.copy(S.home); Object.assign(S, S.home0); }
+const PAD_API = { orbit: (g, dx, dy) => orbit(g, dx, dy), zoom: (g, f) => zoom(g, f), snap: (g) => snap(g), close: (g) => photoClose(g), filter: stepFilter, hud: toggleHud, vig: toggleVig, reset: resetCam };
+let cssDone = false;
+function cssOnce() { if (cssDone) return; cssDone = true; const st = document.createElement('style'); st.id = 'photoCss'; st.textContent = `
+#photo .phChips button,#photo .phR button,#phDone{min-height:46px;padding:10px 18px;font:700 16px system-ui;border-radius:23px}
+#phShot{width:78px;height:78px}#phShot span{width:56px;height:56px}
+#photo .phHint{top:66px;font-size:15px}
+#phEye{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 60px);pointer-events:auto;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid rgba(243,233,220,.35);background:rgba(10,18,14,.72);color:#f3e9dc;font:700 14px system-ui;margin:0;width:auto;min-width:0}
+#photo.clean .phTop,#photo.clean .phBot,#photo.clean .phHint,#photo.clean #phMsg{visibility:hidden}
+#photo.clean #phEye{opacity:.3}
+body.photo #mpt .top,body.photo #mpt .btns,body.photo #mpt .stick,body.photo #mpt .chatui,body.photo #mpt .infbar,body.photo #mpt .mini,body.photo #mpl,body.photo .chold,body.photo #mpt .pausep{display:none!important}
+`; document.head.appendChild(st); }
 
 function msg(t) { const m = $('#phMsg'); if (!m) return; m.textContent = t; m.classList.add('on'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.remove('on'), 2600); }
 // Render a fresh frame at full device resolution and read it back in the same task (no preserveDrawingBuffer needed)
@@ -113,9 +136,9 @@ export function snap(g) {
   const fl = $('#phFlash'); if (fl) { fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
   try { g.audio && g.audio.click && g.audio.click(); } catch (e) { /* ignore */ }
   let c; try { c = capture(g); } catch (e) { console.warn('photo capture', e); msg('Could not take the photo'); return; }
-  const url = c.toDataURL('image/jpeg', .92), name = `AfterTheQuiet-${stamp()}.jpg`; window.__atqLastPhoto = { name, w: c.width, h: c.height, url };
+  const url = c.toDataURL('image/png'), name = `AfterTheQuiet-${stamp()}.png`; window.__atqLastPhoto = { name, w: c.width, h: c.height, url };
   const cap = window.Capacitor; if (cap && cap.isNativePlatform && cap.isNativePlatform()) { saveNative(url, name); return; }
-  const blob = dataBlob(url), file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/jpeg' }) : null;
+  const blob = dataBlob(url), file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/png' }) : null;
   // share sheet (iPhone: "Save Image" puts it in Photos). Called synchronously inside the tap so Safari allows it.
   if (file && navigator.canShare && navigator.share && !window.__atqNoShare) { let ok = false; try { ok = navigator.canShare({ files: [file] }); } catch (e) { ok = false; }
     if (ok) { navigator.share({ files: [file], title: 'After the Quiet' }).then(() => msg('Photo shared'), (e) => { if (e && e.name === 'AbortError') msg('Photo not saved'); else download(blob, name); }); return; } }
@@ -126,6 +149,6 @@ async function saveNative(url, name) {
   try { const [{ Filesystem, Directory }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')]);
     const r = await Filesystem.writeFile({ path: name, data: url.split(',')[1], directory: Directory.Cache });
     await Share.share({ title: 'After the Quiet', files: [r.uri] }); msg('Photo ready to save or share'); window.__atqLastSave = 'native:' + name;
-  } catch (e) { if (String(e && (e.message || e)).match(/cancel/i)) msg('Photo not saved'); else { console.warn('photo native save', e); msg('Could not save the photo'); } }
+  } catch (e) { if (String(e && (e.message || e)).match(/cancel/i)) msg('Photo not saved'); else { console.warn('photo native save', e); try { download(dataBlob(url), name); } catch (e2) { msg('Could not save the photo'); } } }
 }
 if (typeof window !== 'undefined') window.__atqPhoto = { FILTERS, bake };

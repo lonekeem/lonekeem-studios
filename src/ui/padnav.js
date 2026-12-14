@@ -4,10 +4,11 @@
 // Input ignores the pad (window.__padMenu). body.pad is set while the pad is the last thing used, which
 // swaps on-screen prompts to controller glyphs and fades the touch buttons; any touch / mouse / key flips it back.
 import { handleHardwareBack } from './hwBack.js';
+import { glyph as padGlyph, hintFor } from '../game/gamepad.js'; // PAD-HOOK
 
 const CAND = 'button, [role=button], input:not([type=hidden]), select, textarea, a[href], #mpc .sw i, [data-pad]';
 // Gameplay HUD: never a menu, never focusable by the pad.
-const HUD = '#hud, #touch, #hudr, #drive, #dlg, #lookRing, #wbar, #skipObj, #tutHud, #rwToast, #toast, #cine, #mpt .top, #mpt .btns, #mpt .stick, #mpt .chatui, #mpt .infbar, #mpt .mini, #mpl, .chold';
+const HUD = '#hud, #touch, #hudr, #drive, #dlg, #lookRing, #wbar, #skipObj, #tutHud, #rwToast, #toast, #cine, #mpt .top, #mpt .btns, #mpt .stick, #mpt .chatui, #mpt .infbar, #mpt .mini, #mpl, .chold, #photo'; // PAD-HOOK: photo mode drives its own pad controls
 const CSS = `.padfocus{outline:3px solid #ffd54a !important;outline-offset:2px !important;box-shadow:0 0 0 6px #ffd54a44,0 0 14px #ffd54acc !important;position:relative;z-index:2}
 body.pad #touch, body.pad #mpt .btns, body.pad #mpt .stick{opacity:0 !important;transition:opacity .25s}
 kbd.pg{display:inline-flex;align-items:center;justify-content:center;min-width:1.35em;height:1.35em;padding:0 .2em;border-radius:50%;font:700 .78em system-ui,sans-serif;color:#fff;background:#3b3f48;border:1px solid #fff6;vertical-align:.05em;margin:0 .15em}
@@ -59,8 +60,8 @@ function tabs(d) { const f = st.focus; let bar = null;
 function markPad(on) { if (on === st.on) return; st.on = on; document.body.classList.toggle('pad', on); window.dispatchEvent(new CustomEvent('atq:padmode', { detail: on })); if (!on) setFocus(null); }
 export const padMode = () => st.on;
 // Prompt helpers shared by story + town: the hand/use glyph and objective hints.
-export const useGlyph = () => st.on ? 'Ⓧ' : '✋';
-export const padHint = h => h.replace(/\(WASD \/ left stick\)/g, '(left stick)').replace(/\bE \/ ✋/g, 'Ⓧ').replace(/\bPress E\b/g, 'Press Ⓧ').replace(/\bTap ✋/g, 'Press Ⓧ').replace(/✋ hand button/g, 'Ⓧ').replace(/GAS\/BRAKE \+ ◀ ▶ \([^)]*\)/g, 'RT gas / LT brake + left stick').replace(/\bWASD\b/g, 'left stick');
+export const useGlyph = () => st.on ? padGlyph('use') : '✋'; // PAD-HOOK: PlayStation □ / Xbox Ⓧ (game/gamepad.js)
+export const padHint = h => hintFor(h); // PAD-HOOK (game/gamepad.js)
 
 function frame() {
   requestAnimationFrame(frame);
