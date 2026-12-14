@@ -6,6 +6,8 @@
 // ({ group, colliders, hiderSpawns, hunterSpawn, openGate, dispose }) and register their colliders the same way.
 import * as THREE from 'three';
 import { buildPropHuntArena, registerArenaColliders, ARENA_HALF } from './propHuntArena.js';
+import { registerTdmColliders } from '../tdm/maps/kit.js';
+import { registerAllTdmMaps } from '../tdm/maps/index.js';
 
 export const TDM_MAPS = [];
 export function registerTdmMap(def) { if (!def || !def.id || typeof def.build !== 'function') return false; const i = TDM_MAPS.findIndex(m => m.id === def.id); if (i >= 0) TDM_MAPS[i] = def; else TDM_MAPS.push(def); return true; }
@@ -52,3 +54,22 @@ registerTdmMap({ id: 'streets', name: 'Quiet Falls Streets', desc: 'Main roads, 
   const zs = freeSpots(col, -38, -33, -30, 30, 4, .8).concat(freeSpots(col, 33, 38, -30, 30, 4, .8));
   return { id: 'streets', name: 'Quiet Falls Streets', center: { x: cx, z: cz }, hw, hd, spawns: { R, B }, zspawns: zs, podium: { x: cx, y: 46, z: cz }, stats: { spawnsR: R.length, spawnsB: B.length, zspawns: zs.length, colliders: 0 }, dispose() { /* nothing built */ } };
 } });
+
+/** adapter: one of the four original kit maps (src/mp/tdm/maps/) becomes a TDM map. Same spot as the studio arena; Red spawns on the south side, Blue on the north. */
+function kitMap(d) {
+  return { id: d.id, name: d.name, desc: d.blurb || '', tip: d.tip || '', build(ctx) {
+    const { scene, col } = ctx; const ox = -138, oz = -104;
+    const A = d.build(scene, { origin: new THREE.Vector3(ox, .086, oz), quality: ctx.quality || 'low' });
+    const skip = [A.group]; try { if (ctx.me && ctx.me.av && ctx.me.av.root) skip.push(ctx.me.av.root); for (const r of (ctx.remotes || new Map()).values()) if (r.av && r.av.root) skip.push(r.av.root); } catch (e) { /* avatars */ }
+    const half = A.half || 32; const town = hideTownIn(scene, col, ox, oz, half, half, skip);
+    const hs = registerTdmColliders(col, A);
+    const P = v => ({ x: v.x, z: v.z });
+    const R = (A.spawnsRed || []).map(P), B = (A.spawnsBlue || []).map(P), zs = (A.zombieSpawns || []).map(P);
+    return { id: d.id, name: d.name, center: { x: ox, z: oz }, hw: half - .5, hd: half - .5, spawns: { R, B }, zspawns: zs, yaw: { R: A.spawnYawRed || 0, B: A.spawnYawBlue == null ? Math.PI : A.spawnYawBlue }, podium: { x: ox, y: 40, z: oz },
+      updateRoofs: A.updateRoofs, stats: Object.assign({ townHidden: town.n, townCols: town.cols, colliders: hs.length, spawnsR: R.length, spawnsB: B.length, zspawns: zs.length }, A.stats || {}),
+      dispose() { for (const h of hs) try { col.set(h, false); } catch (e) { /* col */ } try { A.dispose(); } catch (e) { /* gl */ } town.restore(); } };
+  } };
+}
+registerAllTdmMaps(d => registerTdmMap(kitMap(d))); /* Ghost Block, Crossfire Mall, Dockyard, Overgrown Station */
+/** the maps a match can be played on: the studio arena plus the four originals (the host picks one per match) */
+export const TDM_ROTATION = ['studio', 'ghostblock', 'mall', 'dockyard', 'station'];

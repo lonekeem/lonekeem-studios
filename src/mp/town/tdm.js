@@ -10,7 +10,7 @@
 // · Host-authoritative (lowest player id in the mode): rounds, bots, zombies and scores. Everything rides the room's net events (prefix td*).
 // Phone budget: shared geometries / materials, pooled tracers / flashes / blasts, no lights at all, everything freed on exit.
 import * as THREE from 'three';
-import { TDM_MAPS, tdmMap } from './tdmMaps.js';
+import { TDM_MAPS, TDM_ROTATION, tdmMap } from './tdmMaps.js';
 import { createTdmSfx } from './tdmSfx.js';
 import { showPodium } from '../podium.js';
 import { weaponMesh } from '../../game/chars.js';
@@ -69,7 +69,9 @@ export function grantMatchRewards(o = {}) {
     }
     if (cosmetics.length) { try { writeSave(localStorage, sv); } catch (e) { /* save */ } }
   }
-  return { mode, kind, won: !!o.won, kills: o.kills | 0, mvp: !!o.mvp, cash, xp: xpGot || (xp > 0 ? xp : 0), cosmetics };
+  const detail = { mode, kind, won: !!o.won, kills: o.kills | 0, mvp: !!o.mvp, cash, xp: xpGot || (xp > 0 ? xp : 0), cosmetics };
+  try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('atq:match-rewards', { detail })); } catch (e) { /* no window */ }
+  return detail;
 }
 export function loadLoadout() { try { const v = JSON.parse(localStorage.getItem('atq.tdm.load') || 'null'); if (v && GUNS.some(g => g.id === v.gun) && Array.isArray(v.ks) && v.ks.length === 3 && v.ks.every(k => SK[k])) return v; } catch (e) { /* ls */ } return { gun: DEFAULT_LOAD.gun, ks: DEFAULT_LOAD.ks.slice() }; }
 function saveLoadout(v) { try { localStorage.setItem('atq.tdm.load', JSON.stringify(v)); } catch (e) { /* ls */ } }
@@ -135,7 +137,7 @@ export function attachTdm(ctx) {
   const now = () => performance.now();
   const SFX = createTdmSfx(() => aud && aud.ctx);
   const sfxAt = (name, x, z, v = 1, gap) => { const d = x == null ? 0 : Math.hypot(x - me.x, z - me.z); SFX.play(name, v * (1 - Math.min(.92, d / 50)), gap); };
-  let on = false, left = false, MAP = null, lib = null, keep = null, G = null; let grid = null;
+  let on = false, left = false, MAP = null, mapId = '', lib = null, keep = null, G = null; let grid = null;
   const R = { n: 0, ph: 'off', end: 0, map: 'studio', tm: {}, sc: { R: 0, B: 0 }, st: {}, win: null, top: [], bots: [] };
   const FX = { uav: { R: 0, B: 0 }, cuav: { R: 0, B: 0 }, bait: { tm: null, until: 0 } };
   const active = new Map(); // human id -> last heard
@@ -226,7 +228,7 @@ export function attachTdm(ctx) {
     const ids = [...humans().filter(q => teamOf(q) === tm), ...R.bots.filter(b => b.tm === tm).map(b => b.id)];
     const i = Math.max(0, ids.indexOf(id)); return list[i % list.length];
   }
-  function placeMe(p) { if (!p) return; me.x = p.x; me.z = p.z; me.ly = null; me.y = floorY(); me.ry = myTeam() === 'R' ? Math.PI / 2 : -Math.PI / 2; if (me.av && me.av.root) { me.av.root.position.set(me.x, floorY(), me.z); me.av.root.rotation.y = me.ry; } try { ctx.onTeleport && ctx.onTeleport(); } catch (e) { /* cam */ } }
+  function placeMe(p) { if (!p) return; me.x = p.x; me.z = p.z; me.ly = null; me.y = floorY(); me.ry = (MAP && MAP.yaw) ? MAP.yaw[myTeam()] || 0 : (myTeam() === 'R' ? Math.PI / 2 : -Math.PI / 2); if (me.av && me.av.root) { me.av.root.position.set(me.x, floorY(), me.z); me.av.root.rotation.y = me.ry; } try { ctx.onTeleport && ctx.onTeleport(); } catch (e) { /* cam */ } }
   function zedMaxHp() { const gone = R.ph === 'play' ? TD.MATCH_S - Math.max(0, (R.end - now()) / 1000) : 0; return TD.Z_HP + Math.min(48, Math.floor(gone / 60) * 8); }
   function assignWorld() {
     clearWorld(); const ids = humans(); const tm = {}; ids.forEach((id, i) => { tm[id] = i % 2 ? 'B' : 'R'; }); if (ids.length === 1) tm[ids[0]] = 'R'; R.tm = tm; R.bots = [];
@@ -373,9 +375,18 @@ export function attachTdm(ctx) {
     try { POD = showPodium(scene, players, { at, color: TCOL[win] || '#ffd54f', title: win === 'D' ? 'DRAW' : (TNAME[win] || 'TEAM') + ' WINS', sub: (R.sc.R | 0) + '  –  ' + (R.sc.B | 0), mount: document.body, audioCtx: () => aud && aud.ctx, dur: TD.POD_S, bannerS: 0.45, confetti: 180 }); } catch (e) { console.warn('[tdm] podium', e); }
   }
   function hidePod() { if (POD) { try { POD.dispose(); } catch (e) { /* gl */ } POD = null; } for (const g of figs) dropMesh(g); figs.length = 0; }
+  /* one map per match: the host picks, everybody builds the same one (studio arena + the four original maps) */
+  function pickMap() { const pool = TDM_ROTATION.filter(id => id !== mapId && TDM_MAPS.some(m => m.id === id)); const list = pool.length ? pool : ['studio']; return list[Math.floor(Math.random() * list.length)]; }
+  function buildMapNow(id) { const def = TDM_MAPS.find(m => m.id === id) || tdmMap('studio'); MAP = def.build({ scene, col, me, remotes, quality: 'low' }); mapId = def.id; buildGrid(); }
+  function swapMap(id) {
+    if (!on || !id || id === mapId || !TDM_MAPS.some(m => m.id === id)) return;
+    if (MAP) { try { MAP.dispose(); } catch (e) { /* map */ } MAP = null; } grid = null;
+    try { buildMapNow(id); } catch (e) { console.warn('[tdm] map swap', e); try { MAP = null; buildMapNow('studio'); } catch (e2) { console.warn('[tdm] map', e2); } }
+    try { if (MAP) ctx.toast && ctx.toast('Map: ' + MAP.name, 2.6); } catch (e) { /* toast */ }
+  }
   function setPhase(ph, sec) {
     const prev = R.ph; R.ph = ph; R.end = now() + Math.max(0, sec) * 1000;
-    if (ph === 'lobby' && prev !== 'lobby') { R.n++; R.sc = { R: 0, B: 0 }; R.st = {}; R.win = null; R.top = []; earned = { cash: 0, xp: 0, cos: [] }; paidMatch = -1; resetProg(myId()); assignWorld(); placeMe(spawnPointFor(myId())); me.hp = 100; me.prot = TD.PROT; banner('GET READY', 'n'); SFX.play('announce', .75, 200); if (D.res) D.res.style.display = 'none'; }
+    if (ph === 'lobby' && prev !== 'lobby') { if (isHost() && R.n > 0) swapMap(pickMap()); R.n++; R.sc = { R: 0, B: 0 }; R.st = {}; R.win = null; R.top = []; earned = { cash: 0, xp: 0, cos: [] }; paidMatch = -1; resetProg(myId()); assignWorld(); placeMe(spawnPointFor(myId())); me.hp = 100; me.prot = TD.PROT; banner('GET READY', 'n'); SFX.play('announce', .75, 200); if (D.res) D.res.style.display = 'none'; }
     if (ph === 'play') { banner('FIGHT', myTeam() === 'R' ? 'e' : 'f'); SFX.play('ready', .85, 200); me.prot = Math.max(me.prot || 0, TD.PROT); if (D.res) D.res.style.display = 'none'; }
     if (ph === 'pod') { R.win = R.win || winnerOf(R.sc); if (!R.top.length) R.top = topThree(R.st, combatants()); showPod(); SFX.play(R.win === 'D' ? 'announce' : (R.win === myTeam() ? 'victory' : 'defeat'), .9, 300); }
     if (ph === 'res') { hidePod(); maybePayMatch(); showResults(); }
@@ -384,7 +395,7 @@ export function attachTdm(ctx) {
   }
   function broadcast() {
     const slim = {}; for (const id of combatants()) { const s = R.st[id]; if (s) slim[id] = { k: s.k | 0, d: s.d | 0, zk: s.zk | 0, hp: Math.ceil(s.hp || 0) }; }
-    send({ t: 'tdr', n: R.n, ph: R.ph, left: Math.max(0, R.end - now()), sc: { R: R.sc.R | 0, B: R.sc.B | 0 }, tm: R.tm, st: slim, win: R.win, top: R.top, bots: R.bots.map(b => ({ id: b.id, name: b.name, tm: b.tm, gun: b.gun })) });
+    send({ t: 'tdr', map: mapId, n: R.n, ph: R.ph, left: Math.max(0, R.end - now()), sc: { R: R.sc.R | 0, B: R.sc.B | 0 }, tm: R.tm, st: slim, win: R.win, top: R.top, bots: R.bots.map(b => ({ id: b.id, name: b.name, tm: b.tm, gun: b.gun })) });
     send({ t: 'tdb', b: R.bots.map(b => [b.id, +b.x.toFixed(2), +b.z.toFixed(2), +((b.ry || 0).toFixed(2)), Math.ceil(b.hp), b.dead > 0 ? 1 : 0]), z: zeds.map(z => [z.id, +z.x.toFixed(2), +z.z.toFixed(2), +((z.ry || 0).toFixed(2)), Math.ceil(z.hp), z.dead > 0 ? 1 : 0]) });
   }
   function show(el, onn) { if (el) el.style.display = onn ? 'flex' : 'none'; }
@@ -468,7 +479,7 @@ export function attachTdm(ctx) {
   function markExit(onn) { for (const b of document.querySelectorAll('#hudr2 .rb')) if ((b.textContent || '').trim() === 'Exit') b.classList.toggle('td-exit', !!onn); }
   function cullTownZeds() { const Z = ctx.getZ && ctx.getZ(); if (!Z || !Z.zombies || !MAP) return; for (const z of Z.zombies) { if (!z || z.dead || !z.root) continue; const p = z.root.position; if (Math.abs(p.x - MAP.center.x) < MAP.hw + 22 && Math.abs(p.z - MAP.center.z) < MAP.hd + 22) { try { Z.hurt(z, 999999, { x: 1, z: 0 }, {}); } catch (e) { /* zed */ } } } }
   function applyRound(e) {
-    const prev = R.ph; R.n = e.n | 0; R.ph = e.ph || R.ph; R.end = now() + (+e.left || 0); if (e.sc) R.sc = { R: e.sc.R | 0, B: e.sc.B | 0 }; if (e.tm) R.tm = e.tm; if (e.st) R.st = e.st; R.win = e.win || null; R.top = e.top || R.top;
+    const prev = R.ph; if (!isHost() && e.map && e.map !== mapId) { swapMap(e.map); try { placeMe(spawnPointFor(myId())); } catch (e2) { /* spawn */ } } R.n = e.n | 0; R.ph = e.ph || R.ph; R.end = now() + (+e.left || 0); if (e.sc) R.sc = { R: e.sc.R | 0, B: e.sc.B | 0 }; if (e.tm) R.tm = e.tm; if (e.st) R.st = e.st; R.win = e.win || null; R.top = e.top || R.top;
     if (!isHost() && Array.isArray(e.bots)) { const keep = new Map(R.bots.map(b => [b.id, b])); R.bots = e.bots.map(b => Object.assign(keep.get(b.id) || { hp: 100, dead: 0, x: MAP.center.x, z: MAP.center.z, ry: 0, ksN: 0, ready: [], used: new Set(), ks: DEFAULT_LOAD.ks.slice() }, b)); for (const b of R.bots) if (!BOT.get(b.id)) { const m = actorMesh(b.tm, false); m.visible = true; BOT.set(b.id, m); } }
     if (prev !== R.ph) { if (R.ph === 'pod') showPod(); if (R.ph === 'res') { hidePod(); maybePayMatch(); showResults(); } if (prev === 'pod' && R.ph !== 'pod' && R.ph !== 'res') hidePod(); }
   }
@@ -507,13 +518,14 @@ export function attachTdm(ctx) {
     syncAcc += dt; if (isHost() && syncAcc > .35) { syncAcc = 0; broadcast(); }
     meAcc += dt; if (meAcc > .25) { meAcc = 0; send({ t: 'tdme', x: +me.x.toFixed(2), z: +me.z.toFixed(2), ry: +((me.ry || 0).toFixed(2)), hp: Math.ceil(me.hp) }); }
     for (const id of [...active.keys()]) if (id !== myId() && (!net.peers || !net.peers.has(id)) && now() - active.get(id) > 8000) active.delete(id);
+    try { if (MAP && MAP.updateRoofs) MAP.updateRoofs(me.x, me.z); } catch (e) { /* roofs */ }
     paintHud();
   }
   function camHook(cam) { if (!on || !POD || POD.done) return; try { POD.update(lastDt, cam); POD.camPose(cam); } catch (e) { /* pod */ } }
   function freezeMove() { return on && (R.ph === 'pod' || R.ph === 'res' || loadOpen || tipOpen); }
   function startMode() {
     if (on) return; on = true; shared(); try { SFX.preload(); } catch (e) { /* sfx */ }
-    try { const def = tdmMap('studio'); MAP = def.build({ scene, col, me, remotes, quality: 'low' }); buildGrid(); } catch (e) { console.warn('[tdm] map', e); on = false; return; }
+    try { buildMapNow(isHost() ? pickMap() : 'studio'); } catch (e) { console.warn('[tdm] map', e); on = false; return; }
     snapshotBag(); applyLoadout(); if (!D.top) buildDom(); document.body.classList.add('mptdm'); markExit(true); active.set(myId(), now());
     let seen = false; try { seen = localStorage.getItem('atq.tdm.tip') === '1'; } catch (e) { seen = true; } if (!seen) showTip();
     if (isHost()) setPhase('lobby', TD.LOBBY_S); send({ t: 'tdon' }); if (seen) { try { toast('Team Deathmatch · Red vs Blue', 2.2); } catch (e) { /* toast */ } }
@@ -522,7 +534,7 @@ export function attachTdm(ctx) {
     if (!on && !MAP) return; on = false; hidePod(); clearWorld(); for (const k of Object.keys(D)) { try { D[k].remove(); } catch (e) { /* dom */ } delete D[k]; }
     document.body.classList.remove('mptdm'); markExit(false); restoreDead();
     try { const VC = ctx.vc && ctx.vc(); if (VC && VC.setPeerMute && voiceTick._m) for (const [id, muted] of voiceTick._m) if (muted) VC.setPeerMute(id, false); } catch (e) { /* vc */ }
-    if (MAP) { try { MAP.dispose(); } catch (e) { /* map */ } MAP = null; } grid = null; freeShared();
+    if (MAP) { try { MAP.dispose(); } catch (e) { /* map */ } MAP = null; } mapId = ''; grid = null; freeShared();
     restoreBag(); Object.assign(R, { n: 0, ph: 'off', end: 0, tm: {}, sc: { R: 0, B: 0 }, st: {}, win: null, top: [], bots: [] }); active.clear();
     if (me.av && me.av.root) me.av.root.visible = true;
   }
@@ -534,6 +546,6 @@ export function attachTdm(ctx) {
       awardKills: n => { let c = 0; for (let i = 0; i < (n | 0); i++) { const foe = R.bots.find(b => b.tm !== myTeam() && !(b.dead > 0)); if (!foe) break; if (registerDeath(foe.id, myId())) c++; } return c; },
       killZed: () => { const z = zeds.find(q => !(q.dead > 0)); if (z) registerZombieKill(myId(), z); return !!z; },
       useStreak: id => useStreak(myId(), id), addProg: n => addProg(+n || 1, myId()), finish: () => endMatch(),
-      state: () => ({ ph: R.ph, sc: Object.assign({}, R.sc), ks, ready: ready.slice(), team: myTeam(), win: R.win, top: R.top.slice(), pref: bag && bag.pref, snapPref: snap && snap.pref, voiceAll, earned, stats, nBots: R.bots.length, nZ: zeds.length, map: MAP && MAP.stats }),
+      state: () => ({ ph: R.ph, sc: Object.assign({}, R.sc), ks, ready: ready.slice(), team: myTeam(), win: R.win, top: R.top.slice(), pref: bag && bag.pref, snapPref: snap && snap.pref, voiceAll, earned, stats, nBots: R.bots.length, nZ: zeds.length, map: MAP && MAP.stats, mapId, mapName: MAP && MAP.name }),
       load: () => load } };
 }
