@@ -73,10 +73,25 @@ export function applySeasonToScene(scene, season, opts = {}) {
   const mSolid = new THREE.MeshLambertMaterial({ vertexColors: true }), mGlow = new THREE.MeshBasicMaterial({ vertexColors: true }), mBulb = new THREE.MeshBasicMaterial({ color: 0xffffff }); parts.mats.push(mSolid, mGlow, mBulb);
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const mat4 = (x, y, z, ry = 0, s = 1, sy = s) => _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_up, ry), _s.set(s, sy, s)).clone();
-  const inst = (geo, mat, list, name, colors) => { if (!list.length) return null; parts.geos.push(geo); const im = new THREE.InstancedMesh(geo, mat, list.length); im.name = name; for (let i = 0; i < list.length; i++) { im.setMatrixAt(i, list[i]); if (colors) im.setColorAt(i, colors[i]); } im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; group.add(im); meshes.push(im); return im; };
+  const inst = (geo, mat, list, name, colors) => { if (!list.length) return null; addCols(geo, list, name); parts.geos.push(geo); const im = new THREE.InstancedMesh(geo, mat, list.length); im.name = name; for (let i = 0; i < list.length; i++) { im.setMatrixAt(i, list[i]); if (colors) im.setColorAt(i, colors[i]); } im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; group.add(im); meshes.push(im); return im; };
   const R = G.rng(1225 + season.id.length * 31), theme = season.theme;
   const onRoad = (x, z, pad = 1) => CFG.ZR.some(zr => Math.abs(z - zr) < ROAD_HALF + pad) || CFG.XR.some(xr => Math.abs(x - xr) < ROAD_HALF + pad);
-  const free = (x, z, r) => !onRoad(x, z, r + .6) && !(col && col.hit(x, z, r));
+  const doors = (W && W.doors) || [];
+  const keepOut = (x, z, r) => Math.hypot(x - SPAWN.x, z - SPAWN.z) < 3.5 + r || Math.hypot(x - hub.x, z - hub.z) < 3.0 + r || doors.some(d => Math.hypot(x - d.x, z - d.z) < 2.8 + r);
+  const free = (x, z, r) => !onRoad(x, z, r + .6) && !keepOut(x, z, r) && !(col && col.hit(x, z, r + .3));
+  // ---- solid decorations get a town collider (col.add, tag 'season'), switched off again in dispose. Flat floor bits (leaf piles, snow mounds, flower patches) and
+  //      particles / string lights / pole-hung wreaths need none. Low things (<= 1.05 m) get h = top so players can jump / climb onto them, never walk through. ----
+  const cols = [], NOCOL = new Set(['season-bulbs', 'season-pole-attach', 'season-leaves', 'season-mound', 'season-flowers']);
+  const solid = name => !(NOCOL.has(name) || /-glow$|-face$/.test(name));
+  const addCols = (geo, list, name) => {
+    if (!col || !solid(name)) return; if (/pole-base/.test(name) && theme !== 'halloween' && theme !== 'valentine' && theme !== 'summer') return; // flat bits at the pole feet
+    if (!geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox;
+    for (const m of list) { const el = m.elements, sx = Math.hypot(el[0], el[1], el[2]), sy = Math.hypot(el[4], el[5], el[6]), sz = Math.hypot(el[8], el[9], el[10]); const x = el[12], z = el[14];
+      const rx = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x)) * sx, rz = Math.max(Math.abs(bb.min.z), Math.abs(bb.max.z)) * sz, top = Math.max(.3, bb.max.y * sy);
+      let hx = rx, hz = rz; if (Math.abs(el[2]) > 1e-4 || Math.abs(el[8]) > 1e-4) { const r2 = Math.max(rx, rz); hx = hz = r2; }
+      hx = Math.max(.12, hx * .9); hz = Math.max(.12, hz * .9);
+      if (keepOut(x, z, Math.max(hx, hz))) continue;
+      cols.push(col.add(x - hx, x + hx, z - hz, z + hz, 'season', true, top <= 1.05 ? top : undefined)); } };
   const hubs = [{ x: hub.x + 20, z: hub.z, r: 24 }, { x: hub.x - 4, z: hub.z, r: 16 }, { x: 0, z: 55, r: 14 }, { x: 0, z: 0, r: 22 }];
   const spot = (r, tries = 40) => { for (let t = 0; t < tries; t++) { const rr0 = R(); const h = hubs[rr0 < .5 ? 0 : rr0 < .72 ? 1 : rr0 < .86 ? 2 : 3], a = R() * 6.283, d = Math.sqrt(R()) * h.r, x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (free(x, z, r)) return [x, z]; } return null; };
   const scatter = (n, r, fn) => { const k = Math.max(1, Math.round(n * B.scatter)); const out = []; for (let i = 0; i < k; i++) { const s = spot(r); if (s) out.push(fn(s[0], s[1], i)); } return out; };
@@ -135,7 +150,7 @@ export function applySeasonToScene(scene, season, opts = {}) {
   const stats = { draws: meshes.length, instances: instN, triangles: Math.round(tris), particles: meshes.find(m => m.isPoints) ? meshes.find(m => m.isPoints).geometry.attributes.position.count : 0, poles: lamps.length };
   let dead = false;
   function dispose() {
-    if (dead) return; dead = true; for (const f of parts.restore) { try { f(); } catch (e) { /* gone */ } } parts.restore.length = 0;
+    if (dead) return; dead = true; if (col) for (const c of cols) { try { col.set(c, false); } catch (e) { /* col */ } } cols.length = 0; for (const f of parts.restore) { try { f(); } catch (e) { /* gone */ } } parts.restore.length = 0;
     try { if (group.parent) group.parent.remove(group); } catch (e) { /* gl */ } for (const m of meshes) { try { m.dispose && m.dispose(); m.onBeforeRender = () => {}; } catch (e) { /* gl */ } }
     for (const g of parts.geos) { try { g.dispose(); } catch (e) { /* gl */ } } for (const m of parts.mats) { try { m.dispose(); } catch (e) { /* gl */ } } group.clear();
   }
