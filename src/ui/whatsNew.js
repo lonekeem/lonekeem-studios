@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.255 update
+export const HIGHLIGHTS = [ // v1.9.256 update
+  { ic: '🏅', b: 'Ranked seasons', s: 'Ranked is here: win online matches to climb from Bronze to Legend each month and earn badges, frames and weapon finishes.' },
   { ic: '👥', b: 'Friends and parties', s: 'Friends and parties: add friends with a short code, team up in a party of up to 6, and jump into a game together.' },
   { ic: '🏆', b: 'Free Season Pass and trophies', s: 'A free Season Pass is here, with daily login rewards and 43 trophies to collect. Keep playing any mode to earn your way up.' },
   { ic: '⏰', b: 'Friendly reminders', s: 'Friendly reminders: the game can now remind you when your daily streak is about to end and when a seasonal event starts. You can switch them off in Settings.' },
