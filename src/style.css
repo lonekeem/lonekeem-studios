@@ -224,7 +224,7 @@ body.atq-rest #prompt,body.atq-rest #mpt .prompt{top:auto;bottom:max(78px,calc(e
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.tabs button{padding:6px 12px;min-width:0}.tabs button.on{background:#3f7a4c;color:#fff}
 .glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:12px;text-align:left}
 .gi{background:rgba(20,32,24,.85);border:1px solid #2f4a36;border-radius:10px;padding:10px;font-size:13px}.gi b{font-size:15px;color:#e8efe4}.gi .st{color:#9fb39f;margin:4px 0}
-.gi button{padding:5px 10px;margin:4px 4px 0 0;min-width:0;font-size:12px}.gi.eq{border-color:#7fd49a}
+.gi button{padding:5px 10px;margin:4px 4px 0 0;min-width:0;font-size:12px}.gi.eq{border-color:#ffe08a;box-shadow:0 0 0 2px #ffe08a}
 
 /* v1.4 drive controls */
 #drive { position: fixed; inset: auto 0 0 0; height: 46vh; pointer-events: none; z-index: 31; }

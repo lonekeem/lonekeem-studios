@@ -4,6 +4,7 @@ import { skinTone } from './shaders.js';
 import * as C from './catalog.js';
 import * as K from './look.js';
 import { PRESETS, patIndex } from './cosmetics.js';
+import { ITEM_DEFAULTS } from './styleExtra.js';
 
 export const SEL_KEY = 'atq3.look'; // story-format selections (kept from the old screen, so earlier choices + owned outfits carry over)
 const pat = (n) => Math.max(0, C.PATTERNS.indexOf(n));
@@ -73,13 +74,37 @@ export function applySel(M, L, parts, OUTFIT) {
   if (L.parts) applyParts(M, L.parts);
   return M;
 }
+// One category at a time, so a hair or shirt tap cannot rebuild the rest of the body from the outfit template.
+export function patchLook(M, sel, part, OUTFIT) {
+  const src = Object.assign({}, sel || {});
+  // Body is chosen on the skin step. An outfit or shirt tap must not put the old sel.base back.
+  if (part !== 'skin') delete src.base;
+  if (part === 'outfit') {
+    src.parts = {};
+    const L = applySel(M, src, ['outfit'], OUTFIT);
+    if (sel && sel.outfit) L.outfit = sel.outfit;
+    return L;
+  }
+  if (part === 'clothes' || part === 'extra') return applySel(M, src, [part], OUTFIT);
+  delete src.parts;
+  return applySel(M, src, [part], OUTFIT);
+}
+const CLOTH_TONE = ['#ecebe6', '#1c2e5c', '#7a1f1f', '#2f5d3a', '#4a3a2a', '#3a4a6a', '#8a3a1e', '#2a2a30', '#c8a27a', '#d87a9a', '#5a4030', '#1b1c1f'];
+function toneFor(id) { let h = 0; const s = String(id || ''); for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return CLOTH_TONE[h % CLOTH_TONE.length]; }
+function clothColor(id, given, key) {
+  if (given) return given;
+  const d = ITEM_DEFAULTS[id];
+  if (d && d[key]) return d[key];
+  return key === 'c' ? toneFor(id) : '#f2f2f0';
+}
 function pieceWorn(id, extra = {}) {
   const pr = PRESETS[id];
-  if (pr) return { id: pr.id, c: extra.c || pr.c || '#888888', c2: extra.c2 || pr.c2 || '#ffffff', p: pr.p ? patIndex(pr.p) : (extra.p || 0) };
-  return { id, c: extra.c || '#888888', c2: extra.c2 || '#ffffff', p: extra.p || 0, sole: extra.sole, lace: extra.lace, sp: extra.sp };
+  const dfl = ITEM_DEFAULTS[id];
+  if (pr) return { id: pr.id, c: extra.c || pr.c || clothColor(pr.id, null, 'c'), c2: extra.c2 || pr.c2 || clothColor(pr.id, null, 'c2'), p: pr.p ? patIndex(pr.p) : (extra.p || 0) };
+  return { id, c: clothColor(id, extra.c, 'c'), c2: clothColor(id, extra.c2, 'c2'), p: extra.p != null ? extra.p : (dfl && dfl.p) || 0, sole: extra.sole, lace: extra.lace, sp: extra.sp };
 }
 function pieceAcc(id, extra = {}) {
-  return { id, m: extra.m ?? 1, g: extra.g ?? 0, c: extra.c || '#2b2b30', c2: extra.c2 || '#f2f2f0', p: extra.p || 0 };
+  return { id, m: extra.m ?? 1, g: extra.g ?? 0, c: clothColor(id, extra.c, 'c'), c2: extra.c2 || '#f2f2f0', p: extra.p || 0 };
 }
 export function applyParts(M, parts) {
   if (!parts) return M;

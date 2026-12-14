@@ -11,12 +11,13 @@ import { googleAllowed } from '../ui/gate.js';
 import * as COS from './cosmetics.js';
 import { CATS, ICONS, HAIR_CATS, ITEM_DEFAULTS, NEW_IDS } from './styleExtra.js'; // Style Pack: categories, icons, NEW badges, first-pick defaults
 import { voicePickerEl, resolveVoice, setPlayerVoice, KEEM_VOICE, bodyGender, DEFAULT_VOICE, voicesFor, keemLocked } from './voices.js';
+import { commitAppearance, playableBase, getPlayLook, selFromLook } from './chars.js';
 
 const CSS = `
 #mpc{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 30%,#3b4252 0%,#1c2029 70%);color:#eef0f4;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;user-select:none}
 #mpc *{box-sizing:border-box}#mpc .hd{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#12151bcc;z-index:3}
 #mpc .hd b{flex:1;font-size:15px;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mpc button{font:inherit;color:inherit;background:#2a303c;border:1px solid #3a4352;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}
-#mpc button:active{background:#3b4558}#mpc button.on{background:#d98a2b;border-color:#f0a947;color:#1a1208}#mpc button.pri{background:#2f8f5b;border-color:#49b97c}
+#mpc button:active{background:#3b4558}#mpc button.on{background:#d98a2b;border-color:#ffe08a;color:#1a1208;box-shadow:0 0 0 3px #ffe08a}#mpc button.pri{background:#2f8f5b;border-color:#49b97c}
 #mpc .vlist{display:flex;flex-direction:column;gap:6px}#mpc .vrow{display:flex;align-items:stretch;gap:6px}#mpc .vrow .vpick{flex:1;min-height:44px;text-align:left;padding:7px 10px;border-radius:10px;border:1px solid #3a4352;background:#1b212c;color:#eef0f4}#mpc .vrow.on .vpick,#mpc .vrow .vpick.on{border-color:#49b97c;background:#1a3a28}#mpc .vrow .vpick b{display:block;font:700 13px system-ui}#mpc .vrow .vblurb{display:block;font:600 11px/1.25 system-ui;opacity:.75;margin-top:2px}#mpc .vrow .vprev{flex:none;min-width:64px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid #f0a94766;background:#12151bcc;color:#f0a947;font:700 11px system-ui}#mpc .vrow.soon{opacity:.58}#mpc .vrow.soon .vpick{border-color:#2a303c;background:#12151b;color:#9aa89e;cursor:default}#mpc .vrow.soon .vblurb{color:#f0a947;opacity:.95}
 #mpc .stage{min-width:0;position:relative;flex:1 1 44%;min-height:150px}#mpc canvas{width:100%;height:100%;display:block}
 #mpc .acct{position:absolute;left:8px;top:46px;z-index:3;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:92%;font-size:12px;background:#12151bcc;border-radius:8px;padding:4px 6px}#mpc .acct button{padding:5px 8px;font-size:12px}#mpc .acct .gsi{background:#fff;color:#222;border-color:#fff;font-weight:600}#mpc .cam{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:row;flex-wrap:wrap;gap:5px;max-width:92%}#mpc .cam button{padding:5px 8px;font-size:12px;background:#12151bcc}
@@ -41,9 +42,11 @@ const CSS = `
 const el = (t, p = {}, ...kids) => { const e = document.createElement(t); for (const k in p) { if (k === 'cls') e.className = p[k]; else if (k === 'on') for (const ev in p.on) e.addEventListener(ev, p.on[ev]); else if (k === 'html') e.innerHTML = p[k]; else e.setAttribute(k, p[k]); } for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
 const clone = o => JSON.parse(JSON.stringify(o));
 
-export async function openCreator({ onClose, onPlay } = {}) {
+export async function openCreator({ onClose, onPlay, look: initial } = {}) {
   if (!document.getElementById('mpc-css')) document.head.append(el('style', { id: 'mpc-css' }, CSS));
-  let look = K.loadLook() || K.defaultLook('mp_m1'); let favs = K.loadFavs(); const undo = [];
+  let src = initial;
+  if (!src) { try { src = getPlayLook(); } catch (e) { src = null; } }
+  let look = src ? playableBase(src) : (K.loadLook() || K.defaultLook('mp_m1')); let favs = K.loadFavs(); const undo = [];
   const root = el('div', { id: 'mpc' }); const hd = el('div', { cls: 'hd' }); const stage = el('div', { cls: 'stage' }); const pn = el('div', { cls: 'pn' }); const tabsEl = el('div', { cls: 'tabs' }); const body = el('div', { cls: 'body' });
   pn.append(tabsEl, body); root.append(hd, stage, pn); document.body.append(root);
   const canvas = el('canvas'); stage.append(canvas);
@@ -204,7 +207,7 @@ export async function openCreator({ onClose, onPlay } = {}) {
   const nameIn = el('input', { value: look.name, on: { input: e => { look.name = e.target.value; if (!collectIds(look).some(isUnpaid)) K.saveLook(look); } }, style: 'background:#12151bcc;border:1px solid #3a4352;color:#fff;border-radius:8px;padding:6px 8px;width:30%;min-width:90px;font-size:13px' });
   hd.append(el('button', { on: { click: close } }, '‹ Back'), el('b', {}, 'Character · Multiplayer (Beta)'), nameIn,
     el('button', { on: { click: () => { push(); look = K.randomLook(look.base.startsWith('mp_f') === (Math.random() < .5) ? look.base : undefined); rebuild(look.base).then(() => { renderBody(); nameIn.value = look.name; }); } } }, '🎲'), el('button', { on: { click: () => { const u = undo.pop(); if (u) { look = u; rebuild(look.base).then(() => renderBody()); } } } }, '↶'),
-    el('button', { on: { click: () => { push(); look = K.defaultLook(look.base); rebuild(look.base).then(() => { renderBody(); nameIn.value = look.name; }); } } }, 'Reset'), el('button', { cls: 'pri', on: { click: () => { look = stripUnpaid(look, ownedSnap); if (keemLocked(look)) look.voice = KEEM_VOICE; else look.voice = resolveVoice(look); setPlayerVoice(look.voice, look); K.saveLook(look); close(true); } } }, 'Save & enter'));
+    el('button', { on: { click: () => { push(); look = K.defaultLook(look.base); rebuild(look.base).then(() => { renderBody(); nameIn.value = look.name; }); } } }, 'Reset'), el('button', { cls: 'pri', on: { click: () => { look = stripUnpaid(look, ownedSnap); if (keemLocked(look)) look.voice = KEEM_VOICE; else look.voice = resolveVoice(look); setPlayerVoice(look.voice, look); look.exact = true; try { commitAppearance(look, selFromLook(look)); } catch (e) { K.saveLook(look); } close(true); } } }, 'Save & enter'));
   stage.append(el('div', { cls: 'cam' }, ['full', 'upper', 'head', 'hands', 'feet'].map(v => el('button', { on: { click: () => setView(v) } }, v[0].toUpperCase() + v.slice(1))), el('button', { on: { click: e => { animMode.v = animMode.v === 'walk' ? 'idle' : 'walk'; e.target.classList.toggle('on'); } } }, 'Walk')));
   // account (Google sign-in; guests can still play) + admin-only 'Play as Keem' (his story voice, look and animations), shown only for the admin role
   const kb = el('button', { cls: 'pri', style: 'display:none;background:#b8741c;border-color:#e0a050', on: { click: () => { look = stripUnpaid(look, ownedSnap); K.saveLook(look); look = Object.assign({}, clone(look), { exclusive: 'skin.keem_story', name: 'Keem', outfit: look.outfit, voice: KEEM_VOICE }); close(true); } } }, 'Play as Keem'); hd.append(kb); window.__mpKeemBtn = kb;
