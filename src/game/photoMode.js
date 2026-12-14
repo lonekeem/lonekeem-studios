@@ -55,7 +55,10 @@ export function photoOpen(g, onExit) {
   photoApply(g);
 }
 export function photoClose(g) {
-  const S = g.photo; if (!S) return; g.photo = null; document.body.classList.remove('photo'); if (ui) ui.root.classList.add('hidden'); const gl = $('#gl'); if (gl) gl.style.filter = ''; $('#phVig')?.classList.add('hidden');
+  const S = g.photo; if (!S) return; g.photo = null; document.body.classList.remove('photo'); if (ui) ui.root.classList.add('hidden');
+  const gl = viewCanvas(g); if (gl) gl.style.filter = ''; const story = $('#gl'); if (story && story !== gl) story.style.filter = '';
+  $('#phVig')?.classList.add('hidden');
+  try { window.__padHoldEdges = performance.now() + 480; } catch (e) { /* padnav swallows the button that closed photo mode so Circle does not also resume */ }
   S.onExit && S.onExit();
 }
 // called every rendered frame while photo mode is open (after the game's own camera code, before render)
@@ -72,15 +75,15 @@ function clampT(g) { const S = g.photo, h = S.home, dx = S.tgt.x - h.x, dz = S.t
 function orbit(g, dx, dy) { const S = g.photo; S.yaw -= dx * .0085; S.pitch = Math.max(-.35, Math.min(1.35, S.pitch + dy * .0065)); }
 function zoom(g, f) { const S = g.photo; S.dist = Math.max(.7, Math.min(14, S.dist * f)); }
 function pan(g, dx, dy) { const S = g.photo, k = .0028 * Math.max(1.2, S.dist); const rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw); S.tgt.x -= rx * dx * k; S.tgt.z -= rz * dx * k; S.tgt.y += dy * k; clampT(g); }
-function setFilter(g, f) { g.photo.filter = f; const gl = $('#gl'); if (gl) gl.style.filter = cssOf(f); ui.chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === f.id)); $('#phVig').classList.toggle('hidden', !(f.vig || g.photo.vig)); }
+function viewCanvas(g) { return (g && g.renderer && g.renderer.domElement) || $('#gl'); }
+function setFilter(g, f) { g.photo.filter = f; const gl = viewCanvas(g); if (gl) gl.style.filter = cssOf(f) || ''; ui.chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === f.id)); $('#phVig').classList.toggle('hidden', !(f.vig || g.photo.vig)); }
 
 function build(g) {
   const root = document.createElement('div'); root.id = 'photo'; root.className = 'hidden';
   root.innerHTML = `<div id="phVig" class="hidden"></div><div id="phFlash"></div><div id="phPad"></div>
   <div class="phTop"><div class="phChips">${FILTERS.map(f => `<button data-f="${f.id}">${f.name}</button>`).join('')}</div></div>
   <div class="phHint">Drag to orbit · pinch to zoom · two fingers to move</div>
-  <div class="phBot"><button id="phDone">✕ Done</button><button id="phShot" aria-label="Take photo"><span></span></button><div class="phR"><button id="phVigB">Vignette</button><button id="phReset">Reset</button></div></div>
-  <button id="phEye" aria-label="Hide or show the buttons">👁 Hide HUD</button>
+  <div class="phBot"><button id="phDone">Done</button><button id="phShot" aria-label="Take photo"><span></span></button><div class="phR"><button id="phEye" aria-label="Hide or show the buttons">Hide HUD</button><button id="phVigB">Vignette</button><button id="phReset">Reset</button></div></div>
   <div id="phMsg"></div>`;
   document.body.appendChild(root);
   ui = { root, chips: root.querySelector('.phChips'), hint: root.querySelector('.phHint'), vig: root.querySelector('#phVigB') };
@@ -105,19 +108,19 @@ function build(g) {
 }
 
 // ---- PAD-HOOK / v1.9.240 additions ----
-export function toggleHud(g) { const S = g.photo; if (!S || !ui) return; S.clean = !S.clean; ui.root.classList.toggle('clean', S.clean); const b = ui.root.querySelector('#phEye'); if (b) b.textContent = S.clean ? '👁 Show HUD' : '👁 Hide HUD'; }
+export function toggleHud(g) { const S = g.photo; if (!S || !ui) return; S.clean = !S.clean; ui.root.classList.toggle('clean', S.clean); const b = ui.root.querySelector('#phEye'); if (b) b.textContent = S.clean ? 'Show HUD' : 'Hide HUD'; }
 export function stepFilter(g, d) { const S = g.photo; if (!S) return; const i = FILTERS.findIndex(f => f.id === S.filter.id); setFilter(g, FILTERS[(i + d + FILTERS.length) % FILTERS.length]); msg(S.filter.name); }
 export function toggleVig(g) { if (ui && g.photo) ui.vig.onclick(); }
 export function resetCam(g) { const S = g.photo; if (!S) return; S.tgt.copy(S.home); Object.assign(S, S.home0); }
 const PAD_API = { orbit: (g, dx, dy) => orbit(g, dx, dy), zoom: (g, f) => zoom(g, f), snap: (g) => snap(g), close: (g) => photoClose(g), filter: stepFilter, hud: toggleHud, vig: toggleVig, reset: resetCam };
 let cssDone = false;
 function cssOnce() { if (cssDone) return; cssDone = true; const st = document.createElement('style'); st.id = 'photoCss'; st.textContent = `
-#photo .phChips button,#photo .phR button,#phDone{min-height:46px;padding:10px 18px;font:700 16px system-ui;border-radius:23px}
-#phShot{width:78px;height:78px}#phShot span{width:56px;height:56px}
-#photo .phHint{top:66px;font-size:15px}
-#phEye{position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 60px);pointer-events:auto;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid rgba(243,233,220,.35);background:rgba(10,18,14,.72);color:#f3e9dc;font:700 14px system-ui;margin:0;width:auto;min-width:0}
+#photo .phChips button,#photo .phR button,#phDone,#phEye{box-sizing:border-box;min-height:54px;min-width:54px;padding:10px 16px;font:700 16px system-ui;border-radius:16px}
+#phShot{box-sizing:border-box;width:78px;height:78px;min-width:78px;min-height:78px}#phShot span{width:56px;height:56px}
+#photo .phHint,#phMsg{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 100px);font-size:15px;max-width:min(640px,calc(100% - 24px));white-space:normal;text-align:center}
+#phEye{position:static;pointer-events:auto;margin:0;width:auto}
 #photo.clean .phTop,#photo.clean .phBot,#photo.clean .phHint,#photo.clean #phMsg{visibility:hidden}
-#photo.clean #phEye{opacity:.3}
+#photo.clean #phEye{visibility:visible;opacity:1;position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:62}
 body.photo #mpt .top,body.photo #mpt .btns,body.photo #mpt .stick,body.photo #mpt .chatui,body.photo #mpt .infbar,body.photo #mpt .mini,body.photo #mpl,body.photo .chold,body.photo #mpt .pausep{display:none!important}
 `; document.head.appendChild(st); }
 

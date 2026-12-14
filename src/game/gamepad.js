@@ -41,7 +41,10 @@ export function psify(html) { if (padKind() === 'xbox') return html;
   return String(html).replace(/(<kbd class="pg[^"]*">)(A|B|X|Y|LB|RB|LT|RT|View|Start)(<\/kbd>)/g, (m, a, t, c) => a + (PS[t] || t) + c); }
 
 // ---- rumble ----
+// Controller motors only (vibrationActuator / the pad's own haptic actuator).
+// Never navigator.vibrate: that buzzes the phone, and Keem rejected phone buzz.
 export function rumble(strong = .5, weak = .5, ms = 80) {
+  try { const s = window.__atq && window.__atq.game && window.__atq.game.settings; if (s && s.padVib === false) return; } catch (e) { /* settings not ready */ }
   if (!st.vib) return; const t = performance.now(); if (t - st.lastUse > 20000 || t - st.lastRumble < 35) return; // only while the pad is what the player is using
   const p = activePad(); if (!p) return; st.lastRumble = t;
   try { const a = p.vibrationActuator; if (a && a.playEffect) { const r = a.playEffect('dual-rumble', { startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak), strongMagnitude: Math.min(1, strong) }); r && r.catch && r.catch(() => { }); return; }
@@ -56,9 +59,12 @@ if (typeof window !== 'undefined') window.__padRumble = (k, s) => rumbleKind(k, 
 export function radial(x, y, dead, pow = 1) { const m = Math.hypot(x, y); if (m <= dead) return { x: 0, y: 0, m: 0 }; const s = Math.min(1, (m - dead) / (1 - dead)), k = Math.pow(s, pow) / m; return { x: x * k, y: y * k, m: s }; }
 export const LOOK_POW = 1.75;
 
-export function padDrive() { // R2 gas, L2 brake, left stick steer (used by game/pctl.js stepVehicle)
+export function padDrive() { // R2 gas, L2 brake, left stick steer (used by game/pctl.js stepVehicle). Stick-up is not gas.
   const p = activePad(); if (!p) return null; const v = i => (p.buttons[i] ? (p.buttons[i].value != null ? p.buttons[i].value : (p.buttons[i].pressed ? 1 : 0)) : 0);
-  const s = radial(p.axes[0] || 0, p.axes[1] || 0, .12, 1.25); return { gas: v(BTN.R2) > .05 ? v(BTN.R2) : 0, brk: v(BTN.L2) > .05 ? v(BTN.L2) : 0, steer: s.x, use: performance.now() - st.lastUse < 4000 }; }
+  const s = radial(p.axes[0] || 0, p.axes[1] || 0, .12, 1.25);
+  const gas = v(BTN.R2) > .05 ? v(BTN.R2) : 0, brk = v(BTN.L2) > .05 ? v(BTN.L2) : 0, steer = s.x;
+  if (gas || brk || Math.abs(steer) > .08) st.lastUse = performance.now(); // a trigger or a steer is the player using the pad, even if gameplay poll has not run yet
+  return { gas, brk, steer, use: performance.now() - st.lastUse < 4000 }; }
 
 // ---- gameplay poll (called from Input.poll; replaces the old inline gamepad block) ----
 export function padPoll(I, dt) {
@@ -66,11 +72,14 @@ export function padPoll(I, dt) {
   if (!p) { st.kind = 'none'; return false; }
   st.kind = kindOf(p); st.id = p.id; const ax = p.axes || [];
   const B = (i, th = .5) => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > th));
-  const t = performance.now(), gap = t - st.padT > 800; st.padT = t;
+  const t = performance.now();
   if (B(0) || B(1) || B(2) || B(3) || B(7, .2) || B(6, .2) || Math.hypot(ax[0] || 0, ax[1] || 0) > .3 || Math.hypot(ax[2] || 0, ax[3] || 0) > .3) st.lastUse = t;
-  // a menu / photo mode is up (pause, town panel, creator…) or we just came back from one: re-arm without edges so the Cross that pressed "Continue" doesn't also jump
+  // a menu / photo mode is up, or this is the first frame back from a hidden tab: re-arm without edges
+  // so the Cross that pressed "Continue" doesn't also jump. A slow frame must NOT do this — on a heavy
+  // first load the old 800ms gap ate every press (Cross never jumped, Square never reloaded).
   const hold = window.__padMenu || (document.body && document.body.classList.contains('photo'));
-  if (hold || gap) { for (let i = 0; i < p.buttons.length; i++) st.prev[i] = B(i, i === 6 || i === 7 ? .2 : .5); if (hold) return true; }
+  const woke = !document.hidden && st.wasHidden; st.wasHidden = !!document.hidden;
+  if (hold || woke) { for (let i = 0; i < p.buttons.length; i++) st.prev[i] = B(i, i === 6 || i === 7 ? .2 : .5); if (hold) return true; }
   const PD = Math.max(.08, I.padDead || .15), PS_ = set.padSens || 1, sens = set.sens || 1;
   // move: radial dead-zone, linear after it (a gentle push still walks)
   const m = radial(ax[0] || 0, ax[1] || 0, PD, 1); if (m.m > 0) I.move.set(m.x, m.y);

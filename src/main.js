@@ -709,7 +709,7 @@ $('#btnCustom').textContent = 'My Character'; $('#btnCustom').onclick = () => op
 $('#btnArmory').onclick = () => { back = '#title'; openShop(); }; $('#btnInvT').onclick = () => { back = '#title'; openInv(); };
 $('#btnPShop').onclick = () => { back = '#pause'; openShop(); }; $('#btnPInv').onclick = () => { back = '#pause'; openInv(); };
 $('#btnSettings').onclick = () => { back = '#title'; state = 'settings'; showScreen('#settings'); }; $('#btnControls').onclick = () => { subFrom = '#settings'; showScreen('#controls'); }; $('#btnCredits').onclick = () => { subFrom = '#settings'; showScreen('#credits'); };
-$('#btnPhoto').onclick = () => { if (!game || state !== 'paused') return; state = 'photo'; showScreen(null); photoOpen(game, () => { state = 'paused'; showScreen('#pause'); }); };
+$('#btnPhoto').onclick = () => { if (!game || state !== 'paused') return; state = 'photo'; game.paused = true; /* PHOTO-HOOK: story photo mode keeps the world frozen */ showScreen(null); photoOpen(game, () => { state = 'paused'; game.paused = true; showScreen('#pause'); }); };
 $('#btnPControls').onclick = () => { subFrom = '#pause'; showScreen('#controls'); };
 $('#btnPauseSettings').onclick = () => { back = '#pause'; state = 'settings'; showScreen('#settings'); };
 $('#btnResume').onclick = resume; $('#btnPause').onclick = e => { e.stopPropagation(); pause(); };

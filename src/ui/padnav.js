@@ -8,9 +8,11 @@ import { glyph as padGlyph, hintFor } from '../game/gamepad.js'; // PAD-HOOK
 
 const CAND = 'button, [role=button], input:not([type=hidden]), select, textarea, a[href], #mpc .sw i, [data-pad]';
 // Gameplay HUD: never a menu, never focusable by the pad.
-const HUD = '#hud, #touch, #hudr, #drive, #dlg, #lookRing, #wbar, #skipObj, #tutHud, #rwToast, #toast, #cine, #mpt .top, #mpt .btns, #mpt .stick, #mpt .chatui, #mpt .infbar, #mpt .mini, #mpl, .chold, #photo'; // PAD-HOOK: photo mode drives its own pad controls
+const HUD = '#hud, #touch, #hudr, #drive, #dlg, #lookRing, #wbar, #skipObj, #tutHud, #rwToast, #toast, #cine, #mpt .top, #mpt .btns, #mpt .stick, #mpt .chatui, #mpt .infbar, #mpt .mini, #mpl, .chold, #photo, #padTip, #netPill, #netPillTip'; // PAD-HOOK: photo mode, the controller card, and the connection pill are not menus (a pill must not swallow the pad)
 const CSS = `.padfocus{outline:3px solid #ffd54a !important;outline-offset:2px !important;box-shadow:0 0 0 6px #ffd54a44,0 0 14px #ffd54acc !important;position:relative;z-index:2}
 body.pad #touch, body.pad #mpt .btns, body.pad #mpt .stick{opacity:0 !important;transition:opacity .25s}
+#padTip{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:70;max-width:min(520px,calc(100% - 24px));background:rgba(10,18,14,.94);color:#f3e9dc;border:1px solid rgba(243,233,220,.45);border-radius:14px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;pointer-events:auto;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #000a}
+#padTip p{margin:0}#padTip button{box-sizing:border-box;min-width:54px;min-height:54px;padding:0 14px;border:0;border-radius:12px;background:#f3e9dc;color:#13201a;font:700 16px system-ui,sans-serif}
 kbd.pg{display:inline-flex;align-items:center;justify-content:center;min-width:1.35em;height:1.35em;padding:0 .2em;border-radius:50%;font:700 .78em system-ui,sans-serif;color:#fff;background:#3b3f48;border:1px solid #fff6;vertical-align:.05em;margin:0 .15em}
 kbd.pg.a{background:#2e8b3e}kbd.pg.b{background:#b8332e}kbd.pg.x{background:#2f62c4}kbd.pg.y{background:#c9a21e;color:#111}kbd.pg.sh{border-radius:.4em;font-size:.68em;padding:0 .35em}`;
 
@@ -57,7 +59,20 @@ function tabs(d) { const f = st.focus; let bar = null;
   const bs = [...bar.querySelectorAll('button')].filter(vis); let i = bs.findIndex(b => b.matches('.on, .sel, .active, [aria-selected=true]')); if (i < 0) i = 0;
   const n = bs[(i + d + bs.length) % bs.length]; n.click(); setTimeout(() => { setFocus(null); }, 0); return true; }
 
-function markPad(on) { if (on === st.on) return; st.on = on; document.body.classList.toggle('pad', on); window.dispatchEvent(new CustomEvent('atq:padmode', { detail: on })); if (!on) setFocus(null); }
+function hidePadTip(save) { const el = document.getElementById('padTip'); if (!el) return; el.remove(); if (save) { try { localStorage.setItem('atq.pad.tip', '1'); } catch (e) { /* private mode */ } } }
+function maybePadTip() {
+  let seen = false; try { seen = localStorage.getItem('atq.pad.tip') === '1'; } catch (e) { seen = true; }
+  if (seen || document.getElementById('padTip')) return;
+  const play = (window.__atq && window.__atq.state === 'play') || document.body.classList.contains('mptown');
+  if (!play || document.body.classList.contains('photo')) return;
+  const el = document.createElement('div'); el.id = 'padTip';
+  el.innerHTML = `<p><b>Controller on.</b> ${padGlyph('jump')} jump · ${padGlyph('crouch')} crouch · ${padGlyph('use')} use or reload · ${padGlyph('fire')} shoot. Touch the screen and the buttons come back.</p><button type="button">OK</button>`;
+  document.body.appendChild(el);
+  const done = () => hidePadTip(true);
+  el.querySelector('button').addEventListener('click', done);
+  el._t = setTimeout(done, 8000);
+}
+function markPad(on) { if (on === st.on) return; st.on = on; document.body.classList.toggle('pad', on); window.dispatchEvent(new CustomEvent('atq:padmode', { detail: on })); if (!on) setFocus(null); if (on) maybePadTip(); }
 export const padMode = () => st.on;
 // Prompt helpers shared by story + town: the hand/use glyph and objective hints.
 export const useGlyph = () => st.on ? padGlyph('use') : '✋'; // PAD-HOOK: PlayStation □ / Xbox Ⓧ (game/gamepad.js)
@@ -74,6 +89,9 @@ function frame() {
   let list = null;
   if (now - (st.lc || 0) > 150 || anyB || anyA) { st.lc = now; list = candidates(); st.list = list; st.menu = list.length > 0; } else list = st.list || [];
   window.__padMenu = st.menu;
+  if (st.menu) hidePadTip(true); // the card is for play, not for a menu sitting under it
+  // the button that just closed photo mode must not also press Resume / jump
+  if (window.__padHoldEdges && now < window.__padHoldEdges) { st.prev = Object.fromEntries(p.buttons.map((b, i) => [i, B(i)])); return; }
   if (!st.menu) { if (st.focus) setFocus(null); st.prev = Object.fromEntries(p.buttons.map((b, i) => [i, B(i)])); return; }
   if (st.on && (!st.focus || !st.focus.isConnected || !list.includes(st.focus))) setFocus(pickDefault(list));
   const edge = i => { const v = B(i); const e = v && !st.prev[i]; st.prev[i] = v; return e; };

@@ -54,11 +54,18 @@ const yaw0 = await q(() => +window.__atq.game.cam.yaw.toFixed(3)); await P.axis(
 const lookAcc = await q(() => [window.__atq.game.input.look.x, window.__atq.game.input.look.y]); log('7 right stick look', { yaw0, yaw1, lookAcc });
 await P.hold('LT', 1); await p.waitForTimeout(600); const aim = await q(() => window.__atq.game.state.aim); await shot('08-aim'); await P.hold('RT', 1); await p.waitForTimeout(900); await P.hold('RT', 0); await P.hold('LT', 0); await p.waitForTimeout(300);
 log('8 LT aim + RT fire', { aim, fires: await q(() => window.__fires) });
-const cur0 = await q(() => window.__atq.game.save.cur); await P.press('RB'); await p.waitForTimeout(400); const cur1 = await q(() => window.__atq.game.save.cur); await P.press('RIGHT'); await p.waitForTimeout(400); const cur2 = await q(() => window.__atq.game.save.cur);
-log('9 weapon switch RB, d-pad right', [cur0, cur1, cur2]);
-for (const k of ['A', 'Y', 'B', 'LB', 'R3', 'X', 'DOWN', 'VIEW']) { await P.press(k); await p.waitForTimeout(500); }
-await P.press('R3'); await P.press('VIEW');
-log('10 edges seen (Y reload, A jump, B roll, LB grenade, R3 crouch, X use, Dn heal, View cam)', await q(() => window.__edges.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {})));
+const cur0 = await q(() => window.__atq.game.save.cur); await P.press('Y'); await p.waitForTimeout(400); const cur1 = await q(() => window.__atq.game.save.cur); await P.press('RIGHT'); await p.waitForTimeout(400); const cur2 = await q(() => window.__atq.game.save.cur);
+log('9 weapon switch Triangle/Y and d-pad right', [cur0, cur1, cur2]);
+await q(() => { window.__edges.length = 0; window.__atq.game.nearUse = () => null; });
+for (const k of ['A', 'B', 'X', 'Y', 'LB', 'RB', 'R3', 'UP', 'DOWN', 'VIEW']) { await P.press(k); await p.waitForTimeout(400); }
+const edges = await q(() => window.__edges.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {}));
+log('10 edges (A/Cross jump, B/Circle crouch, X/Square reload, Y/Triangle swap, LB/L1 roll, RB/R1 grenade, R3 camera, UP use, DOWN heal, VIEW camera)', edges);
+const need = { jump: 1, crouch: 1, reload: 1, swap: 1, roll: 1, gren: 1, view: 1, use: 1, heal: 1 };
+const miss = Object.entries(need).filter(([k, n]) => (edges[k] || 0) < n).map(([k]) => k);
+if (miss.length) { console.log('FAIL mapping', miss); process.exitCode = 1; }
+await q(() => { window.__edges.length = 0; window.__atq.game.nearUse = () => ({ label: 'Open door', fn() { } }); });
+await P.press('X'); await p.waitForTimeout(400);
+log('10b Square next to something is use, not reload', await q(() => window.__edges.slice()));
 await P.axis(1, -1); await P.press('L3'); await p.waitForTimeout(500); const run = await q(() => window.__atq.game.input.run); await P.axis(1, 0); await p.waitForTimeout(300); const run2 = await q(() => window.__atq.game.input.run); log('11 L3 sprint latch', { whileMoving: run, afterStickReleased: run2 });
 await P.press('START'); await p.waitForTimeout(700); log('12 Start pauses', { state: await q(() => window.__atq.state), padMenu: await q(() => window.__padMenu), focus: await P.focus() }); await shot('09-pause-focus');
 await P.press('DOWN'); log('12b pause d-pad', await P.focus()); await P.press('UP');
