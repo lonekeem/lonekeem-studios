@@ -57,7 +57,7 @@ export async function enterLobby({ look, onExit } = {}) {
   const me = { av: null, x: 0, z: 6, ry: 0, sp: 0, drv: false, vx: 0 }; const remotes = new Map();
   const mkAvatar = async (lk) => { const tpl = await loadBase(lk.base); const av = new Avatar(tpl); dress(av, lk); return av; };
   me.av = await mkAvatar(look); scene.add(me.av.root); const myTag = nameTag(net.me.name); scene.add(myTag);
-  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { x: 0, z: 0, ry: 0, sp: 0, tx: 0, tz: 0, tr: 0, t: 0 }; remotes.set(p.id, r); } if (!p.look) return; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; scene.add(av.root); if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player'); scene.add(r.tag); };
+  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { x: 0, z: 0, ry: 0, sp: 0, tx: 0, tz: 0, tr: 0, t: 0 }; remotes.set(p.id, r); } if (!p.look) return; r.look = p.look; const av = await mkAvatar(p.look); if (r.av) { scene.remove(r.av.root); r.av.dispose(); } r.av = av; scene.add(av.root); if (r.tag) scene.remove(r.tag); r.tag = nameTag(p.name || 'Player'); scene.add(r.tag); };
   net.onLeave = p => { const r = remotes.get(p.id); if (r) { r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && scene.remove(r.tag); remotes.delete(p.id); } };
   net.onCar = c => { if (car.userData.driver === 'me') return; car.userData.net = c; };
   // input
@@ -88,7 +88,7 @@ export async function enterLobby({ look, onExit } = {}) {
     if (me.drv) camYaw = me.ry; info.textContent = 'Players online: ' + (net.peers.size + 1) + ' · KL street test';
     renderer.render(scene, cam); requestAnimationFrame(frame);
   }
-  function exit(edit) { running = false; removeEventListener('keydown', kd); removeEventListener('keyup', ku); net.close(); try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gl */ } root.remove(); delete window.__mpLobby; if (edit === true) { import('./creator.js').then(m => m.openCreator({ onClose: onExit, onPlay: l => enterLobby({ look: l, onExit }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
+  function exit(edit) { running = false; removeEventListener('keydown', kd); removeEventListener('keyup', ku); net.close(); try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gl */ } root.remove(); delete window.__mpLobby; if (edit === true) { import('./creator.js').then(m => m.openCreator({ look, onClose: onExit, onPlay: l => enterLobby({ look: l, onExit }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
   window.__mpLobby = { me, net, remotes, car, cam, scene, setPos: (x, z) => { me.x = x; me.z = z; }, key: (k, v) => { keys[k] = v; }, peers: () => net.peers.size, camYaw: v => { camYaw = v; } };
   requestAnimationFrame(frame); return window.__mpLobby;
 }

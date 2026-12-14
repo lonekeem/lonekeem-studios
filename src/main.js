@@ -436,29 +436,21 @@ async function loadOutfits() {
 }
 async function applyStoreOutfit(id) {
   save.outfits = [...new Set(['classic', ...(save.outfits || []), id])];
-  let sel = { outfit: id };
+  let sel = { outfit: id, parts: {} };
   try { sel = Object.assign({}, JSON.parse(LS.getItem('atq3.look') || '{}') || {}, { outfit: id, parts: {} }); } catch (e) { sel = { outfit: id, parts: {} }; }
   try { LS.setItem('atq3.look', JSON.stringify(sel)); } catch (e) {}
   try {
     const SL = await import('./mp/storeLook.js');
-    const K = await import('./mp/look.js');
-    const { saveProfile, getProfile } = await import('./mp/profile.js');
+    const chars = await import('./mp/chars.js');
     const { OUTFIT } = await loadOutfits();
-    const L = SL.applySel(K.loadLook() || K.defaultLook('mp_m1'), sel, ['outfit'], OUTFIT);
-    K.saveLook(L);
-    const p = getProfile();
-    if (p) saveProfile({ sel: Object.assign({}, p.sel || {}, { outfit: id, parts: {} }), look: L, owned: save.outfits, cash: save.cash }, { silent: true });
-    try { const { applyLookToActive } = await import('./mp/chars.js'); applyLookToActive(L, { outfit: id, parts: {} }); } catch (e) {}
-    const town = window.__mpTown;
-    if (town && town.wearLook) {
-      const cur = town.net && town.net.me && town.net.me.look;
-      const asKeem = !!(cur && cur.exclusive === 'skin.keem_story') || !!(town.me && town.me.av && town.me.av.isKeem);
-      const wear = asKeem
-        ? Object.assign({}, cur || {}, { exclusive: 'skin.keem_story', name: (cur && cur.name) || 'Keem', outfit: id, base: 'mp_m1' })
-        : Object.assign({}, L, { name: (cur && cur.name) || L.name });
-      if (!asKeem) { delete wear.exclusive; delete wear.sk; }
-      await town.wearLook(wear);
-    }
+    const cur = chars.playableBase(chars.getPlayLook());
+    const L = SL.patchLook(cur, sel, 'outfit', OUTFIT);
+    L.outfit = id;
+    L.name = cur.name || L.name;
+    L.voice = cur.voice || L.voice;
+    if (cur.exclusive) L.exclusive = cur.exclusive;
+    L.exact = true;
+    chars.commitAppearance(L, { outfit: id, parts: {} });
     try { if (game && game.refreshShopVisuals) game.refreshShopVisuals(); } catch (e) {}
   } catch (e) { console.warn('outfit', e); }
 }
@@ -472,24 +464,18 @@ async function applyStorePiece(slot, id, opts = {}) {
   try { LS.setItem('atq3.look', JSON.stringify(sel)); } catch (e) {}
   try {
     const SL = await import('./mp/storeLook.js');
-    const K = await import('./mp/look.js');
-    const { saveProfile, getProfile } = await import('./mp/profile.js');
+    const chars = await import('./mp/chars.js');
     const { OUTFIT } = await loadOutfits();
-    const L = SL.applySel(K.loadLook() || K.defaultLook('mp_m1'), sel, ['outfit', 'extra', 'clothes'], OUTFIT);
-    K.saveLook(L);
-    const p = getProfile();
-    if (p) saveProfile({ sel: Object.assign({}, p.sel || {}, sel, { parts: sel.parts }), look: L, cosmetics: save.cosmetics || [], cash: save.cash }, { silent: true });
-    try { const { applyLookToActive } = await import('./mp/chars.js'); applyLookToActive(L, Object.assign({}, sel, { parts: sel.parts })); } catch (e) {}
-    const town = window.__mpTown;
-    if (town && town.wearLook) {
-      const cur = town.net && town.net.me && town.net.me.look;
-      const asKeem = !!(cur && cur.exclusive === 'skin.keem_story') || !!(town.me && town.me.av && town.me.av.isKeem);
-      const wear = asKeem
-        ? Object.assign({}, cur || {}, { exclusive: 'skin.keem_story', name: (cur && cur.name) || 'Keem', outfit: sel.outfit, base: 'mp_m1' })
-        : Object.assign({}, L, { name: (cur && cur.name) || L.name });
-      if (!asKeem) { delete wear.exclusive; delete wear.sk; }
-      await town.wearLook(wear);
-    }
+    const cur = chars.playableBase(chars.getPlayLook());
+    const only = { [slot]: id };
+    if (opts.mirror) only[opts.mirror] = id;
+    const L = SL.patchLook(cur, { parts: only }, 'clothes', OUTFIT);
+    L.name = cur.name || L.name;
+    L.outfit = cur.outfit || sel.outfit;
+    L.voice = cur.voice || L.voice;
+    if (cur.exclusive) L.exclusive = cur.exclusive;
+    L.exact = true;
+    chars.commitAppearance(L, { outfit: L.outfit, parts: sel.parts, glasses: sel.glasses });
     try { if (game && game.refreshShopVisuals) game.refreshShopVisuals(); } catch (e) {}
   } catch (e) { console.warn('cosmetic', e); }
 }
@@ -663,7 +649,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.263 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.264 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
