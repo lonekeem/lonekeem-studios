@@ -449,9 +449,7 @@ export function attachFfa(ctx) {
     }
   }
   function solidMid(x0, z0, x1, z1) {
-    const dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz), n = Math.ceil(d / 0.9);
-    for (let i = 1; i < n; i++) if (solid(x0 + dx * i / n, z0 + dz * i / n, 0.15)) return true;
-    return false;
+    try { return !col.los(x0, z0, x1, z1); } catch (e) { return false; } /* v1.9.261: exact test; the old 0.9 m point samples stepped over thin walls */
   }
   function shootAt(b, tgt) {
     if (tgt.bot) { const o = bots.find(q => q.id === tgt.id); if (o) hurtBot(o, 16, b.id); return; }

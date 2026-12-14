@@ -71,7 +71,7 @@ export function attachInfection(ctx) {
   const { scene, net, me, remotes, col, toast, aud } = ctx; const mount = ctx.root;
   const now = () => performance.now();
   const SFX = createInfSfx(() => aud && aud.ctx); const sfxAt = (n, x, z, v = 1) => { const d = x == null ? 0 : Math.hypot(x - me.x, z - me.z); SFX.play(n, v * (1 - Math.min(.92, d / 40))); };
-  let on = false; const A = Object.assign({}, ARENA); let stageObj = null; const walls = [];
+  let on = false; const A = Object.assign({}, ARENA); const P = { x: ARENA.x, z: ARENA.z, hw: ARENA.hw + 40, hd: ARENA.hd + 40 }; /* v1.9.261: P = the play area (fence + clamp), A = spawn / camp block */ let stageObj = null; const walls = [];
   const R = { n: 0, ph: 'off', end: 0, tm: {}, st: {}, win: null, first: null, last: null, bots: [] }; // tm: id -> 'S' survivor | 'Z' infected
   const active = new Map(); // human id -> last heard
   const st = { hp: INF.HP_S, dead: 0, lungeCd: 0, lungeT: 0, turnT: 0, hurtT: 0 };
@@ -87,9 +87,10 @@ export function attachInfection(ctx) {
   const send = e => { try { net.evt(e); stats.sent++; } catch (err) { /* net */ } };
   const alive = () => Object.keys(R.tm).filter(id => R.tm[id] === 'S' && present(id));
   const infected = () => Object.keys(R.tm).filter(id => R.tm[id] === 'Z' && present(id));
+  const inP = (x, z, pad = 0) => x > P.x - P.hw + pad && x < P.x + P.hw - pad && z > P.z - P.hd + pad && z < P.z + P.hd - pad;
   const inA = (x, z, pad = 0) => x > A.x - A.hw + pad && x < A.x + A.hw - pad && z > A.z - A.hd + pad && z < A.z + A.hd - pad;
   const solid = (x, z, r = .4) => { try { return !!col.hit(x, z, r); } catch (e) { return false; } };
-  const clearLine = (x0, z0, x1, z1) => { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / .9); for (let i = 1; i < n; i++) { const k = i / n; if (solid(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k, .08)) return false; } return true; };
+  const clearLine = (x0, z0, x1, z1) => { try { return col.los(x0, z0, x1, z1); } catch (e) { return true; } }; /* v1.9.261: exact segment-vs-wall test (the old 0.9 m point samples stepped over thin house walls) */
   // ---------- DOM ----------
   if (!document.getElementById('inf-css')) { const s = document.createElement('style'); s.id = 'inf-css'; s.textContent = CSS; document.head.append(s); }
   const D = {}; const div = (id, html = '') => { const e = document.createElement('div'); e.id = id; e.innerHTML = html; e.style.display = 'none'; mount.append(e); D[id] = e; return e; };
@@ -108,8 +109,9 @@ export function attachInfection(ctx) {
   function buildArena() {
     infShared(); const q = ctx.quality ? ctx.quality() : 'auto';
     if (STAGE) { try { stageObj = STAGE.builder(scene, { origin: new THREE.Vector3(STAGE.at.x, 0, STAGE.at.z), quality: q }); Object.assign(A, STAGE.at); } catch (e) { console.warn('[infection] stage', e); stageObj = null; Object.assign(A, ARENA); } }
+    if (stageObj) Object.assign(P, A); else { P.x = A.x; P.z = A.z; P.hw = A.hw + 40; P.hd = A.hd + 40; }
     const sh = infShared(); const H = 6; // glowing boundary walls (4 shared-material planes)
-    for (const [x, z, w, ry] of [[A.x, A.z - A.hd, A.hw * 2, 0], [A.x, A.z + A.hd, A.hw * 2, 0], [A.x - A.hw, A.z, A.hd * 2, Math.PI / 2], [A.x + A.hw, A.z, A.hd * 2, Math.PI / 2]]) { const m = new THREE.Mesh(sh.wallG, sh.wall); m.scale.set(w, H, 1); m.position.set(x, H / 2, z); m.rotation.y = ry; m.renderOrder = 5; m.frustumCulled = true; scene.add(m); walls.push(m); }
+    for (const [x, z, w, ry] of [[P.x, P.z - P.hd, P.hw * 2, 0], [P.x, P.z + P.hd, P.hw * 2, 0], [P.x - P.hw, P.z, P.hd * 2, Math.PI / 2], [P.x + P.hw, P.z, P.hd * 2, Math.PI / 2]]) { const m = new THREE.Mesh(sh.wallG, sh.wall); m.scale.set(w, H, 1); m.position.set(x, H / 2, z); m.rotation.y = ry; m.renderOrder = 5; m.frustumCulled = true; scene.add(m); walls.push(m); }
     // free spots on a 3 m grid: survivors spawn on the south half, zombies on the north half; the bots' camp is the most sheltered free spot
     const free = []; for (let x = A.x - A.hw + 3; x < A.x + A.hw - 2; x += 3) for (let z = A.z - A.hd + 3; z < A.z + A.hd - 2; z += 3) if (!solid(x, z, .7)) free.push([x, z]);
     if (stageObj && stageObj.hiderSpawns) { spawnS = stageObj.hiderSpawns.map(v => [v.x, v.z]); spawnZ = [[stageObj.hunterSpawn.x, stageObj.hunterSpawn.z]]; }
@@ -135,7 +137,7 @@ export function attachInfection(ctx) {
   function posOf(id) { if (id === myId()) return { x: me.x, z: me.z }; const b = R.bots.find(q => q.id === id); if (b) return botPos(b); const r = remotes.get(id); return r && r.av && r.av.root ? { x: r.av.root.position.x, z: r.av.root.position.z } : null; }
   function moveBot(b, tx, tz, speed, dt) { const dx = tx - b.x, dz = tz - b.z, L = Math.hypot(dx, dz); if (L < .2) { b.sp = 0; return; } const s = Math.min(L, speed * dt); let nx = b.x + dx / L * s, nz = b.z + dz / L * s; b.ry = Math.atan2(dx, dz);
     if (!solid(nx, nz, .35)) { b.x = nx; b.z = nz; } else if (!solid(nx, b.z, .35)) b.x = nx; else if (!solid(b.x, nz, .35)) b.z = nz; else { const a = b.ry + (b.side || 1) * 1.57; b.x += Math.sin(a) * s; b.z += Math.cos(a) * s; if (solid(b.x, b.z, .35)) { b.x -= Math.sin(a) * s; b.z -= Math.cos(a) * s; b.side = -(b.side || 1); } }
-    b.x = Math.max(A.x - A.hw + 1, Math.min(A.x + A.hw - 1, b.x)); b.z = Math.max(A.z - A.hd + 1, Math.min(A.z + A.hd - 1, b.z)); b.sp = s / Math.max(dt, 1e-3); }
+    b.x = Math.max(P.x - P.hw + 1, Math.min(P.x + P.hw - 1, b.x)); b.z = Math.max(P.z - P.hd + 1, Math.min(P.z + P.hd - 1, b.z)); b.sp = s / Math.max(dt, 1e-3); }
   function botsTick(dt) {
     if (!isHost() || R.ph !== 'play') return; const surv = alive(), zs = infected(); const young = (now() - (R.t0 || 0)) < 3500; // let the round banner play before the first claw
     for (const [i, b] of R.bots.entries()) { b.f = 0; const tm = R.tm[b.id]; if (!tm) continue;
@@ -154,7 +156,7 @@ export function attachInfection(ctx) {
         if (b.lt > 0) { b.lt -= dt; const s = INF.LUNGE_V * dt; const nx = b.x + Math.sin(b.ry) * s, nz = b.z + Math.cos(b.ry) * s; if (!solid(nx, nz, .35)) { b.x = nx; b.z = nz; } b.sp = INF.LUNGE_V; b.f = 8; }
         else moveBot(b, tx, tz, 4.4 * (R.first === b.id ? 1.05 : 1), dt);
         if (!young && td < 3.4 && b.lcd <= 0 && !(b.lt > 0)) { b.lcd = INF.LUNGE_CD + Math.random() * .6; b.lt = INF.LUNGE_T; b.ry = Math.atan2(tgt.p.x - b.x, tgt.p.z - b.z); sfxAt('growl', b.x, b.z, .6); }
-        b.cl = Math.max(0, (b.cl || 0) - dt); if (!young && td < INF.CLAW_R && b.cl <= 0) { b.cl = .9; b.f = 8; sfxAt('claw', b.x, b.z, .7); damage(tgt.id, INF.CLAW, b.id, 'claw'); } } }
+        b.cl = Math.max(0, (b.cl || 0) - dt); if (!young && td < INF.CLAW_R && b.cl <= 0 && clearLine(b.x, b.z, tgt.p.x, tgt.p.z)) { b.cl = .9; b.f = 8; sfxAt('claw', b.x, b.z, .7); damage(tgt.id, INF.CLAW, b.id, 'claw'); } } }
     botSendT -= dt; if (botSendT <= 0) { botSendT = .2; send({ t: 'infbots', b: R.bots.map(b => ({ id: b.id, x: +b.x.toFixed(2), z: +b.z.toFixed(2), ry: +(b.ry || 0).toFixed(2), sp: +(b.sp || 0).toFixed(1), f: b.f | 0 })) }); }
   }
   let botSendT = 0;
@@ -178,7 +180,7 @@ export function attachInfection(ctx) {
   /** called by the town fire button: infected players claw (+ the swing animation), survivors use their own gun (return false) */
   function onFire() { if (!on || R.ph !== 'play') return on && R.ph !== 'off' && myTeam() === 'Z'; if (myTeam() !== 'Z') return false; if (st.dead > 0 || st.turnT > 0) return true; claw(); return true; }
   let clawCd = 0; function claw() { if (clawCd > 0) return; clawCd = .55; stats.claws++; try { ctx.melee && ctx.melee(); } catch (e) { /* anim */ } sfxAt('claw', null, null, .8);
-    const fx = Math.sin(me.ry), fz = Math.cos(me.ry); let best = null, bd = INF.CLAW_R + (st.lungeT > 0 ? .5 : 0); for (const id of alive()) { if (id === myId()) continue; const p = posOf(id); if (!p) continue; const dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz); if (d > bd) continue; if (d > .6 && (dx * fx + dz * fz) / d < .3) continue; bd = d; best = id; }
+    const fx = Math.sin(me.ry), fz = Math.cos(me.ry); let best = null, bd = INF.CLAW_R + (st.lungeT > 0 ? .5 : 0); for (const id of alive()) { if (id === myId()) continue; const p = posOf(id); if (!p) continue; const dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz); if (d > bd) continue; if (!clearLine(me.x, me.z, p.x, p.z)) continue; if (d > .6 && (dx * fx + dz * fz) / d < .3) continue; bd = d; best = id; }
     if (best) { stats.hits++; damage(best, INF.CLAW, myId(), 'claw'); } }
   function lunge() { if (!on || R.ph !== 'play' || myTeam() !== 'Z' || st.lungeCd > 0 || st.dead > 0) return false; st.lungeCd = INF.LUNGE_CD; st.lungeT = INF.LUNGE_T; stats.lunges++; SFX.play('lunge', .8); SFX.play('growl', .5); setTimeout(() => { if (on) claw(); }, 200); return true; }
   /** gun ray vs. infected bodies (vertical capsules ~ r .42, 0 .. 1.9 m). Returns { t, id, head } */
@@ -254,7 +256,7 @@ export function attachInfection(ctx) {
     else if (R.ph === 'play' && moved > 0 && moved < 1) { const mul = isZ ? (INF.ZSPEED - 1) : (R.last === myId() ? INF.LAST_SPEED - 1 : 0); if (mul > 0) { const nx = me.x + dx * mul, nz = me.z + dz * mul; if (!solid(nx, nz, .3)) { me.x = nx; me.z = nz; } } }
     if (st.lungeT > 0) { st.lungeT -= dt; const s = INF.LUNGE_V * dt, nx = me.x + Math.sin(me.ry) * s, nz = me.z + Math.cos(me.ry) * s; if (!solid(nx, nz, .3)) { me.x = nx; me.z = nz; } }
     if (st.turnT > 0) st.turnT -= dt; if (st.dead > 0) { st.dead -= dt; if (st.dead <= 0) { st.hp = INF.HP_Z; const sp = pick(spawnZ, Math.random); me.x = sp[0]; me.z = sp[1]; try { ctx.onTeleport && ctx.onTeleport(); } catch (e) { /* cam */ } } }
-    me.x = Math.max(A.x - A.hw + .6, Math.min(A.x + A.hw - .6, me.x)); me.z = Math.max(A.z - A.hd + .6, Math.min(A.z + A.hd - .6, me.z)); prevX = me.x; prevZ = me.z;
+    me.x = Math.max(P.x - P.hw + .6, Math.min(P.x + P.hw - .6, me.x)); me.z = Math.max(P.z - P.hd + .6, Math.min(P.z + P.hd - .6, me.z)); prevX = me.x; prevZ = me.z;
     me.hp = Math.max(1, Math.min(100, Math.round(st.hp / (isZ ? INF.HP_Z : INF.HP_S) * 100)));
     // HUD
     const T = D.infTop; T.style.display = 'block'; T.children[0].textContent = R.ph === 'play' ? fmt(left) : R.ph === 'res' ? 'ROUND OVER' : R.ph === 'count' ? 'GET READY' : 'LOBBY ' + fmt(left); T.children[0].classList.toggle('low', R.ph === 'play' && left < 30);
@@ -273,7 +275,7 @@ export function attachInfection(ctx) {
       try { if (av.motion) driveRemote(av.motion, dt, { spd: (b.sp || 0) / 3.2, f: b.f | 0 }); } catch (e) { /* anim */ } }
     for (const l of tracers) if (l.visible) { l.userData.t -= dt; if (l.userData.t <= 0) l.visible = false; } if (bursts) bursts.update(dt);
     // no town zombies inside the arena
-    if ((now() % 1000) < dt * 1000) try { const Z = ctx.getZ && ctx.getZ(); if (Z && Z.zombies) for (const z of Z.zombies) { if (z.dead) continue; const p = z.root.position; if (inA(p.x, p.z, -25)) { z.root.visible = false; Z.hurt(z, 99999, new THREE.Vector3(1, 0, 0), {}); } } } catch (e) { /* zombies */ }
+    if ((now() % 1000) < dt * 1000) try { const Z = ctx.getZ && ctx.getZ(); if (Z && Z.zombies) for (const z of Z.zombies) { if (z.dead) continue; const p = z.root.position; if (inP(p.x, p.z, -20)) { z.root.visible = false; Z.hurt(z, 99999, new THREE.Vector3(1, 0, 0), {}); } } } catch (e) { /* zombies */ }
     sendBeat(); }
   let beatT = 0; function sendBeat() { if (now() - beatT < 2000) return; beatT = now(); send({ t: 'infon' }); }
   const warmed = new WeakSet(); const warmPending = []; const warmedMat = new WeakSet();
@@ -294,7 +296,7 @@ export function attachInfection(ctx) {
     Object.assign(R, { n: 0, ph: 'off', end: 0, tm: {}, st: {}, win: null, first: null, last: null, bots: [] }); active.clear(); lastPh = ''; lastN = -1; me.hp = 100; try { ctx.onStop && ctx.onStop(); } catch (e) { /* back to town */ } }
   function dispose() { stopMode(); try { const c = document.getElementById('inf-css'); if (c) c.remove(); } catch (e) { /* css */ } }
   if (ctx.autoStart) setTimeout(() => startMode(true), 50);
-  return { INF, ARENA: A, R, st, stats, onEvt, onFire, rayHit, hit, update, freezeMove, dispose, lunge, isHost, isZombie: () => on && myTeam() === 'Z', teamOf: id => team(id), active: () => on, start: () => startMode(true), stop: () => { send({ t: 'infoff' }); stopMode(); },
+  return { INF, ARENA: A, PLAY: P, R, st, stats, onEvt, onFire, rayHit, hit, update, freezeMove, dispose, lunge, isHost, isZombie: () => on && myTeam() === 'Z', teamOf: id => team(id), active: () => on, start: () => startMode(true), stop: () => { send({ t: 'infoff' }); stopMode(); },
     test: { setPhase: (ph, s) => { if (isHost()) setPhase(ph, s == null ? ({ lobby: INF.LOBBY_S, count: INF.COUNT_S, play: INF.PLAY_S, res: INF.RES_S })[ph] : s); }, team: myTeam, alive, infected, camp: () => camp, spawns: () => ({ s: spawnS.length, z: spawnZ.length }), botAv: () => botAv.size,
       infect: (id, by) => declareInfected(id, by || 'bot1'), damage, claw, setEnd: s => { if (isHost()) { R.end = now() + s * 1000; broadcastRound(); } }, sync: () => { if (isHost()) broadcastRound(); }, bot: id => R.bots.find(b => b.id === id), skinned: id => { const root = id === myId() ? me.av && me.av.root : (botAv.get(id) || (remotes.get(id) || {}).av || {}).root; return !!(root && root.userData.infZ); }, shared: () => !!infShared } };
 }

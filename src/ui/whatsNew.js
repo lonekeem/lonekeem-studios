@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.260 update
+export const HIGHLIGHTS = [ // v1.9.261 update
+  { ic: '🧱', b: 'Infection and bullet fixes', s: 'Zombies can now roam the whole town just like survivors. Bullets and bot shots are stopped by house walls in every mode.' },
   { ic: '☣', b: 'Infection mode', s: 'Infection: survive the zombie horde online. Stay alive as a survivor, or turn everyone as a zombie. Tap the green Infection box in the main menu to play.' },
   { ic: '🎮', b: 'Controller support and photo mode', s: 'Play with a PlayStation or Xbox controller, and take pictures with the new photo mode. Open photo mode from the pause menu.' },
   { ic: '🚨', b: 'Town horde nights, boss raids and bounties', s: 'Town horde nights, boss raids and bounties: sirens warn the town before a big zombie horde, the World Boss charges in a red lane, and a Bounty Board in the plaza gives you jobs. Team up and share the rewards.' },

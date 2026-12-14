@@ -194,7 +194,7 @@ export function attachTdm(ctx) {
     for (const c of a) { if (c.active === false) continue; if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) { if (c.h == null || y < fy + c.h) return true; } } return false; }
   /** first wall hit along a ray (distance), or maxT */
   function clipRay(ray, maxT) { const o = ray.origin, d = ray.direction; for (let t = .5; t < maxT; t += .25) { if (solidPt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t)) return Math.max(.3, t - .1); } return maxT; }
-  function los(x0, y0, z0, x1, y1, z1) { const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0); const n = Math.ceil(L / .4); for (let i = 1; i < n; i++) { const k = i / n; if (solidPt(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k)) return false; } return true; }
+  function los(x0, y0, z0, x1, y1, z1) { const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0); const n = Math.ceil(L / .12); for (let i = 1; i < n; i++) { const k = i / n; if (solidPt(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k)) return false; } return true; }
   const blocked = (x, z, r = .35) => { try { return !!col.hit(x, z, r); } catch (e) { return false; } };
   const inMap = (x, z, pad = .8) => !!MAP && Math.abs(x - MAP.center.x) < MAP.hw - pad && Math.abs(z - MAP.center.z) < MAP.hd - pad;
   function slide(a, dx, dz, r = .35) { const nx = a.x + dx, nz = a.z + dz; if (!blocked(nx, nz, r) && inMap(nx, nz)) { a.x = nx; a.z = nz; return true; } if (!blocked(nx, a.z, r) && inMap(nx, a.z)) { a.x = nx; return true; } if (!blocked(a.x, nz, r) && inMap(a.x, nz)) { a.z = nz; return true; } return false; }
