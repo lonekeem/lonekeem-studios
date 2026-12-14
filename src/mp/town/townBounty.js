@@ -36,6 +36,7 @@ const CSS = '#bbPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-
   + '#bbPanel button.bbx{display:block;width:min(100%,220px);margin:8px auto 0;min-height:56px;border-radius:14px;border:1px solid #ffd890;background:#5a3d1e;color:#fff;font:800 16px system-ui,sans-serif}'
   + '#tevTrack{position:absolute;left:54%;top:calc(max(8px,env(safe-area-inset-top)) + 76px);transform:translateX(-50%);z-index:12;display:none;align-items:center;justify-content:center;min-height:56px;max-width:min(46vw,240px);padding:6px 14px;border-radius:999px;border:2px solid #9be37a;background:rgba(12,48,22,.94);color:#f3fff4;font:800 14px/1.15 system-ui,sans-serif;letter-spacing:.01em;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.45);pointer-events:auto;cursor:pointer}'
   + '#tevTrack.on{display:flex}'
+  + 'body.mpffa #tevTrack,body.mpgg #tevTrack,body.mptdm #tevTrack,body.mpinf #tevTrack,body.mpph #tevTrack{display:none!important}'
   + '@media (max-height:430px){#bbPanel{max-height:92vh;padding:8px 10px}#bbPanel .m{margin:4px 0;padding:4px 6px}#bbPanel h3{margin-bottom:4px}}';
 
 function woodTex(kind) {
