@@ -20,12 +20,15 @@ export const BOSS_ZONES = ZONES.filter(z => ['plaza', 'park', 'school', 'eastpar
 export const bossName = (v) => MEGA.names[v | 0] || MEGA.names[0];
 /** World Boss hit points for this many players in the room: 2000 solo, +1200 per extra player (up to +5 players) */
 export const megaHpFor = (players = 1) => MEGA.hp + MEGA.hpPerExtra * Math.min(MEGA.maxExtra, Math.max(0, (players | 0) - 1));
-/** damage map { playerId: damage } -> payout rows [[id, cash, isTop]]. Everyone who dealt >= 1 damage gets $600; the top damage dealer +$250. */
+/** damage map { playerId: damage } -> payout rows [[id, cash, isTop]]. TOWN-EVENTS: the pot ($600 per fighter + $250) is split by damage dealt:
+ *  40% shared evenly, 60% by damage share (rounded to $5, rows add up to the pot). Solo = $850. The top damage dealer is still flagged. */
 export function splitBoss(dmgBy) {
   const q = Object.entries(dmgBy || {}).filter(([id, d]) => id && +d >= WB.MIN_DMG).sort((a, b) => b[1] - a[1]);
   if (!q.length) return { pay: [], top: null, total: 0 };
-  const top = q[0][0]; const pay = q.map(([id]) => [id, WB.BASE + (id === top ? WB.TOP_BONUS : 0), id === top ? 1 : 0]);
-  return { pay, top, total: pay.reduce((a, r) => a + r[1], 0) };
+  const top = q[0][0], dmg = q.reduce((a, [, d]) => a + +d, 0), pot = WB.BASE * q.length + WB.TOP_BONUS;
+  const pay = q.map(([id, d]) => [id, Math.round(pot * (.4 / q.length + .6 * (+d) / dmg) / 5) * 5, id === top ? 1 : 0]);
+  const diff = pot - pay.reduce((a, r) => a + r[1], 0); if (diff) pay[0][1] += diff;
+  return { pay, top, total: pot };
 }
 /** pick a boss spot: not in the farm, >= 32 m from every player, closest to the group (so the lobby reaches it fast). Returns a BOSS_ZONES index. */
 export function pickZone(players, inSafe, avoid = -1) {
@@ -89,7 +92,7 @@ export function attachWorldBoss({ Z, scene, getMe, getPlayers, isBusy, blocked, 
   function announceSpawn(late) {
     const nm = bossName(ST.v), where = zone().near;
     if (late) { try { toast && toast('World Boss ' + nm + ' is loose near ' + where + ' · skull on your minimap', 3.2); } catch (e) { /* toast */ } return; }
-    banner('WORLD BOSS · <b>' + esc(nm.toUpperCase()) + '</b> rises near ' + esc(where) + '!', 'Team up! Everyone who hits it gets $' + WB.BASE + ' + the rare Boss Slayer title.', 7);
+    banner('WORLD BOSS · <b>' + esc(nm.toUpperCase()) + '</b> rises near ' + esc(where) + '!', 'Team up! The reward is split by damage dealt + the rare Boss Slayer title. Watch for the red charge lane!', 7);
     sfx('boss_roar', 1); try { aud && aud.hordeSiren && aud.hordeSiren('start'); } catch (e) { /* sfx */ }
     try { announce && announce('<i>WORLD BOSS</i><b>' + esc(nm) + '</b> · ' + esc(where)); } catch (e) { /* feed */ }
   }
