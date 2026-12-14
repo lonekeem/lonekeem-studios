@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.253 update
+export const HIGHLIGHTS = [ // v1.9.254 update
+  { ic: '🏆', b: 'Free Season Pass and trophies', s: 'A free Season Pass is here, with daily login rewards and 43 trophies to collect. Keep playing any mode to earn your way up.' },
   { ic: '⏰', b: 'Friendly reminders', s: 'Friendly reminders: the game can now remind you when your daily streak is about to end and when a seasonal event starts. You can switch them off in Settings.' },
   { ic: '🤝', b: 'Town trading and crews', s: 'Safer trading in town: both players check the deal and both tap confirm, so nobody gets cheated. Plus a weekly crew board for zombie kills and cash.' },
   { ic: '🎨', b: 'Big Prop Hunt Update', s: 'Big Prop Hunt Update: 10 stages, paintball pistol, confetti pops, new objects, private codes and more' },
