@@ -6,6 +6,7 @@
 // Level up -> gold "Rank Up!" banner + cash into the ONE shared wallet ($100 per level, $300 on a new tier). Stored in save.rank = { xp, paid }
 // (local save + Google cloud save; mp/savemerge.js keeps the higher XP / paid level). Online: the level rides the existing 2.5 s hello (net.me.rk) -> no extra messages.
 import { defaultSave, loadSave, writeSave } from '../game/data.js';
+import { rankedBadgeHTML, onRanked } from '../mp/ranked.js'; // RANKED-HOOK: competitive badge beside the career level
 import { XP, MAX_LV, levelOf, tierOf, progress, cashFor, cleanRank, badgeHTML, emblemSVG, BADGE_CSS, TIERS, totalFor, tierCash, CASH_LEVEL } from './rankCore.js';
 
 const LSo = () => { try { return localStorage; } catch (e) { return { getItem: () => null, setItem: () => {}, removeItem: () => {} }; } };
@@ -137,13 +138,13 @@ export function renderHud(pop) {
   hudEl.classList.toggle('on', !!want); if (!want) return;
   const p = myRank();
   hudEl.style.setProperty('--rk', p.tier.c); hudEl.style.setProperty('--rkd', p.tier.d);
-  hudEl.innerHTML = badgeHTML(p.lv) + `<span class="rkHb"><i style="width:${Math.round(p.pct * 100)}%"></i></span>`;
+  hudEl.innerHTML = `<span class="rkRow">${badgeHTML(p.lv)}${rankedBadgeHTML(false)}</span>` + `<span class="rkHb"><i style="width:${Math.round(p.pct * 100)}%"></i></span>`;
   if (pop) { hudEl.classList.remove('pop'); void hudEl.offsetWidth; hudEl.classList.add('pop'); }
 }
 /** profile card markup: badge with tier name + XP bar */
 export function rankCardHTML() {
   const p = myRank();
-  return `<div class="rkCard" data-rkguide="1" style="--rk:${p.tier.c};--rkd:${p.tier.d}">${badgeHTML(p.lv, true)}<span class="rkBar"><i style="width:${Math.round(p.pct * 100)}%"></i></span><span class="rkXp">${p.need ? p.into.toLocaleString('en-US') + ' / ' + p.need.toLocaleString('en-US') + ' XP' : 'MAX LEVEL'}</span><button type="button" class="rkGBtn" data-rkguide="1" aria-label="Rank guide">Rank guide</button></div>`;
+  return `<div class="rkCard" data-rkguide="1" style="--rk:${p.tier.c};--rkd:${p.tier.d}">${badgeHTML(p.lv, true)}${rankedBadgeHTML(true)}<span class="rkBar"><i style="width:${Math.round(p.pct * 100)}%"></i></span><span class="rkXp">${p.need ? p.into.toLocaleString('en-US') + ' / ' + p.need.toLocaleString('en-US') + ' XP' : 'MAX LEVEL'}</span><button type="button" class="rkGBtn" data-rkguide="1" aria-label="Rank guide">Rank guide</button></div>`;
 }
 
 // ---------- Rank guide (every tier up to Level 1000) ----------
@@ -191,6 +192,7 @@ export function initRanks() {
   addEventListener('pagehide', () => { if (saveT) flush(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) flush(); });
   let floored = null; setInterval(() => { const s = liveSave(); if (s && s !== floored) { floored = s; try { floorFromKills(s); } catch (e) { /* save */ } } renderHud(false); }, 700);
+  try { onRanked(() => renderHud(false)); } catch (e) { /* ranked badge */ }
   if (typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     window.__atqRank = { openRankGuide, closeRankGuide, MAX_LV, addXP, rankEvent, myRank, myLevel, TIERS, XP, totalFor, levelOf, flush, banner, renderHud, rankCardHTML };
   }

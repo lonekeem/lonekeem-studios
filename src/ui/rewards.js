@@ -145,11 +145,33 @@ export function equipReward(id) {
     d.equipped.title = id;
   } else if (it.kind === 'badge') {
     d.equipped.badge = d.equipped.badge === id ? null : id;
+  } else if (it.kind === 'frame') { // RANKED-HOOK
+    d.equipped.frame = d.equipped.frame === id ? null : id;
   }
   persist();
   decorateLobby();
   render();
   return true;
+}
+
+/** RANKED-HOOK: unlock a catalog id (season claim). equip=true puts the highest one on without toggling it off. */
+export function grantReward(id, equip = false) {
+  const it = itemOf(id);
+  if (!it) return { ok: false };
+  const d = load();
+  const newly = !d.unlocked.includes(id);
+  if (newly) d.unlocked.push(id);
+  if (equip) {
+    if (it.kind === 'badge') d.equipped.badge = id;
+    else if (it.kind === 'frame') d.equipped.frame = id;
+    else if (it.kind === 'finish') d.equipped.finish = id;
+    else if (it.kind === 'title') d.equipped.title = id;
+    else if (it.kind === 'skin') d.equipped.skin = id;
+  }
+  persist(false);
+  if (equip && it.kind === 'finish') { try { paintOpenWeapons(); } catch (e) { /* paint */ } }
+  try { decorateLobby(); render(); updateBadge(); } catch (e) { /* ui */ }
+  return { ok: true, newly };
 }
 
 function unequipSkin() {
@@ -554,7 +576,7 @@ function render() {
 function cardHTML(it, d) {
   const on = d.unlocked.includes(it.id);
   const eq = d.equipped;
-  const equipped = (it.kind === 'skin' && eq.skin === it.id) || (it.kind === 'finish' && eq.finish === it.id) || (it.kind === 'title' && eq.title === it.id) || (it.kind === 'badge' && eq.badge === it.id);
+  const equipped = (it.kind === 'skin' && eq.skin === it.id) || (it.kind === 'finish' && eq.finish === it.id) || (it.kind === 'title' && eq.title === it.id) || (it.kind === 'badge' && eq.badge === it.id) || (it.kind === 'frame' && eq.frame === it.id);
   let have = 0, need = 1, label = it.blurb, pct = on ? 100 : 0;
   try {
     const p = it.progress && it.progress(d.stats);
@@ -568,7 +590,7 @@ function cardHTML(it, d) {
     ? `<span class="rwsw">${it.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</span>`
     : `<span class="rwsw">${it.icon || '★'}</span>`;
   const act = on
-    ? `<div class="rwact"><button class="${equipped ? 'primary' : ''}" data-eq="${esc(it.id)}">${equipped ? (it.kind === 'badge' || it.kind === 'skin' ? 'Unequip' : 'Equipped') : 'Equip'}</button></div>`
+    ? `<div class="rwact"><button class="${equipped ? 'primary' : ''}" data-eq="${esc(it.id)}">${equipped ? (it.kind === 'badge' || it.kind === 'skin' || it.kind === 'frame' ? 'Unequip' : 'Equipped') : 'Equip'}</button></div>`
     : `<div class="rwact"><div class="lockn">Locked</div></div>`;
   return `<div class="rwcard ${on ? 'unlocked' : 'lock'}${equipped ? ' eq' : ''}">${sw}<div class="rwbody"><b>${esc(it.name)}${it.icon ? ' ' + it.icon : ''}</b><div class="how">${esc(label)}</div><div class="rwbar"><i style="width:${pct}%"></i></div></div>${act}</div>`;
 }
@@ -582,7 +604,7 @@ function updateBadge() {
 
 let toastQ = [], toastOn = false;
 function showToast(msg, it) {
-  toastQ.push({ msg, sub: it ? (it.kind === 'skin' ? 'New skin' : it.kind === 'finish' ? 'New weapon finish' : it.kind === 'title' ? 'New title' : 'New badge') : '' });
+  toastQ.push({ msg, sub: it ? (it.kind === 'skin' ? 'New skin' : it.kind === 'finish' ? 'New weapon finish' : it.kind === 'title' ? 'New title' : it.kind === 'frame' ? 'New frame' : 'New badge') : '' });
   if (!toastOn) nextToast();
 }
 function nextToast() {

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { buildPropHuntArena, registerArenaColliders, ARENA_HALF } from './propHuntArena.js';
 import { createPhSfx } from './propHuntSfx.js';
+import { grantMatchRewards as grantModeRewards } from '../matchRewards.js'; // RANKED-HOOK
 
 export const PH = { LOBBY_S: 8, HIDE_S: 60, HUNT_S: 180, RES_S: 12, HP: 100, HIT: 34, MISS: 6, SHOT_CD: .38, SCAN_CD: 18, SCAN_R: 12, SCAN_S: 1.8, TAUNT_CD: 12, TAUNT_PAY: 25, TAUNT_MAX: 6, DECOY_CD: 25, DECOY_TTL: 20,
   PAY_SURV: 300, PAY_WIN: 150, PAY_CATCH: 120, PAY_HWIN: 200, FILL_TO: 4, RANGE: 45, JAM: 1.5, PROP_REACH: 2.4 };
@@ -19,6 +20,10 @@ export const PH = { LOBBY_S: 8, HIDE_S: 60, HUNT_S: 180, RES_S: 12, HP: 100, HIT
 const ORIGIN_X = -138, ORIGIN_Z = -104;
 export const ARENA = { x: ORIGIN_X, z: ORIGIN_Z, hw: ARENA_HALF, hd: ARENA_HALF, y: .086 };
 export const isPhRoom = room => /^(w-ph|test-ph|w-test-ph)/i.test(String(room || ''));
+/** RANKED-HOOK: Prop Hunt's match reward. Pays cash + XP, then reportRankedResult. Other modes export the same name. */
+export function grantMatchRewards(r = {}) {
+  return grantModeRewards({ mode: 'prophunt', won: !!r.won, kills: r.kills, deaths: r.deaths, mvp: !!r.mvp });
+}
 export const POSES = [
   { n: 'Stand', aL: [0, .12], aR: [0, -.12], eL: 0, eR: 0, lL: [0, 0], lR: [0, 0], kL: 0, kR: 0, sp: 0, hy: 0 },
   { n: 'Arms Up', aL: [0, 2.75], aR: [0, -2.75], eL: .2, eR: -.2, lL: [-1.25, .1], lR: [0, 0], kL: 1.5, kR: 0, sp: 0, hy: 0 },
@@ -388,7 +393,19 @@ export function attachPropHunt(ctx) {
   function showResults() {
     if (paintOpen) openPaint(false); const t = myTeam(); const survived = t === 'S' && !R.out[myId()]; let pay = 0; const parts = [];
     if (paidRound !== R.n && t !== 'W') { paidRound = R.n; if (survived) { pay += PH.PAY_SURV; parts.push('survived $' + PH.PAY_SURV); } if (t === 'S' && R.win === 'S') { pay += PH.PAY_WIN; parts.push('hiders win $' + PH.PAY_WIN); } const c = (R.st[myId()] && R.st[myId()].c) || myCatches; if (t === 'H' && c) { pay += c * PH.PAY_CATCH; parts.push(c + ' catch' + (c > 1 ? 'es' : '') + ' $' + c * PH.PAY_CATCH); } if (t === 'H' && R.win === 'H') { pay += PH.PAY_HWIN; parts.push('hunters win $' + PH.PAY_HWIN); }
-      if (tauntsThisRound) parts.push(tauntsThisRound + ' taunt' + (tauntsThisRound > 1 ? 's' : '') + ' $' + tauntsThisRound * PH.TAUNT_PAY + ' (paid)'); if (pay) { try { ctx.payCash(pay, 'Prop Hunt round ' + R.n); } catch (e) { /* cash */ } stats.pays.push(pay); } }
+      if (tauntsThisRound) parts.push(tauntsThisRound + ' taunt' + (tauntsThisRound > 1 ? 's' : '') + ' $' + tauntsThisRound * PH.TAUNT_PAY + ' (paid)'); if (pay) { try { ctx.payCash(pay, 'Prop Hunt round ' + R.n); } catch (e) { /* cash */ } stats.pays.push(pay); }
+      // RANKED-HOOK: one ranked result per finished round (wins, catches, caught, MVP).
+      try {
+        const id = myId();
+        const kills = t === 'H' ? (((R.st[id] && R.st[id].c) || myCatches || 0) | 0) : 0;
+        const deaths = (t === 'S' && R.out[id]) ? 1 : 0;
+        const sc = pid => { const tm = R.tm[pid]; const k = ((R.st[pid] && R.st[pid].c) || (pid === id ? myCatches : 0)) | 0; return k * 3 + (tm === 'S' && !R.out[pid] ? 2 : 0) + (R.win === tm ? 1 : 0); };
+        let best = -1; for (const pid of participants()) { if (pid === id || String(pid).startsWith('bot') || !R.tm[pid]) continue; best = Math.max(best, sc(pid)); }
+        const mvp = sc(id) > best && sc(id) > 0;
+        const rr = grantMatchRewards({ won: R.win === t, kills, deaths, mvp });
+        if (rr && rr.ranked) parts.push((rr.ranked.delta >= 0 ? '+' : '') + rr.ranked.delta + ' RP');
+      } catch (e) { /* ranked */ }
+    }
     const rows = participants().filter(id => R.tm[id]).map(id => { const tm = R.tm[id], c = (R.st[id] && R.st[id].c) || 0; return '<tr class="' + (id === myId() ? 'me' : '') + '"><td>' + (tm === 'H' ? '🔫 Hunter' : '🎨 Hider') + '</td><td><b>' + esc(nameOf(id)) + '</b>' + (id.startsWith('bot') ? ' <small>(bot)</small>' : '') + '</td><td>' + (tm === 'S' ? (R.out[id] ? '❌ Caught' : '✅ Survived') : c + ' catch' + (c === 1 ? '' : 'es')) + '</td></tr>'; }).join('');
     D.phRes.innerHTML = '<div class="card"><h2>🎨 Paint &amp; Prop Hunt · Round ' + R.n + '</h2><div class="win">' + (R.win === 'S' ? '🎨 HIDERS WIN — the hunters ran out of time!' : '🔫 HUNTERS WIN — every hider was caught!') + '</div><table>' + rows + '</table><div class="cash">' + (pay ? '+$' + pay.toLocaleString('en-US') + ' cash' : 'No cash this round') + '</div><div class="nx">' + esc(parts.join(' · ')) + '</div><div class="nx" id="phNext">Teams swap · next round soon</div><div class="row">' + (isFriendRoom() ? '<button type="button" id="phBackQF">Back to Quiet Falls</button>' : '') + '<button type="button" id="phExit">Exit to Menu</button></div></div>';
     if (t !== 'W') SFX.play(R.win === t ? 'round_win' : 'round_lose', .9);
