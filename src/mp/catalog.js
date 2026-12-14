@@ -1,6 +1,7 @@
 // Character catalog (data only, original designs). Items = base style x fabric pattern / metal / colour, generated from compact tables so
 // the catalog scales to thousands of entries without new assets. COUNTS() reports exact numbers for the UI and docs.
 import { PATTERNS } from './garments.js';
+import { HAIR_X, TOPS_X, JACKETS_X, PANTS_X, SHOES_X, GLOVES_X, HATS_X, BAGS_X, NECKLACES_X } from './styleExtra.js'; // Style Pack
 export { PATTERNS };
 
 export const BASES = [ // v2: one guy + one girl base; body shape comes from the proportion sliders (old 'strong' / 'curvy' saves map onto them)
@@ -72,6 +73,7 @@ export const HAIR = [
   ['flipshoulder', 'Flipped shoulder bob', 'f', 'm', 2], ['choppypixie', 'Choppy pixie', 'f', 's', 2], ['bigafro', 'Big round Afro', 'u', 'm', 2], ['bigperm', 'Big curly perm', 'f', 'm', 2],
   ['retrowaves', 'Retro finger waves', 'f', 's', 2], ['lowsidepony', 'Low side ponytail', 'f', 'l', 2],
 ];
+HAIR.push(...HAIR_X); // Style Pack: extra hairstyles (flag 3)
 export const HAIR_NEW = HAIR.filter(h => h[4] >= 1); // every v2 style the profile creator lists next to the 21 classic story styles (flag 1 = AQG-137, flag 2 = hairstyles v2)
 // AQG-137 v2: length (s/m/l) for the original v2 styles (they predate the length column) so every style can be filtered
 const HAIR_LEN0 = { buzz: 's', crew: 's', caesar: 's', lowfade: 's', midfade: 's', highfade: 's', waves: 's', curlcrop: 's', curlfade: 's', afro: 'm', afromini: 's', sidepart: 's', slickback: 's', quiff: 's', pomp: 's', undercut: 's', messy: 's', spiky: 's', mohawk: 's', receding: 's', bowl: 's',
@@ -199,6 +201,9 @@ export const RINGS = [H('ring', 'Band ring', 'band'), H('ringgem', 'Gem ring', '
 export const BAGS = [H('pack', 'Backpack', 'pack'), H('packbig', 'Hiking pack', 'pack', { h: .46, w: .3, d: .14 }), H('packsmall', 'Small pack', 'small'), H('cross', 'Crossbody bag', 'cross'), H('duffel', 'Duffel', 'duffel'), H('tactical', 'Tactical pack', 'tactical'), H('hiking', 'Hiking pack tall', 'hiking')];
 export const BELTS = [H('belt', 'Belt', 'belt'), H('beltwide', 'Wide belt', 'belt', { rx: 1.04 })];
 export const MASKS = [['surgical', 'Face mask', 0], ['bandanam', 'Bandana mask', 1], ['gaiter', 'Neck gaiter', 3]]; // v2: balaclava / ski mask removed (could not fit the new head cleanly)
+// ---- Style Pack (Dec 2026): extra clothes + accessories, registered into the same tables (ids are additive, old saves unaffected)
+TOPS.push(...TOPS_X); JACKETS.push(...JACKETS_X); PANTS.push(...PANTS_X); SHOES.push(...SHOES_X); GLOVES.push(...GLOVES_X); BAGS.push(...BAGS_X); NECKLACES.push(...NECKLACES_X);
+for (const h of HATS_X) { HATS.push([h[0], h[1], h[2], h[3]]); HAT_DEFAULTS[h[0]] = h[4]; }
 export const SKIN_PRESETS = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1];
 
 const sw = (k) => SWATCH[k].length;
