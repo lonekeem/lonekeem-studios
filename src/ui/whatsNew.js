@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.243 update
+export const HIGHLIGHTS = [ // v1.9.244 update
+  { ic: '🧱', b: 'No More Walking Through Walls', s: 'Players can no longer slip through walls, fences, poles, steps or props, even when the game lags for a moment. Jumping or climbing onto things still works.' },
   { ic: '🏠', b: 'Build Your Own Base in the Town', s: 'In Quiet Falls multiplayer, tap a house to claim it as your base. Tap a big piece icon to put up walls, gates, spike traps, a lookout or an auto turret, then tap the big check mark. Quick Fortify walls up your doors and windows in one tap, and Repair all fixes everything at once. Invite friends to build with you, and defend your base from zombies, especially on horde nights.' },
   { ic: '💇', b: 'New Hairstyles, New Clothes & No More Bald Dreads', s: 'Dreads, locs and braids no longer look bald on top - they now start right at the crown so the head looks full. There are 26 new hairstyles (cornrows, box braids, twists, bantu knots, puffs, buns, bobs, curly cuts and more), 55 new clothes and accessories (tops, jackets, pants, shoes, gloves, hats, bags and necklaces) and 5 new shirt prints. Look for the green NEW badges and the new category buttons in the character creator' },
   { ic: '✨', b: 'Graphics Stays on Auto Quality', s: 'The game now always stays on Auto graphics quality unless you change it yourself in Settings. If the game ever closes unexpectedly, it no longer switches to Low for good. Auto also gives newer phones the best quality they can run smoothly.' },
