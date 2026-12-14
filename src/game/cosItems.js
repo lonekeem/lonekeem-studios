@@ -28,6 +28,8 @@ export const SKINS = [
     mode: 1, cols: ['#e8b93a', '#b88a1c', '#ffe58a', '#8a6410'], mt: .95, ro: .22, f: 6, em: '#2a1c02' },  // Weekend Survival Tournament trophy (trophy: true = never for sale; unlocked at the weekend milestone or a Top 3 finish, see src/mp/tournament.js)
   { id: 'ws_champion', slot: 's', name: "Champion's Obsidian-Gold", price: 0, trophy: true, blurb: 'Black obsidian veined with molten gold. Weekend Tournament trophy only.', sw: ['#0b0a0f', '#e9b83a', '#2a2233', '#f6d77a'],
     mode: 1, cols: ['#0b0a0f', '#3a2c12', '#e9b83a', '#0b0a0f'], mt: .88, ro: .26, f: 9, em: '#120c02' },
+  { id: 'ws_ffa', slot: 's', name: 'Pit Violet', price: 0, trophy: true, src: 'ffa', blurb: 'Purple pit finish. Win 10 Free-for-all matches.', sw: ['#7a3cff', '#1a0a33', '#e6c14a'],
+    mode: 1, cols: ['#6a2cff', '#1a0a33', '#c9a0ff', '#100818'], mt: .55, ro: .32, f: 8, em: '#1a0830' },
 ];
 
 // Jackets / hoodies. av = modular character jacket (catalog JACKETS id), sk = Story Keem colour zones (jacket body + sleeves).
@@ -60,6 +62,8 @@ export const HATS = [
   { id: 'ch_bucket_tan', slot: 'h', name: 'Desert Bucket Hat', price: 550, blurb: 'Wide soft brim to keep the sun (and rain) off.', sw: ['#c8a27a', '#8b5a3c'],
     av: { id: 'bucket', c: '#c8a27a', c2: '#8b5a3c' }, sk: { cap: '#c8a27a' } },  { id: 'ch_crown', slot: 'h', name: 'Golden Crown', price: 0, trophy: true, blurb: 'A real champion\'s crown. Weekend Tournament trophy only.', sw: ['#e9b83a', '#fff4c2'],
     av: { id: 'crown', c: '#e9b83a', c2: '#fff4c2' }, sk: { cap: '#e9b83a' } },
+  { id: 'ch_ffa_badge', slot: 'h', name: 'Pit Badge Cap', price: 0, trophy: true, src: 'ffa', blurb: 'Purple cap with a gold badge. Win 1 Free-for-all.', sw: ['#7a3cff', '#e6c14a'],
+    av: { id: 'capflat', c: '#7a3cff', c2: '#e6c14a' }, sk: { cap: '#7a3cff' } },
 ];
 
 // Backpacks: a look-only back accessory (carry capacity still comes from the Armory bag tiers).

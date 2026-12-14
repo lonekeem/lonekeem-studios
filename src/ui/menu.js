@@ -102,6 +102,7 @@ export function initMenu() {
   }, true);
   const play = $('#btnPlay'); if (play) play.addEventListener('click', () => $('#btnNew').click());
   const bph = $('#btnPropHuntMenu'); if (bph) bph.addEventListener('click', () => world().then(m => m.openPropHunt && m.openPropHunt())); // v1.9.240: Prop Hunt, its own mode
+  const bffa = $('#btnFfaMenu'); if (bffa) bffa.addEventListener('click', () => world().then(m => m.openFfa && m.openFfa())); // Free-for-all, one tap into a match
   $('#btnLobby').addEventListener('click', () => world().then(m => m.openOnline('games')));
   $('#btnBoard').addEventListener('click', () => world().then(m => m.openOnline('board')));
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));
