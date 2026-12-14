@@ -195,11 +195,31 @@ export function createBotCrowd({ scene, aud = null, salt = 1, gun = 'rifle', sou
         let aiming = false;
         if (F.aimT > 0) { F.aimT -= step; aiming = true; if (!P.oneShot && (F.spd < 2.6 || F.aimT > 1)) { if (P.curName !== 'Pistol_Aim_Neutral') P.play('Pistol_Aim_Neutral', { fade: .12 }); P.mixer.update(step); } else driveRemote(P, step, { spd: F.spd, f: 0, g: F.gun }); }
         else driveRemote(P, step, { spd: F.spd, f: 0, g: F.gun });
-        aimGun(F, aiming);
+        aimGun(F, aiming); if (aiming) twoHand(F);
       } catch (e) { /* anim */ }
     }
   }
 
+  // long guns are held with both hands: after the (pistol-grip) aim clip, bend the left arm so the hand rests on the fore-end
+  const _S = new THREE.Vector3(), _E = new THREE.Vector3(), _W = new THREE.Vector3(), _T = new THREE.Vector3(), _D = new THREE.Vector3(), _P = new THREE.Vector3(), _E2 = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+  const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qw = new THREE.Quaternion();
+  function turnBone(bone, from, to) { bone.getWorldQuaternion(_qw); _qa.setFromUnitVectors(from, to); _qw.premultiply(_qa); bone.parent.getWorldQuaternion(_qp); bone.quaternion.copy(_qp.invert().multiply(_qw)); bone.updateMatrixWorld(true); }
+  function twoHand(F) {
+    const g = F.gun; if (!F.gm || !F.hold || !g || g === 'pistol' || g === 'revolver' || g === 'handcannon' || g === 'fists') return;
+    if (F.arm === undefined) { const f = re => { let r = null; F.obj.traverse(o => { if (!r && o.isBone && re.test(o.name)) r = o; }); return r; }; const A0 = f(/^(DEF-upper_arm\.L|LeftArm)$/), F0 = f(/^(DEF-forearm\.L|LeftForeArm)$/), H0 = f(/^(DEF-hand\.L|LeftHand)$/); F.arm = A0 && F0 && H0 ? [A0, F0, H0] : null; }
+    if (!F.arm) return; const [A, Fo, H] = F.arm;
+    F.root.updateMatrixWorld(true);
+    F.hold.getWorldQuaternion(_qb); _D.set(0, 0, 1).applyQuaternion(_qb); F.gm.getWorldPosition(_T); _T.addScaledVector(_D, .3); _T.y -= .02;
+    A.getWorldPosition(_S); Fo.getWorldPosition(_E); H.getWorldPosition(_W);
+    const l1 = _S.distanceTo(_E), l2 = _E.distanceTo(_W); if (l1 < 1e-3 || l2 < 1e-3) return;
+    _a.copy(_T).sub(_S); let d = _a.length(); if (d < 1e-3) return; _a.divideScalar(d); d = Math.min(d, (l1 + l2) * .985);
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    // elbow drops down and slightly out to the left of the bot
+    _P.set(0, -1, 0); F.root.getWorldQuaternion(_qp); _b.set(-.55, 0, 0).applyQuaternion(_qp); _P.add(_b); _P.addScaledVector(_a, -_P.dot(_a)); if (_P.lengthSq() < 1e-6) return; _P.normalize();
+    _E2.copy(_S).addScaledVector(_a, x).addScaledVector(_P, h);
+    _b.copy(_E).sub(_S).normalize(); turnBone(A, _b, _D.copy(_E2).sub(_S).normalize());
+    Fo.getWorldPosition(_E); H.getWorldPosition(_W); _b.copy(_W).sub(_E).normalize(); _D.copy(_S).addScaledVector(_a, d).sub(_E2).normalize(); turnBone(Fo, _b, _D);
+  }
   // while aiming / firing, point the gun straight down the bot's line of fire (the shared clips were made for a pistol grip,
   // so a long gun would otherwise tip up at the sky); low-ready carry is restored after
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1);
