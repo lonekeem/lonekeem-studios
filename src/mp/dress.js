@@ -20,6 +20,8 @@ import * as C from './catalog.js';
 import { tintHands } from '../game/hands.js';
 import { MORPH_KEYS } from './look.js';
 import { bagMountSpec } from './bagMesh.js';
+import './accStyle.js'; // Style Pack: chest rig bag family
+import { DET_X } from './styleExtra.js';
 
 const col = h => new THREE.Color(h);
 const byId = (list, id, k = 0) => list.find(t => t[k] === id);
@@ -49,6 +51,7 @@ function bodyLayer(av, name, kind) { const L = av.layers; if (!L[name]) { const 
 function headLayer(av, name, kind) { const L = av.layers; if (!L[name]) { const mat = shellMaterial(kind); const m = new THREE.SkinnedMesh(headGeometry(av), mat); addSkinned(av, m, 2); L[name] = m; } return L[name]; }
 
 const DET = { cropzip: [1, 1, 0, 0], zip: [1, 1, 0, 0], hoodiezip: [1, 1, 0, 0], track: [1, 1, 0, 0], bomber: [1, 1, 0, 0], puffer: [1, 0, 0, 0], hoodie: [0, 1, 0, 0], sweater: [0, 1, 0, 0], sweatshirt: [0, 1, 0, 0], cargojog: [0, 1, 1, 1], joggers: [0, 0, 1, 1], sweats: [0, 0, 1, 1], cargo: [0, 1, 0, 0], leggings: [0, 0, 0, 1] };
+Object.assign(DET, DET_X); // Style Pack
 function setGarment(av, name, kind, piece, tbl, g) {
   const m = bodyLayer(av, name, kind); setLm(av, m.material); m.visible = !!piece; if (!piece) { if (kind === 1) clearSkirt(av); if (kind === 3) clearCollar(av); return; } const s = tbl.find(t => t[0] === piece.id); if (!s) { m.visible = false; if (kind === 1) clearSkirt(av); if (kind === 3) clearCollar(av); return; }
   const U = m.material.userData.U, off = m.material.userData.off; U.uC1.value.set(piece.c); U.uC2.value.set(piece.c2 || '#ffffff'); U.uPat.value.set(piece.p || 0, 11 + (piece.ps || 0) * 8, 1, 0); U.uSole.value.set(.02, 0, 0, 0);

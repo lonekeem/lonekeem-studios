@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { skinTo, bindMesh } from './headrig.js';
 import * as C from '../catalog.js';
+import { SHOE_STYLE_X } from '../styleExtra.js'; // Style Pack
 
 // per style: sole thickness, toe roundness (0 pointy .. 1 round), toe bulk, collar (m above the foot top at the heel), detail flags
 // d: 1 laces, 2 clog holes, 3 canvas toecap + laces, 4 heel strap, 5 slip-on / loafer, 6 plain/dress, 7 open sandal
@@ -77,6 +78,7 @@ export const SHOE_STYLE = {
   tassel: { sole: .01, toe: .7, bulk: .005, col: -.006, d: 5, tassel: 1 },
   heelboot: { sole: .014, toe: .52, bulk: .008, col: .12, d: 6, heel: .042 },
 };
+Object.assign(SHOE_STYLE, SHOE_STYLE_X); // Style Pack: silhouettes for the new shoes
 
 export const SOCK_IDS = new Set(['socks', 'kneesock']);
 

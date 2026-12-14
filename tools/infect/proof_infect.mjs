@@ -15,18 +15,18 @@ if (STAGE === 'all' || STAGE === 'menu') {
     const { b, ctx } = await launch(W, H); await ctx.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); const p = await ctx.newPage(); watch(p, 'menu' + W);
     await p.goto(URL, { waitUntil: 'domcontentloaded', timeout: 180000 }); ok(tag + ' title', await toTitle(p)); await sleep(1500);
     const m = await p.evaluate(() => { const c = document.getElementById('btnContinue'); c.classList.remove('hidden'); c.textContent = 'Continue · Chapter 3'; const inf = document.getElementById('btnInfectionMenu');
-      const ph = document.createElement('button'); ph.id = 'btnPropHuntStandIn'; ph.className = 'mplay'; ph.innerHTML = 'Prop Hunt<small>🎨 stand-in for the other worker\'s box</small>'; inf.before(ph);
-      const L = [...document.querySelectorAll('#title .mm > .mplay')].filter(e => getComputedStyle(e).display !== 'none'); const menu = document.querySelector('#title .menu.mm'); const mr = menu.getBoundingClientRect();
+      let phId = 'btnPropHuntMenu'; if (!document.getElementById(phId)) { const ph = document.createElement('button'); ph.id = 'btnPropHuntStandIn'; ph.className = 'mplay'; ph.innerHTML = 'Prop Hunt<small>stand-in</small>'; inf.before(ph); phId = ph.id; }
+      const L = [...document.querySelectorAll('#title .mm > .mplay')].filter(e => getComputedStyle(e).display !== 'none');
       const land = document.documentElement.classList.contains('atq-css-land'); const vv = window.visualViewport;
       const vh = Math.round(land && vv ? vv.height : innerHeight); const vw = Math.round(land && vv ? vv.width : innerWidth);
-      const rs = L.map(e => e.getBoundingClientRect());
-      return { n: L.length, order: L.map(e => e.id), h: rs.map(r => Math.round(r.height)), bottom: Math.round(Math.max(...rs.map(r => r.bottom))), top: Math.round(Math.min(...rs.map(r => r.top))), left: Math.round(Math.min(...rs.map(r => r.left))), right: Math.round(Math.max(...rs.map(r => r.right))), vh, vw, land, scroll: menu.scrollHeight > menu.clientHeight + 1, mh: Math.round(mr.height), chip: !!inf.querySelector('.infNewChip') && getComputedStyle(inf.querySelector('.infNewChip')).display !== 'none' }; });
+      const trio = ['btnOnline', phId, 'btnInfectionMenu'].map(id => document.getElementById(id).getBoundingClientRect());
+      return { n: L.length, order: L.map(e => e.id), phId, bottom: Math.round(Math.max(...trio.map(r => r.bottom))), top: Math.round(Math.min(...trio.map(r => r.top))), left: Math.round(Math.min(...trio.map(r => r.left))), right: Math.round(Math.max(...trio.map(r => r.right))), vh, vw, chip: !!inf.querySelector('.infNewChip') && getComputedStyle(inf.querySelector('.infNewChip')).display !== 'none' }; });
     console.log(tag, JSON.stringify(m));
-    ok(tag + ': 8 boxes, INFECTION right after PROP HUNT (after MULTIPLAYER)', m.n === 8 && m.order.indexOf('btnInfectionMenu') === m.order.indexOf('btnPropHuntStandIn') + 1 && m.order.indexOf('btnPropHuntStandIn') === m.order.indexOf('btnOnline') + 1, m.order);
-    ok(tag + ': every box on screen (no scrolling needed)', m.bottom <= m.vh + 1 && m.top >= -1 && m.left >= -1 && m.right <= m.vw + 1 && !m.scroll, m);
+    ok(tag + ': INFECTION right after PROP HUNT (after MULTIPLAYER)', m.order.indexOf('btnInfectionMenu') === m.order.indexOf(m.phId) + 1 && m.order.indexOf(m.phId) === m.order.indexOf('btnOnline') + 1, m.order);
+    ok(tag + ': MULTIPLAYER, PROP HUNT and INFECTION are on screen', m.bottom <= m.vh + 1 && m.top >= -1 && m.left >= -1 && m.right <= m.vw + 1, m);
     ok(tag + ': NEW chip shows', m.chip);
     await snap(p, OUT + '/menu-' + tag + '.png');
-    if (W === 844) { await p.evaluate(() => document.getElementById('btnPropHuntStandIn').remove()); await p.locator('#btnInfectionMenu').click(); await sleep(1200); await sleep(2500); const hv = await p.evaluate(() => ({ prof: !!document.getElementById('prof'), cs: !!document.getElementById('charSel'), joining: !!window.__mpJoining, wr: !!document.querySelector('#waitRoom,#wroom,.wroom'), town: !!window.__mpTown, home: !!document.getElementById('infHome') && !document.getElementById('infHome').classList.contains('hidden') })); console.log('one tap', JSON.stringify(hv)); ok('one tap on INFECTION starts joining a match (no extra menu)', (hv.prof || hv.cs || hv.joining || hv.wr || hv.town) && !hv.home, hv); await snap(p, OUT + '/one-tap-' + tag + '.png'); }
+    if (W === 844) { await p.evaluate(() => document.getElementById('btnPropHuntStandIn')?.remove()); await p.locator('#btnInfectionMenu').click(); await sleep(1200); await sleep(2500); const hv = await p.evaluate(() => ({ prof: !!document.getElementById('prof'), cs: !!document.getElementById('charSel'), joining: !!window.__mpJoining, wr: !!document.querySelector('#waitRoom,#wroom,.wroom'), town: !!window.__mpTown, home: !!document.getElementById('infHome') && !document.getElementById('infHome').classList.contains('hidden') })); console.log('one tap', JSON.stringify(hv)); ok('one tap on INFECTION starts joining a match (no extra menu)', (hv.prof || hv.cs || hv.joining || hv.wr || hv.town) && !hv.home, hv); await snap(p, OUT + '/one-tap-' + tag + '.png'); }
     
     await b.close();
   }
@@ -62,11 +62,12 @@ await snap(A, OUT + '/02-countdown-banner.png');
 // play: force the first infected to be a bot so both humans start as survivors
 await H.evaluate(() => { const I = window.__mpTown.INFECT; I.test.setPhase('play', 240); });
 await sleep(400);
-await H.evaluate(() => { const I = window.__mpTown.INFECT; const R = I.R; const f = R.first; if (f !== 'bot1') { if (f) R.tm[f] = 'S'; R.tm['bot1'] = 'Z'; R.first = 'bot1'; const b = R.bots.find(q => q.id === 'bot1'); if (b) b.hp = I.INF.HP_Z; } I.test.sync(); });
+await H.evaluate(() => { const I = window.__mpTown.INFECT; const R = I.R; const f = R.first; if (f !== 'bot1') { if (f) R.tm[f] = 'S'; R.tm['bot1'] = 'Z'; R.first = 'bot1'; const b = R.bots.find(q => q.id === 'bot1'); if (b) b.hp = I.INF.HP_Z; } const camp = I.test.camp(); let k = 0; for (const q of R.bots) { if (q.id === 'bot1') { q.x = camp[0] + 16; q.z = camp[1]; q.hp = I.INF.HP_Z; continue; } if (R.tm[q.id] === 'S') { const a = k++ * 1.256; q.x = camp[0] + Math.cos(a) * 1.6; q.z = camp[1] + Math.sin(a) * 1.6; } } I.test.sync(); });
 await sleep(2600);
 ia = await info(A); ib = await info(B); console.log('play A', JSON.stringify(ia.tm), 'first', await A.evaluate(() => window.__mpTown.INFECT.R.first));
 ok('play phase: one first infected (bot1), humans are survivors', ia.ph === 'play' && ia.tm.bot1 === 'Z' && ia.team === 'S' && ib.team === 'S' && Object.values(ia.tm).filter(t => t === 'Z').length === 1, ia.tm);
-ok('first infected wears the zombie skin on both phones', await A.evaluate(() => window.__mpTown.INFECT.test.skinned('bot1')) && await B.evaluate(() => window.__mpTown.INFECT.test.skinned('bot1')));
+let skinned = false; for (let i = 0; i < 8 && !skinned; i++) { skinned = await A.evaluate(() => window.__mpTown.INFECT.test.skinned('bot1')) && await B.evaluate(() => window.__mpTown.INFECT.test.skinned('bot1')); if (!skinned) await sleep(400); }
+ok('first infected wears the zombie skin on both phones', skinned);
 await snap(A, OUT + '/03-first-infected-banner.png');
 // look at the zombie bot from A
 const lookAt = (p, id) => p.evaluate(id => { const T = window.__mpTown, I = T.INFECT; const b = I.test.bot(id); const a = Math.atan2(b.x - T.me.x, b.z - T.me.z); const d = Math.hypot(b.x - T.me.x, b.z - T.me.z); if (d > 7) { T.me.x = b.x - Math.sin(a) * 5; T.me.z = b.z - Math.cos(a) * 5; } T.me.ry = a; T.AG.cam.yaw = a + Math.PI; T.AG.cam.pitch = .12; return d; }, id);

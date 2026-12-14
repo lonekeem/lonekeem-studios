@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { buildPropHuntArena, registerArenaColliders, ARENA_HALF } from './propHuntArena.js';
 import { createPhSfx } from './propHuntSfx.js';
+import { resolveQuality } from '../../game/quality.js';
 
 export const PH = { LOBBY_S: 8, HIDE_S: 60, HUNT_S: 180, RES_S: 12, HP: 100, HIT: 34, MISS: 6, SHOT_CD: .38, SCAN_CD: 18, SCAN_R: 12, SCAN_S: 1.8, TAUNT_CD: 12, TAUNT_PAY: 25, TAUNT_MAX: 6, DECOY_CD: 25, DECOY_TTL: 20,
   PAY_SURV: 300, PAY_WIN: 150, PAY_CATCH: 120, PAY_HWIN: 200, FILL_TO: 4, RANGE: 45, JAM: 1.5, PROP_REACH: 2.4 };
@@ -195,7 +196,8 @@ export function attachPropHunt(ctx) {
     stats.townHidden = hiddenTown.length + hiddenInst.length; stats.colsOff = offCols.length;
   }
   function restoreTown() { stats.townRestored = hiddenTown.length + hiddenInst.length; stats.colsRestored = offCols.length; for (const o of hiddenTown) o.visible = true; const touched = new Set(); for (const [o, i, m] of hiddenInst) { o.setMatrixAt(i, m); touched.add(o); } for (const o of touched) o.instanceMatrix.needsUpdate = true; for (const c of offCols) try { col.set(c, true); } catch (e) { /* col */ } hiddenTown.length = 0; hiddenInst.length = 0; offCols.length = 0; }
-  function arenaQuality() { try { const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); return ios || Math.min(innerWidth, innerHeight) < 500 || (navigator.deviceMemory || 8) <= 4 ? 'low' : 'auto'; } catch (e) { return 'low'; } }
+  // v1.9.240: the arena follows the game's resolved Graphics tier (Auto -> High on any phone that can run High). Only a resolved Low tier, or a session-only low-memory cap (after a crash), gives the lighter arena.
+  function arenaQuality() { try { const R = resolveQuality(); return (R.Q && R.Q.name === 'low') || R.lowMem ? 'low' : 'auto'; } catch (e) { return 'low'; } }
   function buildArena() {
     if (built) return; built = true; shared(); const { geo, mat } = G;
     A = buildPropHuntArena(scene, { origin: new THREE.Vector3(ARENA.x, ARENA.y, ARENA.z), quality: arenaQuality() }); arena = A.group; stats.arena = A.stats; stats.quality = arenaQuality();
