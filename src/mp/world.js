@@ -17,6 +17,7 @@ import { checkHTML, fillCheckSlots } from './badges.js';
 import { refreshMine, myClanBrief, clanBoard } from './clans.js';
 import { bannerCanvas } from './clanBanner.js'; // AQG-144 clan rows on the full-screen board
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse, isLocalHost } from './roomcode.js';
+import { isInfRoom } from './infection/rooms.js'; /* INFECTION */
 const isPhRoom = room => /^(w-ph|test-ph|w-test-ph)/i.test(String(room || '')); // Paint & Prop Hunt rooms (town/propHunt.js)
 import { attachPlayerCards } from './playerCard.js'; // AQG-130 tap-to-view Player Profile + invite cards
 import { myLevel, myRank, badgeHTML, rankCardHTML, onRankChange } from '../ui/ranks.js'; // AQG-127 rank badges
@@ -201,11 +202,12 @@ async function joinRoom(room, title, ui, opts = {}) {
 }
 async function joinRoomNow(room, title, ui, opts = {}) {
   const test = !!(opts.test || isTestRoom(room));
+  const infMode = !!(opts.infection || isInfRoom(room)); /* INFECTION */
   const PR = await profiles();
-  const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } $('#title').classList.remove('hidden'); if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
+  const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } $('#title').classList.remove('hidden'); if (infMode) { if (ui && ui.hide) ui.hide(); return; } /* INFECTION: title screen, not the World Lobby */ if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
   try {
-    if (!PR.hasProfile()) { const made = await openProfileScreen('auto'); if (!made) return; }
-    const picked = await chooseLook(opts); if (!picked) return; // stay on the lobby
+    if (!PR.hasProfile()) { const made = await openProfileScreen('auto'); if (!made) { if (infMode) back(); return; } }
+    const picked = await chooseLook(opts); if (!picked) { if (infMode) back(); return; } // stay on the lobby
     if (!test) {
       try {
         const st = await myStatus();
@@ -239,7 +241,7 @@ async function joinRoomNow(room, title, ui, opts = {}) {
       playLook = Object.assign({}, res.look || look, { name: (res.look && res.look.name) || look.name, clan });
     }
     const tw = await import('./town/town.js');
-    await tw.enterTown({ look: playLook, room, local: test, mission: opts.mission || null, clan, propHunt: !!opts.propHunt || isPhRoom(room), onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
+    await tw.enterTown({ look: playLook, room, local: test, mission: opts.mission || null, clan, infection: !!opts.infection || isInfRoom(room), propHunt: !!opts.propHunt || isPhRoom(room), onExit: () => { try { FRM && FRM.stopRoomBeat(); } catch (e) { /* ignore */ } try { L && L.ch.untrack(); } catch (e) { /* ignore */ } back(); } });
   } catch (e) { try { FRM && FRM.stopRoomBeat(); } catch (x) { /* ignore */ } if (reloadIfStale(e)) return; console.warn('[world] join failed:', e && e.message); back(isModFail(e) ? "Couldn't start the game: an update is ready. Tap Reload at the top." : "Couldn't start the game. " + (e && e.message ? e.message : 'Please try again.')); }
 }
 

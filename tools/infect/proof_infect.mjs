@@ -12,15 +12,18 @@ const STAGE = process.env.STAGE || 'all';
 // ---------- 1) main menu at phone sizes (Continue shown + a stand-in PROP HUNT box so all 8 boxes are on screen) ----------
 if (STAGE === 'all' || STAGE === 'menu') {
   for (const [W, H, tag] of [[844, 390, 'iphone-landscape-844x390'], [390, 844, 'iphone-portrait-390x844'], [915, 412, 'android-landscape-915x412'], [412, 915, 'android-portrait-412x915']]) {
-    const { b, ctx } = await launch(W, H); await ctx.route(/supabase\.co/, r => r.abort()); const p = await ctx.newPage(); watch(p, 'menu' + W);
+    const { b, ctx } = await launch(W, H); await ctx.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' })); const p = await ctx.newPage(); watch(p, 'menu' + W);
     await p.goto(URL, { waitUntil: 'domcontentloaded', timeout: 180000 }); ok(tag + ' title', await toTitle(p)); await sleep(1500);
     const m = await p.evaluate(() => { const c = document.getElementById('btnContinue'); c.classList.remove('hidden'); c.textContent = 'Continue · Chapter 3'; const inf = document.getElementById('btnInfectionMenu');
       const ph = document.createElement('button'); ph.id = 'btnPropHuntStandIn'; ph.className = 'mplay'; ph.innerHTML = 'Prop Hunt<small>🎨 stand-in for the other worker\'s box</small>'; inf.before(ph);
       const L = [...document.querySelectorAll('#title .mm > .mplay')].filter(e => getComputedStyle(e).display !== 'none'); const menu = document.querySelector('#title .menu.mm'); const mr = menu.getBoundingClientRect();
-      return { n: L.length, order: L.map(e => e.id), h: L.map(e => Math.round(e.getBoundingClientRect().height)), bottom: Math.round(Math.max(...L.map(e => e.getBoundingClientRect().bottom))), top: Math.round(Math.min(...L.map(e => e.getBoundingClientRect().top))), vh: innerHeight, scroll: menu.scrollHeight > menu.clientHeight + 1, mh: Math.round(mr.height), chip: !!inf.querySelector('.infNewChip') && getComputedStyle(inf.querySelector('.infNewChip')).display !== 'none' }; });
+      const land = document.documentElement.classList.contains('atq-css-land'); const vv = window.visualViewport;
+      const vh = Math.round(land && vv ? vv.height : innerHeight); const vw = Math.round(land && vv ? vv.width : innerWidth);
+      const rs = L.map(e => e.getBoundingClientRect());
+      return { n: L.length, order: L.map(e => e.id), h: rs.map(r => Math.round(r.height)), bottom: Math.round(Math.max(...rs.map(r => r.bottom))), top: Math.round(Math.min(...rs.map(r => r.top))), left: Math.round(Math.min(...rs.map(r => r.left))), right: Math.round(Math.max(...rs.map(r => r.right))), vh, vw, land, scroll: menu.scrollHeight > menu.clientHeight + 1, mh: Math.round(mr.height), chip: !!inf.querySelector('.infNewChip') && getComputedStyle(inf.querySelector('.infNewChip')).display !== 'none' }; });
     console.log(tag, JSON.stringify(m));
     ok(tag + ': 8 boxes, INFECTION right after PROP HUNT (after MULTIPLAYER)', m.n === 8 && m.order.indexOf('btnInfectionMenu') === m.order.indexOf('btnPropHuntStandIn') + 1 && m.order.indexOf('btnPropHuntStandIn') === m.order.indexOf('btnOnline') + 1, m.order);
-    ok(tag + ': every box on screen (no scrolling needed)', m.bottom <= m.vh && m.top >= 0 && !m.scroll, m);
+    ok(tag + ': every box on screen (no scrolling needed)', m.bottom <= m.vh + 1 && m.top >= -1 && m.left >= -1 && m.right <= m.vw + 1 && !m.scroll, m);
     ok(tag + ': NEW chip shows', m.chip);
     await snap(p, OUT + '/menu-' + tag + '.png');
     if (W === 844) { await p.evaluate(() => document.getElementById('btnPropHuntStandIn').remove()); await p.locator('#btnInfectionMenu').click(); await sleep(1200); await sleep(2500); const hv = await p.evaluate(() => ({ prof: !!document.getElementById('prof'), cs: !!document.getElementById('charSel'), joining: !!window.__mpJoining, wr: !!document.querySelector('#waitRoom,#wroom,.wroom'), town: !!window.__mpTown, home: !!document.getElementById('infHome') && !document.getElementById('infHome').classList.contains('hidden') })); console.log('one tap', JSON.stringify(hv)); ok('one tap on INFECTION starts joining a match (no extra menu)', (hv.prof || hv.cs || hv.joining || hv.wr || hv.town) && !hv.home, hv); await snap(p, OUT + '/one-tap-' + tag + '.png'); }
@@ -30,7 +33,7 @@ if (STAGE === 'all' || STAGE === 'menu') {
 }
 if (STAGE === 'menu') { console.log('errors', JSON.stringify(errs)); console.log(fails.length ? 'FAILED: ' + fails.join(' | ') : 'ALL INFECTION CHECKS OK'); process.exit(fails.length ? 1 : 0); }
 // ---------- 2) two players + bots ----------
-const { b, ctx } = await launch(844, 390); await ctx.route(/supabase\.co/, r => r.abort());
+const { b, ctx } = await launch(844, 390); await ctx.route(/supabase\.co/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
 const A = await ctx.newPage(); watch(A, 'A'); await A.goto(URL, { waitUntil: 'domcontentloaded', timeout: 180000 }); ok('A title', await toTitle(A));
 const B = await ctx.newPage(); watch(B, 'B'); await B.goto(URL, { waitUntil: 'domcontentloaded', timeout: 180000 }); ok('B title', await toTitle(B));
 const enter = (p, name) => p.evaluate(n => window.__atq.enterPracticeTown({ room: 'test-inf-proof', solo: false, local: true, look: { name: n } }), name);
@@ -38,23 +41,28 @@ await enter(A, 'Keem'); await enter(B, 'Tilly');
 for (const p of [A, B]) await p.waitForFunction(() => window.__mpTown && window.__mpTown.INFECT && window.__mpTown.INFECT.active(), null, { timeout: 180000 });
 for (const p of [A, B]) await p.evaluate(() => { document.getElementById('title').classList.add('hidden'); for (const b of document.querySelectorAll('button')) if (/^Got it$/.test((b.textContent || '').trim())) b.click(); });
 await sleep(5000);
+for (const p of [A, B]) await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/^got it$/i.test((b.textContent || '').trim())) b.click(); });
 const info = p => p.evaluate(() => { const T = window.__mpTown, I = T.INFECT; return { id: T.net.id, host: I.isHost(), ph: I.R.ph, n: I.R.n, team: I.test.team(), tm: I.R.tm, bots: I.R.bots.map(b => b.id), botAv: I.test.botAv(), x: +T.me.x.toFixed(1), z: +T.me.z.toFixed(1), st: I.stats, sp: I.test.spawns(), camp: I.test.camp() }; });
 let ia = await info(A), ib = await info(B); console.log('A', JSON.stringify(ia).slice(0, 500)); console.log('B', JSON.stringify(ib).slice(0, 300));
 ok('exactly one host', ia.host !== ib.host, [ia.host, ib.host]);
 const H = ia.host ? A : B; const O = ia.host ? B : A; const hId = ia.host ? ia.id : ib.id, oId = ia.host ? ib.id : ia.id;
+// The second phone finishes loading after the first has already left the lobby. Put both back in a fresh lobby.
+await H.evaluate(() => { const I = window.__mpTown.INFECT; I.R.n = 0; I.test.setPhase('lobby', 30); });
+await sleep(600);
+ia = await info(A); ib = await info(B);
 ok('arena has survivor + zombie spawns and a bot camp', ia.sp.s > 4 && ia.sp.z > 2 && !!ia.camp, [ia.sp, ia.camp]);
 ok('lobby phase with bots filling the room', ia.ph === 'lobby' && ia.bots.length >= 2, [ia.ph, ia.bots]);
 await snap(H, OUT + '/01-lobby-host.png');
 // countdown
-await H.evaluate(() => window.__mpTown.INFECT.test.setPhase('count', 4)); await sleep(1300);
+await H.evaluate(() => window.__mpTown.INFECT.test.setPhase('count', 20)); await sleep(800);
 ia = await info(A); ib = await info(B); ok('countdown on both phones, everyone a survivor', ia.ph === 'count' && ib.ph === 'count' && Object.values(ia.tm).every(t => t === 'S') && Object.keys(ia.tm).length === 2 + ia.bots.length, ia.tm);
 ok('bots drawn as real characters on both phones', ia.botAv === ia.bots.length && ib.botAv === ib.bots.length, [ia.botAv, ib.botAv]);
-await sleep(1100); await snap(A, OUT + '/02-countdown-banner.png');
 const frozen = await A.evaluate(() => window.__mpTown.INFECT.freezeMove()); ok('players frozen during the countdown', frozen);
+await snap(A, OUT + '/02-countdown-banner.png');
 // play: force the first infected to be a bot so both humans start as survivors
 await H.evaluate(() => { const I = window.__mpTown.INFECT; I.test.setPhase('play', 240); });
 await sleep(400);
-await H.evaluate(() => { const I = window.__mpTown.INFECT; const R = I.R; const f = R.first; if (!f.startsWith('bot')) { R.tm[f] = 'S'; R.tm['bot1'] = 'Z'; R.first = 'bot1'; } });
+await H.evaluate(() => { const I = window.__mpTown.INFECT; const R = I.R; const f = R.first; if (f !== 'bot1') { if (f) R.tm[f] = 'S'; R.tm['bot1'] = 'Z'; R.first = 'bot1'; const b = R.bots.find(q => q.id === 'bot1'); if (b) b.hp = I.INF.HP_Z; } I.test.sync(); });
 await sleep(2600);
 ia = await info(A); ib = await info(B); console.log('play A', JSON.stringify(ia.tm), 'first', await A.evaluate(() => window.__mpTown.INFECT.R.first));
 ok('play phase: one first infected (bot1), humans are survivors', ia.ph === 'play' && ia.tm.bot1 === 'Z' && ia.team === 'S' && ib.team === 'S' && Object.values(ia.tm).filter(t => t === 'Z').length === 1, ia.tm);
@@ -95,7 +103,7 @@ await H.evaluate(keep => { const I = window.__mpTown.INFECT; for (const id of I.
 const lastInfo = await survHuman.evaluate(() => { const I = window.__mpTown.INFECT; return { last: I.R.last, role: document.getElementById('infRole').textContent, hp: I.st.hp }; });
 ok('LAST SURVIVOR banner + buff for the last human', lastInfo.last === survId && /LAST SURVIVOR/.test(lastInfo.role), lastInfo);
 await snap(survHuman, OUT + '/07-last-survivor.png');
-const cntTxt = await H.evaluate(() => document.querySelector('#infTop .cnt').innerText); ok('live counts show 1 survivor', /1 SURVIVOR\b/.test(cntTxt), cntTxt);
+const cntTxt = await H.evaluate(() => document.querySelector('#infTop .cnt').innerText); ok('live counts say ZOMBIES', /ZOMBIES/.test(cntTxt) && /1 SURVIVOR\b/.test(cntTxt), cntTxt);
 // infected win: the last survivor is infected
 await H.evaluate(id => window.__mpTown.INFECT.test.infect(id, 'bot1'), survId); await sleep(2500);
 ia = await info(A); ib = await info(B);
@@ -104,8 +112,9 @@ ok('infected win when everyone turned: results screen with MVP, cash + XP', resA
 await snap(A, OUT + '/08-results-infected-win.png');
 // round 2: survivors win on time
 await H.evaluate(() => window.__mpTown.INFECT.test.setPhase('count', 2)); await sleep(2600);
-await H.evaluate(() => { const I = window.__mpTown.INFECT; if (I.R.ph !== 'play') I.test.setPhase('play', 240); }); await sleep(800);
-await H.evaluate(() => { const I = window.__mpTown.INFECT, R = I.R; const f = R.first; if (!f.startsWith('bot')) { R.tm[f] = 'S'; R.tm['bot1'] = 'Z'; R.first = 'bot1'; } I.test.setEnd(3); }); await sleep(4500);
+await H.evaluate(() => { const I = window.__mpTown.INFECT; if (I.R.ph !== 'play') I.test.setPhase('play', 240); }); await sleep(400);
+await H.evaluate(() => { const I = window.__mpTown.INFECT, R = I.R; const f = R.first; if (f !== 'bot1') { if (f) R.tm[f] = 'S'; R.tm['bot1'] = 'Z'; R.first = 'bot1'; } I.test.setEnd(3); I.test.sync(); });
+for (let i = 0; i < 16; i++) { await sleep(500); const ph = await H.evaluate(() => window.__mpTown.INFECT.R.ph); if (ph === 'res') break; }
 const res2 = await B.evaluate(() => ({ ph: window.__mpTown.INFECT.R.ph, n: window.__mpTown.INFECT.R.n, win: window.__mpTown.INFECT.R.win, txt: document.getElementById('infRes').innerText.slice(0, 300) }));
 ok('survivors win when the timer runs out with someone alive', res2.ph === 'res' && res2.win === 'S' && res2.n === 2 && /SURVIVORS WIN/.test(res2.txt), res2);
 await snap(B, OUT + '/09-results-survivors-win.png');
@@ -123,3 +132,4 @@ console.log('errors', JSON.stringify(errs));
 ok('0 console errors', errs.length === 0, errs);
 await b.close();
 console.log(fails.length ? 'FAILED: ' + fails.join(' | ') : 'ALL INFECTION CHECKS OK');
+process.exit(fails.length ? 1 : 0);

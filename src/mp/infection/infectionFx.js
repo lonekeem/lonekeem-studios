@@ -21,7 +21,7 @@ export function infShared() {
   S = { drip, glowT, glow, burst, tracer, wall, wallG, zc: new Map() };
   return S;
 }
-export function freeInfShared() { if (!S) return; for (const m of S.zc.values()) try { m.dispose(); } catch (e) { /* gl */ } S.zc.clear(); for (const k of ['drip', 'glowT', 'glow', 'burst', 'tracer', 'wall', 'wallG']) try { S[k].dispose(); } catch (e) { /* gl */ } S = null; }
+export function freeInfShared() { if (!S) return; for (const m of S.zc.values()) try { m.dispose(); } catch (e) { /* gl */ } S.zc.clear(); for (const k of ['drip', 'glowT', 'glow', 'burst', 'tracer', 'wall', 'wallG', 'warmG']) try { if (S[k]) S[k].dispose(); } catch (e) { /* gl */ } S = null; }
 const ZSKIN = new THREE.Color('#7f9a6a'), ZDARK = new THREE.Color('#3e4a33');
 function zMat(m) {
   if (!m || !m.isMaterial || (m.userData && m.userData.infZ)) return m; const sh = infShared(); let z = sh.zc.get(m); if (z) return z;
@@ -30,6 +30,29 @@ function zMat(m) {
   if (z.emissive) { z.emissive.set('#46ff3a'); z.emissiveIntensity = .5; z.emissiveMap = sh.drip; }
   if ('roughness' in z) z.roughness = Math.min(1, (z.roughness || .6) * .8);
   z.userData = Object.assign({}, m.userData, { infZ: 1 }); z.needsUpdate = true; sh.zc.set(m, z); return z;
+}
+function warmScene(mats, renderer, camera) {
+  const sh = infShared(); if (!sh.warmG) sh.warmG = new THREE.PlaneGeometry(0.02, 0.02);
+  const tmp = new THREE.Scene(); let n = 0;
+  for (const m of mats) { const z = zMat(m); if (!z || z === m) continue; tmp.add(new THREE.Mesh(sh.warmG, z)); n++; }
+  if (sh.glow && !sh.warmGlow) { const s = new THREE.Sprite(sh.glow); s.scale.set(0.01, 0.01, 1); tmp.add(s); sh.warmGlow = 1; }
+  if (tmp.children.length && renderer && camera) {
+    try { renderer.compile(tmp, camera); } catch (e) { /* gl */ }
+    for (const mesh of tmp.children) if (mesh.material && mesh.material.userData && mesh.material.userData.infZ) mesh.material.needsUpdate = false;
+  }
+  while (tmp.children.length) tmp.remove(tmp.children[0]);
+  return n;
+}
+/** Compile a few zombie material clones (shared tiny plane, no avatar geometry). Call across frames so the first turn does not hitch and the lobby clock is not stalled. */
+export function prewarmMaterials(mats, renderer, camera) { return warmScene(mats || [], renderer, camera); }
+export function prewarmZombieMats(roots, renderer, camera) {
+  const mats = []; const seen = new Set();
+  for (const root of (roots || []).filter(Boolean)) root.traverse(o => {
+    if (!o.isMesh || o.userData.infGlow) return;
+    const list = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of list) { if (!m || !m.isMaterial || seen.has(m) || (m.userData && m.userData.infZ)) continue; seen.add(m); mats.push(m); }
+  });
+  return warmScene(mats, renderer, camera);
 }
 /** put the zombie skin on (or take it off) an avatar root; also a green glow sprite */
 export function zombify(root, on) {

@@ -20,19 +20,32 @@ function build() {
   const hide = () => el.classList.add('hidden'); const title = () => { const t = document.getElementById('title'); if (t) t.classList.remove('hidden'); };
   const msg = t => { const m = el.querySelector('#infHomeMsg'); if (m) m.textContent = t || ''; };
   el.querySelector('#infHomeBack').onclick = () => { hide(); title(); };
-  el.querySelector('#infHomeQuick').onclick = async () => { msg('Finding a game…'); try { const W = await import('../world.js'); let rooms = []; try { await new Promise(res => { let off = null; const done = () => { try { off && off(); } catch (e) { /* ignore */ } res(); }; W.watchOpenRooms(r => { rooms = r || []; }).then(o => { off = o; setTimeout(done, 900); }).catch(done); setTimeout(done, 4000); }); } catch (e) { /* offline */ }
-      const open = rooms.filter(r => isInfRoom(r.room) && r.players && r.players.length < W.roomCapacity(r)); hide(); msg('');
-      if (open.length) await W.joinModeRoom(open[0].room, open[0].title, { infection: true }); else { const p = await W.profile(); await W.joinModeRoom('w-inf' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s Infection", { created: true, infection: true }); }
-      afterJoin(); } catch (e) { console.warn('[infection] join', e); msg("Couldn't start a game. Check your connection and try again."); el.classList.remove('hidden'); } };
+  el.querySelector('#infHomeQuick').onclick = () => quickMatch(el);
   el.querySelector('#infHomeFriend').onclick = async () => { const b = el.querySelector('#infHomeFriend'); if (b.disabled) return; b.disabled = true; try { const W = await import('../world.js'); const RC = await import('../roomcode.js'); let code; try { ({ code } = await RC.newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); } const p = await W.profile(); hide();
-      await W.joinModeRoom(RC.roomOfCode(code), (p.name || 'Survivor') + "'s Infection room", { friendCode: code, created: true, infection: true }); afterJoin(); } catch (e) { console.warn('[infection] friend room', e); msg("Couldn't make a room code. Try again."); el.classList.remove('hidden'); } finally { b.disabled = false; } };
+      await W.joinModeRoom(RC.roomOfCode(code), (p.name || 'Survivor') + "'s Infection room", { friendCode: code, created: true, infection: true }); } catch (e) { console.warn('[infection] friend room', e); msg("Couldn't make a room code. Try again."); el.classList.remove('hidden'); } finally { b.disabled = false; } };
   EL = el; return el;
 }
-function afterJoin() { // the join ended without entering a game (profile / character pick cancelled): show this screen again
-  const t = document.getElementById('title'), on = document.getElementById('online'); if (t && !t.classList.contains('hidden') && (!on || on.classList.contains('hidden')) && !document.getElementById('charSel') && !window.__mpTown) { if (EL) EL.classList.remove('hidden'); }
+// One tap from the menu: look at the lobby for a moment, then join or start. The home screen stays hidden unless that fails.
+async function quickMatch(el) {
+  if (!el) return; el.classList.add('hidden');
+  const t = document.getElementById('title'); if (t) t.classList.add('hidden');
+  const msg = tx => { const m = el.querySelector('#infHomeMsg'); if (m) m.textContent = tx || ''; };
+  try {
+    const W = await import('../world.js');
+    let rooms = []; let off = null;
+    const watchP = W.watchOpenRooms(r => { rooms = r || []; }).then(o => { off = o; }).catch(() => {});
+    await Promise.race([watchP, new Promise(res => setTimeout(res, 400))]);
+    try { off && off(); } catch (e) { /* ignore */ }
+    const open = (rooms || []).filter(r => isInfRoom(r.room) && r.players && r.players.length < W.roomCapacity(r));
+    const o = { infection: true, waitingRoom: false };
+    const lookP = (async () => { const { profiles } = await import('../cloud.js'); const { getActiveId, getPlayLook } = await import('../chars.js'); const PR = await profiles(); if (PR.hasProfile()) { const id = getActiveId(); const look = getPlayLook(id); if (look) { o.look = look; o.charId = id; } } })().catch(() => {});
+    await Promise.race([lookP, new Promise(res => setTimeout(res, 400))]);
+    if (open.length) await W.joinModeRoom(open[0].room, open[0].title, o);
+    else { let name = 'Survivor'; try { const p = await Promise.race([W.profile(), new Promise(res => setTimeout(() => res(null), 300))]); if (p && p.name) name = p.name; } catch (e) { /* guest */ } o.created = true; await W.joinModeRoom('w-inf' + Math.random().toString(36).slice(2, 8), name + "'s Infection", o); }
+  } catch (e) { console.warn('[infection] join', e); msg("Couldn't start a game. Check your connection and try again."); el.classList.remove('hidden'); }
 }
 export async function openInfectionHome() {
   try { const G = await import('../../ui/gate.js'); if (G.onlineAllowed && !G.onlineAllowed()) { G.showKidsOnlineBlock && G.showKidsOnlineBlock(); return null; } } catch (e) { /* gate optional */ }
-  // Keem: one tap from the menu box to a match — quick-join an open Infection room (bots fill it), or start one. The home screen only shows if that fails.
-  const el = build(); const t = document.getElementById('title'); if (t) t.classList.add('hidden'); el.querySelector('#infHomeQuick').onclick(); return el;
+  // Keem: one tap from the green box straight into a match. Bots fill empty spots. The home screen only shows if that fails.
+  const el = build(); quickMatch(el); return el;
 }

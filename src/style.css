@@ -1623,8 +1623,19 @@ body:has(#btnRotate:not(.hidden)) #title #btnShareQr.atq-qrbtn{top:calc(max(10px
 /* Tall portrait windows: the big title art fills the top-left under Messages, so the QR pill drops below the art (still left side, above World Chat). */
 @media (orientation:portrait){:where(html:not(.atq-css-land)) #title #btnShareQr.atq-qrbtn{top:25vh}}
 
-/* INFECTION: its own main-menu box (under MULTIPLAYER / PROP HUNT) with a NEW chip. With 8 boxes the landscape menu tightens a little and scrolls if it ever has to. */
-#title .mm #btnInfectionMenu{position:relative}
+/* INFECTION: its own main-menu box (under MULTIPLAYER / PROP HUNT) with a NEW chip. With 8 boxes the landscape menu tightens a little and scrolls if it ever has to.
+   Android portrait is drawn rotated (html.atq-css-land) but media queries still see a tall screen, so the same short-landscape sizes are repeated here. */
+#title .mm #btnInfectionMenu{position:relative;background:linear-gradient(180deg,#46d85a,#157a28);border-color:#d8ffb0;box-shadow:0 0 16px rgba(70,255,58,.55),inset 0 1px 0 rgba(255,255,255,.28);color:#f4fff4}
+#title .mm #btnInfectionMenu:hover,#title .mm #btnInfectionMenu:active{background:linear-gradient(180deg,#62e874,#1c8c32)}
 #title .mm #btnInfectionMenu .infNewChip{position:absolute;right:8px;top:5px;padding:2px 7px;border-radius:999px;background:#ffd34a;color:#1b1404;font:900 10px/1.3 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none}
 #title .menu.mm{max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 @media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm{gap:3px;padding:5px}#title .mm>.mplay{min-height:40px;padding-top:4px;padding-bottom:4px;position:relative}#title .mm>.mplay.mhero{min-height:44px}#title .mm>.mplay small{line-height:1.1}#title .mm>.mplay::after{content:'';position:absolute;left:0;right:0;top:-2px;bottom:-2px}/* 44 px tap area */#title .mm #btnInfectionMenu .infNewChip{font-size:8px;padding:1px 5px;right:5px;top:3px}}
+html.atq-css-land #title{padding-top:0}
+html.atq-css-land #title .titleDock{flex-direction:row;align-items:center;justify-content:flex-end;padding:6px;max-height:100%;overflow:visible}
+html.atq-css-land #title .menu.mm{gap:2px;padding:4px;width:min(270px,74vw);max-height:none}
+html.atq-css-land #title .titleDock .menu.mm{width:min(270px,74vw);align-self:center;margin:0}
+html.atq-css-land #title .mm>.mplay{min-height:36px;padding:2px 8px;position:relative;font-size:14px}
+html.atq-css-land #title .mm>.mplay.mhero{min-height:40px;font-size:15px}
+html.atq-css-land #title .mm>.mplay small{line-height:1.1;font-size:10px;white-space:nowrap}
+html.atq-css-land #title .tboard{display:none}
+html.atq-css-land #title .mm #btnInfectionMenu .infNewChip{font-size:8px;padding:1px 5px;right:5px;top:3px}

@@ -28,6 +28,8 @@ export const SKINS = [
     mode: 1, cols: ['#e8b93a', '#b88a1c', '#ffe58a', '#8a6410'], mt: .95, ro: .22, f: 6, em: '#2a1c02' },  // Weekend Survival Tournament trophy (trophy: true = never for sale; unlocked at the weekend milestone or a Top 3 finish, see src/mp/tournament.js)
   { id: 'ws_champion', slot: 's', name: "Champion's Obsidian-Gold", price: 0, trophy: true, blurb: 'Black obsidian veined with molten gold. Weekend Tournament trophy only.', sw: ['#0b0a0f', '#e9b83a', '#2a2233', '#f6d77a'],
     mode: 1, cols: ['#0b0a0f', '#3a2c12', '#e9b83a', '#0b0a0f'], mt: .88, ro: .26, f: 9, em: '#120c02' },
+  { id: 'ws_inf_rot', slot: 's', name: 'Rotbloom', price: 0, trophy: true, from: 'infection', blurb: 'Green rot and drip. Down a zombie in Infection.', sw: ['#3d6b32', '#c6ff6a', '#1a2e14', '#0e1a0c'],
+    mode: 0, cols: ['#3f6a34', '#1c2e16', '#b6e86a', '#102010'], mt: .15, ro: .7, f: 14, em: '#14300c' },
 ];
 
 // Jackets / hoodies. av = modular character jacket (catalog JACKETS id), sk = Story Keem colour zones (jacket body + sleeves).
@@ -45,6 +47,8 @@ export const JACKETS = [
   { id: 'cj_parka_white', slot: 'j', name: 'Arctic Parka', price: 1800, blurb: 'Snow-white parka with a warm fur-look trim.', sw: ['#e8e6e0', '#b9a98a'],
     av: { id: 'parka', c: '#e8e6e0', c2: '#b9a98a', p: 0 }, sk: { jacket: '#dcdad4', sleeves: '#e8e6e0' } },  { id: 'cj_champion', slot: 'j', name: 'Champion Jacket', price: 0, trophy: true, blurb: 'Black and gold champion bomber. Weekend Tournament trophy only.', sw: ['#141217', '#e0b23c'],
     av: { id: 'bomber', c: '#141217', c2: '#e0b23c', p: 0 }, sk: { jacket: '#141217', sleeves: '#c99a2a' } },
+  { id: 'cj_inf_horde', slot: 'j', name: 'Horde Hoodie', price: 0, trophy: true, from: 'infection', blurb: 'Toxic green hoodie. Win an Infection round.', sw: ['#1f6b28', '#d6ff9a'],
+    av: { id: 'zip', c: '#1f6b28', c2: '#d6ff9a', p: 0 }, sk: { jacket: '#1f6b28', sleeves: '#14381c' } },
 ];
 
 // Hats. av = modular character hat (catalog HATS id); Story Keem keeps his sculpted cap and it takes the hat colour.
@@ -60,6 +64,8 @@ export const HATS = [
   { id: 'ch_bucket_tan', slot: 'h', name: 'Desert Bucket Hat', price: 550, blurb: 'Wide soft brim to keep the sun (and rain) off.', sw: ['#c8a27a', '#8b5a3c'],
     av: { id: 'bucket', c: '#c8a27a', c2: '#8b5a3c' }, sk: { cap: '#c8a27a' } },  { id: 'ch_crown', slot: 'h', name: 'Golden Crown', price: 0, trophy: true, blurb: 'A real champion\'s crown. Weekend Tournament trophy only.', sw: ['#e9b83a', '#fff4c2'],
     av: { id: 'crown', c: '#e9b83a', c2: '#fff4c2' }, sk: { cap: '#e9b83a' } },
+  { id: 'ch_inf_zero', slot: 'h', name: 'Patient Zero Cap', price: 0, trophy: true, from: 'infection', blurb: 'The first zombie\'s cap. Be the Infection MVP.', sw: ['#145c22', '#d6ff6a'],
+    av: { id: 'capflat', c: '#145c22', c2: '#d6ff6a' }, sk: { cap: '#145c22' } },
 ];
 
 // Backpacks: a look-only back accessory (carry capacity still comes from the Armory bag tiers).
