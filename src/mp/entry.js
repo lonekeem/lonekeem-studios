@@ -13,6 +13,7 @@ export function install() {
     if (!PR.hasProfile()) { const p = await cloud.openProfileScreen('auto'); if (!p) { show(); return; } }
     const p = PR.getProfile(); const { getPlayLook } = await import('./chars.js'); const look = Object.assign({}, getPlayLook(), { name: (getPlayLook().name) || p.name }); const tw = await import('./town/town.js'); tw.enterTown({ look, solo: true, onExit: show });
   });
+  try { import('./phPrivate.js').then(m => m.bootPhInvite(code => import('./world.js').then(w => w.joinPhCode(code, false)))).catch(() => {}); } catch (e) { /* PH-SOCIAL: ?ph=CODE invite links */ }
   // back from the Google redirect: reopen the multiplayer menu so the sign-in shows up straight away
   try { if (sessionStorage.getItem('atq.mp.resume')) { sessionStorage.removeItem('atq.mp.resume'); setTimeout(() => b.click(), 800); } } catch (e) { /* ignore */ }
 }
