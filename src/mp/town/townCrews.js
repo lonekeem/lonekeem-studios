@@ -4,18 +4,18 @@
 //  * a CREW button in the town HUD: your crew, a weekly CREW LEADERBOARD by zombie kills or cash earned, Crew Chat, quick help
 //  * weekly crew stats: town zombie kills + cash earned are batched and sent to public.crew_week_add (server clamps + rate-limits them)
 // Lone Keem Studios — original code.
-import { refreshMine, myClanBrief, clanInvite, clanRequest, cleanClanTag, clanCreate, suggestClanTag, cleanClanName, CLAN_CREATE_PRICE, CLAN_CREATE_MIN_LV, money as cmoney } from '../clans.js';
+import { refreshMine, myClanBrief, clanInvite, clanRequest, cleanClanTag, cleanNewClanTag, clanCreate, suggestClanTag, cleanClanName, CLAN_CREATE_PRICE, CLAN_CREATE_MIN_LV, CLAN_TAG_MIN, money as cmoney } from '../clans.js';
 
 const FLUSH_MS = 60000;
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => '$' + Math.max(0, Math.floor(+n || 0)).toLocaleString('en-US');
 const CSS = `#crewWin{position:fixed;inset:0;z-index:92;display:none;align-items:center;justify-content:center;background:#0008;pointer-events:auto;font:600 13px/1.3 system-ui,sans-serif;color:#eef4ef}
-#crewWin.on{display:flex}#crewWin .cw{width:min(560px,calc(100vw - 2*max(14px,env(safe-area-inset-left,0px))));max-height:calc(100dvh - 12px);display:flex;flex-direction:column;gap:6px;box-sizing:border-box;background:#10181ef5;border:2px solid #ffd76a;border-radius:16px;padding:8px 10px;box-shadow:0 8px 30px #000b}
-#crewWin h4{margin:0;font-size:17px;color:#ffd76a;display:flex;align-items:center;gap:8px}#crewWin h4 b{flex:1}#crewWin .me{background:#ffffff12;border-radius:10px;padding:6px 8px}
+#crewWin.on{display:flex}#crewWin .cw{width:min(560px,calc(100vw - 2*max(14px,env(safe-area-inset-left,0px))));max-height:calc(100dvh - 8px);display:flex;flex-direction:column;gap:4px;box-sizing:border-box;overflow:hidden;background:#10181ef5;border:2px solid #ffd76a;border-radius:16px;padding:6px 8px;box-shadow:0 8px 30px #000b}#crewWin .mid{overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:4px}#crewWin h4,#crewWin .foot{flex-shrink:0}
+#crewWin h4{margin:0;font-size:17px;color:#ffd76a;display:flex;align-items:center;gap:8px}#crewWin h4 b{flex:1}#crewWin .me{background:#ffffff12;border-radius:10px;padding:4px 8px}
 #crewWin .tabs{display:flex;gap:6px}#crewWin button{font:700 14px system-ui,sans-serif;color:#fff;background:#2c3a46;border:1px solid #ffffff33;border-radius:12px;min-height:54px;padding:0 14px;cursor:pointer}
-#crewWin .tabs button{flex:1}#crewWin .tabs button.sel{background:#8a6a1f;border-color:#ffd76a}#crewWin .rows{overflow:auto;flex:1;min-height:60px;max-height:44dvh;display:flex;flex-direction:column;gap:3px}
+#crewWin .tabs button{flex:1}#crewWin .tabs button.sel{background:#8a6a1f;border-color:#ffd76a}#crewWin .rows{overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:3px}
 #crewWin .r{display:flex;gap:8px;align-items:center;background:#00000040;border-radius:8px;padding:4px 8px;min-height:30px}#crewWin .r.mine{background:#8a6a1f55;border:1px solid #ffd76a}#crewWin .r .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#crewWin .r .k{color:#ffd76a;min-width:70px;text-align:right}
-#crewWin .foot{display:flex;gap:8px}#crewWin .foot button{flex:1;min-height:56px}#crewWin .big{width:100%;min-height:58px;font-size:18px;background:#1f8a4c;border-color:#8ff0b8}#crewWin .tip{background:#ffd76a22;border:2px solid #ffd76a;border-radius:12px;padding:8px 10px;display:flex;gap:10px;align-items:center}#crewWin .tip span{flex:1}#crewWin .foot .chat{background:#1f6a8a}#crewWin .none{opacity:.7;padding:6px}`;
+#crewWin .foot{display:flex;gap:8px}#crewWin .foot button{flex:1;min-height:54px}#crewWin .big{width:100%;min-height:54px;font-size:16px;background:#1f8a4c;border-color:#8ff0b8}#crewWin .tip{background:#ffd76a22;border:2px solid #ffd76a;border-radius:12px;padding:4px 8px;display:flex;gap:8px;align-items:center}#crewWin .tip span{flex:1}#crewWin .foot .chat{background:#1f6a8a}#crewWin .none{opacity:.7;padding:2px 4px}`;
 
 /** ctx: { net, me, bag, remotes, toast, enabled(), signedIn(), cashGuard() -> {n} } */
 export function attachTownCrews(ctx) {
@@ -63,7 +63,7 @@ export function attachTownCrews(ctx) {
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }; const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) { /* storage */ } };
   const pname = () => String((net.me && net.me.name) || 'Survivor').replace(/[^A-Za-z0-9 ]/g, '').trim() || 'Survivor';
   const quickName = () => cleanClanName(pname().slice(0, 18) + ' Crew');
-  const quickTag = () => { const t = cleanClanTag(suggestClanTag(pname())); return (t.length >= 2 ? t : (t + 'CRW')).slice(0, 3); };
+  const quickTag = () => { const t = cleanNewClanTag(suggestClanTag(pname())); return t.length >= CLAN_TAG_MIN ? t : cleanNewClanTag((t || 'C') + 'R'); };
   async function makeCrew(btn) {
     if (btn) { btn.disabled = true; btn.textContent = 'Making your crew…'; }
     let name = quickName(), tag = quickTag(), err = null;
@@ -84,14 +84,14 @@ export function attachTownCrews(ctx) {
   function render(d) {
     if (!ui) return; const b = mine();
     const meLine = b ? '<div class="me">Your crew: <b>[' + esc(cleanClanTag(b.tag)) + '] ' + esc(b.name) + '</b> · ' + esc(b.role || 'member') + '<br><small>This week (not sent yet): ' + pending.kills + ' kills · ' + money(pending.cash) + '</small></div>'
-      : '<div class="me">No crew yet. Tap below to make one, or walk up to a crew player and tap <b>Join</b>.</div><button class="big" data-k="make">➕ MAKE MY CREW · ' + esc('[' + quickTag() + '] ' + quickName()) + '</button><div class="none" style="padding:0 4px">Costs ' + cmoney(CLAN_CREATE_PRICE) + ' · needs Lv. ' + CLAN_CREATE_MIN_LV + ' and Google sign-in. You can rename it later in Online → Clans.</div>';
-    const tip = !lsGet('atq.crew.tip') ? '<div class="tip"><span>💡 Crews team up: no friendly fire, revive each other, crew chat, and a weekly crew leaderboard. Walk up to a player to invite them with one tap.</span><button data-k="tip">Got it</button></div>' : '';
+      : '<div class="me">No crew yet. Tap below to make one, or walk up to a crew player and tap <b>Join</b>.</div><button class="big" data-k="make">➕ MAKE MY CREW · ' + esc('[' + quickTag() + '] ' + quickName()) + '</button><div class="none" style="padding:0 4px">Costs ' + cmoney(CLAN_CREATE_PRICE) + ' · Lv. ' + CLAN_CREATE_MIN_LV + ' · Google sign-in. Rename later in Online → Clans.</div>';
+    const tip = !lsGet('atq.crew.tip') ? '<div class="tip"><span>💡 Crews team up: no friendly fire, revive, crew chat, and a weekly board. Walk up to a player to invite them.</span><button data-k="tip">Got it</button></div>' : '';
     let rows = '<div class="none">Loading…</div>';
     if (d && d.err) rows = '<div class="none">Could not load the board (' + esc(d.err) + ')</div>';
     else if (d) { const R = d.rows || []; rows = R.length ? R.map(r => '<div class="r' + (r.me ? ' mine' : '') + '"><b>#' + r.rank + '</b><span class="n">[' + esc(r.tag) + '] ' + esc(r.name) + '</span><span class="k">' + (sort === 'cash' ? money(r.cash) : (r.kills | 0).toLocaleString('en-US') + ' kills') + '</span></div>').join('') : '<div class="none">No crew has scored this week yet. Be the first!</div>'; }
-    ui.innerHTML = '<div class="cw"><h4>🛡️ <b>CREWS · this week</b><button data-k="x">✖</button></h4>' + (b ? '' : tip) + meLine
+    ui.innerHTML = '<div class="cw"><h4>🛡️ <b>CREWS · this week</b><button data-k="x">✖</button></h4><div class="mid">' + (b ? '' : tip) + meLine
       + '<div class="tabs"><button data-k="kills" class="' + (sort === 'kills' ? 'sel' : '') + '">🧟 Zombie kills</button><button data-k="cash" class="' + (sort === 'cash' ? 'sel' : '') + '">💵 Cash earned</button></div>'
-      + '<div class="rows">' + rows + '</div><div class="foot">' + (b ? '<button class="chat" data-k="chat">💬 Crew Chat</button>' : '') + '<button data-k="x">Close</button></div></div>';
+      + '<div class="rows">' + rows + '</div></div><div class="foot">' + (b ? '<button class="chat" data-k="chat">💬 Crew Chat</button>' : '') + '<button data-k="x">Close</button></div></div>';
   }
   async function onClick(e) {
     const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;

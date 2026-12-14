@@ -73,27 +73,43 @@ export function attachTownTrade(ctx) {
   }
 
   // ---------- escrow ----------
+  function escrowRecord(t, extra) {
+    return Object.assign({ id: t.id, sid: t.sid, mode: t.mode, mine: t.escrow, theirs: t.agreed ? t.agreed.theirs : cleanOffer(t.theirs), terms: t.agreed && t.agreed.terms, committed: !!t.committed, at: Date.now() }, extra || {});
+  }
   function takeEscrow(t) {
     const o = cleanOffer(t.mine, owned()); if (!hasAll(bag.items, o.cash, o.lines, owned())) return false;
-    for (const l of o.lines) if (!bag.remove(l.id, l.n)) { return false; }
-    if (o.cash && !bag.remove('cash', o.cash)) { for (const l of o.lines) bag.give(l.id, l.n); return false; }
-    t.escrow = o; ls.set(ESC_KEY, { id: t.id, sid: t.sid, mode: t.mode, mine: o, at: Date.now() }); sync(); weaponCheck(o); return true;
+    const back = [];
+    for (const l of o.lines) { if (!bag.remove(l.id, l.n)) { for (const b of back) bag.give(b.id, b.n); return false; } back.push(l); }
+    if (o.cash && !bag.remove('cash', o.cash)) { for (const b of back) bag.give(b.id, b.n); return false; }
+    t.escrow = o; ls.set(ESC_KEY, escrowRecord(t)); sync(); weaponCheck(o); return true;
   }
   function giveBack(o) { if (!o) return; for (const l of o.lines || []) bag.give(l.id, l.n); if (o.cash) { bag.give('cash', o.cash); cashGuard.n += o.cash; } }
-  function releaseEscrow(t) { if (!t || !t.escrow) return; giveBack(t.escrow); t.escrow = null; ls.set(ESC_KEY, null); sync(); }
+  function releaseEscrow(t) {
+    if (!t || !t.escrow) return;
+    // Once both sides confirmed, the held offer is the payment. Giving it back would duplicate it (the other player already receives a copy).
+    if (t.committed || doneIds.has(t.id)) { t.escrow = null; ls.set(ESC_KEY, null); return; }
+    if (t.mode !== 'srv' && A.status(t.id) === 'done') { finish(t); return; }
+    giveBack(t.escrow); t.escrow = null; ls.set(ESC_KEY, null); sync();
+  }
   function weaponCheck(o) { try { for (const l of o.lines) { const I = ITEMS[l.id]; if ((I && (I.gun || I.melee)) && !bag.count(l.id)) ctx.weaponGone && ctx.weaponGone(l.id); } } catch (e) { /* weapon bar */ } }
 
   // ---------- finishing ----------
+  function hideDone(t) { if (t && T === t) T = null; hideWin(); }
   function finish(t) {
-    if (!t || doneIds.has(t.id)) { if (t) close(t, null); return; }
-    doneIds.add(t.id); ls.set(DONE_KEY, [...doneIds].slice(-60)); const got = t.agreed ? t.agreed.theirs : cleanOffer(t.theirs);
+    if (!t || doneIds.has(t.id)) return;
+    if (!t.escrow && !t.committed) return; // nothing held here: don't mint a second copy of their offer
+    t.committed = true;
+    const got = t.agreed ? t.agreed.theirs : cleanOffer(t.theirs);
+    ls.set(ESC_KEY, escrowRecord(t, { committed: true, theirs: got, granted: false }));
+    doneIds.add(t.id); ls.set(DONE_KEY, [...doneIds].slice(-60));
     for (const l of got.lines) bag.give(l.id, l.n); if (got.cash) { bag.give('cash', got.cash); cashGuard.n += got.cash; }
-    t.escrow = null; ls.set(ESC_KEY, null); sync(); stats.done++; t.phase = 'done';
+    t.escrow = null; ls.set(ESC_KEY, null); sync(); stats.done++; t.phase = 'done'; t.doneAt = now();
     toast('Trade complete! You got ' + summary(got.cash, got.lines), 3); try { ctx.aud && ctx.aud.pickup && ctx.aud.pickup(); } catch (e) { /* aud */ }
     try { ctx.feed && ctx.feed('<i>TRADE</i><b>' + esc(ctx.myName()) + '</b> traded with <b>' + esc(t.peerName) + '</b>', true); } catch (e) { /* feed */ }
-    render(); if (t.arb && t.mode !== 'srv') { let n = 0; const go = () => { if (t.acked || n++ >= TT.DONE_TRIES) return; send({ t: 'ttd', id: t.id, to: t.peer, h: t.agreed && t.agreed.terms }); setTimeout(go, TT.DONE_RETRY); }; go(); }
-    else send({ t: 'ttd', id: t.id, to: t.peer, h: t.agreed && t.agreed.terms });
-    setTimeout(() => { if (T === t) close(t, null); }, 1600);
+    render();
+    // Both players resend "done" until the other acks. The room-id arbiter used to be the only sender, so the other player missed the payout when that one packet was lost.
+    let n = 0; const go = () => { if (t.acked || n++ >= TT.DONE_TRIES) return; send({ t: 'ttd', id: t.id, to: t.peer, h: t.agreed && t.agreed.terms }); setTimeout(go, TT.DONE_RETRY); }; go();
+    setTimeout(() => { if (T === t) hideDone(t); }, 2800);
   }
   function close(t, why) {
     if (!t) return; releaseEscrow(t); if (T === t) T = null; if (why) { stats.cancelled++; toast(why, 2.6); } hideWin();
@@ -116,9 +132,15 @@ export function attachTownTrade(ctx) {
       if (!hasAll(bag.items, mine.cash, mine.lines, owned())) { toast("You don't have all of that anymore"); return; }
       const terms = tradeTerms(t.id, net.id, mine, t.peer, theirs); const v = t.v;
       if (!takeEscrow(t)) { toast("You don't have all of that anymore"); return; }
-      t.agreed = { terms, mine, theirs }; stats.confirms++;
+      t.agreed = { terms, mine, theirs }; t.escrow && ls.set(ESC_KEY, escrowRecord(t)); stats.confirms++;
+      const live = () => (t.mode !== 'srv' && t.arb ? A.status(t.id) : null);
       let st; try { st = await arb('confirm', terms); } catch (e) { releaseEscrow(t); t.agreed = null; toast(/not enough cash/i.test(e.message) ? "Your cash hasn't saved to your account yet. Wait a few seconds and try again." : 'Trade error: ' + e.message, 3); return; }
-      if (T !== t) return; if (st === 'done') return finish(t);
+      if (live() === 'done' || live() === 'cancelled') st = live();
+      // The room-id arbiter answers its own confirm with a snapshot. The other player's confirm can land during the await and flip the trade to done; re-read before trusting "open".
+      if (st === 'timeout') { try { st = await arb('confirm', terms); } catch (e) { st = 'timeout'; } if (live() === 'done' || live() === 'cancelled') st = live(); }
+      if (st === 'done' || doneIds.has(t.id) || t.phase === 'done') return finish(t);
+      if (T !== t) return;
+      if (st === 'timeout') { toast('No answer yet · your offer stays held. Tap CANCEL if you want it back.', 3); t.okMe = true; return; }
       if (st !== 'open' && st !== 'wait') { releaseEscrow(t); t.agreed = null; if (st === 'cancelled') return close(t, 'Trade cancelled'); toast('No answer from ' + t.peerName + ' · try again'); return; }
       if (t.v !== v) { await unconfirm(false); return; } // an offer changed while we were confirming
       t.okMe = true; t.at = now(); send({ t: 'ttc', id: t.id, to: t.peer, h: terms });
@@ -168,12 +190,17 @@ export function attachTownTrade(ctx) {
       case 'ttc': if (mineT) { t.okThem = true; t.at = now(); render(); } return true;
       case 'ttu': if (mineT) { t.okThem = false; if (t.okMe || t.escrow) unconfirm(false); else render(); } return true;
       case 'ttx': if (mineT) cancel(e.why || 'them', false); else if (ask && ask.id === e.id) { ask = null; hideAsk(); } return true;
-      case 'ttd': if (!mineT) { if (doneIds.has(e.id)) send({ t: 'ttk', id: e.id, to: from }); return true; }
+      case 'ttd': {
+        if (doneIds.has(e.id)) { send({ t: 'ttk', id: e.id, to: from }); return true; } // replayed done: already paid, ignore
+        if (!mineT) return true;
         if (t.mode === 'srv') { arb('status').then(st => { if (st === 'done' && T === t) finish(t); }).catch(() => { /* poll retries */ }); return true; }
-        if (!t.arb && t.agreed && e.h === t.agreed.terms && t.escrow) { send({ t: 'ttk', id: e.id, to: from }); finish(t); } return true;
+        // The room-id arbiter used to ignore incoming done (only !arb applied it), so whichever player was the arbiter missed the payout.
+        if (t.agreed && String(e.h || '') === t.agreed.terms && t.escrow && (!t.arb || A.status(t.id) === 'done')) { send({ t: 'ttk', id: e.id, to: from }); finish(t); }
+        return true;
+      }
       case 'ttk': if (t && t.id === e.id) t.acked = true; return true;
       case 'ttr': if (!mineT || !t.arb) return true; { let res; const side = String(from); if (e.op === 'confirm') res = A.confirm(t.id, side, String(e.h || '')); else if (e.op === 'reset') res = A.reset(t.id); else if (e.op === 'cancel') res = A.cancel(t.id); else res = A.status(t.id);
-        send({ t: 'ttR', id: t.id, to: from, q: e.q, res }); if (res === 'done' && t.phase === 'open') { if (t.escrow) finish(t); } } return true;
+        send({ t: 'ttR', id: t.id, to: from, q: e.q, res }); if (res === 'done' && t.escrow && !doneIds.has(t.id)) finish(t); } return true;
       case 'ttR': { const r = pend.get(e.q); if (r) { pend.delete(e.q); r(String(e.res)); } } return true;
     }
     return true;
@@ -185,7 +212,9 @@ export function attachTownTrade(ctx) {
     const n = now();
     if (ask && (n - ask.at > TT.ASK_TTL * 1000 || !net.peers.has(ask.from))) { ask = null; hideAsk(); }
     if (outAsk && n - outAsk.at > TT.ASK_TTL * 1000) { outAsk = null; toast('No answer to your trade request', 2); }
-    const t = T; if (!t || t.phase !== 'open' || busy) return;
+    const t = T;
+    if (t && t.phase === 'done') { if (n - (t.doneAt || 0) > 2800) hideDone(t); return; } // frame clock closes the splash even if the timer is throttled
+    if (!t || t.phase !== 'open' || busy) return;
     if (!on() || me.dead > 0) return void cancel('mine');
     if (!net.peers.has(t.peer)) return void cancel('left');
     if (distTo(t.peer) > TT.KEEP) return void cancel('far');
@@ -194,10 +223,17 @@ export function attachTownTrade(ctx) {
     if (ui && ui.classList.contains('on')) { const left = Math.max(0, Math.ceil(TT.IDLE_TTL - (n - t.at) / 1000)); const el = ui.querySelector('.th i'); if (el) el.textContent = left + 's'; }
   }
   /** leftover escrow from a crash / app kill: settle it */
+  function grantReceipt(E) {
+    const got = cleanOffer(E.theirs);
+    for (const l of got.lines) bag.give(l.id, l.n); if (got.cash) { bag.give('cash', got.cash); cashGuard.n += got.cash; }
+    doneIds.add(E.id); ls.set(DONE_KEY, [...doneIds].slice(-60)); ls.set(ESC_KEY, null); sync();
+  }
   async function recover() {
-    const E = ls.get(ESC_KEY, null); if (!E || !E.mine) return; if (doneIds.has(E.id)) { ls.set(ESC_KEY, null); return; }
+    const E = ls.get(ESC_KEY, null); if (!E || !E.mine) return;
+    if (doneIds.has(E.id)) { if (E.committed && E.granted === false && E.theirs) grantReceipt(E); else ls.set(ESC_KEY, null); return; }
+    if (E.committed && E.theirs) { grantReceipt(E); toast('Your last trade went through', 3); return; }
     let st = 'cancelled'; if (E.mode === 'srv' && E.sid) { try { st = await rpc('town_trade_cancel', { p_id: E.sid }); } catch (e) { return; /* try again next visit */ } }
-    if (st === 'done') { ls.set(ESC_KEY, null); toast('Your last trade went through while you were away', 3); return; } // the partner's goods: see risks (server holds no item list)
+    if (st === 'done') { if (E.theirs) grantReceipt(E); else { ls.set(ESC_KEY, null); } toast('Your last trade went through while you were away', 3); return; }
     giveBack(E.mine); ls.set(ESC_KEY, null); sync(); toast('Unfinished trade cancelled · your items are back', 3);
   }
 
@@ -214,7 +250,7 @@ export function attachTownTrade(ctx) {
   function render() {
     const t = T; if (!ui || !t) return;
     if (t.phase === 'done') { const g = t.agreed ? t.agreed.theirs : t.theirs; ui.innerHTML = '<div class="tw"><div class="done">✔ TRADE COMPLETE</div><div class="st">You got ' + esc(summary(g.cash, g.lines)) + '</div></div>'; return; }
-    const locked = !!(t.okMe || t.escrow || busy); const cashHave = bag.count('cash') + (t.escrow ? t.escrow.cash : 0);
+    const locked = !!(t.okMe || t.escrow || busy); const cashHave = bag.count('cash');
     const mineL = t.mine.lines.length ? t.mine.lines.map(l => line(l, true, locked)).join('') : '<div class="none">Nothing yet</div>';
     const theirL = t.theirs.lines.length ? t.theirs.lines.map(l => line(l, false)).join('') : '<div class="none">Nothing yet</div>';
     const pick = movable().map(m => '<button data-k="add" data-id="' + esc(m.id) + '">' + esc(itemLabel(m.id, 1)) + ' <small>(' + m.have + ')</small></button>').join('') || '<div class="none">Nothing in your bag can be traded (bought guns stay yours)</div>';
@@ -237,6 +273,15 @@ export function attachTownTrade(ctx) {
     if (k === 'c') return void change(o => offerCash(o, +b.dataset.d, bag.count('cash')));
   }
 
+  /** Bag "Safe Trade" opens the same window as walking up: the closest player, or a plain hint if nobody is close. */
+  function tradeNearest() {
+    if (!on() || me.dead > 0) { toast('Trade works in Quiet Falls Online'); return false; }
+    if (T || outAsk) { toast('Finish this trade first'); return false; }
+    let best = null, bd = 1e9;
+    for (const [id, r] of ctx.remotes || []) { if (!r || !r.av || !net.peers.has(id)) continue; const d = Math.hypot((r.x || 0) - me.x, (r.z || 0) - me.z); if (d < bd) { bd = d; best = id; } }
+    if (best == null || bd > TT.REACH + 1) { toast('Walk up to a player to trade'); return false; }
+    request(best); return !!outAsk;
+  }
   /** "TRADE with NAME" next to any player (replaces the old farm-only Safe Trade prompt) */
   function acts(px, pz) {
     if (!on() || me.dead > 0 || T || outAsk || ask) return []; const L = [];
@@ -246,7 +291,7 @@ export function attachTownTrade(ctx) {
   }
   function dispose() { try { if (T) { const t = T; send({ t: 'ttx', id: t.id, to: t.peer, why: 'left' }); if (t.mode === 'srv' && t.escrow) arb('cancel').catch(() => {}); if (t.mode !== 'srv' && t.arb && t.escrow) A.cancel(t.id); releaseEscrow(t); T = null; } } catch (e) { /* exit */ } try { ui && ui.remove(); askEl && askEl.remove(); } catch (e) { /* dom */ } ui = askEl = null; try { if (window.__atqTT === api) window.__atqTT = null; } catch (e) { /* debug */ } }
   recover();
-  const api = { on, acts, update, onEvt, dispose, request, answer, confirm, cancel, change, stats, cashGuard, get T() { return T; }, get ask() { return ask; }, get outAsk() { return outAsk; } };
+  const api = { on, acts, update, onEvt, dispose, request, answer, confirm, cancel, change, tradeNearest, stats, cashGuard, get T() { return T; }, get ask() { return ask; }, get outAsk() { return outAsk; }, get ui() { return ui; } };
   try { window.__atqTT = api; } catch (e) { /* debug */ }
   return api;
 }
