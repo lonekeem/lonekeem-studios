@@ -391,7 +391,7 @@ export function makeFarmhouse(W, o) {
       return { x: nx, z: nz, ly: settle(s.y, ly, dt), mode: s.k === 's' ? 's' : 'g' };
     },
   };
-  const rec = { mlv, id: 'farmhouse', label: 'Keem Family Farmhouse', x: cx, z: cz, R0: 9.5, y0: yG, deckY: -1e9, rect, house: true };
+  const rec = { mlv, id: 'farmhouse', label: 'Keem Family Farmhouse', x: cx, z: cz, R0: 9.5, y0: yG, deckY: -1e9, rect, house: true, walls, lintels };
 
   // ---------- level visibility (dollhouse cutaway when you are inside) ----------
   const levelOf = (y) => (y < yG - 1 ? -1 : y < yU - 1 ? 0 : y < yA - 1 ? 1 : 2);

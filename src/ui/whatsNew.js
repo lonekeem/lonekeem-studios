@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.262 update
+export const HIGHLIGHTS = [ // v1.9.263 update
+  { ic: '🛠️', b: 'Small fixes', s: 'Friends: pressing Enter after typing a friend code now updates the list. Team Deathmatch: bullets and bots can no longer see or shoot through thin walls and fences. Free-for-all: zombies no longer fail to appear. Bullets now stop at the inside walls of the farmhouse.' },
   { ic: '🎯', b: 'Prop Hunt hit feedback', s: 'Prop Hunt: hits now flash and glow on props for everyone, with damage numbers, a CAUGHT banner and bigger confetti.' },
   { ic: '🧱', b: 'Infection and bullet fixes', s: 'Zombies can now roam the whole town just like survivors. Bullets and bot shots are stopped by house walls in every mode.' },
   { ic: '☣', b: 'Infection mode', s: 'Infection: survive the zombie horde online. Stay alive as a survivor, or turn everyone as a zombie. Tap the green Infection box in the main menu to play.' },

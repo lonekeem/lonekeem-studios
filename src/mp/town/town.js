@@ -1,6 +1,6 @@
 // Town assembly: renderer, lighting, player, camera, input, interactions (doors, loot, cars, shop), HUD and net events.
 // Houses/streets live in map.js + building.js; cars.js / loot.js / zombies.js / gas.js are the props modules.
-import { armSolve, camBlocked, shotClip } from './camcol.js';
+import { armSolve, camBlocked, shotClip, shotClipFarm } from './camcol.js';
 import { useGlyph } from '../../ui/padnav.js';
 import { hitChar, capsOf, updateAimPose, placeShotFx, muzzleWorld, aimRayFrom } from '../../game/aim.js';
 import { goOnline, googleEnabled, getUser, getRole, signInGoogle, signOut } from '../online.js';
@@ -871,7 +871,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     ensureFx(); const mz = muzzleWorld(AG, new THREE.Vector3()); if (GS.mz) { GS.mz.position.copy(mz); GS.mz.visible = true; GS.mz.material.rotation = Math.random() * 6; } GS.mfl.position.copy(mz); GS.mfl.color.set('#ffc070'); GS.mfl.intensity = 6; GS.mT = .05;
     const n = w.pellets || 1; let end = null, hits = 0, headHit = false;
     /* AQG-151: no gun target lock / shot magnetism: bullets fly exactly where the crosshair points (manual aim, as before AQG-125) */
-    for (let k = 0; k < n; k++) { const ray = AG.aimRay(n); const nr = ray.near || 0; let best = null, bd = wallDist(ray, w.range); try { const sc = shotClip(W.col, ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, nr + .1, bd); if (sc < bd) bd = sc; } catch (e) { /* exact wall clip: house walls, buildings and solid props stop every bullet in every mode */ }
+    for (let k = 0; k < n; k++) { const ray = AG.aimRay(n); const nr = ray.near || 0; let best = null, bd = wallDist(ray, w.range); try { const sc = shotClip(W.col, ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, nr + .1, bd); if (sc < bd) bd = sc; const sf = shotClipFarm(W.mlvs, ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, nr + .1, bd); if (sf < bd) bd = sf; } catch (e) { /* exact wall clip: house walls, buildings and solid props stop every bullet in every mode */ }
       if (GGON()) { try { const gh = GG.rayHit(ray, bd); if (gh) { bd = gh.t; best = { gg: gh, head: !!gh.head }; } } catch (e) { /* GUN GAME */ } }
       else { if (TDON()) { try { const c = TD.clipRay(ray, bd); if (c < bd) bd = c; } catch (e) { /* TDM wall */ } }
       if (!TDON() && !INFON()) for (const z of AG.alive()) { const hc = capsOf(z) ? hitChar(ray, z, bd) : null; if (hc && !(hc.head && z.noHead)) { bd = hc.t; best = { z, head: !!hc.head }; } }

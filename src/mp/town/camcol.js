@@ -53,3 +53,17 @@ export function shotClip(col, ox, oy, oz, dx, dy, dz, t0, t1) {
   }
   return best < t1 ? Math.max(t0 + .02, best - .12) : t1;
 }
+
+/** v1.9.263: the farmhouse keeps its interior walls and solid furniture in its own list (they stop feet, but they are not in the town collider grid),
+ *  so bullets went through them. Exact slab test against those boxes, height aware (y0..y1), no allocations. Returns the first hit distance or t1. */
+export function shotClipFarm(mlvs, ox, oy, oz, dx, dy, dz, t0, t1) {
+  if (!mlvs || !mlvs.length) return t1; let best = t1; const ex = ox + dx * t1, ez = oz + dz * t1;
+  for (let m = 0; m < mlvs.length; m++) { const H = mlvs[m]; if (!H || !H.house || !H.walls || !H.rect) continue; const R = H.rect;
+    if (Math.max(ox, ex) < R.x0 - 1 || Math.min(ox, ex) > R.x1 + 1 || Math.max(oz, ez) < R.z0 - 1 || Math.min(oz, ez) > R.z1 + 1) continue;
+    for (let pass = 0; pass < 2; pass++) { const WL = pass ? H.lintels : H.walls; if (!WL) continue;
+      for (let q = 0; q < WL.length; q++) { const w = WL[q], r = w.r; let ta = t0, tb = best;
+        if (dx > -1e-9 && dx < 1e-9) { if (ox <= r[0] || ox >= r[1]) continue; } else { let a = (r[0] - ox) / dx, b = (r[1] - ox) / dx; if (a > b) { const u = a; a = b; b = u; } if (a > ta) ta = a; if (b < tb) tb = b; if (ta > tb) continue; }
+        if (dz > -1e-9 && dz < 1e-9) { if (oz <= r[2] || oz >= r[3]) continue; } else { let a = (r[2] - oz) / dz, b = (r[3] - oz) / dz; if (a > b) { const u = a; a = b; b = u; } if (a > ta) ta = a; if (b < tb) tb = b; if (ta > tb) continue; }
+        if (ta <= t0 + 1e-6) continue; const y = oy + dy * ta; if (y < w.y0 || y > w.y1) continue; if (ta < best) best = ta; } } }
+  return best < t1 ? Math.max(t0 + .02, best - .08) : t1;
+}

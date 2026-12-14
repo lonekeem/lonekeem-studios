@@ -192,9 +192,31 @@ export function attachTdm(ctx) {
     grid = { C, x0, z0, nx, nz, cells, list }; }
   function solidPt(x, y, z) { if (!grid) return false; const i = Math.floor((x - grid.x0) / grid.C), j = Math.floor((z - grid.z0) / grid.C); const a = grid.cells.get(i * 4096 + j); if (!a) return false; const fy = floorY();
     for (const c of a) { if (c.active === false) continue; if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) { if (c.h == null || y < fy + c.h) return true; } } return false; }
+  /* v1.9.263: exact box test (slab method) walked cell by cell over the map collider grid: a thin fence or wall can never be stepped over, and nothing is allocated.
+     Same height rule as solidPt: a collider with h only blocks below floor + h (low cover you can shoot over). */
+  function exactClip(ox, oy, oz, dx, dy, dz, t0, t1) {
+    if (!grid) return t1; const C = grid.C, fy = floorY(); const sx = ox + dx * t0, sz = oz + dz * t0, ex = ox + dx * t1, ez = oz + dz * t1; let best = t1;
+    const si = dx > 0 ? 1 : dx < 0 ? -1 : 0, sj = dz > 0 ? 1 : dz < 0 ? -1 : 0; if (!si && !sj) return solidPt(sx, oy + dy * t0, sz) ? t0 : t1;
+    let i = Math.floor((sx - grid.x0) / C), j = Math.floor((sz - grid.z0) / C); const ie = Math.floor((ex - grid.x0) / C), je = Math.floor((ez - grid.z0) / C);
+    const tdx = si ? Math.abs(C / dx) : Infinity, tdz = sj ? Math.abs(C / dz) : Infinity;
+    let tmx = si > 0 ? t0 + ((i + 1) * C + grid.x0 - sx) / dx : si < 0 ? t0 + (i * C + grid.x0 - sx) / dx : Infinity, tmz = sj > 0 ? t0 + ((j + 1) * C + grid.z0 - sz) / dz : sj < 0 ? t0 + (j * C + grid.z0 - sz) / dz : Infinity;
+    for (let n = 0; n < 600; n++) {
+      const L = grid.cells.get(i * 4096 + j);
+      if (L) for (let q = 0; q < L.length; q++) { const c = L[q]; if (c.active === false) continue;
+        let ta = t0, tb = best;
+        if (dx > -1e-9 && dx < 1e-9) { if (ox <= c.x0 || ox >= c.x1) continue; } else { let a = (c.x0 - ox) / dx, b = (c.x1 - ox) / dx; if (a > b) { const w = a; a = b; b = w; } if (a > ta) ta = a; if (b < tb) tb = b; if (ta > tb) continue; }
+        if (dz > -1e-9 && dz < 1e-9) { if (oz <= c.z0 || oz >= c.z1) continue; } else { let a = (c.z0 - oz) / dz, b = (c.z1 - oz) / dz; if (a > b) { const w = a; a = b; b = w; } if (a > ta) ta = a; if (b < tb) tb = b; if (ta > tb) continue; }
+        if (ta <= t0 + 1e-6) continue; /* starts inside this box: do not eat the shot */
+        if (c.h != null && oy + dy * ta >= fy + c.h) continue;
+        if (ta < best) best = ta; }
+      if (i === ie && j === je) break;
+      if (tmx < tmz) { if (tmx > best) break; i += si; tmx += tdx; } else { if (tmz > best) break; j += sj; tmz += tdz; }
+    }
+    return best < t1 ? Math.max(t0, best - .05) : t1;
+  }
   /** first wall hit along a ray (distance), or maxT */
-  function clipRay(ray, maxT) { const o = ray.origin, d = ray.direction; for (let t = .5; t < maxT; t += .25) { if (solidPt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t)) return Math.max(.3, t - .1); } return maxT; }
-  function los(x0, y0, z0, x1, y1, z1) { const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0); const n = Math.ceil(L / .12); for (let i = 1; i < n; i++) { const k = i / n; if (solidPt(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k)) return false; } return true; }
+  function clipRay(ray, maxT) { const o = ray.origin, d = ray.direction; return exactClip(o.x, o.y, o.z, d.x, d.y, d.z, .3, maxT); }
+  function los(x0, y0, z0, x1, y1, z1) { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return true; return exactClip(x0, y0, z0, dx / L, dy / L, dz / L, .05, L) >= L - .02; }
   const blocked = (x, z, r = .35) => { try { return !!col.hit(x, z, r); } catch (e) { return false; } };
   const inMap = (x, z, pad = .8) => !!MAP && Math.abs(x - MAP.center.x) < MAP.hw - pad && Math.abs(z - MAP.center.z) < MAP.hd - pad;
   function slide(a, dx, dz, r = .35) { const nx = a.x + dx, nz = a.z + dz; if (!blocked(nx, nz, r) && inMap(nx, nz)) { a.x = nx; a.z = nz; return true; } if (!blocked(nx, a.z, r) && inMap(nx, a.z)) { a.x = nx; return true; } if (!blocked(a.x, nz, r) && inMap(a.x, nz)) { a.z = nz; return true; } return false; }
