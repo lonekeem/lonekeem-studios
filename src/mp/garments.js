@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { hookVertex, GLSL_COMMON } from './shaders.js';
 
-export const PATTERNS = ['Solid', 'Stripes', 'Pinstripe', 'Vertical stripes', 'Plaid', 'Camo', 'Polka dots', 'Checker', 'Gradient', 'Chevron', 'Tie-dye', 'Houndstooth', 'Argyle', 'Hex mesh', 'Speckle', 'Waves', 'Floral', 'Zebra'];
+export const PATTERNS = ['Solid', 'Stripes', 'Pinstripe', 'Vertical stripes', 'Plaid', 'Camo', 'Polka dots', 'Checker', 'Gradient', 'Chevron', 'Tie-dye', 'Houndstooth', 'Argyle', 'Hex mesh', 'Speckle', 'Waves', 'Floral', 'Zebra', 'Print: star', 'Print: slash', 'Print: ring logo', 'Print: chest band', 'Print: heart']; // + 5 chest prints (Style Pack)
 const FRAG = /* glsl */`
 uniform float uKind; uniform vec4 uG1, uG2, uN, uPat; uniform vec3 uC1, uC2, uC3; uniform vec4 uSole;
+uniform vec4 uLm;
 float pat(vec3 p, float id, float sc){
   vec2 q = vec2(p.x + p.z * 0.7, p.y) * sc; float v = 0.0;
   if (id < 0.5) return 0.0;
@@ -25,10 +26,18 @@ float pat(vec3 p, float id, float sc){
   else if (id < 14.5) { v = step(0.78, vn(vec3(q * 6.0, 2.0))); }
   else if (id < 15.5) { v = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(q.x * 3.0 + sin(q.y * 4.0) * 1.5)); }
   else if (id < 16.5) { vec2 f = fract(q * 0.65) - 0.5; float petals = 0.2 + 0.05 * sin(atan(f.y, f.x) * 5.0); v = step(length(f), petals); vec2 f2 = fract(q * 0.65 + vec2(0.5, 0.38)) - 0.5; v = max(v, step(length(f2), 0.15 + 0.04 * sin(atan(f2.y, f2.x) * 6.0))); v = max(v, step(length(f), 0.07) * 0.5); }
-  else { float n = q.y * 1.35 + sin(q.x * 2.4) * 0.5 + vn(vec3(q * 0.5, 2.0)) * 0.28; v = step(0.48, fract(n)); }
+  else if (id < 17.5) { float n = q.y * 1.35 + sin(q.x * 2.4) * 0.5 + vn(vec3(q * 0.5, 2.0)) * 0.28; v = step(0.48, fract(n)); }
+  else { // Style Pack chest prints (front only, centred on the chest)
+    float Hh = uLm.y - uLm.x; float cy = uLm.x + Hh * 0.53; float ks = Hh / 0.54; vec2 u = vec2(p.x, p.y - cy) / (0.075 * ks); float fr = step(0.0, p.z) * step(abs(p.x), 0.2); float r = length(u);
+    if (id < 18.5) { float a = atan(u.x, u.y); float rad = mix(0.38, 1.0, pow(abs(cos(2.5 * a)), 1.6)); v = step(r, rad) * fr; }
+    else if (id < 19.5) { float d = abs(u.x * 0.8 + u.y * 0.55); v = step(d, 0.32) * step(abs(u.y - u.x * 0.2), 1.25) * fr; }
+    else if (id < 20.5) { v = (step(r, 1.0) * step(0.68, r) + step(r, 0.36)) * fr; }
+    else if (id < 21.5) { v = (step(abs(p.y - cy - 0.02 * ks), 0.035 * ks) + step(abs(p.y - cy + 0.075 * ks), 0.015 * ks)) * step(0.0, p.z + 0.2); }
+    else { vec2 h = vec2(u.x * 0.95, u.y * 0.95 + 0.15); float f = h.x * h.x + h.y * h.y - 1.0; v = step(f * f * f - h.x * h.x * h.y * h.y * h.y, 0.0) * fr; }
+  }
   return v;
 }
-uniform vec4 uLm; uniform vec4 uNk; uniform vec4 uArmO; uniform vec4 uArmD; uniform vec4 uDet;
+uniform vec4 uNk; uniform vec4 uArmO; uniform vec4 uArmD; uniform vec4 uDet;
 float gH = 0.0; float gA = 1.0;
 float band(float x, float c, float w){ return 1.0 - smoothstep(0.0, w, abs(x - c)); }
 vec3 garment(vec3 p, vec3 n, vec4 R){

@@ -72,6 +72,10 @@ export const CATALOG = [
     paint: { color: '#8a2a14', mix: .78, metalness: .55, roughness: .4, emissive: '#3a1008' }, ...kills(150) },
   { id: 'wf_night', kind: 'finish', name: 'Night Oil', blurb: 'Near-black oil finish for a top-25 run.', swatch: ['#141418', '#0a0a0c', '#3a3a44'],
     paint: { color: '#141418', mix: .85, metalness: .6, roughness: .4 }, ...rank(25) },
+  // GUN GAME: gold plating for winning 5 matches (granted only by grantMatchRewards).
+  { id: 'wf_gungame', kind: 'finish', name: 'Gun Game Gold', blurb: 'Bright gold plating. Win 5 Gun Game matches.', swatch: ['#f0c84a', '#8a6a10', '#fff1a8'],
+    paint: { color: '#f0c84a', mix: .88, metalness: .9, roughness: .22, emissive: '#4a3808' },
+    test: s => (s.ggWins || 0) >= 5, progress: s => ({ have: s.ggWins || 0, need: 5, label: 'Win 5 Gun Game matches' }) },
 
   // ---- titles (shown on your lobby profile) ----
   { id: 'title_survivor', kind: 'title', name: 'Survivor', blurb: 'You made it this far.', icon: '', test: () => true, progress: () => ({ have: 1, need: 1, label: 'Unlocked from the start' }) },
@@ -88,6 +92,9 @@ export const CATALOG = [
   { id: 'title_top10', kind: 'title', name: 'Top Ten', blurb: 'Cracked the worldwide top ten.', icon: '', ...rank(10) },
   { id: 'title_top3', kind: 'title', name: 'Podium', blurb: 'Best rank: third or better.', icon: '', ...rank(3) },
   { id: 'title_first', kind: 'title', name: 'The Quiet', blurb: 'Number one on the board.', icon: '', ...rank(1) },
+  // GUN GAME: title for winning one match.
+  { id: 'title_gungame', kind: 'title', name: 'Gun Runner', blurb: 'You won a Gun Game.', icon: '',
+    test: s => (s.ggWins || 0) >= 1, progress: s => ({ have: s.ggWins || 0, need: 1, label: 'Win a Gun Game' }) },
 
   // ---- badges (small mark next to your name) ----
   { id: 'badge_star', kind: 'badge', name: 'Rising Star', blurb: 'Your first daily challenge.', icon: '✦', ...dailies(1) },
@@ -97,6 +104,9 @@ export const CATALOG = [
   { id: 'badge_target', kind: 'badge', name: 'Bullseye', blurb: 'Fifty career headshots.', icon: '◎', ...hs(50) },
   { id: 'badge_wave', kind: 'badge', name: 'Tide', blurb: 'Survived to wave 10.', icon: '〰', ...wave(10) },
   { id: 'badge_crown', kind: 'badge', name: 'Crown', blurb: 'A top-ten leaderboard rank.', icon: '♛', ...rank(10) },
+  // GUN GAME: badge for 10 kills in the mode.
+  { id: 'badge_gungame', kind: 'badge', name: 'Ladder Badge', blurb: 'Ten kills in Gun Game.', icon: '🏅',
+    test: s => (s.ggKills || 0) >= 10, progress: s => ({ have: s.ggKills || 0, need: 10, label: '10 Gun Game kills' }) },
 ];
 
 export const BY_ID = Object.fromEntries(CATALOG.map(x => [x.id, x]));

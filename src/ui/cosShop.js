@@ -111,11 +111,12 @@ function card(it, s, eq) {
   const badge = on ? '<i class="csBadge eq">EQUIPPED</i>' : own ? '<i class="csBadge own">OWNED</i>' : '';
   const price = it.trophy ? `<span class="csPrice tr">${own ? 'Unlocked · trophy' : 'Not for sale'}</span>` : it.price ? (own ? '<span class="csPrice own">Owned</span>' : `<span class="csPrice">${money(it.price)}</span>`) : '<span class="csPrice own">Free</span>';
   let btn;
-  if (it.trophy && !own) btn = it.earn === 'town' ? `<button type="button" class="csBtn tn" disabled>Win in town</button>` : `<button type="button" class="csBtn tn" data-tn="1">🏆 Weekend Tournament</button>`;
+  if (it.trophy && !own) btn = it.earn === 'town' ? `<button type="button" class="csBtn tn" disabled>Win in town</button>` : it.src === 'ffa' ? `<button type="button" class="csBtn tn" disabled>Free-for-all reward</button>` : `<button type="button" class="csBtn tn" data-tn="1">🏆 Weekend Tournament</button>`;
   else if (on) btn = it.slot === 's' || it.id === 'ws_std' ? '<button type="button" class="csBtn done" disabled>Equipped ✓</button>' : `<button type="button" class="csBtn off" data-off="${it.slot}">Take off</button>`;
   else if (own) btn = `<button type="button" class="csBtn eqb" data-buy="${it.id}">Equip</button>`;
   else btn = `<button type="button" class="csBtn buy" data-buy="${it.id}"${short ? ' disabled' : ''}>${short ? 'Need ' + money(it.price) : 'Buy & Equip'}</button>`;
-  return `<div class="csCard${on ? ' on' : ''}${it.trophy ? ' trophy' : ''}" data-id="${it.id}">${badge}<div class="csIc">${icon(it)}</div>${it.trophy ? `<i class="csTrophy">${it.earn === 'town' ? 'Town co-op' : '🏆 Tournament Trophy'}</i>` : ''}<b>${esc(it.name)}</b><span class="csBl">${esc(it.blurb)}</span><div class="csRow">${price}${btn}</div></div>`;
+  const trophyTag = it.earn === 'town' ? 'Town co-op' : it.src === 'ffa' ? '🎯 Free-for-all' : '🏆 Tournament Trophy';
+  return `<div class="csCard${on ? ' on' : ''}${it.trophy ? ' trophy' : ''}" data-id="${it.id}">${badge}<div class="csIc">${icon(it)}</div>${it.trophy ? `<i class="csTrophy">${trophyTag}</i>` : ''}<b>${esc(it.name)}</b><span class="csBl">${esc(it.blurb)}</span><div class="csRow">${price}${btn}</div></div>`;
 }
 const DOG_NONE = { id: 'gd_none', name: 'No Dog', blurb: 'Go solo. Your dogs wait safely at home.' };
 function dogStats(it) {

@@ -30,6 +30,8 @@ export const SKINS = [
     mode: 1, cols: ['#0b0a0f', '#3a2c12', '#e9b83a', '#0b0a0f'], mt: .88, ro: .26, f: 9, em: '#120c02' },
   { id: 'ws_charge', slot: 's', name: 'Charge Red', price: 0, trophy: true, earn: 'town', blurb: 'Hot red plates. Top damage on a Quiet Falls World Boss.', sw: ['#ff3a1e', '#3a0a06', '#ffb04a'],
     mode: 1, cols: ['#c4140c', '#3a0a06', '#ff5a2e', '#1a0604'], mt: .55, ro: .38, f: 8 },
+  { id: 'ws_ffa', slot: 's', name: 'Pit Violet', price: 0, trophy: true, src: 'ffa', blurb: 'Purple pit finish. Win 10 Free-for-all matches.', sw: ['#7a3cff', '#1a0a33', '#e6c14a'],
+    mode: 1, cols: ['#6a2cff', '#1a0a33', '#c9a0ff', '#100818'], mt: .55, ro: .32, f: 8, em: '#1a0830' },
 ];
 
 // Jackets / hoodies. av = modular character jacket (catalog JACKETS id), sk = Story Keem colour zones (jacket body + sleeves).
@@ -66,6 +68,8 @@ export const HATS = [
     av: { id: 'crown', c: '#e9b83a', c2: '#fff4c2' }, sk: { cap: '#e9b83a' } },
   { id: 'ch_bounty', slot: 'h', name: 'Bounty Cap', price: 0, trophy: true, earn: 'town', blurb: 'Cedar Plaza bounty cap. Finish a town bounty.', sw: ['#2d7a34', '#efe3c6'],
     av: { id: 'capflat', c: '#2d7a34', c2: '#efe3c6' }, sk: { cap: '#2d7a34' } },
+  { id: 'ch_ffa_badge', slot: 'h', name: 'Pit Badge Cap', price: 0, trophy: true, src: 'ffa', blurb: 'Purple cap with a gold badge. Win 1 Free-for-all.', sw: ['#7a3cff', '#e6c14a'],
+    av: { id: 'capflat', c: '#7a3cff', c2: '#e6c14a' }, sk: { cap: '#7a3cff' } },
 ];
 
 // Backpacks: a look-only back accessory (carry capacity still comes from the Armory bag tiers).

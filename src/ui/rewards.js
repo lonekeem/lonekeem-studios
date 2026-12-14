@@ -121,6 +121,9 @@ export function addStats(delta) {
   if (delta.bestWave) st.bestWave = Math.max(st.bestWave || 0, delta.bestWave);
   if (delta.rank) noteRank(delta.rank, st, true);
   if (delta.loginWeeks) st.loginWeeks = (st.loginWeeks || 0) + delta.loginWeeks; // AQG-106
+  if (delta.ggWins) st.ggWins = (st.ggWins || 0) + delta.ggWins; // GUN GAME
+  if (delta.ggKills) st.ggKills = (st.ggKills || 0) + delta.ggKills; // GUN GAME
+  if (delta.ggMvps) st.ggMvps = (st.ggMvps || 0) + delta.ggMvps; // GUN GAME
   persist(false);
   evaluate({ toast: true });
 }
@@ -216,6 +219,7 @@ function rewardsPayload() {
     kills: d.stats.kills, headshots: d.stats.headshots, melee: d.stats.melee, gun: d.stats.gun,
     bestWave: d.stats.bestWave, dailiesDone: d.stats.dailiesDone, dailiesDays: d.stats.dailiesDays,
     dailyStreak: d.stats.dailyStreak, lastDailyDay: d.stats.lastDailyDay, bestRank: d.stats.bestRank, lastRank: d.stats.lastRank, loginWeeks: d.stats.loginWeeks || 0,
+    ggWins: d.stats.ggWins || 0, ggKills: d.stats.ggKills || 0, ggMvps: d.stats.ggMvps || 0, // GUN GAME
   }, updatedAt: d.updatedAt };
 }
 
@@ -250,6 +254,7 @@ function mergeFromProfile(p) {
   st.dailiesDays = Math.max(st.dailiesDays || 0, rs.dailiesDays || 0);
   st.dailyStreak = Math.max(st.dailyStreak || 0, rs.dailyStreak || 0);
   st.loginWeeks = Math.max(st.loginWeeks || 0, rs.loginWeeks || 0); // AQG-106 daily login: full 7-day weeks
+  st.ggWins = Math.max(st.ggWins || 0, rs.ggWins || 0); st.ggKills = Math.max(st.ggKills || 0, rs.ggKills || 0); st.ggMvps = Math.max(st.ggMvps || 0, rs.ggMvps || 0); // GUN GAME
   if (rs.lastDailyDay && (!st.lastDailyDay || rs.lastDailyDay > st.lastDailyDay)) st.lastDailyDay = rs.lastDailyDay;
   if (rs.bestRank && (!st.bestRank || rs.bestRank < st.bestRank)) st.bestRank = rs.bestRank;
   if (remoteAt > (d.updatedAt || 0) && r.equipped) d.equipped = Object.assign({}, d.equipped, r.equipped);
