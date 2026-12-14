@@ -5,7 +5,7 @@
 const FILES = (() => { try { return Object.keys(import.meta.glob('/public/audio/prophunt/*.mp3', { query: '?url', import: 'default' })).map(k => k.replace(/^.*\//, '').replace(/\.mp3$/, '')); } catch (e) { return []; } })();
 const REUSE = { hunt_start: 'sfx/veh/police/horn.mp3', hide_tick: 'sfx/ui_tap.mp3', found: 'sfx/punch2.mp3', wrong_hit: 'sfx/metal2.mp3', round_win: 'sfx/coins.mp3', round_lose: 'sfx/ui_back.mp3', paint_stroke: 'sfx/cloth0.mp3', disguise_pop: 'sfx/cloth1.mp3', splat: 'sfx/acid_splat0.mp3', reload: 'sfx/click_pistol.mp3', reload_done: 'sfx/click_revolver.mp3' };
 const RATE = { paint_stroke: 1.5, disguise_pop: .8, found: 1.1, splat: 1.35, reload_done: 1.2 };
-export const PH_SOUNDS = ['taunt1', 'taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'hunt_start', 'hide_tick', 'found', 'wrong_hit', 'round_win', 'round_lose', 'paint_stroke', 'disguise_pop', 'blast', 'splat', 'whoosh', 'dash', 'count', 'hitmark', 'reload', 'reload_done', 'popper'];
+export const PH_SOUNDS = ['taunt1', 'taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'hunt_start', 'hide_tick', 'found', 'wrong_hit', 'round_win', 'round_lose', 'paint_stroke', 'disguise_pop', 'blast', 'splat', 'whoosh', 'dash', 'count', 'hitmark', 'reload', 'reload_done', 'popper', 'boom'];
 export function createPhSfx(getCtx) {
   const buf = new Map(), loading = new Set(); let lastSwish = 0;
   const base = (() => { try { return import.meta.env.BASE_URL || '/'; } catch (e) { return '/'; } })();
@@ -35,6 +35,7 @@ export function createPhSfx(getCtx) {
     dash: (ac, d, t) => { noise(ac, d, t, .25, .45, 500, 2200); },
     count: (ac, d, t) => { tone(ac, d, 'sine', t, .12, 880, 880, .35); },
     hitmark: (ac, d, t) => { tone(ac, d, 'sine', t, .07, 1900, 1700, .5); tone(ac, d, 'triangle', t, .11, 900, 520, .45); noise(ac, d, t, .04, .4, 3200, 1200); },
+    boom: (ac, d, t) => { noise(ac, d, t, .5, 1, 700, 70); tone(ac, d, 'sine', t, .45, 150, 38, .9); noise(ac, d, t + .05, .3, .5, 3500, 600); },
     popper: (ac, d, t) => { noise(ac, d, t, .08, .9, 2500, 700); tone(ac, d, 'sine', t, .12, 420, 140, .5); noise(ac, d, t + .06, .35, .18, 5000, 3000); },
     reload: (ac, d, t) => { noise(ac, d, t, .05, .5, 3000, 2000); noise(ac, d, t + .5, .06, .5, 2500, 1500); },
     reload_done: (ac, d, t) => { noise(ac, d, t, .05, .6, 3500, 1800); },

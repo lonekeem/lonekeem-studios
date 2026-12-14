@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.265 update
+export const HIGHLIGHTS = [ // v1.9.266 update
+  { ic: '🎭', b: 'Prop Hunt hiders', s: 'Prop Hunt: if hiders are not found, everyone sees where they were hiding in a short movie-style reveal at the end of the round. Hiders can now run, dodge and change into something else, and a catch is a big dramatic moment. Prop Hunt now uses the same controls as the other modes.' },
   { ic: '🤖', b: 'Real-looking bots', s: 'Bots are now real people from the character creator, men and women with their own looks. They aim before they shoot, keep their distance, and hold real guns with muzzle flash. The town mission tracker no longer shows in match modes.' },
   { ic: '👕', b: 'Your look saves', s: 'Your look now saves exactly how you made it, shows right away when you tap it, and other players see it' },
   { ic: '🛠️', b: 'Small fixes', s: 'Friends: pressing Enter after typing a friend code now updates the list. Team Deathmatch: bullets and bots can no longer see or shoot through thin walls and fences. Free-for-all: zombies no longer fail to appear. Bullets now stop at the inside walls of the farmhouse.' },
