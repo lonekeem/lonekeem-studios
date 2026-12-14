@@ -17,6 +17,7 @@ import { weaponMesh } from '../../game/chars.js';
 import { WEAPONS, writeSave } from '../../game/data.js';
 import { ITEMS } from './loot.js';
 import { addXp } from '../../ui/survivorPass.js';
+import { reportRankedResult } from '../ranked.js'; // RANKED-HOOK: report only, grantMatchRewards below stays the one payout
 
 export const TD = { MATCH_S: 600, WIN: 50, LOBBY_S: 6, POD_S: 8, RES_S: 20, PROT: 2.5, FILL: 6, HP: 100, REGEN_DELAY: 4, REGEN: 30,
   Z_MIN: 4, Z_MAX: 8, Z_HP: 110, Z_DMG: 14, Z_RESPAWN: 5, Z_REACH: 1.25, BOT_RESPAWN: 3.2,
@@ -69,6 +70,7 @@ export function grantMatchRewards(o = {}) {
     }
     if (cosmetics.length) { try { writeSave(localStorage, sv); } catch (e) { /* save */ } }
   }
+  if (kind === 'match') { try { reportRankedResult({ mode: 'tdm', won: !!o.won, kills: o.kills | 0, mvp: !!o.mvp }); } catch (e) { /* ranked */ } } /* RANKED-HOOK: once per match */
   const detail = { mode, kind, won: !!o.won, kills: o.kills | 0, mvp: !!o.mvp, cash, xp: xpGot || (xp > 0 ? xp : 0), cosmetics };
   try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('atq:match-rewards', { detail })); } catch (e) { /* no window */ }
   return detail;

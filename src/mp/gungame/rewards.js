@@ -4,6 +4,7 @@
 import { addXP } from '../../ui/ranks.js';
 import { addStats, getRewards } from '../../ui/rewards.js';
 import { BY_ID } from '../../ui/rewardsCatalog.js';
+import { reportRankedResult } from '../ranked.js'; // RANKED-HOOK: report only, this file stays the one payout
 
 // Catalog ids (src/ui/rewardsCatalog.js). Thresholds live on those items so the Rewards
 // screen and this match screen show the same progress.
@@ -71,5 +72,6 @@ export function grantMatchRewards(o = {}) {
     if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('atq:matchrewards', { detail: summary }));
   } catch (e) { /* hook */ }
 
+  try { if (mode === 'gungame') reportRankedResult({ mode: 'gungame', won, kills, mvp }); } catch (e) { /* ranked */ } /* RANKED-HOOK */
   return summary;
 }

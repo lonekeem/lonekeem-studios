@@ -25,6 +25,7 @@ import { initCosShop } from './ui/cosShop.js'; // AQG-121 Cosmetics & Weapon Ski
 import { installTournament, tnHookGame } from './mp/tournament.js'; // Weekend Survival Tournaments (kills + no-death streak, Quiet Falls + Survival)
 import { initTournamentUi } from './ui/tournamentUi.js';
 import { initRanks, rankCardHTML } from './ui/ranks.js'; // AQG-127 Rank Levels & Prestige Badges
+import { initRankedUi } from './ui/rankedUi.js'; // RANKED-HOOK
 import { initRewards, attachRewards } from './ui/rewards.js';
 import { SURVIVAL_STEP, chOf, CH_START, CHAPTERS, LAST_CH, LAST_STORY_STEP, TOTAL_PAGES, STORY } from './game/story.js';
 import { WEAPONS, WEAPON_ORDER, UPGRADES, upCost, AMMO_SHOP, PERKS, xpFor, defaultSave, loadSave, writeSave, clearSave, stat, ARMOR, ARMOR_ORDER, hasStoryProgress } from './game/data.js';
@@ -799,6 +800,7 @@ try { initCosShop(); } catch (e) { console.warn('cosmetics shop off', e); } // A
 try { installTournament(); initTournamentUi(); } catch (e) { console.warn('tournament off', e); } // Weekend Survival Tournaments
 try { initPass(); } catch (e) { console.warn('survivor pass off', e); }
 try { initRanks(); } catch (e) { console.warn('ranks off', e); }
+try { initRankedUi(); } catch (e) { console.warn('ranked off', e); } // RANKED-HOOK
 try { initAchievements(); } catch (e) { console.warn('achievements off', e); } // AQG-139
 try { initWelcome(); } catch (e) { console.warn('welcome pack off', e); } // AQG-120 (before Daily Rewards, which waits while it is open)
 try { initLogin(); } catch (e) { console.warn('daily login off', e); }
