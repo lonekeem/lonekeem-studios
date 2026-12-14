@@ -273,13 +273,14 @@ async function run({ room, title, look, local = false, created = false, customiz
   if (!document.getElementById('wroom-css')) { const s = document.createElement('style'); s.id = 'wroom-css'; s.textContent = CSS + '\n' + BADGE_CSS; document.head.append(s); } ensureCheckCss();
   try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ }
   const code = codeOfRoom(room);
+  const isPH = !code && /^(w-ph|test-ph|w-test-ph)/i.test(String(room || '')); // v1.9.241: Prop Hunt Quick Match rooms are hidden from the World Lobby; players join from Prop Hunt > Quick Match
   const root = el('div'); root.id = 'wroom'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Room waiting lobby');
   const canvas = el('canvas', 'wr3d'); const tags = el('div', 'wrtags');
   const top = el('div', 'wrtop'); const leaveB = el('button', 'wrleave', '‹ Leave Room'); leaveB.type = 'button';
   const mid = el('div', 'wrmid'); const codeBox = el('div', 'wrcode' + (code ? '' : ' pub'));
   if (code) codeBox.innerHTML = `<div><div class="l">Room code</div><b>${code}</b></div><div class="btns"><button type="button" class="wrcopy" aria-label="Copy room code ${code}">Copy Code</button><button type="button" class="wrinvb">Invite</button></div>`;
   else codeBox.innerHTML = `<div><div class="l">${mission ? 'Co-op room' : 'Public room'}</div><b>${esc(title || 'Quiet Falls')}</b></div><div class="btns"><button type="button" class="wrinvb">Invite</button></div>`;
-  const sub = el('div', 'wrsub', code ? 'Send this code to friends · Waiting for the host to start' : 'Listed in the World Lobby · Waiting for the host to start');
+  const sub = el('div', 'wrsub', code ? 'Send this code to friends · Waiting for the host to start' : (isPH ? 'Open Prop Hunt match · Players join from Quick Match' : 'Listed in the World Lobby') + ' · Waiting for the host to start');
   mid.append(codeBox, sub);
   const right = el('div', 'wrright'); const count = el('div', 'wrcount', '1 / 8'); const voiceSlot = el('div', 'wrvoice'); right.append(count, voiceSlot);
   top.append(leaveB, mid, right);
@@ -364,7 +365,7 @@ async function run({ room, title, look, local = false, created = false, customiz
     readyB.classList.toggle('on', me.ready); readyB.textContent = me.ready ? '✓ Ready' : 'Ready';
     hint.textContent = cd ? 'Match starting…' : host ? (others ? `${ready} / ${others} ready · tap Start Match` : 'Invite friends, then tap Start') : (me.ready ? 'Waiting for the host…' : 'Tap Ready when you are set');
     try { root.style.setProperty('--wracts-h', Math.ceil(acts.offsetHeight || 150) + 'px'); } catch (e) { /* ignore */ }
-    sub.textContent = (code ? 'Send this code to friends · ' : 'Listed in the World Lobby · ') + (host ? 'You are the host' : 'Waiting for the host to start');
+    sub.textContent = (code ? 'Send this code to friends · ' : (isPH ? 'Open Prop Hunt match · Players join from Quick Match' : 'Listed in the World Lobby') + ' · ') + (host ? 'You are the host' : 'Waiting for the host to start');
     pick.querySelectorAll('button').forEach(b => b.classList.toggle('on', !!b.dataset.em && b.dataset.em === me.em));
   }
   function sys(text) { line(null, text); }
@@ -420,7 +421,7 @@ async function run({ room, title, look, local = false, created = false, customiz
   curtain.classList.add('go'); setTimeout(() => curtain.remove(), 400);
   ensureFig(me); layout(); refreshUI();
   import('./mod.js').then(M => M.myStatus()).then(st => { if (!closed && st && st.role) { me.role = (st.role === 'admin' || st.role === 'moderator') ? st.role : null; } }).catch(() => {});
-  sys(created ? (code ? 'Room open! Share code ' + code + ' with friends.' : 'Room open! Players can join from the World Lobby.') : 'You joined the room.');
+  sys(created ? (code ? 'Room open! Share code ' + code + ' with friends.' : 'Room open! Players can join from ' + (isPH ? 'Prop Hunt > Quick Match.' : 'the World Lobby.')) : 'You joined the room.');
 
   // ---- actions ----
   const copyB = codeBox.querySelector('.wrcopy');
@@ -444,7 +445,7 @@ async function run({ room, title, look, local = false, created = false, customiz
   leaveB.onclick = () => { if (cd && cd.by === me.id) send({ k: 'cdx' }); finish({ action: 'leave' }); };
   // ---- Invite panel: share the code / room, and send game invites to friends (signed-in) ----
   let inv = null;
-  const shareText = () => code ? `Join my After the Quiet room! Code: ${code} (World Lobby → Join with Code)` : `Join my After the Quiet game "${title || 'Quiet Falls'}" in the World Lobby!`;
+  const shareText = () => code ? `Join my After the Quiet room! Code: ${code} (World Lobby → Join with Code)` : `Join my After the Quiet game "${title || 'Quiet Falls'}" in ${isPH ? 'Prop Hunt > Quick Match' : 'the World Lobby'}!`;
   async function shareRoom(btn) {
     const text = shareText(); let ok = false;
     try { if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) { const { Share } = await import('@capacitor/share'); await Share.share({ title: 'After the Quiet', text, dialogTitle: 'Invite friends' }); ok = true; } } catch (e) { ok = !!(e && /cancel/i.test(e.message || '')); }
@@ -455,7 +456,7 @@ async function run({ room, title, look, local = false, created = false, customiz
   async function openInv() {
     if (inv) { closeInv(); return; } pick.classList.add('hidden'); root.classList.remove('pickopen');
     inv = el('div', 'wrinv'); inv.setAttribute('role', 'dialog'); inv.setAttribute('aria-label', 'Invite friends');
-    inv.innerHTML = `<div class="box"><div class="hd"><b>Invite Friends</b><button type="button" class="x" aria-label="Close">✕</button></div>${code ? `<div class="cd">Room code <b>${code}</b></div>` : `<div class="cd">${esc(title || 'Quiet Falls')} · listed in the World Lobby</div>`}<button type="button" class="share">${code ? 'Share Code' : 'Share Room'}</button><div class="fl"><div class="note">Loading friends…</div></div></div>`;
+    inv.innerHTML = `<div class="box"><div class="hd"><b>Invite Friends</b><button type="button" class="x" aria-label="Close">✕</button></div>${code ? `<div class="cd">Room code <b>${code}</b></div>` : `<div class="cd">${esc(title || 'Quiet Falls')} · listed in ${isPH ? 'Prop Hunt > Quick Match' : 'the World Lobby'}</div>`}<button type="button" class="share">${code ? 'Share Code' : 'Share Room'}</button><div class="fl"><div class="note">Loading friends…</div></div></div>`;
     root.append(inv); const box = inv; const fl = inv.querySelector('.fl');
     inv.onclick = e => { if (e.target === box) closeInv(); }; inv.querySelector('.x').onclick = closeInv; inv.querySelector('.share').onclick = e => shareRoom(e.currentTarget);
     let d = null; try { const { getUser } = await import('./online.js'); const u = await getUser().catch(() => null); if (!u) d = { signed_in: false }; else { const F = await import('./friends.js'); d = await F.listFriends(); } } catch (e) { d = { error: e && e.message }; }

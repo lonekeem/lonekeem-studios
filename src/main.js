@@ -32,7 +32,7 @@ import { BAG_TIERS, BAG_STYLES, BAG_COLORS, BAG_MATS, bagCapOf, bagCapText, hasS
 import { DIFF, diffId, STAR_RULES, starStr, fmtT, recordStars, saveRun } from './game/difficulty.js';
 import { installBgListeners, onAppLeave, onAppReturn, leaveApp, returnApp, isAway } from './bgPause.js';
 import { photoOpen, photoClose } from './game/photoMode.js';
-import { qualHintText, applyQualBoot, resolveQuality, normalizeQual } from './game/quality.js';
+import { qualHintText, applyQualBoot, resolveQuality, normalizeQual, clearSessionQualCaps } from './game/quality.js';
 import { uploadPendingCrumb } from './game/crumbs.js';
 import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -61,7 +61,7 @@ let dropStory = false;
 async function enterPracticeTown(opts) { const tw = await import('./mp/town/town.js'); return tw.enterTown(Object.assign({ solo: true, local: true, look: { name: 'Keem' } }, opts || {})); }
 window.__atq = { get story() { return STORY; }, get audio() { return audio; }, vehPreview: (kind) => audio && audio.vehPreview && audio.vehPreview(kind), vehKinds: () => (audio && audio.VEH_KINDS) || [], get game() { return game; }, get gameLoading() { return !!gamePromise; }, evictStoryGame, enterPracticeTown, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
   leaveApp, returnApp, isAway,
-  reloadSave: () => { save = loadSave(LS) || save; try { refreshTitleProgress(); } catch (e) {} }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
+  reloadSave: () => { save = loadSave(LS) || save; try { refreshTitleProgress(); } catch (e) {} }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, qualUser: S.qualUser, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
   openSettings: (from) => openSettingsFrom(from) }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
 try { audio.loadTracks(); } catch (e) { /* ignore */ }
 
@@ -661,7 +661,7 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.239 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.241 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
@@ -730,7 +730,7 @@ function syncQualOptions() {
   if (sel && sel.value !== q) sel.value = q;
   // AQG-145: show what Auto picked for this device, e.g. "Auto (High)" / "Auto (Low)".
   const ao = sel && sel.querySelector('option[value="auto"]');
-  if (ao) { let picked = 'high'; try { const R = resolveQuality(Object.assign({}, S, { qual: 'auto' })); picked = R.picked === 'low' || (R.Q && R.Q.name === 'low') ? 'low' : 'high'; } catch (e) { /* ignore */ } ao.textContent = 'Auto (' + (picked === 'low' ? 'Low' : 'High') + ')'; }
+  if (ao) { let picked = 'high'; try { const R = resolveQuality(Object.assign({}, S, { qual: 'auto' })); picked = R.picked === 'low' ? 'low' : 'high'; /* the device's own Auto tier; a session-only safety cap must not rewrite this label */ } catch (e) { /* ignore */ } ao.textContent = 'Auto (' + (picked === 'low' ? 'Low' : 'High') + ')'; }
 }
 function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.toggle('still', S.still); if (game && k === 'fp') game.cam.fp = S.fp; try { syncFpsFromSettings(S); } catch (e) { /* ignore */ }
   if (k === 'qual' || !k) { try { syncQualOptions(); } catch (e) { /* ignore */ } }
@@ -740,7 +740,7 @@ function applyS(k) { applyCtl(); audio.applyVolumes(); document.body.classList.t
   if (k === 'playSubs' && game) { const d = document.getElementById('dlg'); if (d && game.dlgCur) { if (S.playSubs || game.cut) d.classList.add('on'); else d.classList.remove('on'); } const bk = document.getElementById('bark'); if (bk && !S.playSubs) bk.style.opacity = 0; }
 }
 bindS('#sVol', 'vol'); bindS('#sMusic', 'music'); bindS('#sSfx', 'sfxVol'); bindS('#sVoiceVol', 'voiceVol'); bindS('#sVoices', 'voices', 'chk'); bindS('#sPlaySubs', 'playSubs', 'chk'); bindS('#sText', 'text'); bindS('#sAuto', 'auto', 'chk'); bindS('#sGore', 'gore', 'chk'); bindS('#sQte', 'qteEasy', 'chk'); bindS('#sMotion', 'still', 'chk'); bindS('#sHints', 'hints', 'chk'); bindS('#sFps', 'showFps', 'chk');
-bindS('#sQual', 'qual', 'sel'); bindS('#sLang', 'lang', 'sel'); bindS('#sQcVoice', 'qcVoice', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualOptions(); syncQualHint();
+bindS('#sQual', 'qual', 'sel'); { const sq = $('#sQual'), o0 = sq && sq.onchange; if (sq && o0) sq.onchange = () => { S.qualUser = true; /* the player picked: from now on this choice is theirs, and any session-only safety cap is lifted */ try { clearSessionQualCaps(); } catch (e) { /* ignore */ } o0(); }; } bindS('#sLang', 'lang', 'sel'); bindS('#sQcVoice', 'qcVoice', 'sel'); bindS('#sSens', 'sens'); bindS('#sFP', 'fp', 'chk'); applyS(); syncQualOptions(); syncQualHint();
 if (_qualBoot && _qualBoot.qual) { const el = $('#sQual'); if (el) el.value = _qualBoot.qual; }
 function showQualBootToast(msg) {
   if (!msg) return;
