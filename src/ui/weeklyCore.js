@@ -129,6 +129,7 @@ export const TITLES = [
   { id: 'undead_hunter', name: 'Undead Hunter', how: 'Claim Survivor Pass Tier 15', pass: 15 },
   { id: 'pass_elite', name: 'Pass Elite', how: 'Claim Survivor Pass Tier 19', pass: 19 },
   { id: 'season_legend', name: 'Season Legend', how: 'Claim Survivor Pass Tier 20', pass: 20 },
+  { id: 'ffa_ace', name: 'Free-for-all Ace', how: 'Win 5 Free-for-all matches', ffa: true, need: 5 },
 ];
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map(t => [t.id, t]));
 /** Display name for a title id ('' when none / unknown). Sanitised, max 20 chars, so remote data can never inject markup. */
@@ -163,6 +164,7 @@ export function titleProg(d, pt) {
   if (d.welcome) return 'Claim the Starter Pack';
   if (d.boss) return 'Hit a World Boss before it falls';
   if (d.pass) return 'Survivor Pass Tier ' + d.pass;
+  if (d.ffa) return 'Win ' + d.need + ' Free-for-all matches';
   return '';
 }
 export function mergeTitles(a, b) {
