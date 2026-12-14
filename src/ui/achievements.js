@@ -74,7 +74,7 @@ export function claimAllAch() {
 
 // ---------- "Trophy Unlocked!" banner (top centre, queued, never blocks touch) ----------
 let tq = [], tEl = null, tBusy = false;
-function trophyToast(id) { const a = ACH_BY_ID[id]; if (!a) return; tq.push({ a }); pump(); }
+export function trophyToast(id) { /* AQG-META: exported for unlockAchievement */ const a = ACH_BY_ID[id]; if (!a) return; tq.push({ a }); pump(); }
 function summaryToast(n) { tq.push({ more: n }); pump(); }
 function pump() {
   if (tBusy || !tq.length || !document.body) return; tBusy = true;
@@ -200,7 +200,7 @@ function injectButtons() {
   const pane = document.getElementById('paneOnline');
   if (pane && !document.getElementById('btnAch')) {
     const b = document.createElement('button'); b.id = 'btnAch'; b.type = 'button';
-    b.innerHTML = 'Achievements<small id="achPaneTxt">12 trophies</small><span class="achBadge"></span>';
+    b.innerHTML = 'Achievements<small id="achPaneTxt">' + ACH.length + ' trophies</small><span class="achBadge"></span>';
     const after = document.getElementById('btnWeekly') || document.getElementById('btnRewards') || document.getElementById('btnDailies');
     if (after && after.nextSibling) pane.insertBefore(b, after.nextSibling); else pane.appendChild(b);
     b.addEventListener('click', () => openAch());

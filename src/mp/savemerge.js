@@ -12,6 +12,7 @@ import { mergeFarmStash } from './town/farmStashCore.js';
 import { mergeDone } from './coop/storyCore.js';
 import { mergeCosEq } from '../game/cosItems.js';
 import { mergeRank } from '../ui/rankCore.js';
+import { mergeSP } from '../game/meta/passCore.js'; // AQG-META Season Pass
 const UNION = ['owned', 'outfits', 'cosmetics', 'armors', 'pages', 'items', 'bags', 'passClaimed']; // AQG-SP: claimed Survivor Pass tiers never un-claim
 const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
 const clone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
@@ -60,6 +61,7 @@ export function mergePayload(local, cloud) {
   if (local.pass || cloud.pass) m.pass = mergePass(local.pass, cloud.pass); // AQG-SP Survivor Pass: XP only goes up, a claimed tier stays claimed
   if (local.blocked || cloud.blocked) m.blocked = mergeBlocked(local.blocked, cloud.blocked); // AQG voice: newest block / unblock wins
   if (local.weekly || cloud.weekly) m.weekly = mergeWeekly(local.weekly, cloud.weekly); // v1.9.164: a claimed weekly challenge stays claimed on every device
+  if (local.spass || cloud.spass) m.spass = mergeSP(local.spass, cloud.spass); // AQG-META: later season wins; same season XP only goes up, claims + owned items never undone
   if (local.ach || cloud.ach) m.ach = mergeAch(local.ach, cloud.ach); // AQG-139: a claimed trophy stays claimed on every device (pays once per account)
   return m;
 }

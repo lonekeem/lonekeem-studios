@@ -42,6 +42,7 @@ const rewardText = (r, first) => {
 export function claimToday() {
   const s = load(); const c = claimCore(s, nowMs()); if (!c) { render(); return null; }
   write(c.state); payout(c.reward);
+  try { dispatchEvent(new CustomEvent('atq:login', { detail: { day: c.day, streak: c.state.streak, total: c.state.total } })); } catch (e) { /* AQG-META */ }
   if (c.reward.cosmetic) import('./rewards.js').then(m => m.addStats({ loginWeeks: 1 })).catch(() => {});
   last = { day: c.day, bits: rewardText(c.reward, c.reward.cosmetic), week: c.weekDone };
   try { window.__atq && window.__atq.audio && window.__atq.audio.ui && window.__atq.audio.ui('confirm'); } catch (e) { /* sfx */ }
