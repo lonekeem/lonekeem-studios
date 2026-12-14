@@ -107,6 +107,7 @@ async function cancelDaily() {
 }
 export async function scheduleDaily() {
   await cancelDaily();
+  if (window.__atqReminders) { await window.__atqReminders.scheduleAll(); return []; } // reminders.js plans daily (5 PM) + streak + seasonal event together
   if (!prefs.daily || (await permState()) !== 'granted') return [];
   const times = planReminders(await dailyStatus(), nowMs()); if (!times.length) return [];
   scheduled = times.slice();
@@ -129,7 +130,7 @@ function openMessages(peer) {
 }
 function onTap(extra) {
   if (extra && extra.kind === 'dm') openMessages(extra.peer);
-  else if (extra && extra.kind === 'daily') import('./loginDaily.js').then(m => { try { m.openLogin(); } catch (e) { /* not ready */ } }).catch(() => {});
+  else if (extra && (extra.kind === 'daily' || extra.kind === 'streak')) import('./loginDaily.js').then(m => { try { m.openLogin(); } catch (e) { /* not ready */ } }).catch(() => {});
 }
 
 // ---------- in-app toast banner ----------
@@ -200,6 +201,7 @@ function injectSettings() {
     <span class="sNtfSt" id="sNtfSt">…</span>
     <span class="sNtfBtns"><button type="button" id="nEnable">Enable</button><button type="button" id="nTest">Test Notification</button></span>`;
   cols.insertBefore(box, cols.firstChild); stEl = box.querySelector('#sNtfSt');
+  import('./reminders.js').then(m => m.mountToggle(box)).catch(() => {}); // streak + event reminders switch
   const cd = box.querySelector('#sNtfDaily'), cm = box.querySelector('#sNtfDM'); cd.checked = prefs.daily; cm.checked = prefs.dm;
   const onToggle = async (k, el) => { prefs[k] = el.checked; writePrefs(prefs); if (el.checked && (await permState()) === 'prompt') await requestPerm(); if (k === 'daily' && !el.checked) cancelDaily(); renderStatus(); };
   cd.addEventListener('change', () => onToggle('daily', cd)); cm.addEventListener('change', () => onToggle('dm', cm));
