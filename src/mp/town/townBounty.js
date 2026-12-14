@@ -28,13 +28,15 @@ export function spotsAround(col, x, z, n, r0, r1, seed = 1) {
   while (out.length < n) out.push([x + out.length * 2, z]); return out;
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[<>&"]/g, '');
-const CSS = '#bbPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:none;width:min(90vw,420px);max-height:80vh;overflow:auto;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#3a2a1a,#241a10);border:2px solid #a07a4a;box-shadow:0 12px 40px rgba(0,0,0,.65);color:#f4ead8;font:600 13px/1.3 system-ui,sans-serif}'
-  + '#bbPanel.on{display:block}#bbPanel h3{margin:0 0 8px;text-align:center;font:900 18px/1.1 system-ui,sans-serif;letter-spacing:.12em;color:#ffd890}'
-  + '#bbPanel .m{position:relative;margin:7px 0;padding:8px 10px 8px 40px;border-radius:6px;background:#efe3c6;color:#2a2016;box-shadow:0 2px 0 #0005;transform:rotate(-.4deg)}#bbPanel .m:nth-child(odd){transform:rotate(.5deg)}'
-  + '#bbPanel .m i{position:absolute;left:10px;top:9px;font-style:normal;font-size:20px}#bbPanel .m b{display:block;font-size:14px}#bbPanel .m small{display:block;color:#5a4a36;margin-top:2px}'
-  + '#bbPanel .m .pr{display:flex;justify-content:space-between;margin-top:5px;font-weight:800;font-size:12px}#bbPanel .m .pr span:last-child{color:#2d7a34}#bbPanel .m.done{opacity:.6}'
-  + '#bbPanel button{display:block;margin:10px auto 0;padding:7px 26px;border-radius:999px;border:1px solid #ffd890;background:#5a3d1e;color:#fff;font:800 13px system-ui,sans-serif}'
-  + '@media (max-height:430px){#bbPanel{max-height:90vh;padding:8px 12px}#bbPanel .m{margin:4px 0;padding:5px 8px 5px 36px}}';
+const CSS = '#bbPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;display:none;width:min(84vw,340px);max-height:86vh;overflow:auto;padding:8px 12px 10px;border-radius:14px;background:linear-gradient(180deg,#3a2a1a,#241a10);border:2px solid #a07a4a;box-shadow:0 12px 40px rgba(0,0,0,.65);color:#f4ead8;font:600 13px/1.3 system-ui,sans-serif}'
+  + '#bbPanel.on{display:block}#bbPanel h3{margin:0 0 6px;text-align:center;font:900 16px/1.1 system-ui,sans-serif;letter-spacing:.1em;color:#ffd890}'
+  + '#bbPanel .m{display:flex;align-items:center;gap:8px;margin:6px 0;padding:6px 8px;border-radius:10px;background:#efe3c6;color:#2a2016}'
+  + '#bbPanel .m i{flex:none;font-style:normal;font-size:20px;width:28px;text-align:center}#bbPanel .m .tx{flex:1;min-width:0}#bbPanel .m b{display:block;font-size:14px}#bbPanel .m small{display:block;color:#5a4a36;margin-top:2px}#bbPanel .m.done{opacity:.7}'
+  + '#bbPanel button.go{flex:none;min-width:76px;min-height:56px;height:56px;padding:0 12px;border:0;border-radius:12px;background:#1f8a3b;color:#fff;font:900 18px system-ui,sans-serif;letter-spacing:.04em}'
+  + '#bbPanel button.bbx{display:block;width:min(100%,220px);margin:8px auto 0;min-height:56px;border-radius:14px;border:1px solid #ffd890;background:#5a3d1e;color:#fff;font:800 16px system-ui,sans-serif}'
+  + '#tevTrack{position:absolute;left:54%;top:calc(max(8px,env(safe-area-inset-top)) + 76px);transform:translateX(-50%);z-index:12;display:none;align-items:center;justify-content:center;min-height:56px;max-width:min(46vw,240px);padding:6px 14px;border-radius:999px;border:2px solid #9be37a;background:rgba(12,48,22,.94);color:#f3fff4;font:800 14px/1.15 system-ui,sans-serif;letter-spacing:.01em;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.45);pointer-events:auto;cursor:pointer}'
+  + '#tevTrack.on{display:flex}'
+  + '@media (max-height:430px){#bbPanel{max-height:92vh;padding:8px 10px}#bbPanel .m{margin:4px 0;padding:4px 6px}#bbPanel h3{margin-bottom:4px}}';
 
 function woodTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -54,7 +56,7 @@ function boardTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
 }
 
-export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast, sfx, col, heightAt, nm, pay, xp, feed, host, dbg }) {
+export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast, sfx, col, heightAt, nm, pay, xp, feed, host, dbg, grant, tip, solid, quiet }) {
   const now = () => performance.now();
   const hY = (x, z) => { try { return (heightAt && heightAt(x, z)) || 0; } catch (e) { return 0; } };
   const gl = []; const own = (x) => { gl.push(x); return x; };
@@ -88,11 +90,31 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
   const beams = []; for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(gBeam, mB.board); b.visible = false; b.frustumCulled = false; b.renderOrder = 2; root.add(b); beams.push(b); }
   // panel
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const panel = document.createElement('div'); panel.id = 'bbPanel'; (host || document.body).appendChild(panel);
+  const panel = document.createElement('div'); panel.id = 'bbPanel'; document.body.appendChild(panel);
+  const track = document.createElement('button'); track.id = 'tevTrack'; track.type = 'button'; (host || document.body).appendChild(track);
 
   // ---------- state ----------
   // slot: { k, ti, nn, st (0 open / 1 active / 2 done), prog, need, kid, parts: Set, born, until, mask, sids: [], sp }
-  const S = []; let ver = 0, svS = { x: 0, z: 0, mode: 0, lead: '' }, trail = [], paid = new Set(), partT = 0, pollT = 0, waitToastT = 0, svT = 0;
+  const S = []; let ver = 0, svS = { x: 0, z: 0, mode: 0, lead: '' }, trail = [], paid = new Set(), partT = 0, pollT = 0, waitToastT = 0, svT = 0, focus = -1, svPlaced = false, rush = 0;
+  const RAD = .34;
+  const blockedSeg = (x0, z0, x1, z1) => { try { return !!(col && col.segHit && col.segHit(x0, z0, x1, z1, 0, true) >= 0); } catch (e) { return false; } };
+  const blockedPt = (x, z) => { try { if (col && col.hit && col.hit(x, z, RAD)) return true; } catch (e) { /* wall */ } try { if (solid && solid(x, z)) return true; } catch (e) { /* car */ } return false; };
+  function unstick() { if (!col || !col.push) return; try { if (!col.hit(svS.x, svS.z, RAD)) return; const p = col.push(svS.x, svS.z, RAD); if (p && p.length >= 2) { svS.x = p[0]; svS.z = p[1]; } } catch (e) { /* col */ } }
+  function canStep(x, z, nx, nz) { return !blockedSeg(x, z, nx, nz) && !blockedPt(nx, nz); }
+  /** Walk toward a point. Never steps through a wall, a step, or a solid object. */
+  function moveSv(tx, tz, step) {
+    unstick();
+    const dx = tx - svS.x, dz = tz - svS.z, dist = Math.hypot(dx, dz);
+    if (dist < .04 || step <= 0) return 0;
+    const s = Math.min(step, dist, .35), ux = dx / dist, uz = dz / dist;
+    const tries = [[svS.x + ux * s, svS.z + uz * s], [svS.x + ux * s, svS.z], [svS.x, svS.z + uz * s]];
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; tries.push([svS.x + Math.cos(a) * s, svS.z + Math.sin(a) * s]); }
+    let best = null, bd = dist;
+    for (const [nx, nz] of tries) { if (!canStep(svS.x, svS.z, nx, nz)) continue; const nd = Math.hypot(tx - nx, tz - nz); if (nd < bd - .001) { bd = nd; best = [nx, nz]; } }
+    if (!best) { for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, nx = svS.x + Math.cos(a) * 1.5, nz = svS.z + Math.sin(a) * 1.5; if (!canStep(svS.x, svS.z, nx, nz)) continue; const nd = Math.hypot(tx - nx, tz - nz); if (nd < dist - .4) { best = [nx, nz]; break; } } }
+    if (!best) return 0;
+    const moved = Math.hypot(best[0] - svS.x, best[1] - svS.z); svS.x = best[0]; svS.z = best[1]; return moved;
+  }
   const tpl = (s) => TPL[s.k][s.ti] || TPL[s.k][0];
   const crateSpots = (s) => spotsAround(col, tpl(s).at[0], tpl(s).at[1], BB.CRATES_N, 6, 20, 3 + s.ti);
   function freshSlot(k, avoid = -1) { const n = TPL[k].length; let ti = Math.floor(Math.random() * n); if (ti === avoid) ti = (ti + 1) % n; return { k, ti, nn: ((Date.now() % 1e6) * 10 + KINDS.indexOf(k)) | 0, st: 0, prog: 0, need: k === 'clear' ? clearNeed(players().length) : k === 'crates' ? BB.CRATES_N : 1, kid: 0, parts: new Set(), born: now(), until: 0, mask: 0, sids: [], sp: 0 }; }
@@ -100,14 +122,16 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
   function hostInit() { if (S.length) return; for (const k of KINDS) S.push(freshSlot(k)); resetSurvivor(S[0]); ver++; }
   function complete(s, extra = []) {
     const P = players(); const c = s.k === 'rescue' ? [svS.x, svS.z] : tpl(s).at; for (const p of P) if (!p.dead && Math.hypot(p.x - c[0], p.z - c[1]) < BB.NEAR) s.parts.add(p.id); for (const id of extra) s.parts.add(id);
-    s.st = 2; s.prog = s.need; s.kid = ((Date.now() % 1e8) | 0) + 1; s.until = now() + BB.COOLDOWN_S * 1000; ver++;
+    s.st = 2; s.prog = s.need; s.kid = ((Date.now() % 1e8) | 0) + 1; s.until = now() + BB.COOLDOWN_S * 1000; rush = now() + 3000; ver++;
     if (s.k === 'clear') { for (const sid of s.sids) { const z = Z && Z.bySid && Z.bySid(sid); if (z) z.bnty = 0; } s.sids = []; }
     onDone(s);
   }
   function onDone(s) {
-    if (!s.kid || paid.has(s.kid)) return; paid.add(s.kid); const r = rewardOf(s.k), name = missionName(s.k, tpl(s)); const mine = s.parts.has(myId());
-    if (mine) { try { pay && pay(r.cash, 'Bounty: ' + name); } catch (e) { /* wallet */ } try { xp && xp(r.xp, 'bounty'); } catch (e) { /* xp */ } try { toast && toast('BOUNTY COMPLETE · ' + name + ' · +$' + r.cash + ' · +' + r.xp + ' XP', 4); } catch (e) { /* toast */ } sfx('coins', .7); }
-    else { try { toast && toast('Bounty done by others · ' + name + ' · help out next time for the reward', 3); } catch (e) { /* toast */ } }
+    if (!s.kid || paid.has(s.kid) || paid.has('n' + s.nn)) return; paid.add(s.kid); paid.add('n' + s.nn); const r = rewardOf(s.k), name = missionName(s.k, tpl(s)); const mine = s.parts.has(myId());
+    let g = null; try { if (grant) g = grant({ mode: 'bounty', won: mine, kills: 0, mvp: false, cash: mine ? r.cash : 0, xp: mine ? r.xp : 0, why: 'Bounty: ' + name }); else if (mine) { pay && pay(r.cash, 'Bounty: ' + name); xp && xp(r.xp, 'bounty'); } } catch (e) { /* reward */ }
+    const extra = g && g.cosmetic && g.cosmetic.fresh ? ' · ' + g.cosmetic.name : '';
+    if (mine) { try { toast && toast('Bounty done · ' + name + ' · +$' + r.cash + extra, 3.2); } catch (e) { /* toast */ } sfx('coins', .7); }
+    else { try { toast && toast('Bounty done · ' + name + ' · help next time to get paid', 2.4); } catch (e) { /* toast */ } }
     try { feed && feed('<i>BOUNTY</i><b>' + esc(name) + '</b> · ' + [...s.parts].slice(0, 3).map(id => esc(nm(id))).join(', ')); } catch (e) { /* feed */ }
   }
   // ---------- host tick ----------
@@ -122,10 +146,30 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
     const R = S.find(s => s.k === 'rescue');
     if (R && R.st !== 2 && svS.mode === 1) {
       const L = P.find(p => p.id === svS.lead); if (!L) { svS.mode = 0; svS.lead = ''; trail = []; ver++; }
-      else { const last = trail[trail.length - 1]; if (!last || Math.hypot(L.x - last[0], L.z - last[1]) > 1) { trail.push([L.x, L.z]); if (trail.length > 240) trail.shift(); }
-        const dl = Math.hypot(L.x - svS.x, L.z - svS.z); if (dl > BB.SURV_GAP) { let step = BB.SURV_SPEED * (dl > 12 ? 1.5 : 1) * dt; while (step > 0 && trail.length) { const p = trail[0]; const d = Math.hypot(p[0] - svS.x, p[1] - svS.z); if (Math.hypot(p[0] - L.x, p[1] - L.z) < BB.SURV_GAP) break; if (d <= step) { svS.x = p[0]; svS.z = p[1]; step -= d; trail.shift(); } else { svS.x += (p[0] - svS.x) / d * step; svS.z += (p[1] - svS.z) / d * step; step = 0; } } }
+      else {
+        const last = trail[trail.length - 1]; const jumped = last && Math.hypot(L.x - last[0], L.z - last[1]) > 30;
+        if (!jumped && (!last || Math.hypot(L.x - last[0], L.z - last[1]) > .8)) { trail.push([L.x, L.z]); if (trail.length > 240) trail.shift(); }
+        const dl = Math.hypot(L.x - svS.x, L.z - svS.z);
+        const leadHome = Math.hypot(L.x - BX, L.z - BZ), homeD = Math.hypot(svS.x - BX, svS.z - BZ);
+        if (leadHome + .5 < homeD) { for (let n = 0; n < 4; n++) moveSv(BX, BZ, BB.SURV_SPEED * 1.6 * dt); }
+        else if (dl > 18) { /* a teleport, not a walk. Hold until their position catches up. */ }
+        else {
+          while (trail.length && Math.hypot(trail[0][0] - L.x, trail[0][1] - L.z) > dl + 2) trail.shift();
+          if (dl > BB.SURV_GAP) {
+            let step = BB.SURV_SPEED * (dl > 12 ? 1.5 : 1) * dt, guard = 0;
+            if (!trail.length) moveSv(L.x, L.z, step);
+            while (step > .01 && trail.length && guard++ < 8) {
+              const p = trail[0]; if (Math.hypot(p[0] - L.x, p[1] - L.z) < BB.SURV_GAP) break;
+              const d = Math.hypot(p[0] - svS.x, p[1] - svS.z); if (d < .2) { trail.shift(); continue; }
+              const m = moveSv(p[0], p[1], Math.min(step, d));
+              if (m < .01) { if (trail.length > 1) { trail.shift(); continue; } moveSv(L.x, L.z, step); break; }
+              step -= m; if (Math.hypot(p[0] - svS.x, p[1] - svS.z) < .25) trail.shift();
+            }
+          }
+        }
         R.parts.add(L.id); if (R.st === 0) { R.st = 1; ver++; }
-        if (Math.hypot(svS.x - BX, svS.z - BZ) < BB.HOME_R) { svS.mode = 2; complete(R, [L.id]); } }
+        if (Math.hypot(svS.x - BX, svS.z - BZ) < BB.HOME_R) { svS.mode = 2; complete(R, [L.id]); }
+      }
     }
     // clear: wake the hot spot when someone is close, keep a few up at a time, count the kills
     const C = S.find(s => s.k === 'clear');
@@ -151,13 +195,16 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
     for (let i = 0; i < b.s.length; i++) { const [k, ti, nn, st, prog, need, kid, parts, mask, secs] = b.s[i]; const kind = KINDS[k] || 'clear'; let s = S[i]; if (!s || s.nn !== nn) { s = S[i] = { k: kind, ti, nn, st, prog, need, kid: 0, parts: new Set(), born: t, until: 0, mask: 0, sids: [], sp: 0 }; }
       s.ti = ti; s.st = st; s.prog = prog; s.need = need; s.mask = mask | 0; if (st === 2) s.until = t + secs * 1000; else s.born = t - (BB.ROTATE_S - secs) * 1000;
       if (st === 2 && kid && !paid.has(kid)) { s.kid = kid; s.parts = new Set(Array.isArray(parts) ? parts : []); onDone(s); } }
-    if (Array.isArray(b.sv)) { const [x, z, mode, lead] = b.sv; if (mode !== svS.mode && mode === 1 && lead === myId()) { try { toast && toast('The survivor is following you · walk them back to the Bounty Board in Cedar Plaza', 3.5); } catch (e) { /* toast */ } } svS.tx = x; svS.tz = z; if (svS.mode !== mode || Math.hypot(x - svS.x, z - svS.z) > 12) { svS.x = x; svS.z = z; } svS.mode = mode; svS.lead = lead; }
+    if (Array.isArray(b.sv)) { const [x, z, mode, lead] = b.sv; if (mode !== svS.mode && mode === 1 && lead === myId()) { try { toast && toast('They are following you. Walk them to the board.', 2.6); } catch (e) { /* toast */ } } svS.tx = x; svS.tz = z; if (!svPlaced || (!blockedSeg(svS.x, svS.z, x, z) && !blockedPt(x, z) && (svS.mode !== mode || Math.hypot(x - svS.x, z - svS.z) > 12))) { svS.x = x; svS.z = z; svPlaced = true; } svS.mode = mode; svS.lead = lead; }
     if (panel.classList.contains('on')) renderPanel();
   }
   // ---------- local per-frame ----------
   function update(dt) {
     if (isHost()) hostTick(dt);
-    else if (svS.tx != null) { const k = Math.min(1, dt * 4); svS.x += (svS.tx - svS.x) * k; svS.z += (svS.tz - svS.z) * k; }
+    else if (svS.tx != null) { const dx = svS.tx - svS.x, dz = svS.tz - svS.z, dist = Math.hypot(dx, dz);
+      if (dist > 14 && !blockedSeg(svS.x, svS.z, svS.tx, svS.tz) && !blockedPt(svS.tx, svS.tz)) { svS.x = svS.tx; svS.z = svS.tz; }
+      else if (dist > .05 && !blockedSeg(svS.x, svS.z, svS.tx, svS.tz)) { const k = Math.min(1, dt * 4), nx = svS.x + dx * k, nz = svS.z + dz * k; if (!blockedPt(nx, nz) && !blockedSeg(svS.x, svS.z, nx, nz)) { svS.x = nx; svS.z = nz; } else moveSv(svS.tx, svS.tz, BB.SURV_SPEED * dt); }
+      else if (dist > .05) moveSv(svS.tx, svS.tz, BB.SURV_SPEED * 1.35 * dt); }
     const t = now() / 1000; let bi = 0; const beam = (x, z, m) => { if (bi >= beams.length) return; const b = beams[bi++]; b.visible = true; b.material = m; b.position.set(x, hY(x, z), z); };
     for (const s of S) { if (s.st === 2) continue; const a = tpl(s).at;
       if (s.k === 'clear') beam(a[0], a[1], mB.clear);
@@ -171,7 +218,9 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
     if (showSv) { const px = sv.position.x, pz = sv.position.z; sv.position.set(svS.x, hY(svS.x, svS.z), svS.z); const mv = Math.hypot(svS.x - px, svS.z - pz); if (mv > .002) sv.rotation.y = Math.atan2(svS.x - px, svS.z - pz);
       svT += dt * (mv > .01 ? 9 : 2); const sw = mv > .01 ? Math.sin(svT) * .6 : 0; legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * .8;
       if (svS.mode === 0) { armR.rotation.z = 2.6 + Math.sin(t * 6) * .35; armR.rotation.x = 0; } else { armR.rotation.z = 0; armR.rotation.x = sw * .8; }
-      if (svS.mode === 1 && svS.lead === myId() && (waitToastT -= dt) <= 0 && Math.hypot(me.x - svS.x, me.z - svS.z) > 25) { waitToastT = 6; try { toast && toast('The survivor can\'t keep up · wait for them', 2); } catch (e) { /* toast */ } } }
+      if (svS.mode === 1 && svS.lead === myId() && (waitToastT -= dt) <= 0 && Math.hypot(me.x - svS.x, me.z - svS.z) > 25) { waitToastT = 6; try { toast && toast('Wait up. They are behind you.', 2); } catch (e) { /* toast */ } } }
+    const line = trackLine(); const tipOn = !!(document.getElementById('tevTips') && document.getElementById('tevTips').classList.contains('on')); const cardOn = !!(document.getElementById('tevCard') && document.getElementById('tevCard').classList.contains('on')); const show = !!line && !panel.classList.contains('on') && !tipOn && !cardOn && !(quiet && quiet());
+    track.classList.toggle('on', show); if (show) track.textContent = line;
   }
   // ---------- interaction ----------
   function req(e) { if (isHost()) onReq(e, myId()); else send(Object.assign({ t: 'tevB' }, e)); }
@@ -179,19 +228,37 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
     const L = []; if (me.drv || me.dead > 0) return L; const db = Math.hypot(px - BX, pz - BZ);
     if (db < 3.4) L.push({ label: 'Read the Bounty Board', d: db - .5, run: () => openPanel() });
     S.forEach((s, si) => { if (s.st === 2) return;
-      if (s.k === 'crates') { const sp = crateSpots(s); for (let i = 0; i < sp.length; i++) { if (s.mask & (1 << i)) continue; const d = Math.hypot(px - sp[i][0], pz - sp[i][1]); if (d < 2.6) L.push({ label: 'Pick up supply crate (' + s.prog + '/' + s.need + ')', d: d - .4, dur: .8, run: () => { req({ a: 'cr', s: si, nn: s.nn, i }); sfx('plank' + (i % 5), .7); try { toast && toast('Supply crate picked up', 1.4); } catch (e) { /* toast */ } } }); } }
-      if (s.k === 'rescue' && svS.mode === 0) { const d = Math.hypot(px - svS.x, pz - svS.z); if (d < 3.5) L.push({ label: 'Escort the survivor', d: d - .5, dur: .5, run: () => { req({ a: 'esc', s: si, nn: s.nn }); try { toast && toast('"Thank you! Get me to the plaza!" · walk them back to the Bounty Board', 3.2); } catch (e) { /* toast */ } } }); }
+      if (s.k === 'crates') { const sp = crateSpots(s); for (let i = 0; i < sp.length; i++) { if (s.mask & (1 << i)) continue; const d = Math.hypot(px - sp[i][0], pz - sp[i][1]); if (d < 3.2) L.push({ label: 'Grab crate (' + s.prog + '/' + s.need + ')', d: d - .4, run: () => { req({ a: 'cr', s: si, nn: s.nn, i }); sfx('plank' + (i % 5), .7); try { toast && toast('Got the crate', 1.2); } catch (e) { /* toast */ } } }); } }
+      if (s.k === 'rescue' && svS.mode === 0) { const d = Math.hypot(px - svS.x, pz - svS.z); if (d < 3.5) L.push({ label: 'Save survivor', d: d - .5, run: () => { req({ a: 'esc', s: si, nn: s.nn }); try { toast && toast('Stay close. Walk them to the board.', 2.4); } catch (e) { /* toast */ } } }); }
     });
     return L;
   }
+  function go(i) { focus = i; panel.classList.remove('on'); const s = S[i]; const msg = s && s.k === 'crates' ? 'Grab the crates. Follow the pill.' : s && s.k === 'rescue' ? 'Save the survivor. Follow the pill.' : 'Clear the infected. Follow the pill.'; try { toast && toast(msg, 2.2); } catch (e) { /* toast */ } }
   function renderPanel() {
     const icon = { rescue: '🧍', clear: '🎯', crates: '📦' }; const t = now();
-    const rows = S.map(s => { const tp = tpl(s), r = rewardOf(s.k); const done = s.st === 2; const pr = s.k === 'rescue' ? (done ? 'Rescued!' : svS.mode === 1 ? 'Escorting…' : 'Waiting near ' + tp.near) : (done ? 'Done!' : s.prog + ' / ' + s.need);
-      return '<div class="m' + (done ? ' done' : '') + '"><i>' + icon[s.k] + '</i><b>' + esc(missionName(s.k, tp)) + '</b><small>' + esc(missionDesc(s.k, tp)) + '</small><div class="pr"><span>' + esc(pr) + (done ? ' · new bounty in ' + Math.max(0, Math.ceil((s.until - t) / 1000)) + 's' : '') + '</span><span>$' + r.cash + ' + ' + r.xp + ' XP</span></div></div>'; }).join('');
-    panel.innerHTML = '<h3>BOUNTY BOARD</h3>' + (rows || '<div class="m"><b>Waiting for the town…</b></div>') + '<small style="display:block;text-align:center;color:#d8c8a8">Co-op · everyone who helps gets paid · markers on your minimap</small><button type="button">CLOSE</button>';
-    panel.querySelector('button').onclick = () => panel.classList.remove('on');
+    const rows = S.map((s, i) => { const tp = tpl(s), r = rewardOf(s.k); const done = s.st === 2; const pr = s.k === 'rescue' ? (done ? 'Rescued' : svS.mode === 1 ? 'Walking home' : 'Waiting · ' + tp.near) : (done ? 'Done' : s.prog + '/' + s.need);
+      return '<div class="m' + (done ? ' done' : '') + '"><i>' + icon[s.k] + '</i><div class="tx"><b>' + esc(missionName(s.k, tp)) + '</b><small>' + esc(pr) + (done ? ' · new in ' + Math.max(0, Math.ceil((s.until - t) / 1000)) + 's' : '') + ' · $' + r.cash + '</small></div>' + (done ? '' : '<button type="button" class="go" data-i="' + i + '">GO</button>') + '</div>'; }).join('');
+    panel.innerHTML = '<h3>BOUNTY BOARD</h3>' + (rows || '<div class="m"><div class="tx"><b>Waiting for the town…</b></div></div>') + '<button type="button" class="bbx">CLOSE</button>';
+    panel.querySelectorAll('button.go').forEach(b => { b.onclick = () => go(+b.dataset.i); });
+    const x = panel.querySelector('button.bbx'); if (x) x.onclick = () => panel.classList.remove('on');
   }
-  function openPanel() { renderPanel(); panel.classList.add('on'); sfx('ui_confirm', .5); }
+  function openPanel() { if (tip && tip('bounty')) return; renderPanel(); panel.classList.add('on'); sfx('ui_confirm', .5); }
+  function distOf(s) {
+    if (!s || s.st === 2) return null;
+    if (s.k === 'crates') { const sp = crateSpots(s); let best = 1e9, any = false; for (let i = 0; i < sp.length; i++) { if (s.mask & (1 << i)) continue; any = true; best = Math.min(best, Math.hypot(me.x - sp[i][0], me.z - sp[i][1])); } return any ? best : null; }
+    if (s.k === 'rescue') { if (svS.mode === 2) return null; return svS.mode === 1 ? Math.hypot(me.x - BX, me.z - BZ) : Math.hypot(me.x - svS.x, me.z - svS.z); }
+    const a = tpl(s).at; return Math.hypot(me.x - a[0], me.z - a[1]);
+  }
+  function trackLine() {
+    let s = focus >= 0 && S[focus] && S[focus].st !== 2 ? S[focus] : null;
+    if (!s) { let bd = 1e9; for (const q of S) { const d = distOf(q); if (d == null || d >= bd) continue; bd = d; s = q; } }
+    const d = s && distOf(s); if (d == null) return '';
+    const ft = Math.max(0, Math.round(d * 3.28084));
+    if (s.k === 'crates') return 'Next crate ' + (s.prog | 0) + '/' + s.need + ' · ' + ft + ' ft';
+    if (s.k === 'rescue') return (svS.mode === 1 ? 'Walk home' : 'Save survivor') + ' · ' + ft + ' ft';
+    return 'Clear ' + (s.prog | 0) + '/' + s.need + ' · ' + ft + ' ft';
+  }
+  track.onclick = () => openPanel();
   // ---------- minimap ----------
   function mini(g, X, Z2, R0, rot = 0) {
     const lim = (R0 || 44) - 7; const pin = (wx, wz, draw) => { let x = X(wx), y = Z2(wz); const d = Math.hypot(x, y); const rim = d > lim; if (rim) { x *= lim / d; y *= lim / d; } g.save(); g.translate(x, y); g.rotate(-rot); draw(rim); g.restore(); };
@@ -202,12 +269,12 @@ export function attachBounty({ scene, Z, me, players, myId, isHost, send, toast,
       if (s.k === 'crates') { const sp = crateSpots(s); sp.forEach((p, i) => { if (s.mask & (1 << i)) return; pin(p[0], p[1], () => { g.fillStyle = '#ffd84a'; g.strokeStyle = '#4a3218'; g.lineWidth = 1.2; g.fillRect(-3.5, -3.5, 7, 7); g.strokeRect(-3.5, -3.5, 7, 7); }); }); } }
   }
   function dispose() {
-    try { panel.remove(); style.remove(); } catch (e) { /* dom */ }
+    try { panel.remove(); track.remove(); style.remove(); } catch (e) { /* dom */ }
     try { if (isHost()) for (const s of S) for (const sid of (s.sids || [])) { const z = Z && Z.bySid && Z.bySid(sid); if (z) z.bnty = 0; } } catch (e) { /* z */ }
     try { scene && scene.remove(root); } catch (e) { /* gone */ }
     for (const x of gl) { try { x.dispose(); } catch (e) { /* gl */ } } gl.length = 0;
   }
   if (dbg) console.log('[bounty] board at', BX, BZ);
-  return { update, acts, mini, snap, apply, onReq, dispose, renderPanel, openPanel, fast: () => svS.mode === 1, board: [BX, BZ], slots: S, survivor: () => svS, crateSpots,
-    debug: { complete: (i) => { if (isHost() && S[i] && S[i].st !== 2) { S[i].parts.add(myId()); complete(S[i], [myId()]); return true; } return false; }, tpl, setSurvivor: (x, z) => { svS.x = x; svS.z = z; } } };
+  return { update, acts, mini, snap, apply, onReq, dispose, renderPanel, openPanel, panelOn: () => panel.classList.contains('on'), fast: () => svS.mode === 1 || S.some(s => s.st === 1) || now() < rush, board: [BX, BZ], slots: S, survivor: () => svS, crateSpots,
+    debug: { complete: (i) => { if (isHost() && S[i] && S[i].st !== 2) { S[i].parts.add(myId()); complete(S[i], [myId()]); return true; } return false; }, tpl, setSurvivor: (x, z) => { svS.x = x; svS.z = z; trail = [[x, z]]; } } };
 }
