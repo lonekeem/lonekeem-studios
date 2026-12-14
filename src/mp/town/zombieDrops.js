@@ -73,7 +73,7 @@ export function attachZombieDrops(ctx) {
     else if (d.kind === 'med') { const got = bag.add('medkit', 1); if (!got) { if (!d.fullNoted) { d.fullNoted = 1; ctx.toast('Too heavy to carry another first-aid kit'); } return false; } msg = '+1 Med kit'; }
     remove(d); stats.taken++;
     try { ctx.aud && ctx.aud.pickup && ctx.aud.pickup(); } catch (e) { /* aud */ }
-    if (msg) ctx.toast(msg, 1.4);
+    if (msg) ctx.toast(d.byPet ? (d.byPet + ' brought you ' + msg) : msg, d.byPet ? 1.8 : 1.4); // PETS
     try { ctx.syncBag && ctx.syncBag(); } catch (e) { /* save */ }
     return true;
   }
@@ -85,9 +85,9 @@ export function attachZombieDrops(ctx) {
       if (d.life <= 0) { stats.expired++; remove(d); continue; }
       const age = t - d.born; d.m.rotation.y += dt * 1.6; d.m.position.y = .2 + Math.sin(age * 3) * .05;
       const vis = d.life < ZD.BLINK ? ((Math.floor(d.life * 6) % 2) ? .25 : 1) : 1; d.grp.visible = vis > .5 || d.life >= ZD.BLINK;
-      if (canTake && Math.hypot(d.x - me.x, d.z - me.z) < ZD.TAKE_R && Math.abs((me.ly || 0) - d.y) < 1.6) take(d);
+      if (canTake && !d.held && Math.hypot(d.x - me.x, d.z - me.z) < ZD.TAKE_R && Math.abs((me.ly || 0) - d.y) < 1.6) take(d); // PETS: a dog carrying this drop delivers it itself
     }
   }
   function dispose() { for (const d of drops.slice()) remove(d); drops.length = 0; }
-  return { onKill, spawn, update, dispose, drops, stats, ammoPick, list: () => drops.map(d => ({ kind: d.kind, x: +d.x.toFixed(2), z: +d.z.toFixed(2), life: +d.life.toFixed(1) })) };
+  return { onKill, spawn, update, dispose, drops, stats, ammoPick, claim(d) { if (!d || d.freed) return false; return take(d); }, list: () => drops.map(d => ({ kind: d.kind, x: +d.x.toFixed(2), z: +d.z.toFixed(2), life: +d.life.toFixed(1) })) }; // PETS: claim lets the shepherd finish a fetch
 }
