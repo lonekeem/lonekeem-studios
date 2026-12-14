@@ -16,6 +16,8 @@ import { resolveQuality } from '../../game/quality.js';
 import { arenaById } from './propHuntArenas.js'; // stage registry (map vote): per-stage disguise kinds
 import { makeKitDisguise, disguiseInfo } from './propHuntArenaKit.js';
 import { makeStageProps } from './propHuntArenaKit2.js';
+import { getSeasonalPropDefs, decorateArena } from './seasonProps.js'; // holiday events: extra hider props + arena decorations
+import { getActiveSeason } from '../../game/seasons.js';
 import { initPHProgress } from './propHuntProgress.js'; /* XP, levels, locker, daily challenges, MVP */
 import { attachPhSocial } from './propHuntSocial.js'; // PH-SOCIAL: whistle timer, map vote, clips, private code chip, weekly board
 
@@ -111,7 +113,10 @@ function setStageProps(ent, quality) {
       dispose() { for (const m of tints.values()) m.dispose(); tints.clear(); sp.dispose(); } };
   }
 }
+const SEAS = {}; // seasonal hider props of the current arena: kind -> { d (def), geo (shared), mats: Map(tint -> material) }
+function seasonGeo(k) { const S = SEAS[k]; return S ? (S.geo || (S.geo = S.d.geo())) : null; }
 function buildProp(k, tint) {
+  if (SEAS[k]) { const o = new THREE.Group(); o.name = 'ph-' + k; const tn = tint || '#ffffff'; let m = SEAS[k].mats.get(tn); if (!m) { m = makePropMaterial(tn); SEAS[k].mats.set(tn, m); } const q = new THREE.Mesh(seasonGeo(k), m); q.castShadow = false; q.receiveShadow = false; o.add(q); return o; }
   if (DP) { const L = DP.parts(k); if (L) { const o = new THREE.Group(); o.name = 'ph-' + k; const tn = tint || '#ffffff'; for (const p of L) { const q = new THREE.Mesh(p.geo, p.glow ? p.mat : DP.tinted(p.mat, tn)); q.castShadow = false; q.receiveShadow = false; o.add(q); } return o; } }
   const o = new THREE.Group(); o.name = 'ph-' + k; if (!G.pgeo[k]) G.pgeo[k] = makePropGeo(k); const tn = tint || '#ffffff'; let m = G.ptint[k + tn]; if (!m) m = G.ptint[k + tn] = makePropMaterial(tn);
   if (G.pgeo[k]) { const q = new THREE.Mesh(G.pgeo[k], m); q.castShadow = false; q.receiveShadow = false; o.add(q); } return o;
@@ -264,6 +269,7 @@ export function attachPropHunt(ctx) {
     try { const ent = SOC && SOC.arenaId ? arenaById(SOC.arenaId()) : null; stats.stage = ent ? ent.id : 'studio'; setStageProps(ent, arenaQuality()); } catch (e) { console.warn('[ph] stage props', e); setStageProps(null); }
     if (A.bounds) { ARENA.hw = (A.bounds.max.x - A.bounds.min.x) / 2; ARENA.hd = (A.bounds.max.z - A.bounds.min.z) / 2; } else { ARENA.hw = ARENA.hd = ARENA_HALF; } // each stage's own size (Kit2 stages are 56 m)
     stripIcons.clear(); stripKey = '';
+    try { addSeason(); } catch (e) { console.warn('[ph] season', e); } // holiday props + decorations, BEFORE the colliders are registered
     A.group.traverse(q => { if (q.isMesh && q.name !== 'ground') arenaMeshes.push(q); });
     clearTownInside(A.group);
     try { const hs = (arenaB.colliders || registerArenaColliders)(col, A); for (const h of hs) if (h) cols.push(h); cols.gate = hs.gate; } catch (e) { console.warn('ph colliders', e); }
@@ -277,8 +283,33 @@ export function attachPropHunt(ctx) {
   const walls = () => (A ? A.colliders.filter(c => !c.h && !c.gate && c.active !== false && (c.x1 - c.x0) < 20 && (c.z1 - c.z0) < 20 && Math.max(c.x1 - c.x0, c.z1 - c.z0) > 2.6) : []);
   const solidAt = (x, z, pad = .3) => !!A && A.colliders.some(c => c.active !== false && x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
   const gateOpen = v => { try { if (A) v ? A.openGate() : A.closeGate(); } catch (e) { /* gate */ } };
+  // ---------- holiday events (seasonProps.js): decorations via decorateArena + scattered seasonal objects hiders can become ----------
+  let seasonDeco = null; const seasonMeshes = [];
+  function addSeason() {
+    const season = getActiveSeason(); if (!season || !season.active) return; const q = arenaQuality(); stats.season = season.id;
+    seasonDeco = decorateArena(A, season, { quality: q === 'low' ? 'low' : 'high' });
+    const defs = getSeasonalPropDefs(season); if (!defs.length) return; const rnd = (() => { let a = 777 + season.id.length; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+    const hw = ARENA.hw - 2, hd = ARENA.hd - 2, spawns = [...(A.hiderSpawns || [])], hs = A.hunterSpawn, m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    const free = (x, z, r) => { if (hs && Math.hypot(x - hs.x, z - hs.z) < 8) return false; for (const p of spawns) if (Math.hypot(x - p.x, z - p.z) < 2 + r) return false; for (const b of A.colliders) if (b.active !== false && x > b.x0 - r - .3 && x < b.x1 + r + .3 && z > b.z0 - r - .3 && z < b.z1 + r + .3) return false; return true; };
+    for (const d of defs) {
+      PROPS[d.kind] = { n: d.n, r: d.r, h: d.h }; SEAS[d.kind] = { d, geo: null, mats: new Map() };
+      const n = Math.max(1, Math.round(d.count * (q === 'low' ? .65 : 1))), list = [];
+      for (let t = 0; t < n * 40 && list.length < n; t++) { const x = ARENA.x + (rnd() * 2 - 1) * hw, z = ARENA.z + (rnd() * 2 - 1) * hd, r = Math.max(d.f[0], d.f[1]) / 2; if (!free(x, z, r)) continue;
+        const ry = d.rect ? Math.round(rnd() * 4) * Math.PI / 2 : rnd() * 6.28, tint = d.tints[(rnd() * d.tints.length) | 0], w = Math.abs(Math.sin(ry)) > .5 ? d.f[1] : d.f[0], dd = Math.abs(Math.sin(ry)) > .5 ? d.f[0] : d.f[1];
+        const col = { x0: x - w / 2, x1: x + w / 2, z0: z - dd / 2, z1: z + dd / 2, min: new THREE.Vector3(x - w / 2, ARENA.y, z - dd / 2), max: new THREE.Vector3(x + w / 2, ARENA.y + d.f[2], z + dd / 2), top: d.f[2], tag: 'season', active: true }; if (d.climb && d.f[2] <= 1.05) col.h = d.f[2];
+        A.colliders.push(col); list.push({ x, z, ry, tint }); A.propSpots.push({ pos: new THREE.Vector3(x, ARENA.y, z), rotY: ry, kind: d.kind, size: [w, d.f[2], dd], tint }); }
+      if (!list.length) continue; const mat = makePropMaterial('#ffffff'); const im = new THREE.InstancedMesh(seasonGeo(d.kind), mat, list.length); im.name = 'prop-' + d.kind;
+      list.forEach((p, i) => { im.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, ARENA.y, p.z), qq.setFromAxisAngle(up, p.ry), one)); im.setColorAt(i, c.set(p.tint)); });
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); A.group.add(im); seasonMeshes.push(im);
+    }
+  }
+  function freeSeason() {
+    try { seasonDeco && seasonDeco.dispose(); } catch (e) { /* gl */ } seasonDeco = null;
+    for (const im of seasonMeshes) { try { im.parent && im.parent.remove(im); im.material.dispose(); im.dispose(); } catch (e) { /* gl */ } } seasonMeshes.length = 0;
+    for (const k of Object.keys(SEAS)) { const S = SEAS[k]; try { S.geo && S.geo.dispose(); for (const m of S.mats.values()) m.dispose(); } catch (e) { /* gl */ } delete SEAS[k]; delete PROPS[k]; }
+  }
   function freeArena() {
-    if (!built) return; built = false; restoreTown(); try { ctx.grassUnscan && ctx.grassUnscan(arena); } catch (e) { /* grass */ } for (const c of cols) try { col.set(c, false); } catch (e) { /* col */ } try { A && A.dispose(); } catch (e) { /* gl */ } A = null; ARENA.hw = ARENA.hd = ARENA_HALF; spots = []; cols.length = 0; arenaMeshes.length = 0; sceneProps.length = 0;
+    if (!built) return; built = false; restoreTown(); try { ctx.grassUnscan && ctx.grassUnscan(arena); } catch (e) { /* grass */ } for (const c of cols) try { col.set(c, false); } catch (e) { /* col */ } freeSeason(); try { A && A.dispose(); } catch (e) { /* gl */ } A = null; ARENA.hw = ARENA.hd = ARENA_HALF; spots = []; cols.length = 0; arenaMeshes.length = 0; sceneProps.length = 0;
     try { scene.remove(tracer); tracer.geometry.dispose(); } catch (e) { /* gl */ } tracer = null; freeFx(); for (const s of splats) try { scene.remove(s); } catch (e) { /* gl */ } splats.length = 0; for (const f of scanFx) try { scene.remove(f.m); } catch (e) { /* gl */ } scanFx.length = 0; arena = null;
   }
   // ---------- my disguise ----------
@@ -627,7 +658,7 @@ export function attachPropHunt(ctx) {
   // ---------- object strip: example objects you can become on THIS map (icons drawn once per kind from the arena's own prop models) ----------
   const stripIcons = new Map(); let stripKey = ''; const SHORT = { cone: 'Cone', chair: 'Chair', plant: 'Plant', extinguisher: 'Extinguisher', tires: 'Tires' };
   function objIcon(k) { if (stripIcons.has(k)) return stripIcons.get(k); const W = 72; const cv = document.createElement('canvas'); cv.width = cv.height = W; const x = cv.getContext('2d');
-    try { const dl = DP && DP.parts(k); if (!dl && !G.pgeo[k]) G.pgeo[k] = makePropGeo(k); const g = dl ? dl[0].geo : G.pgeo[k]; if (g) { const pos = g.attributes.position, col = g.attributes.color, idx = g.index, n = idx ? idx.count : pos.count; const ix = i => idx ? idx.getX(i) : i;
+    try { const dl = SEAS[k] ? [{ geo: seasonGeo(k) }] : DP && DP.parts(k); if (!dl && !G.pgeo[k]) G.pgeo[k] = makePropGeo(k); const g = dl ? dl[0].geo : G.pgeo[k]; if (g) { const pos = g.attributes.position, col = g.attributes.color, idx = g.index, n = idx ? idx.count : pos.count; const ix = i => idx ? idx.getX(i) : i;
       g.computeBoundingBox(); const bb = g.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, cz = (bb.min.z + bb.max.z) / 2; const yaw = .6, pit = .38, sy = Math.sin(yaw), cyw = Math.cos(yaw), sp = Math.sin(pit), cp = Math.cos(pit);
       const pr = (i) => { const X = pos.getX(i) - cx, Y = pos.getY(i) - cy, Z = pos.getZ(i) - cz; const x1 = X * cyw + Z * sy, z1 = -X * sy + Z * cyw, y1 = Y * cp - z1 * sp, z2 = Y * sp + z1 * cp; return [x1, y1, z2]; };
       const T = []; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let t = 0; t + 2 < n; t += 3) { const a = ix(t), b = ix(t + 1), c = ix(t + 2); const A = pr(a), B = pr(b), C = pr(c); for (const P of [A, B, C]) { mn[0] = Math.min(mn[0], P[0]); mx[0] = Math.max(mx[0], P[0]); mn[1] = Math.min(mn[1], P[1]); mx[1] = Math.max(mx[1], P[1]); }
@@ -675,7 +706,7 @@ export function attachPropHunt(ctx) {
   const SOC = attachPhSocial({ scene, me, room: ctx.room, toast, aud, send, R, PH, mount, SFX, cam: () => ctx.cam(), canvas: () => (mount && mount.querySelector('canvas')) || document.querySelector('#mpt canvas'), myId, myTeam, isHost, participants, posOf, active: () => on, feed, broadcastRound, rebuild: () => { if (built) { freeArena(); buildArena(); } } }); /* PH-SOCIAL */
   if (ctx.autoStart) setTimeout(() => startMode(true), 50);
   return { PH, ARENA, prog: PROG, POSES, PROPS, stats, R, st, onEvent: fn => { evL.add(fn); return () => evL.delete(fn); }, setArena: b => { if (built) return false; arenaB = b || {}; return true; }, onEvt, onFire, update, camHook, freezeMove, acts, dispose, start: () => { left = false; startMode(true); }, stop: () => { send({ t: 'phoff' }); left = true; stopMode(); }, active: () => on, isHost,
-    test: { setPhase: (ph, s) => { if (isHost()) setPhase(ph, s == null ? ({ lobby: PH.LOBBY_S, hide: PH.HIDE_S, hunt: PH.HUNT_S, res: PH.RES_S })[ph] : s); }, becomeProp, becomeMannequin, nextPose, setPose: i => { st.po = i % POSES.length; ensureMQ().pose(POSES[st.po]); sendMe(true); }, openPaint, autoCamo, fillAll, eyedrop, dab: (cx, cy, r) => { const h = MQ && pickAt(cx, cy, MQ.parts); if (h) dab(h, r || BRUSH[brush]); return !!h; }, setColor: c => { color = c; renderTools(); }, setTool: t2 => { tool = t2; renderTools(); }, myMQ: () => MQ, vis: id => R3.get(id), team: () => myTeam(), orbit, sendPaint, hitHider, scan, taunt, dropDecoy, lock: () => { st.lk = 1; sendMe(true); barKey = ''; }, wrong: () => wrongHit('the scenery'), cd, fireAt: (x, y, z) => { const c = ctx.cam(); const o = c.getWorldPosition(new THREE.Vector3()); const d = new THREE.Vector3(x, y, z).sub(o).normalize(); cd.shot = 0; return onFire({ origin: o, direction: d }); }, targets: () => hiderTargets(), closeCam: v => { testCam = !!v; }, conf: () => ({ flying: conf.d.filter(c => c.st === 1).length, settled: conf.d.filter(c => c.st === 2).length, splats: conf.spl.filter(m => m.visible).length, gore: goreOn() }), forceTeam: tm => { R.tm[myId()] = tm; applyRound(true); if (tm === 'S') { const ks = nearKinds(40); if (ks.length) becomeProp(ks[0]); } else clearMyDisguise(); barKey = ''; renderBar(); return myTeam(); }, reload, mag: () => ({ mag, rl: rlT }), outMe: () => declareOut(myId(), (R.bots.find(b => R.tm[b.id] === 'H') || {}).id || 'bot1'), dash, spec: () => ({ id: spec.id, name: spec.id ? nameOf(spec.id) : null }), specCycle, becomeNearest, propCand: () => propCand && propCand.k, blaster: () => !!(myBlaster && myBlaster.visible), big, balls: () => balls.filter(b => b.live).length, splats: () => splats.filter(q => q.visible).length, decoys: () => [...decoyOf.values()].map(o => ({ x: o.x, z: o.z, run: o.run || 0 })), tips: maybeTips,
+    test: { soc: () => SOC, setPhase: (ph, s) => { if (isHost()) setPhase(ph, s == null ? ({ lobby: PH.LOBBY_S, hide: PH.HIDE_S, hunt: PH.HUNT_S, res: PH.RES_S })[ph] : s); }, becomeProp, becomeMannequin, nextPose, setPose: i => { st.po = i % POSES.length; ensureMQ().pose(POSES[st.po]); sendMe(true); }, openPaint, autoCamo, fillAll, eyedrop, dab: (cx, cy, r) => { const h = MQ && pickAt(cx, cy, MQ.parts); if (h) dab(h, r || BRUSH[brush]); return !!h; }, setColor: c => { color = c; renderTools(); }, setTool: t2 => { tool = t2; renderTools(); }, myMQ: () => MQ, vis: id => R3.get(id), team: () => myTeam(), orbit, sendPaint, hitHider, scan, taunt, dropDecoy, lock: () => { st.lk = 1; sendMe(true); barKey = ''; }, wrong: () => wrongHit('the scenery'), cd, fireAt: (x, y, z) => { const c = ctx.cam(); const o = c.getWorldPosition(new THREE.Vector3()); const d = new THREE.Vector3(x, y, z).sub(o).normalize(); cd.shot = 0; return onFire({ origin: o, direction: d }); }, targets: () => hiderTargets(), closeCam: v => { testCam = !!v; }, conf: () => ({ flying: conf.d.filter(c => c.st === 1).length, settled: conf.d.filter(c => c.st === 2).length, splats: conf.spl.filter(m => m.visible).length, gore: goreOn() }), forceTeam: tm => { R.tm[myId()] = tm; applyRound(true); if (tm === 'S') { const ks = nearKinds(40); if (ks.length) becomeProp(ks[0]); } else clearMyDisguise(); barKey = ''; renderBar(); return myTeam(); }, reload, mag: () => ({ mag, rl: rlT }), outMe: () => declareOut(myId(), (R.bots.find(b => R.tm[b.id] === 'H') || {}).id || 'bot1'), dash, spec: () => ({ id: spec.id, name: spec.id ? nameOf(spec.id) : null }), specCycle, becomeNearest, propCand: () => propCand && propCand.k, blaster: () => !!(myBlaster && myBlaster.visible), big, balls: () => balls.filter(b => b.live).length, splats: () => splats.filter(q => q.visible).length, decoys: () => [...decoyOf.values()].map(o => ({ x: o.x, z: o.z, run: o.run || 0 })), tips: maybeTips,
       arena: () => A ? { stats: A.stats, quality: stats.quality, gateActive: A.gateCollider ? A.gateCollider.active !== false : null, gateCol: cols.gate ? cols.gate.active : null, spots: spots.length, hunter: [A.hunterSpawn.x, A.hunterSpawn.z], hiders: A.hiderSpawns.map(v => [+v.x.toFixed(2), +v.z.toFixed(2)]), origin: [ARENA.x, ARENA.z] } : null,
       wallSpot: seed => { const [x, z, ry] = wallSpot(rng(seed >>> 0)); return [ARENA.x + x, ARENA.z + z, ry]; }, solidAt: (x, z, p) => solidAt(x, z, p), col: (x, z) => !!col.hit(x, z, .3) } };
 }
