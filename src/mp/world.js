@@ -17,6 +17,7 @@ import { checkHTML, fillCheckSlots } from './badges.js';
 import { refreshMine, myClanBrief, clanBoard } from './clans.js';
 import { bannerCanvas } from './clanBanner.js'; // AQG-144 clan rows on the full-screen board
 import { codeOfRoom, roomOfCode, cleanCode, newRoomCode, fetchCodesInUse, isLocalHost } from './roomcode.js';
+import { isPrivPhRoom, mountPhTabs, phRoomOfCode, phLocalTest } from './phPrivate.js'; // PH-SOCIAL: private Prop Hunt rooms (4-letter codes) + menu tabs
 const isPhRoom = room => /^(w-ph|test-ph|w-test-ph)/i.test(String(room || '')); // Paint & Prop Hunt rooms (town/propHunt.js)
 import { attachPlayerCards } from './playerCard.js'; // AQG-130 tap-to-view Player Profile + invite cards
 import { myLevel, myRank, badgeHTML, rankCardHTML, onRankChange } from '../ui/ranks.js'; // AQG-127 rank badges
@@ -217,7 +218,7 @@ async function joinRoomNow(room, title, ui, opts = {}) {
     const clan = myClanBrief();
     const look = Object.assign({}, picked.look, { name: (picked.look && picked.look.name) || (p && p.name) || 'Survivor', clan });
     let L = null;
-    if (!test && !codeOfRoom(room)) { // AQG-112: friend rooms are never listed in the public lobby
+    if (!test && !codeOfRoom(room) && !isPrivPhRoom(room)) { /* PH-SOCIAL: private Prop Hunt rooms stay unlisted */ // AQG-112: friend rooms are never listed in the public lobby
       try { L = await lobbyChannel(); await L.ch.track({ room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, ctag: (clan && clan.tag) || '', char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null, rk: myLv() || 1 }); L.me = { room, title: title || (p.name + "'s game"), name: p.name, uid: (p && p.uid) || null, ctag: (clan && clan.tag) || '', char: look.name, avatar: p.avatarUrl || null, at: Date.now(), mission: opts.mission || null }; } catch (e) { console.warn('[world] could not list this game in the lobby:', e.message); }
     }
     // 1-Tap Join Friend: let my accepted friends see this room (signed-in only, never test rooms) until I leave it — started before the waiting room so friends can join while we wait
@@ -255,6 +256,14 @@ export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
   // one tap: players who already have a profile go in as their current character (no picker); new players still get profile + picker
   try { const PR = await profiles(); if (PR.hasProfile()) { const id = getActiveId(); const look = getPlayLook(id); if (look) { o.look = look; o.charId = id; } } } catch (e) { /* picker fallback */ }
   joinRoom(room, who + (code ? "'s friend room" : "'s game"), ui, o);
+  return true;
+}
+/** PH-SOCIAL: join (or create) a private Paint & Prop Hunt room by its 4-letter code (also used by ?ph=CODE invite links). */
+export async function joinPhCode(code, created = false) {
+  const room = phRoomOfCode(code, phLocalTest()); if (!/phpv-[a-z2-9]{4}$/.test(room)) return false;
+  if (phLocalTest() && typeof window.__ATQ_PH_JOIN === 'function') { window.__ATQ_PH_JOIN(room, String(code).toUpperCase(), !!created); return true; } // localhost test hook
+  const ui = UI || openOnline('games'); if (!ui) return false; const p = await profile();
+  joinRoom(room, (p.name || 'Survivor') + "'s private Prop Hunt", ui, { created: !!created, propHunt: true });
   return true;
 }
 export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnlineBlock(); return null; } if (!UI) { UI = buildUI(); hookFriendJoin(); } UI.open(tab); watchTitle(); return UI; }
@@ -515,8 +524,9 @@ function buildUI() {
     codeBox.classList.remove('hidden'); codeBox.dataset.ph = '1';
     codeBox.innerHTML = '<div class="wcodeL"><b>🎨 Paint &amp; Prop Hunt</b><span class="small">Hiders turn into a white mannequin and paint themselves to match the walls, or become a real prop. Hunters play as their own character. Bots fill in so you can play solo or with one friend.</span>'
       + '<div class="wcodeBtns"><button type="button" class="primary" id="phQuick">Quick Match</button><button type="button" id="phFriend">Friend Room (code)</button><button type="button" id="phCancel">Cancel</button></div></div>';
+    try { mountPhTabs(codeBox.querySelector('.wcodeL'), { create: code => { closeCode(); delete codeBox.dataset.ph; joinPhCode(code, true); }, join: code => { closeCode(); delete codeBox.dataset.ph; joinPhCode(code, false); } }); } catch (e) { console.warn('[ph tabs]', e); } // PH-SOCIAL
     codeBox.querySelector('#phCancel').onclick = () => { closeCode(); delete codeBox.dataset.ph; };
-    codeBox.querySelector('#phQuick').onclick = async () => { closeCode(); delete codeBox.dataset.ph; const open = rooms.filter(r => isPhRoom(r.room) && r.players.length < roomMax(r)); if (open.length) { joinRoom(open[0].room, open[0].title, ui, { propHunt: true }); return; } const p = await profile(); joinRoom('w-ph' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s Prop Hunt", ui, { created: true, propHunt: true }); };
+    codeBox.querySelector('#phQuick').onclick = async () => { closeCode(); delete codeBox.dataset.ph; const open = rooms.filter(r => isPhRoom(r.room) && !isPrivPhRoom(r.room) && r.players.length < roomMax(r)); if (open.length) { joinRoom(open[0].room, open[0].title, ui, { propHunt: true }); return; } const p = await profile(); joinRoom('w-ph' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s Prop Hunt", ui, { created: true, propHunt: true }); };
     codeBox.querySelector('#phFriend').onclick = async () => { closeCode(); delete codeBox.dataset.ph; let code; try { ({ code } = await newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); } joinRoom(roomOfCode(code), (await friendTitle()).replace(/friend room$/, 'Prop Hunt room'), ui, { friendCode: code, created: true, propHunt: true }); };
   };
   q('#btnJoinCode').onclick = () => {

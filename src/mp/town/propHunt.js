@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { buildPropHuntArena, registerArenaColliders, ARENA_HALF } from './propHuntArena.js';
 import { createPhSfx } from './propHuntSfx.js';
+import { attachPhSocial } from './propHuntSocial.js'; // PH-SOCIAL: whistle timer, map vote, clips, private code chip, weekly board
 
 export const PH = { LOBBY_S: 8, HIDE_S: 60, HUNT_S: 180, RES_S: 12, HP: 100, HIT: 34, MISS: 6, SHOT_CD: .38, SCAN_CD: 18, SCAN_R: 12, SCAN_S: 1.8, TAUNT_CD: 12, TAUNT_PAY: 25, TAUNT_MAX: 6, DECOY_CD: 25, DECOY_TTL: 20,
   PAY_SURV: 300, PAY_WIN: 150, PAY_CATCH: 120, PAY_HWIN: 200, FILL_TO: 4, RANGE: 45, JAM: 1.5, PROP_REACH: 2.4 };
@@ -198,7 +199,7 @@ export function attachPropHunt(ctx) {
   function arenaQuality() { try { const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); return ios || Math.min(innerWidth, innerHeight) < 500 || (navigator.deviceMemory || 8) <= 4 ? 'low' : 'auto'; } catch (e) { return 'low'; } }
   function buildArena() {
     if (built) return; built = true; shared(); const { geo, mat } = G;
-    A = buildPropHuntArena(scene, { origin: new THREE.Vector3(ARENA.x, ARENA.y, ARENA.z), quality: arenaQuality() }); arena = A.group; stats.arena = A.stats; stats.quality = arenaQuality();
+    A = (SOC ? SOC.arenaBuild() : buildPropHuntArena)(scene, { /* PH-SOCIAL: voted arena */ origin: new THREE.Vector3(ARENA.x, ARENA.y, ARENA.z), quality: arenaQuality() }); arena = A.group; stats.arena = A.stats; stats.quality = arenaQuality();
     A.group.traverse(q => { if (q.isMesh && q.name !== 'ground') arenaMeshes.push(q); });
     clearTownInside(A.group);
     try { const hs = registerArenaColliders(col, A); for (const h of hs) if (h) cols.push(h); cols.gate = hs.gate; } catch (e) { console.warn('ph colliders', e); }
@@ -331,7 +332,7 @@ export function attachPropHunt(ctx) {
   function botHurt(b, by) { if (R.out[b.id]) return; b.hp -= PH.HIT; if (b.hp <= 0) declareOut(b.id, by); }
   function declareOut(id, by) { if (R.out[id]) return; R.out[id] = 1; R.st[by] = R.st[by] || { c: 0 }; R.st[by].c = (R.st[by].c || 0) + 1; const e = { t: 'phout', id, by }; send(e); gotOut(e); if (isHost()) { broadcastRound(); checkEnd(); } }
   function gotOut(e) { R.out[e.id] = 1; R.st[e.by] = R.st[e.by] || { c: 0 }; if (!isHost()) R.st[e.by].c = Math.max(R.st[e.by].c || 0, 0); SFX.play('found', e.by === myId() || e.id === myId() ? 1 : .5); if (e.by === myId()) { myCatches++; toast('🎯 You caught ' + nameOf(e.id) + '!', 2); } if (e.id === myId()) { stats.caught++; toast('🎨 You were caught by ' + nameOf(e.by) + '! Spectating till the round ends', 3); if (paintOpen) openPaint(false); clearMyDisguise(); }
-    feed('<i>CAUGHT</i><b>' + esc(nameOf(e.by)) + '</b> tagged <b>' + esc(nameOf(e.id)) + '</b>'); const tg = R3.get(e.id); if (tg) clearVis(tg); }
+    feed('<i>CAUGHT</i><b>' + esc(nameOf(e.by)) + '</b> tagged <b>' + esc(nameOf(e.id)) + '</b>'); const tg = R3.get(e.id); if (tg) clearVis(tg); SOC.onOut(e); /* PH-SOCIAL */ }
   function clearMyDisguise() { if (MQ) { MQ.dispose(); MQ = null; } if (myProp) { scene.remove(myProp); myProp = null; } undo.length = 0; st.m = 'm'; st.k = null; st.lk = 0; st.po = 0; paintSent = ''; barKey = ''; }
   // ---------- round flow (host) ----------
   const present = id => R.bots.some(b => b.id === id) || humans().includes(id);
@@ -394,6 +395,7 @@ export function attachPropHunt(ctx) {
     if (t !== 'W') SFX.play(R.win === t ? 'round_win' : 'round_lose', .9);
     D.phRes.style.display = 'flex'; const ex = D.phRes.querySelector('#phExit'); if (ex) ex.onclick = e => { e.stopPropagation(); try { ctx.exitTown(); } catch (err) { /* exit */ } }; const bq = D.phRes.querySelector('#phBackQF'); if (bq) bq.onclick = e => { e.stopPropagation(); send({ t: 'phoff' }); stopMode(); };
     try { setTimeout(() => { try { aud.play && aud.play('coins', { vol: .6, flat: true }); } catch (e) { /* sfx */ } }, 900); } catch (e) { /* sfx */ }
+    SOC.onResults({ team: t, survived, catches: (R.st[myId()] && R.st[myId()].c) || myCatches }); /* PH-SOCIAL */
   }
   // ---------- network ----------
   function onEvt(e, from) {
@@ -402,6 +404,7 @@ export function attachPropHunt(ctx) {
     if (e.t === 'phoff') { active.delete(from); const V = R3.get(from); if (V) { clearVis(V); R3.delete(from); } if (on && isHost()) { delete R.tm[from]; broadcastRound(); checkEnd(); } return true; }
     if (!on) { if (e.t === 'phr' || e.t === 'phme') startMode(false); else return true; }
     const A = active.get(from) || { t: 0, s: {} }; A.t = now(); active.set(from, A);
+    if (SOC.onEvt(e, from)) return true; /* PH-SOCIAL: phvote / phv / phvt / phmap */
     if (e.t === 'phme') { A.s = e.s || {}; }
     else if (e.t === 'phr') { if (isHost() && from !== myId() && humans().length > 1 && myId() < from) { broadcastRound(); return true; } /* two hosts for a moment: the lower id wins */
       const wasPh = R.ph, wasN = R.n; R.n = e.n | 0; R.ph = e.ph; R.end = now() + (+e.left || 0); R.tm = e.tm || {}; R.out = e.out || {}; R.st = e.st || {}; R.win = e.win || null; const keep = new Map(R.bots.map(b => [b.id, b])); R.bots = (e.bots || []).map(b => Object.assign(keep.get(b.id) || { x: 0, z: 0, m: 'h' }, b)); if (R.out[myId()] && (MQ || myProp)) clearMyDisguise(); applyRound(wasPh !== R.ph || wasN !== R.n); }
@@ -461,6 +464,7 @@ export function attachPropHunt(ctx) {
     for (const b of R.bots) { const tm = R.tm[b.id]; const V = vis(b.id); const showB = tm && !R.out[b.id] && (R.ph === 'hide' || R.ph === 'hunt') && !(tm === 'H' && R.ph === 'hide' && false);
       if (!showB) { clearVis(V); continue; } const s = { m: tm === 'H' ? 'h' : b.m, k: b.k, po: tm === 'H' ? 8 * ((Math.floor(botT * 3) % 2)) : b.po, rr: b.ry }; if (s.m === 'h') s.m = 'm';
       if (tm === 'H' && V.mq && !V.hunterPainted) { V.hunterPainted = 1; botPaint(V, { m: 'h' }); } showAs(V, tm === 'H' ? { m: 'm', po: s.po } : s, ARENA.x + b.x, .09, ARENA.z + b.z, b.ry || 0, true); if (tm === 'H' && V.mq && !V.hunterPainted) { V.hunterPainted = 1; botPaint(V, { m: 'h' }); } if (tm !== 'H') botCamo(V); }
+    SOC.update(dt); /* PH-SOCIAL */
     // decoys expire, scan sparkles fade, tracer
     for (const [id, o] of decoyOf) if (now() > o.until) killDecoy(id);
     for (let i = scanFx.length - 1; i >= 0; i--) { const f = scanFx[i]; f.t -= dt; f.m.quaternion.copy(ctx.cam().quaternion); f.m.material.opacity = Math.max(0, Math.min(1, f.t)); if (f.t <= 0) { scene.remove(f.m); scanFx.splice(i, 1); } }
@@ -476,11 +480,12 @@ export function attachPropHunt(ctx) {
   let objVis = null, left = false;
   function startMode(announce) { if (on) return; on = true; SFX.preload(); buildArena(); if (!D.phTop) buildDom(); document.body.classList.add('mpph'); const o = document.getElementById('obj'); if (o) { objVis = o.style.visibility; o.style.visibility = 'hidden'; }
     { const hs = A && A.hiderSpawns, q = hs && hs.length ? hs[Math.floor(Math.random() * hs.length)] : { x: ARENA.x, z: ARENA.z }; me.x = q.x; me.z = q.z; } try { ctx.onTeleport && ctx.onTeleport(); } catch (e) { /* cam */ } active.set(myId(), { t: now(), s: {} }); if (announce) send({ t: 'phon' }); sendMe(true); toast('🎨 Paint & Prop Hunt! Round starts in a few seconds', 3); }
-  function stopMode() { if (!on) return; on = false; clearMyDisguise(); for (const id of [...decoyOf.keys()]) killDecoy(id); for (const V of R3.values()) clearVis(V); R3.clear(); botVis.clear(); for (const k of Object.keys(D)) { try { D[k].remove(); } catch (e) { /* dom */ } delete D[k]; } paintOpen = false; barKey = '';
+  function stopMode() { if (!on) return; on = false; SOC.reset(); /* PH-SOCIAL */ clearMyDisguise(); for (const id of [...decoyOf.keys()]) killDecoy(id); for (const V of R3.values()) clearVis(V); R3.clear(); botVis.clear(); for (const k of Object.keys(D)) { try { D[k].remove(); } catch (e) { /* dom */ } delete D[k]; } paintOpen = false; barKey = '';
     document.body.classList.remove('mpph'); const o = document.getElementById('obj'); if (o) o.style.visibility = objVis || ''; freeArena(); freeShared(); Object.assign(R, { n: 0, ph: 'off', end: 0, tm: {}, out: {}, st: {}, win: null, bots: [] }); active.clear(); lastPh = ''; lastN = -1;
     if (me.av && me.av.root) me.av.root.visible = true; try { ctx.setTagVisible('me', true); } catch (e) { /* tag */ } for (const [id, r] of remotes) { if (r.av && r.av.root) r.av.root.visible = true; try { ctx.setTagVisible(id, true); } catch (e) { /* tag */ } }
     try { ctx.onStop && ctx.onStop(); } catch (e) { /* back to town */ } }
   function dispose() { stopMode(); try { document.getElementById('ph-css') && document.getElementById('ph-css').remove(); } catch (e) { /* css */ } }
+  const SOC = attachPhSocial({ scene, me, room: ctx.room, toast, aud, send, R, PH, mount, SFX, cam: () => ctx.cam(), canvas: () => (mount && mount.querySelector('canvas')) || document.querySelector('#mpt canvas'), myId, myTeam, isHost, participants, posOf, active: () => on, feed, broadcastRound, rebuild: () => { if (built) { freeArena(); buildArena(); } } }); /* PH-SOCIAL */
   if (ctx.autoStart) setTimeout(() => startMode(true), 50);
   return { PH, ARENA, POSES, PROPS, stats, R, st, onEvt, onFire, update, camHook, freezeMove, acts, dispose, start: () => { left = false; startMode(true); }, stop: () => { send({ t: 'phoff' }); left = true; stopMode(); }, active: () => on, isHost,
     test: { setPhase: (ph, s) => { if (isHost()) setPhase(ph, s == null ? ({ lobby: PH.LOBBY_S, hide: PH.HIDE_S, hunt: PH.HUNT_S, res: PH.RES_S })[ph] : s); }, becomeProp, becomeMannequin, nextPose, setPose: i => { st.po = i % POSES.length; ensureMQ().pose(POSES[st.po]); sendMe(true); }, openPaint, autoCamo, fillAll, eyedrop, dab: (cx, cy, r) => { const h = MQ && pickAt(cx, cy, MQ.parts); if (h) dab(h, r || BRUSH[brush]); return !!h; }, setColor: c => { color = c; renderTools(); }, setTool: t2 => { tool = t2; renderTools(); }, myMQ: () => MQ, vis: id => R3.get(id), team: () => myTeam(), orbit, sendPaint, hitHider, scan, taunt, dropDecoy, lock: () => { st.lk = 1; sendMe(true); barKey = ''; }, wrong: () => wrongHit('the scenery'), cd, fireAt: (x, y, z) => { const c = ctx.cam(); const o = c.getWorldPosition(new THREE.Vector3()); const d = new THREE.Vector3(x, y, z).sub(o).normalize(); cd.shot = 0; return onFire({ origin: o, direction: d }); }, targets: () => hiderTargets(),
