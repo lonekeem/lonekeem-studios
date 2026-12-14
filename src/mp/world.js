@@ -202,10 +202,11 @@ async function joinRoom(room, title, ui, opts = {}) {
 async function joinRoomNow(room, title, ui, opts = {}) {
   const test = !!(opts.test || isTestRoom(room));
   const PR = await profiles();
-  const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } $('#title').classList.remove('hidden'); if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
+  const fromPH = phEntry;
+  const back = (msg) => { try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ } if (fromPH) { phReturn(msg); return; } /* v1.9.240: Prop Hunt started from its own home screen returns there */ $('#title').classList.remove('hidden'); if (ui) { ui.open('games'); if (msg) { const s = document.querySelector('#wGamesInfo'); if (s) { s.textContent = msg; s.classList.add('warn'); } } } };
   try {
-    if (!PR.hasProfile()) { const made = await openProfileScreen('auto'); if (!made) return; }
-    const picked = await chooseLook(opts); if (!picked) return; // stay on the lobby
+    if (!PR.hasProfile()) { const made = await openProfileScreen('auto'); if (!made) { if (fromPH) phReturn(); return; } }
+    const picked = await chooseLook(opts); if (!picked) { if (fromPH) phReturn(); return; } // stay on the lobby
     if (!test) {
       try {
         const st = await myStatus();
@@ -257,6 +258,62 @@ export async function joinFriendRoom({ room, mission = null, name = '' } = {}) {
   joinRoom(room, who + (code ? "'s friend room" : "'s game"), ui, o);
   return true;
 }
+// ---------- v1.9.240: Paint & Prop Hunt is its own multiplayer mode, entered from its own main-menu box ----------
+let phEntry = false; // the join in progress started from the Prop Hunt home screen
+let PHHOME = null, PHCONNECT = null, PHROOMS = () => [];
+function phHome() {
+  if (PHHOME) return PHHOME;
+  const el = document.createElement('div'); el.id = 'phHome'; el.className = 'screen hidden'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paint & Prop Hunt');
+  el.innerHTML = '<div class="phCard"><span class="phOwn">Its own online mode</span><h2>🎨 Paint &amp; Prop Hunt</h2>'
+    + '<p>Hiders turn into a white mannequin and paint themselves to match the walls, or become a real prop. Hunters play as their own character. Bots fill in so you can play solo or with one friend.</p>'
+    + '<p class="phMsg" id="phHomeMsg" role="status"></p>'
+    + '<div class="phBtns"><button type="button" class="phPrimary" id="phHomeQuick">Quick Match</button><button type="button" id="phHomeFriend">Friend Room (code)</button><button type="button" class="phBack" id="phHomeBack">‹ Back</button></div></div>';
+  document.body.appendChild(el);
+  const hide = () => el.classList.add('hidden');
+  el.querySelector('#phHomeBack').onclick = () => { hide(); if (UI) UI.hide(); $('#title').classList.remove('hidden'); };
+  el.querySelector('#phHomeQuick').onclick = async () => {
+    const ui = openOnlineQuiet();
+    const open = PHROOMS().filter(r => isPhRoom(r.room) && r.players.length < roomMax(r));
+    phEntry = true; hide();
+    if (open.length) await joinRoom(open[0].room, open[0].title, ui, { propHunt: true });
+    else { const p = await profile(); await joinRoom('w-ph' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s Prop Hunt", ui, { created: true, propHunt: true }); }
+    phAfterJoin();
+  };
+  el.querySelector('#phHomeFriend').onclick = async () => {
+    const b = el.querySelector('#phHomeFriend'); if (b.disabled) return; b.disabled = true; const old = b.textContent; b.textContent = 'Making code…';
+    const ui = openOnlineQuiet();
+    let code; try { ({ code } = await newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
+    b.disabled = false; b.textContent = old;
+    const p = await profile();
+    phEntry = true; hide();
+    await joinRoom(roomOfCode(code), (p.name || 'Survivor') + "'s Prop Hunt room", ui, { friendCode: code, created: true, propHunt: true });
+    phAfterJoin();
+  };
+  PHHOME = el; return el;
+}
+function openOnlineQuiet() { if (!UI) { UI = buildUI(); hookFriendJoin(); } return UI; } // build the online UI (for joins) without showing the lobby
+function phAfterJoin() { // join ended without entering a game (profile / character pick cancelled): show the Prop Hunt home again
+  if (!phEntry) return; phEntry = false;
+  const t = document.getElementById('title'), on = document.getElementById('online');
+  if (t && !t.classList.contains('hidden') && (!on || on.classList.contains('hidden')) && !document.getElementById('charSel')) phReturn();
+}
+function phReturn(msg) {
+  phEntry = false;
+  try { window.__atq && window.__atq.hideLoading && window.__atq.hideLoading(); } catch (e) { /* ignore */ }
+  if (UI) UI.hide();
+  $('#title').classList.remove('hidden');
+  const el = phHome(); el.classList.remove('hidden');
+  const m = el.querySelector('#phHomeMsg'); if (m) m.textContent = msg || '';
+}
+export function openPropHunt() {
+  if (!onlineAllowed()) { showKidsOnlineBlock(); return null; }
+  openOnlineQuiet();
+  try { PHCONNECT && PHCONNECT(); } catch (e) { /* lobby list optional */ }
+  $('#title').classList.add('hidden');
+  const el = phHome(); const m = el.querySelector('#phHomeMsg'); if (m) m.textContent = '';
+  el.classList.remove('hidden'); watchTitle();
+  return el;
+}
 export function openOnline(tab = 'games') { if (!onlineAllowed()) { showKidsOnlineBlock(); return null; } if (!UI) { UI = buildUI(); hookFriendJoin(); } UI.open(tab); watchTitle(); return UI; }
 // 1-Tap Join Friend: green Join buttons on Friends rows for friends who are in a Quiet Falls room right now
 function hookFriendJoin() { const root = document.getElementById('online'); if (root) import('./friendJoin.js').then(m => m.installFriendJoin(root, { onJoin: f => joinFriendRoom(f) })).catch(e => console.warn('[world] friend join off', e && e.message)); }
@@ -269,7 +326,7 @@ function buildUI() {
     <div class="wwel hidden" id="wWel"></div>
     <div class="wseg" id="wTabs" role="tablist"><button data-t="games" role="tab">World Lobby</button><button data-t="board" role="tab">Leaderboard</button><button data-t="clans" role="tab">Clans</button><button data-t="staff" role="tab" id="wStaffTab" class="hidden">Staff</button></div>
     <div class="wbody" id="wGames">
-      <div class="wact"><button class="primary wbig" id="btnQuickJoin">Quick Join</button><button class="wbig" id="btnCreateGame">Create Game</button><button class="wbig" id="btnPractice">Practice Alone</button><div class="wfriendrow"><button class="wbig wfriend" id="btnFriendRoom">Create Friend Room</button><button class="wbig wfriend" id="btnJoinCode">Join by Code</button></div><button class="wbig wph" id="btnPropHunt">🎨 Prop Hunt</button></div>
+      <div class="wact"><button class="primary wbig" id="btnQuickJoin">Quick Join</button><button class="wbig" id="btnCreateGame">Create Game</button><button class="wbig" id="btnPractice">Practice Alone</button><div class="wfriendrow"><button class="wbig wfriend" id="btnFriendRoom">Create Friend Room</button><button class="wbig wfriend" id="btnJoinCode">Join by Code</button></div></div>
       <div class="wcode hidden" id="wCodeBox"></div>
       <div class="wsub small" id="wGamesInfo">Open games from players anywhere in the world</div>
       <div class="wlist" id="wRooms"></div>
@@ -334,6 +391,7 @@ function buildUI() {
     if (tab === 'staff' && ui._staff) ui._staff.show();
     if (tab === 'friends' && ui._friends) ui._friends.show();
   }
+  PHCONNECT = connect; PHROOMS = () => rooms;
   const ui = {
     show: () => { $('#title').classList.add('hidden'); root.classList.remove('hidden'); refreshProf(); if (tab === 'board') loadBoard(); installHook(ui); },
     hide: () => { setBoardPage(false); root.classList.add('hidden'); },
@@ -461,6 +519,7 @@ function buildUI() {
   function roomPeople(r) { const ps = (r.players || []).map((n, i) => ({ n, t: (r.ptags || [])[i] || '', k: (r.prk || [])[i] || 0 })); if (!ps.length) return ''; const hi = ps.findIndex(x => x.n === r.host); if (hi > 0) ps.unshift(ps.splice(hi, 1)[0]); const shown = ps.slice(0, 4).map(x => `<span class="wpp">${x.k ? badgeHTML(x.k) : ''}${tagSpan(x.t)}${esc(x.n)}</span>`).join(''); return `<span class="wppl">${shown}${ps.length > 4 ? `<span class="wpp more">+${ps.length - 4}</span>` : ''}</span>`; }
   function renderRooms(rooms) {
     const el = q('#wRooms');
+    rooms = rooms.filter(r => !isPhRoom(r.room)); /* v1.9.240: Prop Hunt is its own mode */
     if (!rooms.length) { el.innerHTML = `<div class="wempty">No open games right now.<br><span class="small">Tap <b>Create Game</b> and others can join you.</span></div>`; return; }
     el.innerHTML = rooms.map(r => { const n = r.players.length, mx = roomMax(r), full = n >= mx; return `<div class="wroom" data-uid="${esc(r.uid || '')}" data-host="${esc(r.host || '')}">${avatarHTML(r.host, r.avatar)}<div class="wrn"><b>${esc(r.title || r.host + "'s game")}</b>${r.hostUid ? `<span class="vchkslot" data-huid="${esc(r.hostUid)}"></span>` : ''}<span class="small">${esc(missionLabel(r.mission))}</span>${roomPeople(r)}</div><span class="wcnt${full ? ' full' : ''}">${n}/${mx}</span><button data-room="${esc(r.room)}" ${full ? 'disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`; }).join('');
     fillChecks(el);
@@ -508,16 +567,6 @@ function buildUI() {
     let code; try { ({ code } = await newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); }
     b.disabled = false; b.textContent = old;
     joinRoom(roomOfCode(code), await friendTitle(), ui, { friendCode: code, created: true });
-  };
-  // Paint & Prop Hunt: public quick match (w-ph rooms) or a 4-digit Friend Room that starts in Prop Hunt
-  q('#btnPropHunt').onclick = () => {
-    if (!codeBox.classList.contains('hidden') && codeBox.dataset.ph) { closeCode(); delete codeBox.dataset.ph; return; }
-    codeBox.classList.remove('hidden'); codeBox.dataset.ph = '1';
-    codeBox.innerHTML = '<div class="wcodeL"><b>🎨 Paint &amp; Prop Hunt</b><span class="small">Hiders turn into a white mannequin and paint themselves to match the walls, or become a real prop. Hunters play as their own character. Bots fill in so you can play solo or with one friend.</span>'
-      + '<div class="wcodeBtns"><button type="button" class="primary" id="phQuick">Quick Match</button><button type="button" id="phFriend">Friend Room (code)</button><button type="button" id="phCancel">Cancel</button></div></div>';
-    codeBox.querySelector('#phCancel').onclick = () => { closeCode(); delete codeBox.dataset.ph; };
-    codeBox.querySelector('#phQuick').onclick = async () => { closeCode(); delete codeBox.dataset.ph; const open = rooms.filter(r => isPhRoom(r.room) && r.players.length < roomMax(r)); if (open.length) { joinRoom(open[0].room, open[0].title, ui, { propHunt: true }); return; } const p = await profile(); joinRoom('w-ph' + Math.random().toString(36).slice(2, 8), (p.name || 'Survivor') + "'s Prop Hunt", ui, { created: true, propHunt: true }); };
-    codeBox.querySelector('#phFriend').onclick = async () => { closeCode(); delete codeBox.dataset.ph; let code; try { ({ code } = await newRoomCode()); } catch (e) { code = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); } joinRoom(roomOfCode(code), (await friendTitle()).replace(/friend room$/, 'Prop Hunt room'), ui, { friendCode: code, created: true, propHunt: true }); };
   };
   q('#btnJoinCode').onclick = () => {
     if (!codeBox.classList.contains('hidden')) { closeCode(); return; }
