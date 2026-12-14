@@ -1328,6 +1328,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       PH = attachPropHunt({ scene, net, me, remotes, col, toast, aud, root, room, autoStart: !!(isPhRoom(room) || opts.propHunt), myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor',
         cam: () => cam, aimRay: () => AG.aimRay(1), getZ: () => Z, grassScan: g => W.grassScan && W.grassScan(g), grassUnscan: g => W.grassUnscan && W.grassUnscan(g),
         payCash: (n, why) => { n = Math.max(0, Math.round(n)); if (!n) return; bag.give('cash', n); syncBagToSave(); toast('+$' + n + ' · ' + why, 2.5); },
+        spendCash: n => { n = Math.round(n); if (!(n > 0) || bag.count('cash') < n) return false; bag.remove('cash', n); syncBagToSave(); return true; }, cash: () => bag.count('cash'), /* Prop Hunt locker purchases */
         setTagVisible: (id, v) => { const tg = id === 'me' ? myTag : (remotes.get(id) || {}).tag; if (tg) tg.visible = !!v; },
         onTeleport: () => { me.ly = null; me.drv = null; resetVertical(S); camInit = false; followSt.d = null; },
         onStop: () => { me.x = SPAWN.x; me.z = SPAWN.z; me.ly = null; resetVertical(S); camInit = false; followSt.d = null; toast('Back in Quiet Falls', 2); },
