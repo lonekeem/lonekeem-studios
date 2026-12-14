@@ -60,6 +60,7 @@ export function attachTownPets(ctx) {
       solid: ctx.solid,
       owner: () => ctx.owner(),
       zombies: () => packZombies(ctx.zombies && ctx.zombies()),
+      guardDog: () => !!(ctx.guardDog && ctx.guardDog()),
       loot: () => townLoot(mineName),
     });
   }
@@ -79,6 +80,7 @@ export function attachTownPets(ctx) {
       solid: ctx.solid,
       owner: () => (ctx.ownerOf ? ctx.ownerOf(id) : null),
       zombies: () => [],
+      guardDog: () => !!(ctx.guardDogOf && ctx.guardDogOf(id)),
       loot: () => [],
     }));
   }

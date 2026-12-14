@@ -81,6 +81,7 @@ export function petStoryUpdate(g, dt) {
         return { x: P.position.x, y: P.position.y, z: P.position.z, ry: P.rotation.y, hide };
       },
       zombies: () => storyZombies(g),
+      guardDog: () => !!g._dog,
       loot: () => storyLoot(g, who),
     });
     g._pet.setName(who);

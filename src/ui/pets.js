@@ -7,6 +7,8 @@ import { makePet } from '../game/pets/mesh.js';
 const $ = (s, r) => (r || document).querySelector(s);
 let root = null, cssOn = false, nameTimer = 0;
 const shots = new Map();
+// [camera distance, look height] per pet, so every card frames its animal the same size.
+const PREVIEW = { dog: [1.44, 0.38], cat: [1.05, 0.34], crow: [1.02, 0.22], raccoon: [1.25, 0.34], pig: [1.33, 0.36], husky: [1.44, 0.38], bunny: [1.13, 0.34], turtle: [0.94, 0.2], parrot: [0.94, 0.3], fox: [1.25, 0.4], goat: [1.48, 0.46], panda: [1.40, 0.4] };
 
 function money(n) { return '$' + (n | 0).toLocaleString('en-US'); }
 
@@ -28,11 +30,13 @@ function ensureCss() {
     '#atqPets label.nm{font:700 13px system-ui;color:#b7d7c4}',
     '#atqPets input{min-height:36px;border-radius:10px;border:1px solid rgba(127,212,154,.45);background:#0c1611;color:#fff;font:600 16px system-ui;padding:4px 10px;width:min(180px,40vw)}',
     '#atqPets .note{margin:0;font:600 13px/1.35 system-ui;color:#b7d7c4}',
-    '#atqPets .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}',
+    '#atqPets .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:8px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:6px}',
     '#atqPets .card{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);text-align:center}',
     '#atqPets .card.on{border-color:#9be37a;box-shadow:0 0 0 1px #9be37a inset;background:rgba(40,120,70,.2)}',
     '#atqPets .pic{height:108px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:42px;position:relative;overflow:hidden}',
+    '#atqPets .pic.has span{display:none}',
     '#atqPets .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}',
+    '#atqPets .pic img:not([src]){display:none}',
     '#atqPets .card b{font:800 12px/1.15 system-ui;min-height:2.3em}',
     '#atqPets .bl{font:600 11px/1.25 system-ui;color:#c5ddd0;min-height:2.5em}',
     '#atqPets .price{font:800 12px system-ui;color:#d7f5c6}',
@@ -49,7 +53,7 @@ function paintShots() {
   if (!root) return;
   root.querySelectorAll('img[data-pet]').forEach(img => {
     const url = shots.get(img.getAttribute('data-pet'));
-    if (url) img.src = url;
+    if (url) { img.src = url; const pic = img.parentNode; if (pic && pic.classList) pic.classList.add('has'); }
   });
 }
 
@@ -73,12 +77,12 @@ function renderShots() {
     for (let i = 0; i < need.length; i++) {
       const spec = need[i];
       const rig = makePet(spec.mesh);
-      rig.root.rotation.y = 0.55;
-      try { rig.tick(0.4, spec.mesh === 'crow' ? 'perch' : 'idle'); } catch (e) { /* pose */ }
+      rig.root.rotation.y = 0.95;
+      try { rig.tick(0.4, spec.bird ? 'perch' : 'idle'); } catch (e) { /* pose */ }
       scene.add(rig.root);
-      const far = spec.mesh === 'crow' ? 1.15 : spec.mesh === 'cat' ? 1.35 : 1.85;
-      cam.position.set(far * 0.85, far * 0.42, far);
-      cam.lookAt(0, spec.mesh === 'crow' ? 0.22 : 0.38, 0);
+      const v = PREVIEW[spec.mesh] || PREVIEW.dog;
+      cam.position.set(v[0] * 0.85, v[0] * 0.42, v[0]);
+      cam.lookAt(0, v[1], 0);
       renderer.render(scene, cam);
       shots.set(spec.id, canvas.toDataURL('image/png'));
       scene.remove(rig.root);
