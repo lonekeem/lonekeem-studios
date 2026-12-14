@@ -5,10 +5,12 @@
 // per racer while a race runs, never the per-frame stream. The lobby organizer (not the room host) starts the race, so it works for anyone.
 // Phone budget: 2 gate rings + 1 finish banner + the flag, shared geometry / materials, no lights.
 import * as THREE from 'three';
-import { div, btn, esc, fmtMs, synth, LS, tipOnce } from './townChillUi.js';
+import { div, btn, esc, fmtMs, synth, LS, tipOnce, keepTex } from './townChillUi.js';
 
-export const FLAG = { x: -60, z: 31.6 };
+// Start arch over Main Cross (road z = 24, half-width 5). Poles sit on the sidewalks, clear of the yard fences at z 16.6 and 31.4.
+export const FLAG = { x: -60, z: 24 };
 export const START = { x: -60, z: 24 };
+const POLE_Z = [17.9, 30.1];
 export const ROUTES = [
   { id: 'downtown', name: 'Downtown Dash', pts: [[-104, 24], [-104, -72], [24, -72], [24, 24], [-60, 24]] },
   { id: 'river', name: 'Cedar River Run', pts: [[24, 24], [24, 136], [104, 136], [104, 24], [240, 24], [332, 24]] },
@@ -25,7 +27,7 @@ export function attachRaces(o) {
   const gy = (x, z) => { try { return Math.max(0, o.heightAt(x, z) || 0); } catch (e) { return 0; } };
   const nowMs = () => performance.now();
   // ---------- meshes ----------
-  const checker = (w, h, n, txt) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const s = h / n; for (let y = 0; y < n; y++) for (let x = 0; x * s < w; x++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x * s, y * s, s, s); } if (txt) { g.fillStyle = 'rgba(10,10,10,.82)'; g.fillRect(w * .16, h * .14, w * .68, h * .72); g.fillStyle = '#ffd65a'; g.font = '900 ' + Math.round(h * .46) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t; };
+  const checker = (w, h, n, txt) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const s = h / n; for (let y = 0; y < n; y++) for (let x = 0; x * s < w; x++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x * s, y * s, s, s); } if (txt) { g.fillStyle = 'rgba(10,10,10,.82)'; g.fillRect(w * .16, h * .14, w * .68, h * .72); g.fillStyle = '#ffd65a'; g.font = '900 ' + Math.round(h * .46) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 2); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return keepTex(t); };
   const T = { flag: checker(256, 128, 4), banner: checker(1024, 128, 4, 'STREET RACES'), finish: checker(1024, 128, 4, 'FINISH') };
   const G = { ring: new THREE.TorusGeometry(5.6, .32, low() ? 6 : 10, low() ? 28 : 48), pole: new THREE.CylinderGeometry(.09, .11, 1, 8), plane: new THREE.PlaneGeometry(1, 1), disc: new THREE.CircleGeometry(1, low() ? 16 : 32) };
   const M = { cur: new THREE.MeshBasicMaterial({ color: '#ffd65a', transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }),
@@ -37,15 +39,18 @@ export function attachRaces(o) {
   const grp = new THREE.Group(); grp.name = 'tcRaces'; scene.add(grp);
   const mk = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); grp.add(m); return m; };
   const fy = gy(FLAG.x, FLAG.z);
-  mk(G.pole, M.pole, FLAG.x - 5.5, fy + 2.6, FLAG.z, 1, 5.2, 1); mk(G.pole, M.pole, FLAG.x + 5.5, fy + 2.6, FLAG.z, 1, 5.2, 1);
-  mk(G.plane, M.banner, FLAG.x, fy + 4.6, FLAG.z, 11, 1.4, 1);
-  mk(G.pole, M.pole, FLAG.x + 7.2, fy + 3.4, FLAG.z + .4, 1, 6.8, 1); const flag = mk(G.plane, M.flag, FLAG.x + 7.2 + .85, fy + 6.2, FLAG.z + .4, 1.7, 1, 1);
-  const pad = mk(G.disc, M.pad, START.x, gy(START.x, START.z) + .06, START.z, 7, 7, 1); pad.rotation.x = -Math.PI / 2; pad.renderOrder = 3;
+  for (const pz of POLE_Z) mk(G.pole, M.pole, FLAG.x, fy + 3.15, pz, 1, 6.3, 1);
+  const span = POLE_Z[1] - POLE_Z[0];
+  const banner = mk(G.plane, M.banner, FLAG.x, fy + 5.55, FLAG.z, span, 1.45, 1); banner.rotation.y = Math.PI / 2; // front faces the starting grid (east)
+  const flag = mk(G.plane, M.flag, FLAG.x - 1.05, fy + 5.85, POLE_Z[1], 1.7, 1.05, 1); flag.rotation.y = Math.PI / 2;
+  const pad = mk(G.disc, M.pad, START.x, gy(START.x, START.z) + .06, START.z, 4.2, 4.2, 1); pad.rotation.x = -Math.PI / 2; pad.renderOrder = 3;
+  // Poles are solid. The banner is overhead, so cars drive under it. Colliders live on the town grid and go away with the town.
+  if (o.col) for (const pz of POLE_Z) { try { o.col.add(FLAG.x - .28, FLAG.x + .28, pz - .28, pz + .28, 'tc-race', true); } catch (e) { /* col */ } }
   const gCur = mk(G.ring, M.cur, 0, 0, 0); const gNext = mk(G.ring, M.next, 0, 0, 0); const fin = mk(G.plane, M.finish, 0, 0, 0, 11, 1.4, 1); gCur.visible = gNext.visible = fin.visible = false; for (const m of [gCur, gNext, fin]) { m.renderOrder = 5; m.frustumCulled = false; }
   const arrowG = (() => { const sh = new THREE.Shape(); sh.moveTo(0, 1.1); sh.lineTo(.8, .05); sh.lineTo(.3, .2); sh.lineTo(.3, -.85); sh.lineTo(-.3, -.85); sh.lineTo(-.3, .2); sh.lineTo(-.8, .05); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: false }); g.translate(0, 0, -.08); g.rotateX(-Math.PI / 2); return g; })();
   const arrowM = new THREE.MeshBasicMaterial({ color: '#ffd65a', transparent: true, opacity: .95, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
   const arrow = new THREE.Mesh(arrowG, arrowM); arrow.renderOrder = 31; arrow.frustumCulled = false; arrow.visible = false; grp.add(arrow);
-  function tickArrow() { const c = me.drv; const p = R.route && R.route.pts[R.cp]; if (!c || !p || (R.mode !== 'race' && R.mode !== 'count')) { arrow.visible = false; return; } const yaw = Math.atan2(p[0] - c.x, p[1] - c.z); arrow.visible = true; arrow.position.set(c.x, gy(c.x, c.z) + 2.9 + Math.sin(nowMs() / 250) * .08, c.z); arrow.rotation.set(0, yaw, 0); }
+  function tickArrow() { const c = me.drv; const p = R.route && R.route.pts[R.cp]; if (!c || !p || (R.mode !== 'race' && R.mode !== 'count')) { arrow.visible = false; return; } const yaw = Math.atan2(p[0] - c.x, p[1] - c.z); arrow.visible = true; arrow.scale.setScalar(.62); arrow.position.set(c.x + Math.sin(yaw) * 4.2, gy(c.x, c.z) + 1.7 + Math.sin(nowMs() / 250) * .08, c.z + Math.cos(yaw) * 4.2); arrow.rotation.set(0, yaw, 0); }
   // ---------- state ----------
   const R = { mode: 'idle', route: null, rid: null, solo: true, racers: new Map(), t0: 0, cp: 0, count: 0, lastCd: 4, sendT: 0, slot: null, zhits: 0, res: null, endT: 0 };
   const lobbies = new Map(); // rid -> { rid, r, host, hostName, until, joined:Set }
@@ -93,12 +98,13 @@ export function attachRaces(o) {
     let prize = 0, why = '';
     if (!R.solo) { prize = PRIZE[place - 1] || 40; why = ['1st', '2nd', '3rd'][place - 1] ? ['1st', '2nd', '3rd'][place - 1] + ' place' : 'finished'; send({ t: 'rcfin', rid: R.rid, ms, n: myName() }); }
     else { const k = 'atq.town.raceSolo.' + R.route.id; const last = LS.get(k, 0); if (Date.now() - last > SOLO_CD) { prize += SOLO_PAY; LS.set(k, Date.now()); } if (pb && prev < Infinity) prize += PB_PAY; why = pb ? (prev < Infinity ? 'new best time!' : 'first time set') : 'time trial'; }
-    if (prize) { try { o.payCash(prize, R.route.name + ' · ' + why); } catch (e) { /* wallet */ } }
+    const reward = o.grant ? o.grant({ mode: 'race', won: R.solo ? true : place === 1, mvp: R.solo ? !!pb : place === 1, kills: R.zhits, cash: prize, why: R.route.name + ' · ' + why }) : { xp: 0, cash: prize, cosmetics: [] };
     synth(aud, place === 1 ? 'win' : 'go'); try { aud.play && aud.play('car_horn', { vol: .5, flat: true }); } catch (e) { /* sfx */ }
-    R.res = { place, ms, prize, pb, prev }; showResults(); if (!R.solo) { try { o.feed && o.feed('🏁 You finished <b>' + esc(R.route.name) + '</b> #' + place + ' in ' + fmtMs(ms), true); } catch (e) { /* feed */ } } }
+    R.res = { place, ms, prize, pb, prev, xp: reward.xp || 0, cosmetics: reward.cosmetics || [] }; showResults(); if (!R.solo) { try { o.feed && o.feed('🏁 You finished <b>' + esc(R.route.name) + '</b> #' + place + ' in ' + fmtMs(ms), true); } catch (e) { /* feed */ } } }
   function dnf(why) { if (R.mode !== 'race' && R.mode !== 'count') return; const m = R.racers.get(myId()); if (m) m.dnf = true; if (!R.solo) send({ t: 'rcdnf', rid: R.rid }); R.mode = 'idle'; R.slot = null; hud.style.display = 'none'; cd.style.display = 'none'; arrow.visible = false; showGates(); toast('Race over: ' + why, 2.2); synth(aud, 'miss'); }
   function showResults() { if (!R.res) return; const r = R.res, rt = R.route; const P = openP('🏁 ' + esc(rt.name) + ' · results'); const L = standings();
-    P.append(div('tcRow', '<span class="g"><b style="font-size:20px;color:#ffd65a">' + (R.solo ? fmtMs(r.ms) : ('#' + r.place + ' · ' + fmtMs(r.ms))) + '</b><small>' + (r.pb ? '⭐ New personal best' + (r.prev < Infinity ? ' (was ' + fmtMs(r.prev) + ')' : '') : 'Best ' + (r.prev < Infinity ? fmtMs(r.prev) : '—')) + (r.prize ? ' · +$' + r.prize : '') + (R.zhits ? ' · ' + R.zhits + ' zombie hits' : '') + '</small></span>'));
+    const cosTxt = (r.cosmetics || []).map(c => (c.fresh ? '🆕 ' : '') + esc(c.name)).join(' · ');
+    P.append(div('tcRow', '<span class="g"><b style="font-size:20px;color:#ffd65a">' + (R.solo ? fmtMs(r.ms) : ('#' + r.place + ' · ' + fmtMs(r.ms))) + '</b><small>' + (r.pb ? '⭐ New personal best' + (r.prev < Infinity ? ' (was ' + fmtMs(r.prev) + ')' : '') : 'Best ' + (r.prev < Infinity ? fmtMs(r.prev) : '—')) + (r.prize ? ' · +$' + r.prize : '') + (r.xp ? ' · +' + r.xp + ' XP' : '') + (R.zhits ? ' · ' + R.zhits + ' zombie hits' : '') + (cosTxt ? '<br>Unlocked: ' + cosTxt : '') + '</small></span>'));
     if (!R.solo) for (let i = 0; i < L.length; i++) { const x = L[i]; P.append(div('tcRow', '<span class="g">' + (i + 1) + '. ' + esc(x.name) + (x.id === myId() ? ' (you)' : '') + '</span><b>' + (x.fin ? fmtMs(x.ms) : x.dnf ? 'DNF' : 'racing…') + '</b>')); }
     P.append(div('', '<small style="color:#9fb0bb">🏆 Best times: ' + boardHtml(rt.id) + '</small>')); P.dataset.tc = 'results'; }
   // ---------- net ----------
@@ -110,7 +116,7 @@ export function attachRaces(o) {
     else if (e.t === 'rcp' || e.t === 'rcfin' || e.t === 'rcdnf') { if (e.rid !== R.rid) return true; const x = R.racers.get(from); if (!x) return true; if (e.t === 'rcp') { x.cp = +e.cp || 0; x.d = +e.d || 0; } else if (e.t === 'rcfin') { x.fin = true; x.ms = +e.ms || 0; x.cp = R.route.pts.length; if (R.mode === 'race') toast('🏁 ' + x.name + ' finished · ' + fmtMs(x.ms), 1.6); } else x.dnf = true; if (R.mode === 'done' && panel && panel.dataset.tc === 'results') showResults(); }
     return true; }
   // ---------- per frame ----------
-  function update(dt) { const n = nowMs(); flag.rotation.y = Math.sin(n / 600) * .25; pad.material.opacity = .16 + Math.sin(n / 400) * .08;
+  function update(dt) { const n = nowMs(); flag.rotation.y = Math.PI / 2 + Math.sin(n / 600) * .25; pad.material.opacity = .16 + Math.sin(n / 400) * .08;
     if (o.blocked && o.blocked() && R.mode !== 'idle' && R.mode !== 'done') { if (R.mode === 'lobby') leaveLobby(); else dnf('another mode started'); }
     for (const [rid, L] of lobbies) { if (L.host !== myId() && n > L.until + 4000) lobbies.delete(rid); }
     if (R.mode === 'lobby' && myLob) { const L = myLob; const left = Math.max(0, (L.until - n) / 1000);
@@ -126,7 +132,7 @@ export function attachRaces(o) {
       if (!R.solo && n - R.sendT > 1000) { R.sendT = n; send({ t: 'rcp', rid: R.rid, cp: R.cp, d: Math.round(d) }); }
       const Z = o.getZ && o.getZ(); if (Z && Z.zombies) for (const z of Z.zombies) { if (z.dead || !z.root) continue; const zp = z.root.position; if (Math.abs(zp.x - c.x) > 3 || Math.abs(zp.z - c.z) > 3) continue; if (Math.hypot(zp.x - c.x, zp.z - c.z) < 2.8 && (z._rcT || 0) < n) { z._rcT = n + 2500; c.v *= .55; if (c._T) c._T.v = c.v; R.zhits++; toast('🧟 Zombie on the road! Slowed down', 1); } }
       const sp = 1 + Math.sin(n / 220) * .05; gCur.scale.set(sp, sp, sp); drawHud(); }
-    else if (R.mode === 'done' && n - R.endT > 30000 && panel && panel.dataset.tc === 'results') closePanel(); }
+    else if (R.mode === 'done' && panel && panel.dataset.tc === 'results' && (!me.drv || n - R.endT > 12000)) closePanel(); }
   function drawHud() { tickArrow(); if (!R.route) return; const el = R.mode === 'race' ? nowMs() - R.t0 : 0; const pl = myPlace(), tot = R.racers.size; const best = bestOf(R.route.id).filter(x => x.n === myName())[0];
     hud.innerHTML = '🏁 ' + esc(R.route.name) + ' · Gate ' + Math.min(R.cp + 1, R.route.pts.length) + '/' + R.route.pts.length + ' · ' + fmtMs(el) + (R.solo ? '' : ' · <span class="pos">P' + pl + '/' + tot + '</span>') + '<span class="sub">' + (best ? 'Your best ' + fmtMs(best.ms) : 'No best time yet') + (R.zhits ? ' · 🧟 ' + R.zhits : '') + '</span>'; }
   // ---------- actions + minimap ----------

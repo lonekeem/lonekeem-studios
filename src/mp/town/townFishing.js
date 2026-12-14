@@ -1,43 +1,51 @@
-// Town chill pack: FISHING (cast -> wait for the bite -> one-tap timing bar), COOKING (grill / campfires -> meals that heal,
+// Town chill pack: FISHING (cast -> wait for the bite -> one tap on CATCH), COOKING (grill / campfires -> meals that heal,
 // buff or sell) and the Bait & Tackle stand. Local to each player; a rare catch is announced to the room with one small event.
 // Phone budget: every mesh here shares a handful of geometries + materials, no lights at all (glow is emissive), all built once.
 import * as THREE from 'three';
 import { FISH_BY, RARITY, rollFish, MEALS, MEAL_BY, BUFFS, planRecipe, NEED_TXT, sellPrice, isFish, slotItems } from './townChillItems.js';
-import { div, btn, esc, synth, tipOnce } from './townChillUi.js';
+import { div, btn, esc, synth, tipOnce, keepTex, LS } from './townChillUi.js';
 
-// Cedar River west bank (river x 264..296, water y .04) just north of Cedar Bridge, and the Keem Family Farm pond dock (farm.js POND 648,-528 r 9).
+// Cedar River west bank, just north of Cedar Bridge. The solid bank wall starts at x=263 and the water at x=265,
+// so the dock stops at x=262. The farm pond uses the dock that farm.js already built (POND 648,-528 r 9).
 export const SPOTS = [
-  { id: 'cedar', name: 'Cedar River', water: 'river', x: 261.4, z: 54, wx: 271.5, wz: 54.5 },
+  { id: 'cedar', name: 'Cedar River', water: 'river', x: 260, z: 52, wx: 271, wz: 52 },
   { id: 'pond', name: 'the farm pond', water: 'pond', x: 638.6, z: -528, wx: 644.5, wz: -527.4 },
 ];
-export const GRILL = { x: 255.2, z: 59.2 };
-export const STAND = { x: 254.8, z: 48.6 };
+export const GRILL = { x: 253.6, z: 58.5 };
+export const STAND = { x: 253.6, z: 46.5 };
+const BAG_KEY = 'atq.town.chillBag';
 const SELLS = [STAND, { x: 638.6, z: -528, farm: 1 }];
-const BITE_WIN = 2.4; // forgiving: a whole 2.4 s to tap after the bite
+const BITE_WIN = 3.5; // one tap, with a few seconds to hit CATCH after the bite
 
 export function attachFishing(o) {
   const { scene, me, bag, toast, aud, root } = o;
   const gy = (x, z) => { try { return Math.max(0, o.heightAt(x, z) || 0); } catch (e) { return 0; } };
   const low = () => { try { return !!(o.lowQ && o.lowQ()); } catch (e) { return false; } };
   // ---------- shared geometry / materials ----------
-  const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, low() ? 6 : 10), bob: new THREE.SphereGeometry(.09, 10, 8), half: new THREE.CylinderGeometry(.42, .42, 1, 14, 1, true, 0, Math.PI), plane: new THREE.PlaneGeometry(1, 1) };
+  const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, low() ? 6 : 10), bob: new THREE.SphereGeometry(.09, 10, 8), plane: new THREE.PlaneGeometry(1, 1) };
   const M = { wood: new THREE.MeshStandardMaterial({ color: '#7a5636', roughness: .92 }), dark: new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: .95 }), metal: new THREE.MeshStandardMaterial({ color: '#2b2e31', roughness: .55, metalness: .6, side: THREE.DoubleSide }),
     coal: new THREE.MeshStandardMaterial({ color: '#2a1408', emissive: '#ff6a1a', emissiveIntensity: 1.4, roughness: 1 }), roof: new THREE.MeshStandardMaterial({ color: '#2f6f8f', roughness: .8 }), bob: new THREE.MeshStandardMaterial({ color: '#e0302a', roughness: .5 }), rod: new THREE.MeshStandardMaterial({ color: '#c9a24a', roughness: .5 }) };
-  const signTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#16384a'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#e8d9a8'; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116); g.fillStyle = '#ffe6a0'; g.font = '900 54px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('BAIT & TACKLE', 256, 62); g.font = '700 30px system-ui,sans-serif'; g.fillStyle = '#cfe9f5'; g.fillText('We buy fish · Grill out back', 256, 104); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t; })();
+  const signTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#16384a'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#e8d9a8'; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116); g.fillStyle = '#ffe6a0'; g.font = '900 54px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText('BAIT & TACKLE', 256, 62); g.font = '700 30px system-ui,sans-serif'; g.fillStyle = '#cfe9f5'; g.fillText('We buy fish · Grill out back', 256, 104); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return keepTex(t); })();
   const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
   const grp = new THREE.Group(); grp.name = 'tcFishing'; scene.add(grp);
   const add = (geo, mat, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = !low(); m.receiveShadow = true; grp.add(m); return m; };
   // ---------- Cedar River dock + Bait & Tackle stand + grill ----------
-  { const b = gy(259, 54), top = Math.max(.42, b + .32); for (let i = 0; i < 9; i++) add(G.box, M.wood, 259.4 + i * 1.0, top, 54, .92, .1, 2.4); add(G.box, M.dark, 263.4, top - .07, 52.85, 9, .14, .14); add(G.box, M.dark, 263.4, top - .07, 55.15, 9, .14, .14);
-    for (const px of [259.2, 263.4, 267.6]) for (const pz of [52.85, 55.15]) add(G.cyl, M.dark, px, top / 2 - .25, pz, .18, top + .7, .18);
-    add(G.cyl, M.dark, 267.6, top + .5, 52.85, .14, 1, .14); add(G.cyl, M.dark, 267.6, top + .5, 55.15, .14, 1, .14); }
-  { const b = gy(STAND.x, STAND.z); add(G.box, M.wood, STAND.x, b + .55, STAND.z, 1.1, 1.1, 3.2); add(G.box, M.dark, STAND.x + .05, b + 1.12, STAND.z, 1.25, .08, 3.4);
-    for (const dz of [-1.5, 1.5]) for (const dx of [-.45, .45]) add(G.cyl, M.dark, STAND.x + dx, b + 1.4, STAND.z + dz, .1, 2.8, .1);
-    add(G.box, M.roof, STAND.x, b + 2.85, STAND.z, 1.7, .1, 3.8, 0, 0, -.18); const s = add(G.plane, signMat, STAND.x + .62, b + 2.25, STAND.z, 3.2, .8, 1, Math.PI / 2); s.castShadow = false;
-    for (let i = 0; i < 3; i++) add(G.box, i === 1 ? M.roof : M.metal, STAND.x - .05, b + 1.25, STAND.z - .9 + i * .9, .6, .22, .55); }
-  const coals = []; { const b = gy(GRILL.x, GRILL.z); add(G.half, M.metal, GRILL.x, b + .95, GRILL.z, 1, 1.3, 1, 0, 0, Math.PI / 2).rotation.set(0, 0, Math.PI / 2); add(G.box, M.metal, GRILL.x, b + .96, GRILL.z, .82, .03, 1.28);
-    for (const dx of [-.3, .3]) for (const dz of [-.5, .5]) add(G.cyl, M.metal, GRILL.x + dx, b + .45, GRILL.z + dz, .06, .9, .06);
-    for (let i = 0; i < 5; i++) coals.push(add(G.box, M.coal, GRILL.x - .22 + (i % 3) * .2, b + .84, GRILL.z - .4 + i * .2, .16, .08, .14)); }
+  // h under the 0.3 m step means you walk up onto it. No h means a full wall. Colliders die with the town grid.
+  const addC = (x0, x1, z0, z1, tag, h) => { if (!o.col) return; try { o.col.add(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), tag, true, h); } catch (e) { /* col */ } };
+  { const b = gy(260, 52), top = Math.max(.26, b + .2); for (let i = 0; i < 10; i++) add(G.box, M.wood, 257.1 + i * .95, top - .04, 52, .88, .08, 2.15); add(G.box, M.dark, 261.2, top - .1, 50.95, 8.6, .08, .1); add(G.box, M.dark, 261.2, top - .1, 53.05, 8.6, .08, .1);
+    addC(256.6, 262.2, 50.85, 53.15, 'tc-dock', top); // walkable part stops before the solid river bank at x=263; the planks keep going over the water
+    for (const px of [257.3, 261.8]) for (const pz of [50.95, 53.05]) { add(G.cyl, M.dark, px, (top + .15) / 2, pz, .16, top + .15, .16); add(G.cyl, M.dark, px, top + .55, pz, .1, 1.1, .1); addC(px - .16, px + .16, pz - .16, pz + .16, 'tc-post'); }
+    for (const pz of [50.95, 53.05]) add(G.cyl, M.dark, 265.4, top * .45, pz, .14, top + .2, .14); }
+  { const b = gy(STAND.x, STAND.z); add(G.box, M.wood, STAND.x, b + .55, STAND.z, 1.1, 1.1, 2.6); add(G.box, M.dark, STAND.x, b + 1.12, STAND.z, 1.25, .08, 2.8);
+    addC(STAND.x - .62, STAND.x + .62, STAND.z - 1.4, STAND.z + 1.4, 'tc-stand');
+    for (const dz of [-1.2, 1.2]) for (const dx of [-.45, .45]) add(G.cyl, M.dark, STAND.x + dx, b + 1.4, STAND.z + dz, .1, 2.8, .1);
+    add(G.box, M.roof, STAND.x, b + 2.85, STAND.z, 1.7, .1, 3.2, 0, 0, -.12); const s = add(G.plane, signMat, STAND.x - .66, b + 2.15, STAND.z, 2.5, .68, 1, -Math.PI / 2); s.castShadow = false;
+    for (let i = 0; i < 3; i++) add(G.box, i === 1 ? M.roof : M.metal, STAND.x + .05, b + 1.22, STAND.z - .75 + i * .75, .55, .2, .48); }
+  const coals = []; { const b = gy(GRILL.x, GRILL.z); add(G.box, M.metal, GRILL.x, b + .72, GRILL.z, 1.2, .32, .72);
+    addC(GRILL.x - .62, GRILL.x + .62, GRILL.z - .4, GRILL.z + .4, 'tc-grill', b + 1.05);
+    for (const dx of [-.5, .5]) for (const dz of [-.28, .28]) add(G.cyl, M.metal, GRILL.x + dx, b + .34, GRILL.z + dz, .08, .68, .08);
+    coals.push(add(G.box, M.coal, GRILL.x, b + .9, GRILL.z, .95, .08, .48));
+    for (let i = 0; i < 5; i++) add(G.box, M.metal, GRILL.x, b + .98, GRILL.z - .24 + i * .12, 1.05, .035, .045); }
   // ---------- rod, line, bobber (one of each, reused) ----------
   const rod = add(G.cyl, M.rod, 0, 0, 0, .035, 2.3, .035); rod.visible = false; rod.castShadow = false;
   const bob = add(G.bob, M.bob, 0, 0, 0, 1, 1, 1); bob.visible = false; bob.castShadow = false;
@@ -70,9 +78,12 @@ export function attachFishing(o) {
   }
   function land(f) { const R = RARITY[f.r]; const got = bag.add(f.id, 1); synth(aud, 'win'); try { aud.play && aud.play('coins', { vol: .35, flat: true }); } catch (e) { /* sfx */ }
     if (!got) { setUi('Caught a ' + esc(f.n) + ' but your bag is full, so you let it go', 'CAST AGAIN'); return; }
-    F.caught++; try { o.save && o.save(); } catch (e) { /* save */ }
-    setUi(f.ic + ' Caught a <b style="color:' + R.col + '">' + esc(f.n) + '</b> · ' + R.label + ' · sells $' + f.sell, 'CAST AGAIN'); toast(f.ic + ' ' + f.n + ' (' + R.label + ')', 2);
-    if (f.r === 'rare' || f.r === 'legendary') { try { o.net && o.net.evt({ t: 'tcfish', f: f.id, n: String(o.myName ? o.myName() : 'Someone').slice(0, 24) }); } catch (e) { /* net */ } try { o.feed && o.feed('🎣 You caught a <b>' + esc(f.n) + '</b>!', true); } catch (e) { /* feed */ } } }
+    F.caught++; const rare = f.r === 'rare' || f.r === 'legendary';
+    const rw = o.grant ? o.grant({ mode: 'fish', won: true, mvp: rare, kills: 0, cash: 0, why: f.n }) : { xp: 0, cosmetics: [] };
+    const cos = (rw.cosmetics || []).filter(c => c.fresh).map(c => esc(c.name));
+    try { saveChillBag(); o.save && o.save(); } catch (e) { /* save */ }
+    setUi(f.ic + ' Caught a <b style="color:' + R.col + '">' + esc(f.n) + '</b> · ' + R.label + ' · sells $' + f.sell + (rw.xp ? ' · +' + rw.xp + ' XP' : '') + (cos.length ? '<br>Unlocked: ' + cos.join(', ') : ''), 'CAST AGAIN'); toast(f.ic + ' ' + f.n + ' (' + R.label + ')', 2);
+    if (rare) { try { o.net && o.net.evt({ t: 'tcfish', f: f.id, n: String(o.myName ? o.myName() : 'Someone').slice(0, 24) }); } catch (e) { /* net */ } try { o.feed && o.feed('🎣 You caught a <b>' + esc(f.n) + '</b>!', true); } catch (e) { /* feed */ } } }
   const _a = new THREE.Vector3(), _b = new THREE.Vector3();
   function tickFishing(dt) {
     if (F.st === 'idle') return; const sp = F.spot;
@@ -96,7 +107,14 @@ export function attachFishing(o) {
   function openCook(at) { const P = openPanel('🍳 Tap a meal to cook it', at); tipOnce(root, 'cook', '🍳 Cooking is easy', 'Tap a green meal to cook it. Eat it from your bag to heal, or sell it for cash.'); for (const m of MEALS) { const plan = planRecipe(bag, m); const row = div('tcRow'); const g = div('g', '<b>' + m.ic + ' ' + esc(m.n) + '</b> · sells $' + m.sell + '<small>' + esc(m.desc) + '</small><small>' + m.need.map(([k, n]) => { const have = slotItems(bag, k).reduce((a, id) => a + bag.count(id), 0); return (have >= n ? '✅ ' : '❌ ') + n + ' ' + NEED_TXT[k]; }).join(' · ') + '</small>'); row.append(g, btn(cook.meal ? 'Busy' : plan ? 'Cook' : 'Need more', plan && !cook.meal ? '' : 'dim', () => startCook(m, at), 'cook-' + m.id)); P.append(row); } if (!FISHY()) P.append(div('', '<small style="color:#9fb0bb">Catch fish at Cedar River or the farm pond first. Canned food and water come from searching houses or Mom at the farm.</small>')); }
   const FISHY = () => slotItems(bag, 'fish').length > 0;
   function startCook(m, at) { if (cook.meal) return; const plan = planRecipe(bag, m); if (!plan) { toast('Missing ingredients'); return; } for (const id in plan) bag.remove(id, plan[id]); cook.meal = m; cook.t = 0; cook.at = at; closePanel(); synth(aud, 'sizzle', { d: m.cook }); toast('Cooking ' + m.n + '…', m.cook); }
-  function tickCook(dt) { if (!cook.meal) return; for (const c of coals) c.scale.y = .08 + Math.random() * .03; cook.t += dt; if (cook.t < cook.meal.cook) return; const m = cook.meal; cook.meal = null; const got = bag.add(m.id, 1) || bag.give(m.id, 1); synth(aud, 'win'); toast(m.ic + ' ' + m.n + ' is ready! Eat it from your bag or sell it', 2.6); try { o.save && o.save(); } catch (e) { /* save */ } return got; }
+  function showCooked(m, rw) { const at = cook.at || GRILL; const P = openPanel(m.ic + ' ' + m.n + ' is ready', at); P.dataset.tc = 'cooked';
+    const buffs = m.buffs.map(b => BUFFS[b].ic + ' ' + BUFFS[b].label + ' ' + BUFFS[b].s + 's').join(', ');
+    const cos = (rw.cosmetics || []).filter(c => c.fresh).map(c => esc(c.name));
+    P.append(div('tcRow', '<span class="g"><b>Eat it from your bag</b><small>' + esc(m.desc) + (buffs ? '<br>Buff: ' + esc(buffs) : '') + (rw.xp ? ' · +' + rw.xp + ' XP' : '') + (cos.length ? '<br>Unlocked: ' + cos.join(', ') : '') + '</small></span>')); }
+  function tickCook(dt) { if (!cook.meal) return; for (const c of coals) c.scale.y = .08 + Math.random() * .03; cook.t += dt; if (cook.t < cook.meal.cook) return; const m = cook.meal; cook.meal = null; const got = bag.add(m.id, 1) || bag.give(m.id, 1); synth(aud, 'win');
+    const rw = o.grant ? o.grant({ mode: 'cook', won: true, mvp: false, kills: 0, cash: 0, why: m.n }) : { xp: 0, cosmetics: [] };
+    try { saveChillBag(); o.save && o.save(); } catch (e) { /* save */ }
+    toast(m.ic + ' ' + m.n + ' is ready! Eat it from your bag', 2.6); showCooked(m, rw); return got; }
   function sellable() { return Object.keys(bag.items).filter(id => sellPrice(id) > 0 && bag.count(id) > 0); }
   function pay(n, why) { n = Math.round(n); if (n <= 0) return; bag.give('cash', n); try { o.save && o.save(); } catch (e) { /* wallet */ } try { aud.play && aud.play('coins', { vol: .6, flat: true }); } catch (e) { /* sfx */ } toast('+$' + n + ' · ' + why, 2.4); }
   function sell(id, n) { n = Math.min(n, bag.count(id)); if (n <= 0) return; const p = sellPrice(id) * n; bag.remove(id, n); pay(p, 'sold ' + n + ' ' + (FISH_BY[id] || MEAL_BY[id]).n); }
@@ -116,6 +134,10 @@ export function attachFishing(o) {
   function onEat(id) { const m = MEAL_BY[id]; if (!m) return; for (const b of m.buffs) giveBuff(b); if (m.buffs.length) toast(m.ic + ' ' + m.buffs.map(b => BUFFS[b].ic + ' ' + BUFFS[b].label).join(' + '), 2.2); }
   function onEvt(e) { if (!e || e.t !== 'tcfish') return false; const f = FISH_BY[e.f]; if (f) { try { o.feed && o.feed('🎣 <b>' + esc(e.n || 'Someone') + '</b> caught a <b>' + esc(f.n) + '</b>!', false); } catch (er) { /* feed */ } } return true; }
   function mini(g, X, Z2) { g.font = '12px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const s of SPOTS) g.fillText('🎣', X(s.x), Z2(s.z)); g.fillText('🍳', X(GRILL.x), Z2(GRILL.z)); }
-  function dispose() { stopFishing(true); closePanel(); removeEventListener('keydown', onKey, true); card.remove(); buffEl.remove(); scene.remove(grp); for (const k in G) G[k].dispose(); for (const k in M) M[k].dispose(); signTex.dispose(); signMat.dispose(); lineGeo.dispose(); lineMat.dispose(); }
+  function chillIds() { return [...Object.keys(FISH_BY), ...MEALS.map(m => m.id)]; }
+  function saveChillBag() { const out = {}; for (const id of chillIds()) { const n = bag.count(id); if (n > 0) out[id] = n; } LS.set(BAG_KEY, out); }
+  function loadChillBag() { const saved = LS.get(BAG_KEY, {}); if (!saved || typeof saved !== 'object') return; for (const id of chillIds()) { const n = saved[id] | 0; if (n > 0 && bag.count(id) < n) bag.give(id, n - bag.count(id)); } }
+  const prevChange = bag.onChange; bag.onChange = () => { try { prevChange && prevChange(); } catch (e) { /* panel */ } try { saveChillBag(); } catch (e) { /* bag */ } }; loadChillBag();
+  function dispose() { try { saveChillBag(); } catch (e) { /* bag */ } stopFishing(true); closePanel(); removeEventListener('keydown', onKey, true); card.remove(); buffEl.remove(); scene.remove(grp); for (const k in G) G[k].dispose(); for (const k in M) M[k].dispose(); signTex.dispose(); signMat.dispose(); lineGeo.dispose(); lineMat.dispose(); if (bag.onChange) bag.onChange = prevChange || null; }
   return { acts, update, onEat, onEvt, mini, dispose, dmgMul: () => (hasBuff('tough') ? .75 : 1), giveBuff, hasBuff, buffs, F, cook, tap, startFishing, stopFishing, openCook, openSell, closePanel, panel: () => panel, SPOTS, GRILL, STAND };
 }
