@@ -1330,11 +1330,13 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   } catch (e) { console.warn('[dogs]', e); DOGS = null; }
   // PETS: your companion follows you here; peers only receive look.pt { i, n } and simulate the follow locally.
   try {
-    const petOwner = () => ({ x: me.x, y: me.av && me.av.root ? me.av.root.position.y : (me.y || 0), z: me.z, ry: me.ry, car: !!(me.drv || me.ride), dead: me.dead > 0 });
+    const petOwner = () => ({ x: me.x, y: me.av && me.av.root ? me.av.root.position.y : (me.y || 0), z: me.z, ry: me.ry, car: !!(me.drv || me.ride), dead: me.dead > 0, hide: PHON() /* a pet trailing a hider would give the hiding spot away */ });
     PETS = attachTownPets({
       scene, audio: aud, toast,
       solid: (x, z) => { try { return solidAt(x, z, 0.22, 0.45); } catch (e) { return false; } },
       owner: petOwner,
+      guardDog: () => !!(DOGS && DOGS.mine),
+      guardDogOf: (id) => !!(DOGS && DOGS._peer(id)),
       zombies: () => (Z && Z.zombies) || [],
       drops: () => (ZD && ZD.drops) || [],
       claim: (d) => !!(ZD && ZD.claim && ZD.claim(d)),
@@ -1342,7 +1344,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       ownerOf: (id) => {
         const r = remotes.get(id); const root = r && r.av && r.av.root;
         if (!r || !root) return null;
-        return { x: r.x, y: root.position.y || 0, z: r.z, ry: r.ry || root.rotation.y || 0, car: !!(r.drv || r.ride), dead: root.visible === false };
+        return { x: r.x, y: root.position.y || 0, z: r.z, ry: r.ry || root.rotation.y || 0, car: !!(r.drv || r.ride), dead: root.visible === false, hide: PHON() };
       },
     });
     for (const id of remotes.keys()) if (remotes.get(id).petId) PETS.syncRemote(id);

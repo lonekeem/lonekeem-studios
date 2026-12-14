@@ -16,7 +16,7 @@ export function createPetActor(scene, spec, name, hooks) {
   let sprite = null;
   if (hooks.showName) {
     sprite = makeNameSprite(name || spec.defName);
-    sprite.position.y = spec.mesh === 'crow' ? 0.7 : 0.98;
+    sprite.position.y = spec.bird ? 0.7 : spec.mesh === 'turtle' ? 0.6 : spec.mesh === 'bunny' ? 0.78 : 0.98;
     root.add(sprite);
   }
   const p = { x: 0, z: 0, y: 0, ry: 0, stuck: 0 };
@@ -54,7 +54,9 @@ export function createPetActor(scene, spec, name, hooks) {
     dt = Math.min(0.05, dt || 0);
     let o = null;
     try { o = hooks.owner && hooks.owner(); } catch (e) { o = null; }
-    if (!o || o.hide || o.car || o.dead) {
+    // A dog pet next to a guard dog would look like the same dog twice, so the pet sits out.
+    const twin = !!((spec.mesh === 'dog' || spec.mesh === 'husky') && hooks.guardDog && hooks.guardDog());
+    if (!o || o.hide || o.car || o.dead || twin) {
       root.visible = false;
       abortCarry();
       placed = false;
@@ -93,7 +95,8 @@ export function createPetActor(scene, spec, name, hooks) {
 
     if (p._bark > 0) p._bark -= dt;
 
-    const crow = spec.mesh === 'crow';
+    const crow = !!spec.bird;
+    const pace = spec.spd || 1;
     const barking = p._bark > 0;
 
     if (spec.fetch && !barking && !carry && !goal && fetchCd <= 0) {
@@ -173,7 +176,7 @@ export function createPetActor(scene, spec, name, hooks) {
       const far = Math.hypot(o.x - p.x, o.z - p.z);
       if (far > CATCH || (p.stuck > 0.5 && dist > 1.2)) catchUp(p, o, solid);
       else {
-        const sp = Math.min(7.2, Math.max(crow ? 4.2 : 3.1, spd * 1.15 + dist * 1.4));
+        const sp = Math.min(7.2 * pace, Math.max((crow ? 4.2 : 3.1) * pace, spd * 1.15 + dist * 1.4));
         stepToward(p, tx, tz, dt, sp, solid);
       }
       const ty = crow ? (o.y || 0) + 1.55 + Math.sin((p._fly = (p._fly || 0) + dt) * 8) * 0.06 : (o.y || 0);
