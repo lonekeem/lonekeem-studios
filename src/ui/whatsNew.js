@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.252 update
+export const HIGHLIGHTS = [ // v1.9.253 update
+  { ic: '⏰', b: 'Friendly reminders', s: 'Friendly reminders: the game can now remind you when your daily streak is about to end and when a seasonal event starts. You can switch them off in Settings.' },
   { ic: '🤝', b: 'Town trading and crews', s: 'Safer trading in town: both players check the deal and both tap confirm, so nobody gets cheated. Plus a weekly crew board for zombie kills and cash.' },
   { ic: '🎨', b: 'Big Prop Hunt Update', s: 'Big Prop Hunt Update: 10 stages, paintball pistol, confetti pops, new objects, private codes and more' },
   { ic: '🎣', b: 'Races, fishing and cooking', s: 'New things to do in town: street races, fishing and cooking. Catch a fish, cook it at a campfire and eat it for a tasty boost.' },
