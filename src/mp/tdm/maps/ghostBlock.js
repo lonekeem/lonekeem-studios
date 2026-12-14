@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createKit } from './kit.js';
 
-export const GHOST_BLOCK_META = { id: 'ghostblock', name: 'Ghost Block', emoji: '🏚️', blurb: 'Evacuated suburb street. Two facing houses, a wrecked school bus, rooftop decks.' };
+export const GHOST_BLOCK_META = { id: 'ghostblock', name: 'Ghost Block', emoji: '🏚️', blurb: 'Evacuated suburb street. Two facing houses, a wrecked school bus, rooftop decks.', tip: 'Red team spawns at the south turnaround. Stairs behind each house reach the garage roof.', decks: [[-22.3, 0, 2.8], [22.3, 0, 2.8]] };
 const SIGNS = [
   { text: 'PINE HOLLOW', sub: 'A NICE PLACE TO LIVE  •  EST. 1962', bg: '#2f4a3a', fg: '#f3ead2', frame: '#d9c27a' },
   { text: 'QUARANTINE', sub: 'NO ENTRY  •  BY ORDER OF THE STATE', bg: '#f2c230', fg: '#1a1a1a', stripe: '#1a1a1a', rust: .3 },
@@ -61,7 +61,7 @@ export function buildGhostBlockArena(scene, { origin = new THREE.Vector3(), qual
     const rx0 = Math.min(X(24.38), X(24.5)), rx1 = Math.max(X(24.38), X(24.5)); K.bx('vc', rx0, rx1, 2.86, 3.9, -3, 3, '#5d6166'); K.wall(rx0, rx1, -3, 3, 3.9, 'rail');
     MZ(s => { const z0 = s * 2.86, z1 = s * 3.0; const ra = Math.min(X(24.5), X(23.45)), rb = Math.max(X(24.5), X(23.45)), rc = Math.min(X(21.75), X(20.13)), rd = Math.max(X(21.75), X(20.13));
       K.bx('vc', ra, rb, 2.86, 3.9, Math.min(z0, z1), Math.max(z0, z1), '#5d6166'); K.wall(ra, rb, Math.min(z0, z1), Math.max(z0, z1), 3.9, 'rail'); K.bx('vc', rc, rd, 2.86, 3.9, Math.min(z0, z1), Math.max(z0, z1), '#5d6166'); K.wall(rc, rd, Math.min(z0, z1), Math.max(z0, z1), 3.9, 'rail');
-      K.stairs(X(22.6), s * 8.04, s > 0 ? 's' : 'n', 1.6, 2.8, 'wood', '#9a7b57'); });
+      K.stairs(X(22.6), s * 7.64, s > 0 ? 's' : 'n', 1.6, 2.8, 'wood', '#9a7b57'); });
     if (!LOW) { K.box('vc', X(22), 2.86, -1.8, .9, .8, .9, '#6f7a5e'); K.climb(Math.min(X(21.55), X(22.45)), Math.max(X(21.55), X(22.45)), -2.25, -1.35, 3.66, 'ac'); }
   }
 
@@ -88,6 +88,12 @@ export function buildGhostBlockArena(scene, { origin = new THREE.Vector3(), qual
     else K.wall(X(17.5) - 1.5, X(17.5) + 1.5, Z(9.5) - .1, Z(9.5) + .1, 2.2, 'swing');
     K.car(X(23.5), Z(10.6), sx * .2 + (sz > 0 ? 0 : 0), sx < 0 ? '#6b7a5b' : '#7a5b5b', { overgrown: true });
     K.weeds(X(30), Z(12.5), 6); K.weeds(X(21), Z(4), 5); K.rubble(X(10), Z(12.2), .8, 4);
+  });
+  // ---- spawn screens across the cul-de-sac so no red spawn can see a blue spawn. Corner gaps (past x ±27) stay open. ----
+  MZ(s => {
+    const z = s * 22.6;
+    K.bx('concrete', -27.2, 27.2, 0, 3.3, z - .16, z + .16, '#e4e0d6');
+    K.wall(-27.2, 27.2, z - .16, z + .16, 3.3, 'screen');
   });
   // ---- spawn ends (turnarounds): low walls, sign monuments, planters ----
   MZ(s => { const z = s * 29.2; K.bx('brick', -3.2, 3.2, 0, 1.1, z - .4, z + .4, '#b9876a'); K.sign(0, 0, 2.4, z - s * .45, 4.4, 2.2, s > 0 ? Math.PI : 0); K.wall(-3.2, 3.2, z - .4, z + .4, 3.6, 'monument'); K.bx('vc', -2.2, -1.9, 1.1, 3.5, z - .1, z + .1, '#3a3a3a'); K.bx('vc', 1.9, 2.2, 1.1, 3.5, z - .1, z + .1, '#3a3a3a');

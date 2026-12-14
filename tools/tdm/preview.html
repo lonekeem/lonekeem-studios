@@ -1,0 +1,124 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>TDM maps</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+#card{display:none;position:absolute;left:16px;right:16px;bottom:14px;padding:12px 14px;border-radius:12px;
+  background:rgba(14,16,18,.92);border:1px solid #e6c56a;color:#f6f1e6;font:600 15px/1.35 system-ui,sans-serif}
+#card h2{margin:0 0 6px;font:800 18px system-ui}
+#card .line{font:800 17px system-ui;margin:2px 0}
+#card .sub{opacity:.8;font:500 13px system-ui;margin-top:4px}
+</style>
+</head>
+<body>
+<div id="card"></div>
+<script type="module">
+import * as THREE from 'three';
+import { TDM_MAPS } from '/src/mp/tdm/maps/index.js';
+import { auditArena } from '/src/mp/tdm/maps/walkTest.js';
+import { grantMatchRewards } from '/src/mp/tdm/rewards.js';
+import { dnState, makeSkyDome, applySky } from '/src/game/daynight.js';
+
+const SHOTS = {
+  ghostblock: {
+    overview: { pos: [36, 30, 40], at: [0, 0.5, 0], fov: 46 },
+    ground: { pos: [-2.2, 1.65, -6], at: [3, 1.2, 8], fov: 62 },
+    spawn: { pos: [10, 2.4, -29.2], at: [-6, 1.6, -20], fov: 58 },
+    feature: { pos: [-14, 1.65, 8], at: [-22, 2.6, 0], fov: 58 },
+  },
+  mall: {
+    overview: { pos: [38, 32, 42], at: [0, 1, 0], fov: 46 },
+    ground: { pos: [0.6, 1.8, -17.4], at: [0.2, 1.35, -1], fov: 62 },
+    spawn: { pos: [0, 1.7, -28.4], at: [0, 2.4, -16], fov: 58 },
+    feature: { pos: [-1.2, 2.6, 9], at: [-12, 1.6, 0], fov: 52 },
+  },
+  dockyard: {
+    overview: { pos: [28, 26, 36], at: [4, 1, 0], fov: 50 },
+    ground: { pos: [-6.2, 2.4, 10], at: [6, 1.6, -2], fov: 58 },
+    spawn: { pos: [12, 1.7, -28.2], at: [10, 1.6, -16], fov: 58 },
+    feature: { pos: [1, 5, -16], at: [4, 2.2, 2], fov: 52 },
+  },
+  station: {
+    overview: { pos: [40, 32, 42], at: [0, 0.5, 0], fov: 48 },
+    ground: { pos: [-8, 1.65, -2], at: [-18, 2, -8], fov: 60 },
+    spawn: { pos: [0, 1.7, -28.4], at: [0, 1.6, -16], fov: 58 },
+    feature: { pos: [8, 3.2, 5], at: [18, 3.4, 16], fov: 52 },
+  },
+};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMappingExposure = 1;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const sky = makeSkyDome(280);
+scene.add(sky);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 1);
+const sun = new THREE.DirectionalLight(0xffffff, 1);
+scene.add(hemi, sun, sun.target);
+const cam = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 500);
+let arena = null, mapId = null, quality = null;
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / Math.max(1, innerHeight);
+  cam.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+function applyPhase(phase, shot) {
+  const p = phase === 'night' ? 0 : 0.5;
+  const S = dnState(p);
+  applySky(sky.userData.U, S);
+  scene.background = S.hor.clone();
+  scene.fog = new THREE.FogExp2(S.fog.getHex(), (shot === 'overview' ? 0.0065 : 0.013) * S.fogMul);
+  hemi.color.copy(S.hs); hemi.groundColor.copy(S.hg); hemi.intensity = S.hemiI;
+  sun.color.copy(S.sun); sun.intensity = S.sunI;
+  sun.position.copy(S.sunDir).multiplyScalar(80);
+  renderer.toneMappingExposure = S.exp;
+  return S;
+}
+
+async function prepare(id, q) {
+  if (arena) { try { arena.dispose(); } catch (e) { /* gl */ } arena = null; }
+  mapId = id; quality = q;
+  const spec = TDM_MAPS.find(m => m.id === id);
+  if (!spec) throw new Error('unknown map ' + id);
+  arena = spec.build(scene, { quality: q });
+  const audit = auditArena(arena, { quality: q });
+  return { id, quality: q, stats: arena.stats, audit };
+}
+
+function frame(phase, shot) {
+  const spec = SHOTS[mapId] && SHOTS[mapId][shot];
+  if (!spec || !arena) throw new Error('no shot ' + mapId + ' ' + shot);
+  applyPhase(phase, shot);
+  cam.fov = spec.fov;
+  cam.aspect = innerWidth / Math.max(1, innerHeight);
+  cam.updateProjectionMatrix();
+  cam.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+  cam.lookAt(spec.at[0], spec.at[1], spec.at[2]);
+  sun.target.position.set(0, 0, 0);
+  sun.target.updateMatrixWorld();
+  if (arena.updateRoofs) arena.updateRoofs(spec.pos[0], spec.pos[2]);
+  renderer.render(scene, cam);
+  return true;
+}
+
+function showRewards(opts) {
+  const r = grantMatchRewards(opts || { mode: 'tdm', won: true, kills: 8, mvp: true, save: { xp: 0, level: 1, cash: 0, cosmetics: [] } });
+  const card = document.getElementById('card');
+  card.style.display = 'block';
+  card.innerHTML = '<h2>Match over · Crossfire Mall</h2>' + r.lines.map(l => '<div class="line">' + l + '</div>').join('') + '<div class="sub">Your team won. Wear the new gear from the closet.</div>';
+  return r;
+}
+function hideRewards() { document.getElementById('card').style.display = 'none'; }
+
+window.__tdm = { prepare, frame, showRewards, hideRewards, maps: TDM_MAPS.map(m => m.id) };
+window.__tdmReady = true;
+</script>
+</body></html>

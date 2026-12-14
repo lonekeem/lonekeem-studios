@@ -62,6 +62,12 @@ window.__atq = { get story() { return STORY; }, get audio() { return audio; }, v
   leaveApp, returnApp, isAway,
   reloadSave: () => { save = loadSave(LS) || save; try { refreshTitleProgress(); } catch (e) {} }, reloadSettings: o => { if (!o || typeof o !== 'object') return; const keep = { qual: S.qual, btnLay: S.btnLay, ctlRev: S.ctlRev, hudv2: S.hudv2 }; Object.assign(S, o, keep); saveS(); try { applyCtl(); } catch (e) { } try { applyS(); } catch (e) { } }, /* v1.9.85/v1.9.106 cloud saves: quality, button layout, and hudv2 stay per device */ openTownShop, closeTownShop,
   openSettings: (from) => openSettingsFrom(from) }; // cloud sync: refresh in-memory save + Continue. Never call toTitle()/showScreen here — #online is a .screen, so that would hide the lobby and kick a signed-in player back to the menu.
+// TDM maps (wip/tdm-maps): lazy chunk so story boot stays light. Match XP / cash / cosmetics go through grantMatchRewards only.
+// Season pass, dailies and ranked listen for `atq:match-rewards`. registerTdmMap is not on main yet — see src/mp/tdm/maps/index.js.
+window.__atqTdm = {
+  maps: () => import('./mp/tdm/maps/index.js'),
+  grantMatchRewards: (opts) => import('./mp/tdm/rewards.js').then((m) => m.grantMatchRewards(opts)),
+};
 try { audio.loadTracks(); } catch (e) { /* ignore */ }
 
 function showScreen(id) { $$('.screen').forEach(s => s.classList.add('hidden')); if (id) $(id).classList.remove('hidden'); try { syncRotateBtn(); } catch (e) {}

@@ -11,6 +11,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { makeTdmTextures, makeSignAtlas } from './textures.js';
 
 export const TDM_HALF = 32;
+/** Same rise/run K.stairs uses, so a landing can be placed on the last step. */
+export function stairRun(y1, rise = .24, run = .42) { const n = Math.ceil(y1 / rise); return { n, rise: y1 / n, run, len: n * run }; }
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const TILE = { asphalt: 7, concrete: 3, plaster: 3, brick: 2.4, siding: 2.4, roof: 2.6, grass: 5, dirt: 4, metal: 2.6, tile: 2.4, wood: 2.2, chain: 1.6, water: 9 };
 const FACE_UV = new Set(['window', 'sign']);
@@ -146,6 +148,30 @@ export function createKit(scene, { origin = new THREE.Vector3(), quality = 'auto
     K.colR(cx, cz, L, .55, ry, rows * .27 + .02, 'sandbags', true); };
   /** wall slab (axis aligned) with an optional collider */
   K.slab = (mat, x0, x1, z0, z1, y0, y1, color, tag = 'wall') => { K.bx(mat, x0, x1, y0, y1, z0, z1, color); if (tag && y0 <= .01) K.wall(x0, x1, z0, z1, y1, tag); };
+  /**
+   * Axis-aligned wall with door gaps. axis 'x' = the wall runs along x at z = fixed; axis 'z' = runs along z at x = fixed.
+   * gaps: [{ at, w }] openings along the run. The opening is walkable; a header from 2.25 m up is visual only (no collider).
+   */
+  K.wallRun = (axis, fixed, a0, a1, y1, gaps, mat, color, tag = 'wall') => {
+    const th = .26, head = 2.25, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+    const opens = (gaps || []).map(g => ({ a: g.at - (g.w || 1.4) / 2, b: g.at + (g.w || 1.4) / 2 })).filter(g => g.b > lo && g.a < hi).sort((p, q) => p.a - q.a);
+    const spans = []; let t = lo;
+    for (const g of opens) { const ga = Math.max(lo, g.a), gb = Math.min(hi, g.b); if (ga > t + .02) spans.push([t, ga, true]); spans.push([ga, gb, false]); t = gb; }
+    if (hi > t + .02) spans.push([t, hi, true]);
+    const trim = '#efe9dc';
+    for (const [a, b, solid] of spans) {
+      const y0 = solid ? 0 : head;
+      if (axis === 'x') {
+        K.bx(mat, a, b, y0, y1, fixed - th / 2, fixed + th / 2, color);
+        if (solid) K.wall(a, b, fixed - th / 2, fixed + th / 2, y1, tag);
+        else { K.bx('vc', a - .07, a + .02, 0, head + .06, fixed - th / 2 - .03, fixed + th / 2 + .03, trim); K.bx('vc', b - .02, b + .07, 0, head + .06, fixed - th / 2 - .03, fixed + th / 2 + .03, trim); }
+      } else {
+        K.bx(mat, fixed - th / 2, fixed + th / 2, y0, y1, a, b, color);
+        if (solid) K.wall(fixed - th / 2, fixed + th / 2, a, b, y1, tag);
+        else { K.bx('vc', fixed - th / 2 - .03, fixed + th / 2 + .03, 0, head + .06, a - .07, a + .02, trim); K.bx('vc', fixed - th / 2 - .03, fixed + th / 2 + .03, 0, head + .06, b - .02, b + .07, trim); }
+      }
+    }
+  };
 
   /**
    * K.house(o): enterable two-storey house shell (ground floor walkable; upper storey is the facade - the town grid is 2-D, so no stacked floors).
