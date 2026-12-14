@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.245 update
+export const HIGHLIGHTS = [ // v1.9.246 update
+  { ic: '🎄', b: 'Holiday Events', s: 'The game now changes for Christmas, New Year, Valentine’s Day, Halloween and more. Each season turns on by itself on its dates, with its own look on the menu, a small event banner, and decorations around town like snow, a snowman, gifts or pumpkins.' },
   { ic: '🐶', b: 'Pet Companions', s: 'Adopt a pet that follows you around in Story, Survival and the online town. Pick your pet from the new Pets button on the main menu or in My Character, and give it a name. Some pets help out, like dogs that bring you zombie drops.' },
   { ic: '🧱', b: 'No More Walking Through Walls', s: 'Players can no longer slip through walls, fences, poles, steps or props, even when the game lags for a moment. Jumping or climbing onto things still works.' },
   { ic: '🏠', b: 'Build Your Own Base in the Town', s: 'In Quiet Falls multiplayer, tap a house to claim it as your base. Tap a big piece icon to put up walls, gates, spike traps, a lookout or an auto turret, then tap the big check mark. Quick Fortify walls up your doors and windows in one tap, and Repair all fixes everything at once. Invite friends to build with you, and defend your base from zombies, especially on horde nights.' },
