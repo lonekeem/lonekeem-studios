@@ -3,9 +3,9 @@
 // 3) else a built-in WebAudio synth (the goofy taunts). Nothing is probed at runtime, so no 404s.
 // Names: taunt1-6, hunt_start, hide_tick, found, wrong_hit, round_win, round_lose, paint_stroke, disguise_pop.
 const FILES = (() => { try { return Object.keys(import.meta.glob('/public/audio/prophunt/*.mp3', { query: '?url', import: 'default' })).map(k => k.replace(/^.*\//, '').replace(/\.mp3$/, '')); } catch (e) { return []; } })();
-const REUSE = { hunt_start: 'sfx/veh/police/horn.mp3', hide_tick: 'sfx/ui_tap.mp3', found: 'sfx/punch2.mp3', wrong_hit: 'sfx/metal2.mp3', round_win: 'sfx/coins.mp3', round_lose: 'sfx/ui_back.mp3', paint_stroke: 'sfx/cloth0.mp3', disguise_pop: 'sfx/cloth1.mp3' };
-const RATE = { paint_stroke: 1.5, disguise_pop: .8, found: 1.1 };
-export const PH_SOUNDS = ['taunt1', 'taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'hunt_start', 'hide_tick', 'found', 'wrong_hit', 'round_win', 'round_lose', 'paint_stroke', 'disguise_pop'];
+const REUSE = { hunt_start: 'sfx/veh/police/horn.mp3', hide_tick: 'sfx/ui_tap.mp3', found: 'sfx/punch2.mp3', wrong_hit: 'sfx/metal2.mp3', round_win: 'sfx/coins.mp3', round_lose: 'sfx/ui_back.mp3', paint_stroke: 'sfx/cloth0.mp3', disguise_pop: 'sfx/cloth1.mp3', splat: 'sfx/acid_splat0.mp3', reload: 'sfx/click_pistol.mp3', reload_done: 'sfx/click_revolver.mp3' };
+const RATE = { paint_stroke: 1.5, disguise_pop: .8, found: 1.1, splat: 1.35, reload_done: 1.2 };
+export const PH_SOUNDS = ['taunt1', 'taunt2', 'taunt3', 'taunt4', 'taunt5', 'taunt6', 'hunt_start', 'hide_tick', 'found', 'wrong_hit', 'round_win', 'round_lose', 'paint_stroke', 'disguise_pop', 'blast', 'splat', 'whoosh', 'dash', 'count', 'hitmark', 'reload', 'reload_done', 'popper'];
 export function createPhSfx(getCtx) {
   const buf = new Map(), loading = new Set(); let lastSwish = 0;
   const base = (() => { try { return import.meta.env.BASE_URL || '/'; } catch (e) { return '/'; } })();
@@ -29,6 +29,15 @@ export function createPhSfx(getCtx) {
     round_win: (ac, d, t) => { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(ac, d, 'triangle', t + i * .12, i === 5 ? .45 : .12, f, f, .4)); },
     round_lose: (ac, d, t) => { [392, 370, 349, 262].forEach((f, i) => tone(ac, d, 'triangle', t + i * .2, i === 3 ? .6 : .18, f, i === 3 ? 220 : f, .35)); },
     paint_stroke: (ac, d, t) => { noise(ac, d, t, .16, .35, 1800, 600); },
+    blast: (ac, d, t) => { noise(ac, d, t, .09, .7, 1400, 260); tone(ac, d, 'sine', t, .09, 170, 55, .5); },
+    splat: (ac, d, t) => { noise(ac, d, t, .12, .5, 900, 300); },
+    whoosh: (ac, d, t) => { noise(ac, d, t, .55, .4, 250, 2600); },
+    dash: (ac, d, t) => { noise(ac, d, t, .25, .45, 500, 2200); },
+    count: (ac, d, t) => { tone(ac, d, 'sine', t, .12, 880, 880, .35); },
+    hitmark: (ac, d, t) => { tone(ac, d, 'sine', t, .05, 1900, 1700, .25); },
+    popper: (ac, d, t) => { noise(ac, d, t, .08, .9, 2500, 700); tone(ac, d, 'sine', t, .12, 420, 140, .5); noise(ac, d, t + .06, .35, .18, 5000, 3000); },
+    reload: (ac, d, t) => { noise(ac, d, t, .05, .5, 3000, 2000); noise(ac, d, t + .5, .06, .5, 2500, 1500); },
+    reload_done: (ac, d, t) => { noise(ac, d, t, .05, .6, 3500, 1800); },
     disguise_pop: (ac, d, t) => { noise(ac, d, t, .25, .5, 3000, 400); tone(ac, d, 'sine', t, .18, 300, 900, .4); },
   };
   /** play a sound; vol 0..1 (already distance-scaled by the caller) */
