@@ -190,11 +190,41 @@ export function attachTdm(ctx) {
     const list = (col.list || []).filter(c => c.active !== false && c.x1 > x0 && c.x0 < x0 + nx * C && c.z1 > z0 && c.z0 < z0 + nz * C);
     for (const c of list) { for (let i = Math.max(0, Math.floor((c.x0 - x0) / C)); i <= Math.min(nx - 1, Math.floor((c.x1 - x0) / C)); i++) for (let j = Math.max(0, Math.floor((c.z0 - z0) / C)); j <= Math.min(nz - 1, Math.floor((c.z1 - z0) / C)); j++) { const k = i * 4096 + j; let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(c); } }
     grid = { C, x0, z0, nx, nz, cells, list }; }
-  function solidPt(x, y, z) { if (!grid) return false; const i = Math.floor((x - grid.x0) / grid.C), j = Math.floor((z - grid.z0) / grid.C); const a = grid.cells.get(i * 4096 + j); if (!a) return false; const fy = floorY();
-    for (const c of a) { if (c.active === false) continue; if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) { if (c.h == null || y < fy + c.h) return true; } } return false; }
-  /** first wall hit along a ray (distance), or maxT */
-  function clipRay(ray, maxT) { const o = ray.origin, d = ray.direction; for (let t = .5; t < maxT; t += .25) { if (solidPt(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t)) return Math.max(.3, t - .1); } return maxT; }
-  function los(x0, y0, z0, x1, y1, z1) { const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0); const n = Math.ceil(L / .4); for (let i = 1; i < n; i++) { const k = i / n; if (solidPt(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k)) return false; } return true; }
+  // Colliders the segment actually crosses. A 0.25 m point sample steps over a 0.22 m wall, so bots shot through fences and thin walls.
+  function cellsAlong(x0, z0, x1, z1) {
+    const C = grid.C, seen = new Set(), out = [];
+    const push = (ii, jj) => { const a = grid.cells.get(ii * 4096 + jj); if (!a) return; for (const c of a) if (!seen.has(c)) { seen.add(c); out.push(c); } };
+    let i = Math.floor((x0 - grid.x0) / C), j = Math.floor((z0 - grid.z0) / C);
+    const iEnd = Math.floor((x1 - grid.x0) / C), jEnd = Math.floor((z1 - grid.z0) / C);
+    const dx = x1 - x0, dz = z1 - z0, di = Math.sign(dx), dj = Math.sign(dz);
+    push(i, j);
+    let tX = Infinity, tZ = Infinity, sX = Infinity, sZ = Infinity;
+    if (dx) { const edge = di > 0 ? (i + 1) * C : i * C; tX = (edge - (x0 - grid.x0)) / dx; sX = (di * C) / dx; }
+    if (dz) { const edge = dj > 0 ? (j + 1) * C : j * C; tZ = (edge - (z0 - grid.z0)) / dz; sZ = (dj * C) / dz; }
+    for (let n = 0; n < 64 && (i !== iEnd || j !== jEnd); n++) { if (tX < tZ) { i += di; tX += sX; } else { j += dj; tZ += sZ; } push(i, j); }
+    return out;
+  }
+  function rayRect(ox, oy, oz, dx, dy, dz, c, maxT) {
+    if (c.active === false) return null;
+    let t0 = 0, t1 = maxT;
+    for (const [dir, o, mn, mx] of [[dx, ox, c.x0, c.x1], [dz, oz, c.z0, c.z1]]) {
+      if (Math.abs(dir) < 1e-8) { if (o <= mn || o >= mx) return null; continue; }
+      let ta = (mn - o) / dir, tb = (mx - o) / dir; if (ta > tb) { const s = ta; ta = tb; tb = s; }
+      if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; if (t0 > t1) return null;
+    }
+    if (t0 < 0 || t1 < 0 || t0 > maxT) return null; // t0 < 0: the ray starts inside this box (don't eat the shot)
+    const fy = floorY(); if (c.h != null && oy + dy * t0 >= fy + c.h) return null;
+    return t0;
+  }
+  /** first wall hit along a ray (distance), or maxT. Exact against the box, so a thin fence still stops the bullet. */
+  function clipRay(ray, maxT) {
+    if (!grid || !(maxT > 0)) return maxT;
+    const o = ray.origin, d = ray.direction, x1 = o.x + d.x * maxT, z1 = o.z + d.z * maxT;
+    let best = maxT;
+    for (const c of cellsAlong(o.x, o.z, x1, z1)) { const t = rayRect(o.x, o.y, o.z, d.x, d.y, d.z, c, maxT); if (t != null && t < best) best = t; }
+    return best;
+  }
+  function los(x0, y0, z0, x1, y1, z1) { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return true; const t = clipRay({ origin: { x: x0, y: y0, z: z0 }, direction: { x: dx / L, y: dy / L, z: dz / L } }, L); return t >= L - 0.02; }
   const blocked = (x, z, r = .35) => { try { return !!col.hit(x, z, r); } catch (e) { return false; } };
   const inMap = (x, z, pad = .8) => !!MAP && Math.abs(x - MAP.center.x) < MAP.hw - pad && Math.abs(z - MAP.center.z) < MAP.hd - pad;
   function slide(a, dx, dz, r = .35) { const nx = a.x + dx, nz = a.z + dz; if (!blocked(nx, nz, r) && inMap(nx, nz)) { a.x = nx; a.z = nz; return true; } if (!blocked(nx, a.z, r) && inMap(nx, a.z)) { a.x = nx; return true; } if (!blocked(a.x, nz, r) && inMap(a.x, nz)) { a.z = nz; return true; } return false; }

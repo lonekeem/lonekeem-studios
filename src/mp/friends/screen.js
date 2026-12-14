@@ -169,7 +169,7 @@ async function addCode(input) {
     const m = explain(e);
     say(/not found/i.test(m) ? 'Code not found. Check the code and try again.' : /already friends/i.test(m) ? 'You are already friends with that player.' : m, 'err');
   }
-  await refresh();
+  await refresh(true);
 }
 async function playParty() {
   try {
@@ -199,9 +199,10 @@ async function act(fn, ok) {
   await refresh();
 }
 
-export async function refresh() {
+export async function refresh(force) {
   if (!root || !root.classList.contains('on')) return null;
-  if (document.activeElement && document.activeElement.id === 'afCode') return null;
+  // A typed code must survive the background refresh. An Add / Enter has to rebuild the list even while the box is still focused.
+  if (!force && document.activeElement && document.activeElement.id === 'afCode') return null;
   await warmNames();
   const home = await loadHome();
   paint(home);
