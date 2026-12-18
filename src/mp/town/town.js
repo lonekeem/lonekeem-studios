@@ -11,6 +11,7 @@ import { myStatus, sendChatChecked, flagChat, chatSeverity, AUTOKICK_NOTICE, rec
 import * as THREE from 'three';
 import { loadBase, Avatar } from '../avatar.js';
 import { dress } from '../dress.js';
+import { normalize as normalizeLook } from '../look.js';
 import { animate } from '../anim.js';
 import { poseChair } from '../chair.js';
 import { addSeat, byId, nearestSeat, occupy, release, slotWorld, applySit, applySleep, clearPose, besideSeat, playSit, playSleep, playStand, restLabel, HEAL_PS, pickRestCam, sleepYaw } from './rest.js';
@@ -314,8 +315,37 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const heavyAir = k => { const sp = Math.abs(k.v || 0), now = performance.now(); k._abMax = Math.max(k._abMax || 0, sp); try { if (sp < .5 && k._abMax > 3.6) { k._abMax = 0; aud.airBrake && aud.airBrake(carPos(k), 1); } else if (k.brk > .55 && sp > 3 && now - (k._abAt || 0) > 1500) { k._abAt = now; aud.airBrake && aud.airBrake(carPos(k), .45); } } catch (e) { /* aud */ } };
   const applyHitch = e => { const car = carBy(e.c), tr = carMgr.trailerBy(e.tr); if (!car || !tr) return; try { if (e.on) { if (tr.cab && tr.cab !== car) carMgr.uncouple(tr.cab); if (car.trailer && car.trailer !== tr) carMgr.uncouple(car); if (car.trailer !== tr) { tr.W = W; tr.hook(car, true); } } else { if (tr.cab) { tr.W = W; tr.unhook(); } if (Number.isFinite(e.x) && Number.isFinite(e.z)) { tr.x = e.x; tr.z = e.z; tr.ry = e.ry || tr.ry; tr.place(); } } aud.hitchClunk && aud.hitchClunk(carPos(car), e.on ? 1 : 0); } catch (err) { /* hitch */ } };
   const S = { roll: 0, atk: 0, atkHit: 0, vy: 0, y: 0, crouch: false, aim: false, shotT: 0, stun: 0, combo: 0, spd: 0 }; const startX = Number.isFinite(opts.x) ? opts.x : SPAWN.x, startZ = Number.isFinite(opts.z) ? opts.z : SPAWN.z; const me = { av: null, y: 0, x: startX, z: startZ, ry: SPAWN.ry, sp: 0, drv: null, hp: 100, swing: 0, dead: 0, hitCd: 0, prot: 0 }; const remotes = new Map();
-  const mkAvatar = async lk => { const L0 = withShopBag(lk || {}); const bare = !L0.exclusive && !L0.skin && !L0.v; const storyDefault = L0.exclusive === 'skin.keem_story' && !isKeemCustomLook(L0); const L = applyCosLook(L0, storyDefault || bare); /* AQG-121 equipped cosmetics laid over a copy of the look */ /* v1.9.54: a look with no dress data shows Keem instead of an undressed base body. Customized Lone Keem uses the modular Avatar. */ let av = null; if (storyDefault || bare) { try { av = await makeKeemChar(bare ? null : L); } catch (e) { console.warn('keem', e); } } if (!av) { const base = L.base || 'mp_m1'; const tpl = await loadBase(base); av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); } if (L.exclusive === 'skin.keem_story') av.isKeem = true; } try { const { applyBackBag } = await import('../bagWear.js'); await applyBackBag(av, L); } catch (e) { console.warn('shop bag', e); } try { const tk = (storyDefault || bare) ? cosStoryTints(L.cos) : {}; if (Object.keys(tk).length && av.skin) applyStoryTints(av, { sk: Object.assign(storyTints(L), tk) }); av._cosSkin = (L.cos && L.cos.s) || null; av._cos = L.cos || null; } catch (e) { console.warn('cosmetics', e); } return av; };
-  me.av = await mkAvatar(look); scene.add(me.av.root); try { attachClanBadge(me.av, clan, THREE); } catch (e) { console.warn('clan badge', e); } net.me.rk = myLv(); let myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag);
+  const mkAvatar = async (lk, { local: isLocal = false } = {}) => {
+    const raw = lk ? Object.assign({}, lk, lk.acc ? { acc: Object.assign({}, lk.acc) } : {}) : {};
+    const L0 = isLocal ? withShopBag(raw) : raw;
+    const bare = !L0.exclusive && !L0.skin && !L0.v;
+    const storyDefault = L0.exclusive === 'skin.keem_story' && !isKeemCustomLook(L0);
+    let L = applyCosLook(L0, storyDefault || bare) || L0; /* AQG-121 equipped cosmetics laid over a copy of the look */
+    if (!storyDefault && !bare) {
+      try {
+        const norm = normalizeLook(L);
+        for (const k of ['exclusive', 'keemCustom', 'cos', 'sk', 'pt', 'wtitle', 'clan', 'voice', 'exact', 'outfit']) if (L[k] !== undefined) norm[k] = L[k];
+        if (L.acc && L.acc.bag) norm.acc.bag = Object.assign({}, L.acc.bag);
+        L = norm;
+      } catch (e) { /* keep L */ }
+    }
+    /* v1.9.54: a look with no dress data shows Keem instead of an undressed base body. Customized Lone Keem uses the modular Avatar. */
+    let av = null;
+    if (storyDefault || bare) { try { av = await makeKeemChar(bare ? null : L); } catch (e) { console.warn('keem', e); } }
+    if (!av) {
+      const base = L.base || 'mp_m1';
+      const tpl = await loadBase(base);
+      av = new Avatar(tpl);
+      try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('dress', e); }
+      try { av.motion = await makeMotion(av); } catch (e) { console.warn('motion', e); }
+      if (L.exclusive === 'skin.keem_story') av.isKeem = true;
+    }
+    try { const { applyBackBag } = await import('../bagWear.js'); await applyBackBag(av, L); } catch (e) { console.warn('shop bag', e); }
+    try { const tk = (storyDefault || bare) ? cosStoryTints(L.cos) : {}; if (Object.keys(tk).length && av.skin) applyStoryTints(av, { sk: Object.assign(storyTints(L), tk) }); av._cosSkin = (L.cos && L.cos.s) || null; av._cos = L.cos || null; } catch (e) { console.warn('cosmetics', e); }
+    return av;
+  };
+  me.look = look;
+  me.av = await mkAvatar(look, { local: true }); scene.add(me.av.root); try { attachClanBadge(me.av, clan, THREE); } catch (e) { console.warn('clan badge', e); } net.me.rk = myLv(); let myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag);
   // ---- bodies (persistent corpses, drawn by the zombies module if present) ----
   // sounds: the story game's AudioSys (samples + synth fallback); fails silent if audio is blocked
   const aud = (useG && G.audio) ? G.audio : (window.__atq && window.__atq.audio) || new AudioSys({ vol: .9, music: .5, sfxVol: 1, voiceVol: 1, voices: true }); // reuse the title's already-unlocked context when there is one (iOS) try { aud.init(); } catch (e) { /* no audio */ }
@@ -764,7 +794,17 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     add('Achievements', { on: { click: () => { import('../../ui/achievements.js').then(m => m.openAch()).catch(() => {}); } } }); // AQG-139
     if (FARM && FARM.deliveryActive && FARM.deliveryActive()) add('Abandon delivery', { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } FARM.abandonDelivery(); } } });
     if (STORY && STORY.active()) add('Abandon mission', { on: { click: () => { setPauseVis(false); try { aud.resumeAll(); } catch (e) { /* ignore */ } STORY.abandon(); } } });
-    add('Change look', { on: { click: () => { net.me.look.__edit = 1; exit(true); } } });
+    add('Change look', { on: { click: async () => {
+      setPauseVis(false);
+      try {
+        const [{ openProfileScreen }, chars] = await Promise.all([import('../cloud.js'), import('../chars.js')]);
+        const sid = chars.getActiveId && chars.getActiveId();
+        await openProfileScreen('edit', { slotId: sid });
+        const nl = chars.getPlayLook && chars.getPlayLook(chars.getActiveId && chars.getActiveId());
+        if (nl) await wearLook(Object.assign({}, nl));
+      } catch (e) { console.warn('[town] change look', e); }
+      try { aud.resumeAll(); } catch (e) { /* ignore */ }
+    } } });
     if (isStaffRole(net.me.role)) {
       add('Staff tools', { on: { click: () => { openStaffSheet(); } } });
     }
@@ -1268,7 +1308,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     if (PGA && PGA.photo) photoApply(PGA); /* PHOTO-HOOK: free photo camera */
     renderer.render(scene, cam);
   }
-  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = r.roleOk ? r.role : null; if (p.clan !== undefined) r.clan = p.clan || null; /* AQG-126: checks only from the server role, never the hello payload */ if (!p.look) return; r.look = p.look; const av = await mkAvatar(p.look); if (r.av) { if (r.bub) { rmTag(r.bub); r.bub = null; } scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, 0, r.z); av.root.rotation.y = r.ry; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } try { r.dogId = cosClean(p.look.cos).d || null; r.dogOwner = r.dogOwner || (() => { const ar = r.av && r.av.root; return { x: ar ? ar.position.x : r.x, y: ar ? ar.position.y : 0, z: ar ? ar.position.z : r.z, ry: ar ? ar.rotation.y : (r.ry || 0), car: !!(r.drv || r.ride), dead: !ar || !ar.parent || ar.visible === false }; }); if (DOGS) DOGS.setRemote(p.id, r.dogId, r.dogOwner); } catch (e) { /* peer dog */ } try { const pt = p.look && p.look.pt; r.petId = (pt && pt.i) || null; r.petName = (pt && pt.n) || ''; if (PETS) PETS.syncRemote(p.id); } catch (e) { /* PETS */ } if (r.tag) rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); r.wt = (p.look && p.look.wtitle) || null; r.rk = p.rk | 0; scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); const nr = (hit && hit.role) || null; r.roleOk = true; if (nr !== r.role) { r.role = nr; chatLog.forEach(m => { if (m.uid === r.uid) m.role = nr; }); renderChat(); if (r.tag) rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); } }).catch(() => {}); };
+  net.onHello = async p => { let r = remotes.get(p.id); if (!r) { r = { id: p.id, x: 0, y: 0, z: 0, ry: 0, sp: 0 }; remotes.set(p.id, r); } r.uid = p.uid || r.uid || null; r.name = p.name || r.name; r.role = r.roleOk ? r.role : null; if (p.clan !== undefined) r.clan = p.clan || null; /* AQG-126: checks only from the server role, never the hello payload */ if (!p.look) return; r.look = p.look; const gen = (r._avGen = (r._avGen || 0) + 1); const av = await mkAvatar(p.look, { local: false }); if (remotes.get(p.id) !== r || r._avGen !== gen) { try { av.dispose(); } catch (e) { /* stale */ } return; } if (r.av) { if (r.bub) { rmTag(r.bub); r.bub = null; } scene.remove(r.av.root); r.av.dispose(); } r.av = av; try { computeTagY(av); } catch (e) { /* tag */ } r.gm = null; r.g = 0; /* v1.9.103: a rebuilt avatar starts posed where the player stands (no T-pose / origin flash) and re-mounts the held gun */ try { av.root.position.set(r.x, r.y || 0, r.z); av.root.rotation.y = r.ry; if (r.drv || r.ride) av.root.visible = false; if (av.motion && av.motion.play) { av.motion.play('Idle_Loop'); av.motion.mixer && av.motion.mixer.update(0); } } catch (e) { /* pose */ } scene.add(av.root); try { attachClanBadge(av, p.clan, THREE); } catch (e) { /* badge */ } try { r.dogId = cosClean(p.look.cos).d || null; r.dogOwner = r.dogOwner || (() => { const ar = r.av && r.av.root; return { x: ar ? ar.position.x : r.x, y: ar ? ar.position.y : 0, z: ar ? ar.position.z : r.z, ry: ar ? ar.rotation.y : (r.ry || 0), car: !!(r.drv || r.ride), dead: !ar || !ar.parent || ar.visible === false }; }); if (DOGS) DOGS.setRemote(p.id, r.dogId, r.dogOwner); } catch (e) { /* peer dog */ } try { const pt = p.look && p.look.pt; r.petId = (pt && pt.i) || null; r.petName = (pt && pt.n) || ''; if (PETS) PETS.syncRemote(p.id); } catch (e) { /* PETS */ } if (r.tag) rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); r.wt = (p.look && p.look.wtitle) || null; r.rk = p.rk | 0; scene.add(r.tag); if (r.uid) staffBadges([r.uid]).then(rows => { const hit = (rows || []).find(x => x.user_id === r.uid); const nr = (hit && hit.role) || null; r.roleOk = true; if (nr !== r.role) { r.role = nr; chatLog.forEach(m => { if (m.uid === r.uid) m.role = nr; }); renderChat(); if (r.tag) rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); } }).catch(() => {}); };
   net.onRank = p => { const r = remotes.get(p.id); if (!r || !r.av || !r.tag) return; r.rk = p.rk | 0; rmTag(r.tag); r.tag = nameTag(p.name || 'Player', p.clan, r.role, titleName(p.look && p.look.wtitle), p.rk); scene.add(r.tag); }; // AQG-127: rank-up re-draws only the nametag
   net.onLeave = p => { for (const car of cars) { if (car.driver === p.id) { car.driver = null; car.net = null; car.engine = false; } if (car.removePax) car.removePax(p.id); } try { for (const s of (W.seats || [])) release(s, p.id); } catch (e) { /* rest */ } const r = remotes.get(p.id); if (r) { try { unseatAvatar(r.av && r.av.root); } catch (e) { /* seat */ } if (r.bub) { rmTag(r.bub); r.bub = null; } r.av && (scene.remove(r.av.root), r.av.dispose()); r.tag && rmTag(r.tag); remotes.delete(p.id); } try { DOGS && DOGS.dropRemote(p.id); } catch (e) { /* peer dog */ } try { PETS && PETS.dropRemote(p.id); } catch (e) { /* PETS */ } };
 
@@ -1282,7 +1322,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     const sv = window.__atq && window.__atq.save;
     try { bag.cap = bagCapOf(sv); } catch (e) { /* cap */ }
     try { withShopBag(look, sv); } catch (e) { /* look */ }
-    if (net && net.me) { net.me.look = look; try { net.hello(); } catch (e) {} }
+    if (net && net.me) { net.me.look = look; try { net.broadcastLook ? net.broadcastLook(look, true) : net.hello(null, true); } catch (e) {} }
     try { const { applyBackBag } = await import('../bagWear.js'); await applyBackBag(me && me.av, look, sv); } catch (e) { console.warn('shop bag', e); }
   };
   const applyCosmetics = async () => { // AQG-121: re-dress after a Cosmetics Shop buy / equip (rebuilds the avatar like Change look; peers get the new ids in the hello)
@@ -1297,14 +1337,39 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   };
   const wearLook = async (lk) => {
     if (!lk) return;
-    if (!lk.exclusive) delete look.exclusive; if (!lk.sk) delete look.sk; // switching bodies must not keep the old Story Keem flag / colours
-    Object.assign(look, lk);
+    const isFull = !!(lk.v != null || lk.base || lk.skin || lk.worn || lk.acc);
+    if (isFull) {
+      const keepCos = look.cos, keepPt = look.pt, keepWt = look.wtitle, keepClan = look.clan;
+      for (const k of Object.keys(look)) delete look[k];
+      Object.assign(look, lk);
+      if (lk.cos === undefined && keepCos) look.cos = keepCos;
+      if (lk.pt === undefined && keepPt) look.pt = keepPt;
+      if (lk.wtitle === undefined && keepWt) look.wtitle = keepWt;
+      if (lk.clan === undefined && keepClan) look.clan = keepClan;
+    } else {
+      if (!lk.exclusive) delete look.exclusive; if (!lk.sk) delete look.sk; // switching bodies must not keep the old Story Keem flag / colours
+      Object.assign(look, lk);
+    }
     try { withShopBag(look); } catch (e) { /* bag */ }
-    if (net && net.me) { net.me.look = look; try { net.hello(); } catch (e) {} }
-    const old = me.av; const held = GS.shown; const av = await mkAvatar(look);
+    me.look = look;
+    if (net && net.me) {
+      net.me.look = look;
+      if (look.name && look.name !== net.me.name) {
+        net.me.name = look.name;
+        if (myTag) { rmTag(myTag); myTag = nameTag(net.me.name, clan, net.me.role, null, net.me.rk); scene.add(myTag); }
+      }
+      try { net.broadcastLook ? net.broadcastLook(look, true) : net.hello(null, true); } catch (e) {}
+    }
+    const gen = (me._avGen = (me._avGen || 0) + 1);
+    const held = GS.shown;
+    const av = await mkAvatar(look, { local: true });
+    if (me._avGen !== gen) { try { av.dispose(); } catch (e) { /* stale */ } return; }
+    const old = me.av;
     if (old && old.root && old.root.parent) scene.remove(old.root);
     try { if (old && old.dispose) old.dispose(); } catch (e) {}
-    me.av = av; try { computeTagY(av); } catch (e) { /* tag */ } scene.add(av.root);
+    me.av = av;
+    try { av.root.position.set(me.x, me.y || 0, me.z); av.root.rotation.y = me.ry || 0; if (me.drv || rideCar) av.root.visible = false; } catch (e) { /* pose */ }
+    try { computeTagY(av); } catch (e) { /* tag */ } scene.add(av.root);
     try { attachClanBadge(av, (net.me && net.me.clan) || clan, THREE); } catch (e) { /* badge */ }
     GS.shown = null; GS.mesh = null;
     try { if (held) { bag.pref = held; } equipVisual(); } catch (e) {}

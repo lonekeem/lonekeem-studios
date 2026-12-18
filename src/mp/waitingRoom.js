@@ -249,8 +249,9 @@ function buildScene(scene) {
   return { tick, blob: () => { const b = new THREE.Mesh(blobG, blobM); b.renderOrder = 2; return b; }, dispose: () => disp.forEach(d => { try { d.dispose(); } catch (e) { /* ignore */ } }) };
 }
 
-async function mkAvatar(lk) { // same rules as the town (town.js mkAvatar), incl. AQG-121 equipped cosmetics
-  const L0 = withShopBag(lk || {}); const bare = !L0.exclusive && !L0.skin && !L0.v; const storyDefault = L0.exclusive === 'skin.keem_story' && !isKeemCustomLook(L0);
+async function mkAvatar(lk, { local: isLocal = false } = {}) { // same rules as the town (town.js mkAvatar), incl. AQG-121 equipped cosmetics
+  const raw = lk ? Object.assign({}, lk, lk.acc ? { acc: Object.assign({}, lk.acc) } : {}) : {};
+  const L0 = isLocal ? withShopBag(raw) : raw; const bare = !L0.exclusive && !L0.skin && !L0.v; const storyDefault = L0.exclusive === 'skin.keem_story' && !isKeemCustomLook(L0);
   let L = L0; try { L = applyCosLook(L0, storyDefault || bare) || L0; } catch (e) { console.warn('[waiting room] cosmetics', e); }
   let av = null; if (storyDefault || bare) { try { av = await makeKeemChar(bare ? null : L); } catch (e) { console.warn('[waiting room] keem', e); } }
   if (!av) { const base = L.base || 'mp_m1'; const tpl = await loadBase(base); av = new Avatar(tpl); try { dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('[waiting room] dress', e); } try { av.motion = await makeMotion(av); } catch (e) { console.warn('[waiting room] motion', e); } if (L.exclusive === 'skin.keem_story') av.isKeem = true; }
@@ -298,7 +299,7 @@ async function run({ room, title, look, local = false, created = false, customiz
   const stopKeys = e => e.stopPropagation(); root.addEventListener('keydown', stopKeys); root.addEventListener('keyup', stopKeys);
 
   // ---- state ----
-  look = withCos(look); const me = { id: rid(), name: cleanName(look && look.name), look, ready: false, at: Date.now(), cr: created ? 1 : 0, em: '', uid, rk: myLv() || 1, ct: cleanTag(look && look.clan && look.clan.tag), role: null };
+  look = withShopBag(withCos(look) || {}); const me = { id: rid(), name: cleanName(look && look.name), look, ready: false, at: Date.now(), cr: created ? 1 : 0, em: '', uid, rk: myLv() || 1, ct: cleanTag(look && look.clan && look.clan.tag), role: null };
   const peers = new Map(); // id -> { id, name, look, ready, at, cr, em, seen, uid }
   let closed = false, started = false, heardWr = false, lookSig = '', lookAt = 0, cd = null; // cd = { end, by, iv, to } while the Start Match countdown runs
   const hostId = () => { const all = [me, ...peers.values()]; all.sort((a, b) => (b.cr | 0) - (a.cr | 0) || (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1)); return all[0].id; };
@@ -329,7 +330,7 @@ async function run({ room, title, look, local = false, created = false, customiz
     const sig = JSON.stringify(p.look || null); let f = figs.get(p.id);
     if (f && f.sig === sig) return; if (!f) { f = { x: 0, z: 0, tx: 0, tz: 0, gen: 0, tag: el('div', 'wrtag') }; f.x = null; figs.set(p.id, f); tags.append(f.tag); layout(); }
     f.sig = sig; const g = ++f.gen; let av = null;
-    try { av = await mkAvatar(p.look); } catch (e) { console.warn('[waiting room] avatar', e); return; }
+    try { av = await mkAvatar(p.look, { local: p.id === me.id }); } catch (e) { console.warn('[waiting room] avatar', e); return; }
     if (closed || g !== f.gen || !figs.has(p.id)) { try { av.dispose && av.dispose(); } catch (e) { /* ignore */ } return; }
     const old = f.av; f.av = av; f.P = av.motion || av; f.baseS = av.root.scale.x || 1; scene.add(av.root); if (!f.blob) { f.blob = world.blob(); scene.add(f.blob); }
     if (old) { scene.remove(old.root); try { old.dispose && old.dispose(); } catch (e) { /* ignore */ } f.pop = 1; }

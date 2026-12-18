@@ -33,7 +33,8 @@ import { STORY, LOOT, chOf, TOTAL_PAGES, SPEAKER_NAMES, CH_START } from './story
 import { buddyUpdate, buddyReset } from './biscuitBuddy.js';
 import { survivalDogUpdate, survivalDogReset } from './guardDog.js'; // Loyal Survivor Dogs in Survival
 import { petStoryUpdate, petStoryReset } from './pets/story.js'; // PETS: companion in story / survival
-import { lookCos } from './cosItems.js';
+import { lookCos, applyCosLook } from './cosItems.js';
+import { withShopBag } from './bags.js';
 import { photoApply } from './photoMode.js';
 import { diffOf, diffId, loadRun, saveRun, newRun } from './difficulty.js';
 import { onDialogueLine, tickDialogueFace, endDialogueFace, resetDialogueFace } from './dialogueFace.js';
@@ -338,40 +339,107 @@ export class Game {
   }
 
   // ---------- run state ----------
-  makePlayer() { const L = playerLook(), old = this.player; this._lookKey = JSON.stringify(L);
+  _disposeCustomPlayer(old) {
+    try { if (old && old.avatar && old.avatar.dispose) old.avatar.dispose(); } catch (e) { /* ignore */ }
+  }
+  makePlayer() { const L = playerLook(), old = this.player; this._lookKey = JSON.stringify(L); this._survWorn = false; this._survLookSig = null;
     const P = this.player = new Char(this.lib, L, 0.9); this.scene.add(P.root);
-    if (old) { P.root.position.copy(old.root.position); P.root.rotation.y = old.root.rotation.y; this.scene.remove(old.root); }
+    if (old) { P.root.position.copy(old.root.position); P.root.rotation.y = old.root.rotation.y; this.scene.remove(old.root); this._disposeCustomPlayer(old); }
     P.attach('DEF-spine.003', this.pack); this.pack.position.set(0, 0.12, -0.2); this.pack.rotation.set(0.1, 0, 0); if (P.skin) { this.pack.scale.setScalar(.6); this.pack.position.set(0, -0.03, -0.05); } else this.pack.scale.setScalar(1);
     mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists');
     this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); return P; }
   // Survival-only: dress the player as the shared multiplayer-created character (same creator / roster).
   // Story mode always stays canon Keem. Cleared whenever a non-survival step starts.
   async wearSurvivor(look) {
-    if (!look || look.rig === 'keem' && !look.base) return;
+    if (!look || (look.rig === 'keem' && !look.base)) return;
     if (look.exclusive === 'skin.keem_story' && !look.keemCustom) return;
+    const gen = (this._survAvGen = (this._survAvGen || 0) + 1);
     try {
-      const { loadBase, Avatar } = await import('../mp/avatar.js');
-      const { dress } = await import('../mp/dress.js');
-      const { makeMotion } = await import('../mp/motion.js');
-      const tpl = await loadBase(look.base || 'mp_m1');
+      const [{ loadBase, Avatar }, { dress }, { makeMotion }, { normalize }, { applyBackBag }] = await Promise.all([
+        import('../mp/avatar.js'),
+        import('../mp/dress.js'),
+        import('../mp/motion.js'),
+        import('../mp/look.js'),
+        import('../mp/bagWear.js'),
+      ]);
+      const raw = Object.assign({}, look, look.acc ? { acc: Object.assign({}, look.acc) } : {});
+      const cos = lookCos(this.save);
+      if (Object.keys(cos).length) raw.cos = cos; else delete raw.cos;
+      withShopBag(raw, this.save);
+      let L = applyCosLook(raw, false) || raw;
+      try {
+        const norm = normalize(L);
+        for (const k of ['exclusive', 'keemCustom', 'cos', 'sk', 'voice', 'exact', 'outfit']) if (L[k] !== undefined) norm[k] = L[k];
+        if (L.acc && L.acc.bag) norm.acc.bag = Object.assign({}, L.acc.bag);
+        L = norm;
+      } catch (e) { /* keep L */ }
+      const tpl = await loadBase(L.base || 'mp_m1');
       const av = new Avatar(tpl);
-      dress(av, Object.assign({ base: look.base || 'mp_m1' }, look, { exclusive: undefined }));
+      dress(av, Object.assign({ base: L.base || 'mp_m1' }, L, { exclusive: undefined }));
+      try { await applyBackBag(av, L, this.save); } catch (e) { console.warn('[surv] bag', e); }
       const P = await makeMotion(av);
+      if (this._survAvGen !== gen || !this.survival) { try { av.dispose(); } catch (e) { /* stale */ } return; }
       const old = this.player;
       if (old && old.root) {
         P.root.position.copy(old.root.position);
         P.root.rotation.y = old.root.rotation.y;
         try { this.scene.remove(old.root); } catch (e) { /* ignore */ }
+        this._disposeCustomPlayer(old);
       }
-      this.player = P; P.look = look; if (look.exclusive === 'skin.keem_story') P.isKeem = true; this._survWorn = true; this._lookKey = JSON.stringify(look);
+      this.player = P; P.look = L; if (L.exclusive === 'skin.keem_story') P.isKeem = true;
+      this._survWorn = true; this._survLookSig = JSON.stringify(L); this._lookKey = this._survLookSig;
       this.scene.add(P.root);
-      try { P.attach('DEF-spine.003', this.pack); this.pack.position.set(0, 0.12, -0.2); this.pack.rotation.set(0.1, 0, 0); this.pack.scale.setScalar(1); this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack'))); } catch (e) { /* pack */ }
+      const hasCustomBag = !!(L.acc && L.acc.bag && L.acc.bag.id);
+      try {
+        if (hasCustomBag) {
+          this.pack.visible = false;
+          if (this.pack.parent) this.pack.parent.remove(this.pack);
+        } else {
+          P.attach('Spine02', this.pack);
+          this.pack.position.set(0, 0.02, -0.14); this.pack.rotation.set(0.08, 0, 0); this.pack.scale.setScalar(0.85);
+          this.pack.visible = !!(P.wantsPack || (this.save && this.save.items.includes('backpack')));
+        }
+      } catch (e) { /* pack */ }
       try { mountHeld(P, this.hand, (this.save && this.save.cur) || 'fists'); } catch (e) { /* hold */ }
       try { attachArmorVisual(P, this.save && this.save.armor); } catch (e) { /* armor */ }
+      try { tintViewmodel(this.vm, L); } catch (e) { /* vm */ }
     } catch (e) { console.warn('[surv] character look', e); }
   }
+  async refreshSurvivorLook() {
+    if (!this.survival) return;
+    try {
+      const chars = await import('../mp/chars.js');
+      let L = null;
+      if (this.survPick === 'mp') {
+        const slots = (chars.listSlots && chars.listSlots()) || [];
+        const activeId = chars.getActiveId && chars.getActiveId();
+        let targetId = this.survCharId;
+        if (!targetId || targetId === chars.KEEM_ID || !slots.some(s => s.id === targetId)) {
+          targetId = (activeId && activeId !== chars.KEEM_ID && slots.some(s => s.id === activeId)) ? activeId : (slots[0] && slots[0].id);
+        }
+        if (targetId) {
+          this.survCharId = targetId;
+          L = chars.getPlayLook(targetId);
+        }
+      } else if (this.survPick === 'keem') {
+        const kl = chars.getPlayLook(chars.KEEM_ID);
+        if (kl && kl.keemCustom) L = kl;
+      }
+      if (L) {
+        const probe = Object.assign({}, L, L.acc ? { acc: Object.assign({}, L.acc) } : {});
+        const cos = lookCos(this.save);
+        if (Object.keys(cos).length) probe.cos = cos; else delete probe.cos;
+        withShopBag(probe, this.save);
+        const applied = applyCosLook(probe, false) || probe;
+        const sig = JSON.stringify(applied);
+        if (!this._survWorn || this._survLookSig !== sig) await this.wearSurvivor(L);
+      } else if (this._survWorn) {
+        this.makePlayer();
+      }
+    } catch (e) { console.warn('[surv] look', e); }
+  }
   isDriving() { return !!(this.truck && this.truck.driving); }
-  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; this._survResume = !!(surv && opts && opts.survResume); if (!surv) this._survWorn = false; if (this._lookKey !== JSON.stringify(playerLook()) || (this._survWorn && !surv)) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) { this.save.step = step; this.save.played = true; this._restoreCk = !!(this.save.ck && this.save.ck.step === step); if (!this._restoreCk) this.save.ck = null; try { writeSave(this.LS, this.save); } catch (e) {} } this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv && !this._survWorn) { try { const chars = await import('../mp/chars.js'); if (this.survPick === 'mp') { const L = chars.getPlayLook(); if (L && chars.getActiveId() !== chars.KEEM_ID) await this.wearSurvivor(L); } else if (this.survPick === 'keem') { const L = chars.getPlayLook(chars.KEEM_ID); if (L && L.keemCustom) await this.wearSurvivor(L); } } catch (e) { console.warn('[surv] look', e); } } this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); this._runT0 = this._runT0 || performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
+  async start(step, opts = {}) { const gen = (this._gen = (this._gen || 0) + 1); if (this._parked) this.unpark(); if (this._needEnv) { this._needEnv = false; try { await this.restoreEnv(); } catch (e) { /* ignore */ } } if (this._needTex) { this._needTex = false; try { initAllTextures(this.renderer, this.scene); } catch (e) { /* ignore */ } } step = step || 0; const surv = !!(STORY[step] && STORY[step].survival); this.survPick = surv ? ((opts && opts.survPick) || 'keem') : null; this.survCharId = surv ? ((opts && opts.survCharId) || null) : null; this._survResume = !!(surv && opts && opts.survResume); if (!surv && (this._survWorn || this._lookKey !== JSON.stringify(playerLook()))) this.makePlayer(); if (!this.holdSave && !this.replay && !surv) { this.save.step = step; this.save.played = true; this._restoreCk = !!(this.save.ck && this.save.ck.step === step); if (!this._restoreCk) this.save.ck = null; try { writeSave(this.LS, this.save); } catch (e) {} } this.beginRun(step); await this.loadStep(step, { overlay: opts.overlay !== false }); if (this._gen !== gen) return; if (surv) await this.refreshSurvivorLook(); this.paused = !!(typeof window !== 'undefined' && window.__atq && window.__atq.isAway && window.__atq.isAway()); if (!this.running) { this.running = true; this.last = performance.now(); this._runT0 = this._runT0 || performance.now(); requestAnimationFrame((t) => this.frame(t)); } await yieldOnce(); }
   async restoreEnv() {
     if (!this.renderer || !this.scene) return;
     try {
@@ -675,7 +743,17 @@ export class Game {
   swap(dir = 1) { const o = WEAPON_ORDER.filter(k => this.save.owned.includes(k)); const i = o.indexOf(this.save.cur); this.equip(o[(i + dir + o.length) % o.length]); this.audio.play('cloth', { vol: .35, flat: true }); this.audio.play('reload_in', { vol: .4, delay: .18, rate: 1.2, flat: true }); }
   give(id) { if (!this.save.owned.includes(id)) this.save.owned.push(id); this.equip(id); }
   refreshShopVisuals() {
-    try { if (!this._survWorn) applyStoryShopLook(this.player, { outfitId: currentStoreOutfitId(), armorId: this.save && this.save.armor }); else attachArmorVisual(this.player, this.save && this.save.armor); } catch (e) { /* visual only */ }
+    try {
+      if (!this._survWorn) applyStoryShopLook(this.player, { outfitId: currentStoreOutfitId(), armorId: this.save && this.save.armor });
+      else {
+        attachArmorVisual(this.player, this.save && this.save.armor);
+        if (this.player && this.player.avatar && this.player.look) {
+          withShopBag(this.player.look, this.save);
+          import('../mp/bagWear.js').then(({ applyBackBag }) => applyBackBag(this.player.avatar, this.player.look, this.save)).catch(() => {});
+          if (this.player.look.acc && this.player.look.acc.bag && this.player.look.acc.bag.id) this.pack.visible = false;
+        }
+      }
+    } catch (e) { /* visual only */ }
     try { syncWeaponBar(true); } catch (e) { /* bar */ }
   }
   addXP(n, why) { const s = this.save; s.xp += n; let up = false; while (s.xp >= xpFor(s.level)) { s.xp -= xpFor(s.level); s.level++; up = true; }
@@ -1410,6 +1488,7 @@ export class Game {
     // viewmodel
     this._fpWallD = 99; this.vm.visible = !!(C.fp && !this.photo && !(T && T.driving) && !this.cut && !this.dying);
     if (this.vm.visible) {
+      try { tintViewmodel(this.vm, this.player && this.player.look); } catch (e) { /* vm */ }
       const s = this.state; let walls = []; try { walls = this.shotWalls() || []; } catch (e) { walls = []; }
       updateViewmodel(this.vm, { dt: rdt, t: this.t, cam, moving: this.input.move.length(), aim, reload: s.reload || 0, atk: s.atk || 0, rate: this.ws && this.ws.rate, walls });
       this._fpWallD = this.vm.userData.wallD; this._fpPull = this.vm.userData.pull;

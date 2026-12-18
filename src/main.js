@@ -532,7 +532,7 @@ function renderShop() {
     const bagNote = document.createElement('div'); bagNote.className = 'gi'; bagNote.style.gridColumn = '1 / -1';
     bagNote.innerHTML = '<b>Bags</b><div class="st">A back accessory — they never change your character\'s look, including Play as Keem. Anyone can buy them with shared cash. Higher tiers hold more.</div>';
     L.appendChild(bagNote);
-    const applyBag = () => { try { if (window.__mpTown && window.__mpTown.applyShopBag) window.__mpTown.applyShopBag(); } catch (e) { /* visual */ } };
+    const applyBag = () => { try { if (window.__mpTown && window.__mpTown.applyShopBag) window.__mpTown.applyShopBag(); } catch (e) { /* visual */ } try { if (game && game.refreshShopVisuals) game.refreshShopVisuals(); } catch (e) { /* visual */ } };
     const have = new Set(ownedBagIds(save)); const best = bestBagTier(save);
     BAG_TIERS.forEach(t => {
       const own = have.has(t.id) || (best && t.cap <= best.cap);
@@ -618,8 +618,9 @@ function renderShop() {
 // v1.9.28: story Keem always keeps his canon look. "My Character" opens the player PROFILE + character creator (src/mp/profileui.js):
 // the player's own multiplayer survivor, paid for with the shared cash. Data lives behind src/mp/profile.js (getProfile / saveProfile).
 async function openCustom(from) { back = from; state = 'profile';
-  const { openProfileScreen } = await import('./mp/cloud.js'); await openProfileScreen('auto'); // same profile screen + Google cloud sync save = loadSave(LS) || save;
-  if (from === '#pause') { state = 'paused'; showScreen('#pause'); } else if (from === '#shop') openShop(); else { state = 'title'; showScreen('#title'); } }
+  const { openProfileScreen } = await import('./mp/cloud.js'); await openProfileScreen('auto'); // same profile screen + Google cloud sync
+  save = loadSave(LS) || save;
+  if (from === '#pause') { try { if (game && game.survival && game.refreshSurvivorLook) await game.refreshSurvivorLook(); } catch (e) { /* surv */ } state = 'paused'; showScreen('#pause'); } else if (from === '#shop') openShop(); else { state = 'title'; showScreen('#title'); } }
 // ---------- inventory ----------
 function openInv() { state = 'inv'; renderInv(); showScreen('#inv'); }
 function renderInv() { const s = save; const need = xpFor(s.level);
@@ -671,22 +672,27 @@ async function startSurvival(pick, opts = {}) {
   if (!acc.ok) { try { renderSurvivalBtn(); } catch (e) {} return; }
   markSurvivalPlayed(LS);
   let kind = pick === 'mp' ? 'mp' : 'keem';
+  let survCharId = 'keem';
   if (kind === 'mp') {
     const chars = await import('./mp/chars.js');
     const slots = (chars.listSlots && chars.listSlots()) || [];
     if (!slots.length) { openCustom('#title'); return; }
-    saveSurvChar(chars.getActiveId && chars.getActiveId() || slots[0].id, LS);
+    const activeId = chars.getActiveId && chars.getActiveId();
+    const wanted = opts.survCharId && opts.survCharId !== chars.KEEM_ID && slots.some(s => s.id === opts.survCharId) ? opts.survCharId : null;
+    survCharId = wanted || (activeId && activeId !== chars.KEEM_ID && slots.some(s => s.id === activeId) ? activeId : slots[0].id);
+    saveSurvChar(survCharId, LS);
   } else saveSurvChar('keem', LS);
   writeSave(LS, save);
   if (!opts.resume) try { clearSurvCk(LS); } catch (e) { /* ignore */ }
-  play(SURVIVAL_STEP, { survPick: kind, survResume: !!opts.resume });
+  play(SURVIVAL_STEP, { survPick: kind, survCharId, survResume: !!opts.resume });
 }
 $('#btnSurvival').onclick = () => { /* picker in initMenu */ };
 const bindSurv = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
 bindSurv('#btnSurvResume', () => {
   const ck = readSurvCk(LS);
   if (!ck || ck.wave < 1) return;
-  startSurvival(loadSurvChar(LS) === 'keem' || !loadSurvChar(LS) ? 'keem' : 'mp', { resume: true });
+  const sc = loadSurvChar(LS);
+  startSurvival(sc === 'keem' || !sc ? 'keem' : 'mp', { resume: true, survCharId: sc });
 });
 bindSurv('#btnSurvKeem', () => startSurvival('keem'));
 bindSurv('#btnSurvMp', () => startSurvival('mp'));

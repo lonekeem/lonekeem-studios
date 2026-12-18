@@ -27,6 +27,7 @@ function commit(s) {
   try { const sc = document.getElementById('shopCash'); if (sc && /Cash: \$/.test(sc.textContent || '')) sc.firstChild && (sc.firstChild.nodeType === 3 ? (sc.firstChild.textContent = sc.firstChild.textContent.replace(/Cash: \$-?\d+/, 'Cash: $' + walletCash())) : 0); } catch (e) { /* armory line */ }
   try { const pc = document.getElementById('profCash'); if (pc) pc.textContent = '$' + walletCash(); } catch (e) { /* profile */ }
   if (T && T.applyCosmetics) { try { T.applyCosmetics(); } catch (e) { console.warn('cosmetics', e); } }
+  try { const G = window.__atq && window.__atq.game; if (G && G.survival && G.refreshSurvivorLook) G.refreshSurvivorLook(); } catch (e) { console.warn('surv cosmetics', e); }
 }
 
 // ---------- actions ----------
