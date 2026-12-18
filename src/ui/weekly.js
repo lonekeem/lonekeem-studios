@@ -196,7 +196,7 @@ function render() {
   const tt = panel.querySelector('#wkTitles'); tt.hidden = tab !== 'ti';
   panel.querySelectorAll('.wkTab').forEach(b => b.classList.toggle('on', b.getAttribute('data-tab') === tab));
   const pt = titles(); const tn = panel.querySelector('#wkTitleNow'); if (tn) tn.textContent = pt.equipped ? ' · ' + titleName(pt.equipped) : ' · none';
-  if (tab === 'ti') tt.innerHTML = `<div class="wkTPrev">Shown above your name in online town: <b>${pt.equipped ? esc(titleName(pt.equipped)) : 'no title'}</b></div>` + TITLES.map(t => {
+  if (tab === 'ti') tt.innerHTML = `<div class="wkTPrev">Shown above your name in online town: <b>${pt.equipped ? esc(titleName(pt.equipped)) : 'no title'}</b></div>` + TITLES.filter(t => !t.ffa || pt.unlocked.includes(t.id)).map(t => { /* Free-for-all removed: legacy title only shown to players who already earned it */
     const un = pt.unlocked.includes(t.id), on = pt.equipped === t.id;
     const act = on ? '<span class="wkClaimed">✓ Equipped</span>' : un ? `<button type="button" class="wkEquip" data-equip="${esc(t.id)}">Equip</button>` : '<span class="wkLock">🔒 Locked</span>';
     return `<div class="wkTRow${un ? '' : ' locked'}${on ? ' on' : ''}${t.rare ? ' rare' : ''}"><div class="wkMain"><div class="wkTName">${t.rare ? '<span class="wkRare">RARE</span> ' : ''}${esc(t.name)}</div><div class="wkMeta">${esc(t.how)}${un ? '' : ' · ' + esc(titleProg(t, pt))}</div></div><div class="wkAct">${act}</div></div>`;

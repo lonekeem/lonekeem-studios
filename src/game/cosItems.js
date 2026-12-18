@@ -32,7 +32,7 @@ export const SKINS = [
     mode: 1, cols: ['#c4140c', '#3a0a06', '#ff5a2e', '#1a0604'], mt: .55, ro: .38, f: 8 },
   { id: 'ws_inf_rot', slot: 's', name: 'Rotbloom', price: 0, trophy: true, from: 'infection', blurb: 'Green rot and drip. Down a zombie in Infection.', sw: ['#3d6b32', '#c6ff6a', '#1a2e14', '#0e1a0c'],
     mode: 0, cols: ['#3f6a34', '#1c2e16', '#b6e86a', '#102010'], mt: .15, ro: .7, f: 14, em: '#14300c' },
-  { id: 'ws_ffa', slot: 's', name: 'Pit Violet', price: 0, trophy: true, src: 'ffa', blurb: 'Purple pit finish. Win 10 Free-for-all matches.', sw: ['#7a3cff', '#1a0a33', '#e6c14a'],
+  { id: 'ws_ffa', slot: 's', name: 'Pit Violet', price: 0, trophy: true, src: 'ffa', blurb: 'Purple pit finish. Legacy reward.', sw: ['#7a3cff', '#1a0a33', '#e6c14a'],
     mode: 1, cols: ['#6a2cff', '#1a0a33', '#c9a0ff', '#100818'], mt: .55, ro: .32, f: 8, em: '#1a0830' },
 ];
 
@@ -74,7 +74,7 @@ export const HATS = [
     av: { id: 'capflat', c: '#2d7a34', c2: '#efe3c6' }, sk: { cap: '#2d7a34' } },
   { id: 'ch_inf_zero', slot: 'h', name: 'Patient Zero Cap', price: 0, trophy: true, from: 'infection', blurb: 'The first zombie\'s cap. Be the Infection MVP.', sw: ['#145c22', '#d6ff6a'],
     av: { id: 'capflat', c: '#145c22', c2: '#d6ff6a' }, sk: { cap: '#145c22' } },
-  { id: 'ch_ffa_badge', slot: 'h', name: 'Pit Badge Cap', price: 0, trophy: true, src: 'ffa', blurb: 'Purple cap with a gold badge. Win 1 Free-for-all.', sw: ['#7a3cff', '#e6c14a'],
+  { id: 'ch_ffa_badge', slot: 'h', name: 'Pit Badge Cap', price: 0, trophy: true, src: 'ffa', blurb: 'Purple cap with a gold badge. Legacy reward.', sw: ['#7a3cff', '#e6c14a'],
     av: { id: 'capflat', c: '#7a3cff', c2: '#e6c14a' }, sk: { cap: '#7a3cff' } },
 ];
 

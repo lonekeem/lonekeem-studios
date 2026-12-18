@@ -1494,7 +1494,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
       const prevEvtINF = net.onEvt; net.onEvt = (e, id) => { try { if (INFM && INFM.onEvt(e, id)) return; } catch (err) { console.warn('[infection] evt', err); } return prevEvtINF && prevEvtINF(e, id); };
     } catch (e) { console.warn('[infection]', e); INFM = null; }
     // Free-for-all: own match in w-ffa* rooms. Guns, ammo and reloads stay on the town. Rewards go through grantMatchRewards only.
-    if (isFfaRoom(room) || opts.ffa) try {
+    if (false && (isFfaRoom(room) || opts.ffa)) try { /* v1.9.271: Free-for-all removed; legacy w-ffa rooms fall back to the standard Quiet Falls town */
       FFA = attachFfa({ scene, net, me, remotes, col, toast, aud, root, room, autoStart: !!(isFfaRoom(room) || opts.ffa), deadEl: dead,
         myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor', getZ: () => Z,
         onTeleport: () => { me.ly = null; me.drv = null; resetVertical(S); camInit = false; followSt.d = null; },
@@ -1534,7 +1534,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     } catch (e) { console.warn('[town-social]', e); } /* /HOOK town-social */
   } catch (e) { console.warn('[pvp]', e); PV = null; }
   /* TDM: Team Deathmatch rooms, including solo practice. Outside the PvP gate so a solo match still starts. */
-  if (!mission && (isTdmRoom(room) || opts.tdm)) try {
+  if (false && !mission && (isTdmRoom(room) || opts.tdm)) try { /* v1.9.271: Team Deathmatch removed; legacy w-tdm rooms fall back to the standard Quiet Falls town */
     TD = attachTdm({ scene, net, me, remotes, col, toast, aud, bag, root, room, autoStart: true, myName: () => (look && look.name) || (net.me && net.me.name) || 'Survivor',
       vc: () => VC, getZ: () => Z, deadEl: dead, hurt: d => hurt(d), die: f => die(f), respawn: () => respawn(),
       payCash: (n, why) => { n = Math.max(0, Math.round(n)); if (!n) return; bag.give('cash', n); syncBagToSave(); }, /* TDM: the results card shows the total, so the grant stays quiet */

@@ -106,8 +106,6 @@ export function initMenu() {
   const bpets = $('#btnPets'); if (bpets) bpets.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: main menu
   const bpetsC = $('#btnPetsChar'); if (bpetsC) bpetsC.addEventListener('click', () => import('./pets.js').then(m => m.openPets())); // PETS: My Character
   const bgg = $('#btnGunGameMenu'); if (bgg) bgg.addEventListener('click', () => world().then(m => m.openGunGame && m.openGunGame())); // GUN GAME: one tap into a match
-  const btd = $('#btnTdmMenu'); if (btd) btd.addEventListener('click', () => world().then(m => m.openTdm && m.openTdm())); // TDM: one tap into a quick match
-  const bffa = $('#btnFfaMenu'); if (bffa) bffa.addEventListener('click', () => world().then(m => m.openFfa && m.openFfa())); // Free-for-all, one tap into a match
   $('#btnLobby').addEventListener('click', () => world().then(m => m.openOnline('games')));
   $('#btnBoard').addEventListener('click', () => world().then(m => m.openOnline('board')));
   const more = $('#btnBoardMore'); if (more) more.addEventListener('click', () => world().then(m => m.openOnline('board')));

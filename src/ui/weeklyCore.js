@@ -130,7 +130,7 @@ export const TITLES = [
   { id: 'undead_hunter', name: 'Undead Hunter', how: 'Claim Survivor Pass Tier 15', pass: 15 },
   { id: 'pass_elite', name: 'Pass Elite', how: 'Claim Survivor Pass Tier 19', pass: 19 },
   { id: 'season_legend', name: 'Season Legend', how: 'Claim Survivor Pass Tier 20', pass: 20 },
-  { id: 'ffa_ace', name: 'Free-for-all Ace', how: 'Win 5 Free-for-all matches', ffa: true, need: 5 },
+  { id: 'ffa_ace', name: 'Free-for-all Ace', how: 'Legacy reward', ffa: true, need: 5 },
 ];
 TITLES.push(...SEASON_TITLES); // AQG-META Season Pass titles (granted only by claiming that tier)
 export const TITLE_BY_ID = Object.fromEntries(TITLES.map(t => [t.id, t]));
@@ -166,7 +166,7 @@ export function titleProg(d, pt) {
   if (d.welcome) return 'Claim the Starter Pack';
   if (d.boss) return 'Hit a World Boss before it falls';
   if (d.pass) return 'Survivor Pass Tier ' + d.pass;
-  if (d.ffa) return 'Win ' + d.need + ' Free-for-all matches';
+  if (d.ffa) return 'Legacy reward'; /* Free-for-all removed */
   return '';
 }
 export function mergeTitles(a, b) {
