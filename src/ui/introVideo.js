@@ -62,6 +62,7 @@ export function stopIntroVideo() {
     try { v.remove(); } catch (e) { /* ignore */ }
   }
   if (root) { root.classList.add('hidden'); root.setAttribute('aria-hidden', 'true'); }
+  try { document.body.classList.remove('atq-intro-playing'); } catch (e) { /* ignore */ }
 }
 
 function finish(why) {
@@ -85,7 +86,7 @@ async function tryPlay(v, withSound) {
   try {
     v.muted = !withSound;
     v.defaultMuted = !withSound;
-    if (!withSound) v.volume = 0;
+    v.volume = withSound ? 1 : 0;
     const p = v.play();
     if (p && typeof p.then === 'function') await p;
     return !v.paused;
@@ -173,12 +174,14 @@ export function playIntroVideo(opts = {}) {
   // Start muted so iOS/Android autoplay policies have a path; we unmute if the gesture allows it.
   video.muted = !hasGesture;
   video.defaultMuted = !hasGesture;
+  video.volume = hasGesture ? 1 : 0;
   video.loop = false;
 
   hideHint();
   skipBtn.classList.remove('hidden');
   root.classList.remove('hidden');
   root.setAttribute('aria-hidden', 'false');
+  try { document.body.classList.add('atq-intro-playing'); } catch (e) { /* ignore */ }
 
   const skip = ev => { if (ev) ev.preventDefault(); finish('skip'); };
   skipBtn.onclick = skip;

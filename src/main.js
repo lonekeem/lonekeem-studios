@@ -329,14 +329,25 @@ function installPwaPrompt() {
 }
 async function play(step, o = {}) {
   try { audio.cancelSting && audio.cancelSting(); } catch (e) {}
-  // v1.9.134: the opening cutscene plays every time Chapter 1 starts from the beginning
+  // Chapter 1 opening video (atq-backstory.mp4) plays every time Chapter 1 starts from the beginning
   // (New Game, Chapter Select on Ch 1, or Continue at step 0). Not on app launch, not mid-chapter, not other chapters.
   // ?noprologue=1 skips it so test:ctl and other step=0 harnesses can enter gameplay directly.
   const skipOpen = /[?&]noprologue=1/.test(location.search) || !!o.skipPrologue;
   const ch1Start = !o.tutorial && !o.survPick && step !== SURVIVAL_STEP && chOf(step || 0) === 1 && (step || 0) === 0;
   const wantOpen = !skipOpen && !!(o.prologue || ch1Start);
-  if (wantOpen) import('./game/prologue.js').then(m => m.preloadPrologue(audio)).catch(() => {});
-  goLandscape(); showScreen(null); $('#stage').classList.remove('hidden'); state = 'loading';
+  goLandscape(); showScreen(null); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
+  if (wantOpen) {
+    state = 'loading';
+    hideLoading();
+    try {
+      audio._stopTrack && audio._stopTrack('menu', 0.2);
+      audio._stopTrack && audio._stopTrack('loading', 0.2);
+      if (audio.windG && audio.ctx) audio.windG.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.15);
+    } catch (e) {}
+    await playIntroThen({ hasGesture: !o.prologue });
+    try { LS.setItem('atq_prologue_seen', '1'); } catch (e) {}
+  }
+  $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
   const firstLoad = !game && !gamePromise;
   showChLoad(); await yieldPaint();
@@ -349,25 +360,7 @@ async function play(step, o = {}) {
   else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside', reset: false }); }
   await yieldPaint();
   $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
-  let prologueDone = Promise.resolve();
-  if (wantOpen) {
-    g.wantPrologue = true; g.holdSave = true;
-    try { const m = await import('./game/prologue.js'); await Promise.race([m.preloadPrologue(audio), new Promise(r => setTimeout(r, 6000))]); } catch (e) { }
-    prologueDone = Promise.race([
-      new Promise(r => {
-        g.onPrologueEnd = () => { g.onPrologueEnd = null; g.cut = null; g._lk = null; g.holdSave = false; try { g.loadStep(0); } catch (e) { /* start gameplay */ } r(); };
-      }),
-      new Promise(r => setTimeout(() => { if (g.onPrologueEnd) { g.onPrologueEnd = null; g.holdSave = false; try { g.loadStep(0); } catch (e) {} r(); } }, 90000)),
-    ]);
-  }
   try { await g.start(step, { overlay: true, survPick: o.survPick, survResume: !!o.survResume }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
-  // v1.9.134: hide the loading card as soon as the cutscene starts, otherwise #loading (z 35)
-  // sits under #cine (z 40) and the opening would play over the loading art once the black fade lifts.
-  if (wantOpen) {
-    hideLoading();
-    if (g && !isAway()) { g.paused = false; g.last = performance.now(); }
-    await prologueDone;
-  }
   await yieldPaint();
   hideLoading(); state = 'play';
   $('#hud').classList.remove('hidden'); $('#touch').classList.toggle('hidden', !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));

@@ -111,6 +111,7 @@
 /* Age + agreement can be filled in portrait; the video still wants landscape. */
 @media (orientation: portrait) and (pointer: coarse) {
   body[data-dev=touch].atq-gating #rotate { display: none !important; }
+  body.atq-intro-playing #rotate { display: none !important; }
 }
 
 /* Hide Google sign-in prompts when the under-13 policy is on. */
