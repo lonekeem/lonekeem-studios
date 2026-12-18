@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.270 update
+export const HIGHLIGHTS = [ // v1.9.271 update
+  { ic: '🧹', b: 'Cleaned up game modes', s: 'Removed Team Deathmatch and Free For All from the menus and lobbies. Multiplayer, Prop Hunt, Infection, Gun Game, Story, and Survival are all right where they belong.' },
   { ic: '🔄', b: 'Live looks in multiplayer', s: 'Other players now see your character change right away in multiplayer: skin tone, clothes, hair, earrings, piercings and bags. You can also use your own custom character in Survival mode.' },
   { ic: '🐕', b: 'New 3D pets', s: 'The German Shepherd and the Orange Tabby Cat are now new 3D pets with more detail. They trot, bounce and sway as they follow you in Story and in Quiet Falls.' },
   { ic: '🛍️', b: 'Outfit shop fix', s: 'Fixed the outfit shop: the Buy button now buys exactly the outfit you picked. If you tap Save while trying on something you have not bought, it asks if you want to buy it, and you never wear it for free.' },
