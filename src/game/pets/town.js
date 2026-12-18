@@ -4,6 +4,7 @@ import { equippedPet, readLookPet, cleanName } from './save.js';
 import { petById } from './catalog.js';
 import { createPetActor } from './actor.js';
 import { petWarnTick, petWarnClear } from './warn.js';
+import { freePetModels } from './petModels.js'; // MESHY pets
 
 function packZombies(list) {
   const out = [];
@@ -104,6 +105,7 @@ export function attachTownPets(ctx) {
     for (const a of remotes.values()) a.dispose();
     remotes.clear();
     petWarnClear();
+    try { freePetModels(); } catch (e) { /* MESHY pets */ }
   }
 
   refreshMine();

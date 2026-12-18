@@ -2,6 +2,7 @@
 // Materials are shared by colour. No lights. No per-frame allocation. Name sprites are
 // the only per-pet textures; they are static unless the name changes (keepCpu).
 import * as THREE from 'three';
+import { upgradePetRig } from './petModels.js'; // MESHY pets
 
 let G = null;
 const MATS = new Map();
@@ -516,6 +517,7 @@ export function freePetAssets() {
 
 export function makePet(mesh) {
   users++;
+  if (mesh === 'dog' || mesh === 'cat') return upgradePetRig(quad(mesh), mesh); // MESHY pets: swap in pt_dog / pt_cat when loaded
   if (mesh === 'crow') return crow();
   if (mesh === 'parrot') return parrot();
   if (mesh === 'turtle') return turtle();

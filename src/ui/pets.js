@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { PETS } from '../game/pets/catalog.js';
 import { equippedPet, petName, ownsPet, setPetName, equipPet, buyPet, cashNow } from '../game/pets/save.js';
 import { makePet } from '../game/pets/mesh.js';
+import { onPetModelLoaded } from '../game/pets/petModels.js'; // MESHY pets: redraw cards when pt_dog / pt_cat arrive
 
 const $ = (s, r) => (r || document).querySelector(s);
 let root = null, cssOn = false, nameTimer = 0;
@@ -56,6 +57,12 @@ function paintShots() {
     if (url) { img.src = url; const pic = img.parentNode; if (pic && pic.classList) pic.classList.add('has'); }
   });
 }
+
+// MESHY pets: a card drawn before the model arrived shows the low-poly pet; redraw it once the model is in.
+onPetModelLoaded((kind) => {
+  shots.delete(kind === 'dog' ? 'pt_dog' : 'pt_cat');
+  if (root && !root.hidden) renderShots();
+});
 
 function renderShots() {
   const need = PETS.filter(p => !shots.has(p.id));

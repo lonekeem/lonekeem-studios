@@ -2,6 +2,7 @@
 import { equippedPet } from './save.js';
 import { createPetActor } from './actor.js';
 import { petWarnTick, petWarnClear } from './warn.js';
+import { freePetModels } from './petModels.js'; // MESHY pets
 
 const SMALL = { cash: 1, ammo: 1, hp: 1, med: 1, grenade: 1 };
 
@@ -59,6 +60,7 @@ export function petStoryReset(g) {
   try { a.dispose(); } catch (e) { /* pet */ }
   g._pet = null;
   petWarnClear();
+  try { freePetModels(); } catch (e) { /* MESHY pets */ }
 }
 
 export function petStoryUpdate(g, dt) {
