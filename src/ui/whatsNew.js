@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.268 update
+export const HIGHLIGHTS = [ // v1.9.269 update
+  { ic: '🐕', b: 'New 3D pets', s: 'The German Shepherd and the Orange Tabby Cat are now new 3D pets with more detail. They trot, bounce and sway as they follow you in Story and in Quiet Falls.' },
   { ic: '🛍️', b: 'Outfit shop fix', s: 'Fixed the outfit shop: the Buy button now buys exactly the outfit you picked. If you tap Save while trying on something you have not bought, it asks if you want to buy it, and you never wear it for free.' },
   { ic: '🐾', b: 'Pets fix and six new pets', s: 'Fixed pets that looked doubled. Six new pets in the shop: Bunny, Turtle, Parrot, Fox, Goat and Panda. Your dog pet no longer shows next to a guard dog, and pets stay out of sight during Prop Hunt.' },
   { ic: '🎭', b: 'Prop Hunt hiders', s: 'Prop Hunt: if hiders are not found, everyone sees where they were hiding in a short movie-style reveal at the end of the round. Hiders can now run, dodge and change into something else, and a catch is a big dramatic moment. Prop Hunt now uses the same controls as the other modes.' },
