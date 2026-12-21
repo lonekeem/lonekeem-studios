@@ -157,6 +157,8 @@ function isTwoHand(id) {
   return /chainsaw|shotgun|rifle|sniper|smg|saw|lever|auto12|harpoon|minigun|crossbow|flamer|launcher/.test(id);
 }
 
+function fistsId(id) { return !id || id === 'fists'; }
+
 function isMelee(id) {
   const w = WEAPONS[id];
   return !!(w && w.type === 'melee') || /pan|bat|crowbar|machete|axe|chainsaw|katana|tomahawk|longsword|hammer/.test(id || '');
@@ -304,10 +306,16 @@ export function updateViewmodel(vm, o) {
   // Melee swing
   let swing = 0;
   if (melee && atk > 0 && o.rate) swing = -1.15 + (atk / o.rate) * 2.3;
+  // v1.9.279: gun recoil kickback (gun + hands jolt back toward the camera and tip up), strongest right after the shot
+  const shotT = o.shotT || 0;
+  const kick = (!melee && !fistsId(id) && shotT > 0) ? Math.max(0, Math.min(1, (shotT - 0.3) / 0.2)) : 0;
+  const kk = kick * kick * (id === 'sniper' || id === 'shotgun' || id === 'handcannon' ? 1.5 : 1);
+  // portrait phones: keep the weapon a bit closer to the middle so it stays fully on screen
+  const port = cam && cam.aspect && cam.aspect < 1 ? 0.55 : 1;
   // Reload dip
   const dip = reload > 0 ? .35 : 0;
-  vm.position.set(px, py - dip * .15, pz);
-  vm.rotation.set((aim ? -0.03 : 0) + swing * 0.35 + (reload > 0 ? .45 : 0) + sway * 0.4, sway, 0);
+  vm.position.set(px * port, py - dip * .15 + kk * 0.012, pz + kk * 0.07);
+  vm.rotation.set((aim ? -0.03 : 0) + swing * 0.35 + kk * 0.16 + (reload > 0 ? .45 : 0) + sway * 0.4, sway, 0);
 
   // Wall pull: never let the weapon poke through a wall.
   vm.userData.wallD = 99;

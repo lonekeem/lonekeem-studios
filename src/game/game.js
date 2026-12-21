@@ -27,6 +27,7 @@ import { V3, clamp, lerp, rnd, angLerp, bloodTex } from './util.js';
 import { clampHudMarker } from './layout.js';
 import { Input, getSharedInput } from './input.js';
 import { stepMove, startRoll, tryJump, stepVehicle, stepFollowCam, clampCamToPlayer, CAM } from './pctl.js';
+import { updateScopeUI, scopeLookScale, SNIPER_SCOPE_FOV, ADS_ZOOM } from './scope.js'; // v1.9.279 CoD-style scope / ADS
 import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from './viewmodel.js';
 import { setCockpitOn, updateCockpit, cockpitEyeWorld } from './cockpit.js';
 import { syncWounds, addWound, bloodyMouth, makePool, tickPools, setHandBlood } from './gore.js';
@@ -1469,7 +1470,7 @@ export class Game {
   setFPBody(on) { const P = this.player; if (!P) return; if (on) P.model.visible = false; if (!!this._fpBody === on) return; this._fpBody = on; for (const c of P.root.children) { if (on) { c.__fpv = c.visible; c.visible = false; } else if (c.__fpv !== undefined) { c.visible = c.__fpv; delete c.__fpv; } } if (!on) P.model.visible = true; }
   render(rdt) { const cam = this.camera, P = this.player, C = this.cam, I = this.input, T = this.truck;
     // camera
-    I.lastLook = Math.hypot(I.look.x, I.look.y); C.yaw -= I.look.x; C.pitch = clamp(C.pitch - I.look.y, -1.1, 0.9); I.look.set(0, 0); this.aimAssist(rdt);
+    I.lastLook = Math.hypot(I.look.x, I.look.y); { const _ls = scopeLookScale(!!C.fp, !!(this.state && this.state.aim), this.save && this.save.cur, 1); if (_ls !== 1) I.look.multiplyScalar(_ls); } C.yaw -= I.look.x; C.pitch = clamp(C.pitch - I.look.y, -1.1, 0.9); I.look.set(0, 0); this.aimAssist(rdt);
     const aim = this.state && this.state.aim; const ws = this.ws || {};
     if (this.cut || this.dying || (T && T.driving) || C.fp) this._camFollow = null;
     if (this.cut && this.cut.snap) { if (cam.fov !== this.cut.fov) { cam.fov = this.cut.fov || 62; cam.updateProjectionMatrix(); } cam.position.copy(this.cut.cam); this._lk = this.cut.look.clone(); cam.lookAt(this._lk); }
@@ -1517,7 +1518,7 @@ export class Game {
     const fpOn = !!(C.fp && !this.photo && !this.cut && !this.dying && !(T && T.driving)); const cockpitOn = !!(C.driveFp && T && T.driving && !this.photo && !this.cut && !this.dying); this.setFPBody(fpOn); if (!fpOn) this.pushCamOutOfChars();
     const wantNear = cockpitOn ? .08 : (fpOn ? .06 : .12); if (cam.near !== wantNear) { cam.near = wantNear; cam.updateProjectionMatrix(); }
     { const fovT = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp(CAM.aimFov / (ws.zoom || CAM.defaultZoom), CAM.minFov, CAM.maxFov) : CAM.fpFov) : (this.cut || (T && T.driving) ? (cam.fov || CAM.fov) : cam.fov);
-      if (!(this.cut) && (fpOn || cockpitOn || (T && T.driving))) { const tgt = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? clamp((CAM.fpFov - 12) / (ws.zoom || 1), CAM.minFov, CAM.maxFov) : CAM.fpFov) : CAM.fov; if (Math.abs(cam.fov - tgt) > .05) { cam.fov += (tgt - cam.fov) * Math.min(1, rdt * 12); cam.updateProjectionMatrix(); } } }
+      if (!(this.cut) && (fpOn || cockpitOn || (T && T.driving))) { const tgt = cockpitOn ? CAM.cockpitFov : fpOn ? (aim ? (this.save && this.save.cur === 'sniper' ? SNIPER_SCOPE_FOV : clamp(CAM.fpFov / ADS_ZOOM, 20, CAM.maxFov)) : CAM.fpFov) : CAM.fov; /* v1.9.279: sniper scope 17 deg, other guns ADS ~1.5x */ if (Math.abs(cam.fov - tgt) > .05) { cam.fov += (tgt - cam.fov) * Math.min(1, rdt * 12); cam.updateProjectionMatrix(); } } }
     // shake
     this.trauma = 0; // AQG-152: no camera shake offset is ever applied
     // viewmodel
@@ -1525,7 +1526,14 @@ export class Game {
     if (this.vm.visible) {
       try { tintViewmodel(this.vm, this.player && this.player.look); } catch (e) { /* vm */ }
       const s = this.state; let walls = []; try { walls = this.shotWalls() || []; } catch (e) { walls = []; }
-      updateViewmodel(this.vm, { dt: rdt, t: this.t, cam, moving: this.input.move.length(), aim, reload: s.reload || 0, atk: s.atk || 0, rate: this.ws && this.ws.rate, walls });
+      const sniperScoped = !!(fpOn && aim && this.save && this.save.cur === 'sniper');
+      updateViewmodel(this.vm, { dt: rdt, t: this.t, cam, moving: this.input.move.length(), aim, reload: s.reload || 0, atk: s.atk || 0, rate: this.ws && this.ws.rate, walls, shotT: s.shotT || 0 });
+      if (sniperScoped) this.vm.visible = false; // inside the scope lens the view stays crystal clear
+      { const gw = WEAPONS[this.save && this.save.cur]; const paused = !!this.paused || document.body.classList.contains('atq-pause');
+        if (I.tAim && (!(gw && gw.type === 'gun') || paused || this.dying || this.cut)) I.tAim = false;
+        updateScopeUI({ input: I, show: !!(fpOn && gw && gw.type === 'gun' && !paused && !document.getElementById('touch').classList.contains('hidden')), aim: !!aim, sniperScoped, shotT: s.shotT || 0 }); }
+      // v1.9.279: big bright first-person muzzle flash right at the barrel tip
+      if (this.muzzle) { const fpF = fpOn && this.mT > 0; this.muzzle.scale.setScalar(fpF ? 0.42 : 0.5); this.muzzle.material.depthTest = !fpF; this.muzzle.renderOrder = fpF ? 999 : 0; }
       this._fpWallD = this.vm.userData.wallD; this._fpPull = this.vm.userData.pull;
     }
     this.rldSync(); $('#xhair').classList.toggle('hidden', !(WEAPONS[this.save?.cur]?.type === 'gun' || C.fp) || !!(T && T.driving) || !!this.cut || !!this.dying);

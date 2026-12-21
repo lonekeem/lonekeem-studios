@@ -8,7 +8,10 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.278 update
+export const HIGHLIGHTS = [ // v1.9.279 update
+  { ic: '🎯', b: 'New Meshy AI tactical sniper rifle', s: 'The Hunting Sniper now uses a detailed Meshy AI sniper rifle model with its scope on top, held right-side up in both 1st and 3rd person.' },
+  { ic: '🔫', b: 'Call of Duty style first person view', s: 'In first person you see your hands holding every gun and melee weapon in front of you, with a bright muzzle flash at the barrel tip and recoil kick when you fire, and a clear swing when you attack with melee.' },
+  { ic: '🔭', b: 'Scope button and zoomed sniper scope', s: 'A new scope button above FIRE zooms in when you hold a gun in first person. With the sniper you look through a full zoomed scope with a tactical reticle, and other guns aim down sights with a closer zoom. Right click also aims on desktop.' },
   { ic: '💇', b: 'Short hair look restored', s: 'The short hair on Meshy AI characters is back to the way it looked in v1.9.276, with the earlier hair cap fit restored.' },
   { ic: '🔫', b: 'Handguns held forward, right-side up', s: 'The pistol, revolver and handcannon are now held out in front at chest height with the slide on top and the grip down, on both the Meshy AI and Classic characters.' },
   { ic: '💇', b: 'Short hair and beards fixed', s: 'Short hairstyles now cover the back of the head cleanly on every character, and beards and mustaches sit flush on the jaw, chin and lips.' },
