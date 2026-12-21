@@ -64,17 +64,34 @@ function limb(r0, r1, len, mat, segs = 8) {
 
 function hand(mat, side = 1) {
   const g = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.052, .024, .068), mat);
-  palm.position.set(0, 0, .008); g.add(palm);
-  // fingers curled around grip
+  // Sculpted rounded palm + wrist transition
+  const wristBall = new THREE.Mesh(new THREE.SphereGeometry(.023, 10, 8), mat);
+  wristBall.scale.set(1.05, 0.85, 1.0); g.add(wristBall);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(.032, 12, 10), mat);
+  palm.scale.set(0.95, 0.52, 1.25);
+  palm.position.set(0, -0.004, .026); g.add(palm);
+  // 4 two-segment curled fingers wrapping around the handle (hollow grip pocket under the palm)
   for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(.0075, .028, 3, 6), mat);
-    f.position.set((-0.017 + i * .0115) * side, -0.008, .044);
-    f.rotation.x = 1.05; g.add(f);
+    const fx = (-0.019 + i * .0128) * side;
+    const len1 = i === 3 ? .020 : .025;
+    const len2 = i === 3 ? .018 : .022;
+    const rad = i === 3 ? .0065 : .0076;
+    const f1 = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len1, 4, 8), mat);
+    f1.position.set(fx, -0.010, .060);
+    f1.rotation.x = 1.25;
+    g.add(f1);
+    const f2 = new THREE.Mesh(new THREE.CapsuleGeometry(rad * 0.88, len2, 4, 8), mat);
+    f2.position.set(fx, -0.028, .054);
+    f2.rotation.x = 2.45;
+    g.add(f2);
   }
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(.008, .024, 3, 6), mat);
-  th.position.set(.026 * side, .006, .016);
-  th.rotation.set(0.55, 0, -0.75 * side); g.add(th);
+  // Opposing thumb wrapping across the side/top of the grip
+  const th1 = new THREE.Mesh(new THREE.CapsuleGeometry(.0085, .024, 4, 8), mat);
+  th1.position.set(.026 * side, 0.002, .024);
+  th1.rotation.set(0.75, 0, -0.78 * side); g.add(th1);
+  const th2 = new THREE.Mesh(new THREE.CapsuleGeometry(.0075, .020, 4, 8), mat);
+  th2.position.set(.018 * side, -0.008, .042);
+  th2.rotation.set(1.35, 0, -0.45 * side); g.add(th2);
   return g;
 }
 
@@ -148,7 +165,7 @@ const _dir = new THREE.Vector3();
 const _down = new THREE.Vector3(0, -1, 0);
 
 // Position an arm so its wrist lands right at (tx, ty, tz), reaching from shoulder/elbow origin (fx, fy, fz).
-function aimArm(arm, fx, fy, fz, tx, ty, tz, bend = 0) {
+function aimArm(arm, fx, fy, fz, tx, ty, tz, bend = 0, roll = 0, pitch = 0) {
   _dir.set(tx - fx, ty - fy, tz - fz);
   const len = _dir.length() || 0.28;
   _dir.divideScalar(len);
@@ -156,7 +173,8 @@ function aimArm(arm, fx, fy, fz, tx, ty, tz, bend = 0) {
   arm.position.set(tx - _dir.x * 0.28, ty - _dir.y * 0.28, tz - _dir.z * 0.28);
   arm.quaternion.setFromUnitVectors(_down, _dir);
   arm.getObjectByName('elbow').rotation.set(bend, 0, 0);
-  arm.getObjectByName('wrist').rotation.set(0, 0, 0);
+  const w = arm.getObjectByName('wrist');
+  if (w) w.rotation.set(pitch, 0, roll);
 }
 
 function poseIdle(vm, id, t, ax = 1) {
@@ -183,26 +201,26 @@ function poseIdle(vm, id, t, ax = 1) {
     const hy = id === 'medkit' ? -0.14 : -0.13;
     const hz = id === 'medkit' ? -0.46 : -0.40;
     if (hold) hold.position.set(hx, hy, hz);
-    aimArm(R, 0.28 * ax, -.28, -.16, hx, hy - 0.01, hz + 0.02, -0.12);
+    aimArm(R, 0.28 * ax, -.28, -.16, hx + 0.012, hy + 0.008, hz + 0.015, -0.12, -0.45, 0.12);
     L.visible = false;
   } else if (melee) {
     const hx = 0.15 * ax, hy = -0.15, hz = -0.44;
     if (hold) hold.position.set(hx, hy, hz);
-    aimArm(R, 0.30 * ax, -.30, -.18, hx, hy - 0.01, hz + 0.01, -0.10);
+    aimArm(R, 0.30 * ax, -.30, -.18, hx + 0.012, hy + 0.012, hz + 0.010, -0.10, -0.55, 0.18);
     L.visible = false;
   } else if (two) {
     const hx = 0.11 * ax, hy = -0.13, hz = -0.44;
     if (hold) hold.position.set(hx, hy, hz);
     // Right hand grips pistol-grip/stock at hold origin; left hand supports forend ahead & underneath
-    aimArm(R,  0.27 * ax, -.29, -.18, hx + 0.01, hy - 0.055, hz + 0.03, -0.12);
+    aimArm(R,  0.27 * ax, -.29, -.18, hx + 0.016, hy - 0.040, hz + 0.022, -0.12, -0.60, 0.12);
     L.visible = true;
     const foreZ = /smg|launcher|minigun/.test(id) ? -0.14 : -0.22;
-    aimArm(L, -0.34 * ax, -.36, -.12, hx - 0.015 * ax, hy - 0.055, hz + foreZ, -0.18);
+    aimArm(L, -0.34 * ax, -.36, -.12, hx - 0.012 * ax, hy - 0.048, hz + foreZ, -0.18, 0.85, -0.15);
   } else {
     // One-handed guns: pistol, revolver, handcannon
     const hx = 0.105 * ax, hy = -0.095, hz = -0.34;
     if (hold) hold.position.set(hx, hy, hz);
-    aimArm(R, 0.26 * ax, -.27, -.14, hx, hy - 0.055, hz + 0.015, -0.12);
+    aimArm(R, 0.26 * ax, -.27, -.14, hx + 0.012, hy - 0.028, hz + 0.012, -0.12, -0.60, 0.12);
     L.visible = false;
   }
 }
