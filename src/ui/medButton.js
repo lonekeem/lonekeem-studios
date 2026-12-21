@@ -27,8 +27,10 @@ function ensure() {
       (document.getElementById('hud') || document.body).appendChild(el);
     }
     const stop = ev => ev.stopPropagation();
-    el.addEventListener('pointerdown', stop); el.addEventListener('touchstart', stop, { passive: true });
-    el.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); try { adapter && adapter.use && adapter.use(); } catch (e) { console.warn('[medBtn]', e); } });
+    const fire = ev => { ev.preventDefault(); ev.stopPropagation(); try { adapter && adapter.use && adapter.use(); } catch (e) { console.warn('[medBtn]', e); } };
+    el.addEventListener('pointerdown', stop);
+    el.addEventListener('touchstart', ev => { el._tt = performance.now(); fire(ev); }, { passive: false });
+    el.addEventListener('click', ev => { if (performance.now() - (el._tt || 0) < 700) { ev.preventDefault(); ev.stopPropagation(); return; } fire(ev); });
   }
   return el;
 }

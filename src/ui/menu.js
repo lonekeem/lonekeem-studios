@@ -91,7 +91,7 @@ export function initMenu() {
       if (btn) btn.classList.add('open');
     }
   };
-  $('#btnStory').addEventListener('click', () => toggle('story'));
+  $('#btnStory').addEventListener('click', () => { const ch = $('#btnChapters'); if (ch) ch.click(); });
   $('#btnOnline').addEventListener('click', () => toggle('online'));
   $('#btnSurvival').addEventListener('click', ev => {
     const acc = renderSurvivalBtn();

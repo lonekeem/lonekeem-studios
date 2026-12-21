@@ -1150,7 +1150,7 @@ export class Game {
     const tp = this.tracer.geometry.attributes.position; tp.setXYZ(0, mz.x, mz.y, mz.z); tp.setXYZ(1, end.x, end.y, end.z); tp.needsUpdate = true; this.tracer.visible = true; this.trT = 0.04; this._trEnd = (this._trEnd || V3()).copy(end); }
   hitMark(head) { const x = $('#xhair'); x.style.color = head ? '#f44' : '#fc8'; clearTimeout(this._hm); this._hm = setTimeout(() => x.style.color = '#fff', 120); }
   reload() { const id = this.save.cur, w = WEAPONS[id]; if (w.type !== 'gun' || this.state.reload > 0) return; const need = this.ws.mag - (this.save.mags[id] || 0); if (need <= 0 || !(this.save.ammo[w.ammo] > 0)) return;
-    this.state.reload = this.ws.reload; this.audio.reload ? this.audio.reload(this.save.cur) : this.audio.click(this.save.cur); if (!this.cam.fp) this.player.play('Pistol_Reload', { once: true, force: true, speed: 1.4 / this.ws.reload, cb: () => { this.player.curName = ''; } }); }
+    if (this.input) this.input.tAim = false; this.state.reload = this.ws.reload; this.audio.reload ? this.audio.reload(this.save.cur) : this.audio.click(this.save.cur); const movingNow = this.input.move.length() > 0.15 || (this.state.spd || 0) > 0.5; if (!this.cam.fp && !movingNow) this.player.play('Pistol_Reload', { once: true, force: true, speed: 1.4 / this.ws.reload, cb: () => { this.player.curName = ''; } }); }
   finishReload() { const id = this.save.cur, w = WEAPONS[id]; const need = this.ws.mag - (this.save.mags[id] || 0); const n = Math.min(need, this.save.ammo[w.ammo] || 0); this.save.mags[id] += n; this.save.ammo[w.ammo] -= n; this.audio.click(id); this.state.reload = 0; this.rldSync(); }
   // v1.9.28: the RELOADING bar mirrors state.reload every rendered frame (also while paused / in cutscenes), so it can never be left on screen
   rldSync() { const rl = $('#rld'); if (!rl) return; const st = this.state; const on = !!(st && st.reload > 0 && !this.dying && !this.cut && WEAPONS[this.save?.cur]?.type === 'gun'); if (rl.classList.contains('on') !== on) { rl.classList.toggle('on', on); rl.style.transition = on ? '' : 'none'; } if (on && rl.firstChild) rl.firstChild.style.width = Math.round((1 - st.reload / ((this.ws && this.ws.reload) || 1)) * 100) + '%'; }
@@ -1529,13 +1529,13 @@ export class Game {
       const sniperScoped = !!(fpOn && aim && this.save && this.save.cur === 'sniper');
       updateViewmodel(this.vm, { dt: rdt, t: this.t, cam, moving: this.input.move.length(), aim, reload: s.reload || 0, atk: s.atk || 0, rate: this.ws && this.ws.rate, walls, shotT: s.shotT || 0 });
       if (sniperScoped) this.vm.visible = false; // inside the scope lens the view stays crystal clear
-      { const gw = WEAPONS[this.save && this.save.cur]; const paused = !!this.paused || document.body.classList.contains('atq-pause');
-        if (I.tAim && (!(gw && gw.type === 'gun') || paused || this.dying || this.cut)) I.tAim = false;
-        updateScopeUI({ input: I, show: !!(fpOn && gw && gw.type === 'gun' && !paused && !document.getElementById('touch').classList.contains('hidden')), aim: !!aim, sniperScoped, shotT: s.shotT || 0 }); }
       // v1.9.279: big bright first-person muzzle flash right at the barrel tip
       if (this.muzzle) { const fpF = fpOn && this.mT > 0; this.muzzle.scale.setScalar(fpF ? 0.42 : 0.5); this.muzzle.material.depthTest = !fpF; this.muzzle.renderOrder = fpF ? 999 : 0; }
       this._fpWallD = this.vm.userData.wallD; this._fpPull = this.vm.userData.pull;
     }
+    { const gw = WEAPONS[this.save && this.save.cur]; const paused = !!this.paused || document.body.classList.contains('atq-pause'); const tEl = document.getElementById('touch');
+      if (I.tAim && (!fpOn || !(gw && gw.type === 'gun') || paused || this.dying || this.cut)) I.tAim = false;
+      updateScopeUI({ input: I, show: !!(fpOn && gw && gw.type === 'gun' && !paused && tEl && !tEl.classList.contains('hidden')), aim: !!(fpOn && aim), sniperScoped: !!(fpOn && aim && this.save && this.save.cur === 'sniper'), shotT: this.state.shotT || 0 }); }
     this.rldSync(); $('#xhair').classList.toggle('hidden', !(WEAPONS[this.save?.cur]?.type === 'gun' || C.fp) || !!(T && T.driving) || !!this.cut || !!this.dying);
     // flashlight from chest
     const fl = this.flash; const fpos = P.root.position.clone(); fpos.y += 1.3; const fdir = V3(); if (this.photo && this.photo.fdir) fdir.copy(this.photo.fdir); else cam.getWorldDirection(fdir); if (T && T.driving) { fpos.copy(T.g.position).y += 1; fdir.set(Math.sin(T.head), -.1, Math.cos(T.head)); }

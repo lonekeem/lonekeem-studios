@@ -658,13 +658,13 @@ $('#btnEndNext').onclick = () => { save = loadSave(LS) || save; const nc = Math.
 var CHN = CHAPTERS.map(c => (c ? c.title : '')), CHS = CHAPTERS.map(c => (c ? c.start : 0)); // derived from the chapter registry
 const unlockedCh = (s) => Math.max(s.maxCh || 1, s.done || (s.step || 0) >= 7 ? 2 : 1, s.done2 ? 3 : 1, CHS.findLastIndex(v => (s.step || 0) >= v) || 1);
 // chapter-select buttons are generated from the registry (src/game/chapters), so adding a chapter needs no HTML/menu edits
-{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.279 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
+{ const ft = $('#foot'); if (ft) ft.textContent = 'v1.9.280 · Story Mode · Chapters 1–' + LAST_CH + ' · ' + CHAPTERS[LAST_CH].title + ' · Multiplayer (Beta)'; }
 const chList = $('#chList'); for (let c = 1; c <= LAST_CH; c++) { const b = document.createElement('button'); b.id = 'btnCh' + c; b.className = 'chb'; b.innerHTML = '<span class="cht"></span><span class="chs"></span>'; b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c]; chList.appendChild(b); }
 // v1.9.85: difficulty picker + star ratings; chapters behind your story progress start as replays (story progress untouched)
 const progCh = (s) => (s.step || 0) >= LAST_STORY_STEP && s.done ? LAST_CH + 1 : chOf(s.step || 0);
 function renderChapters() { const s = loadSave(LS) || defaultSave(); const u = unlockedCh(s), pc = progCh(s), d = diffId(s), st = s.stars || {};
   document.querySelectorAll('#diffSel button').forEach(b => b.classList.toggle('on', b.dataset.d === d)); $('#diffBlurb').textContent = DIFF[d].name + ': ' + DIFF[d].blurb + (d === 'easy' ? ' · max 2 stars' : '');
-  for (let c = 1; c <= LAST_CH; c++) { const b = $('#btnCh' + c), lock = c > u, r = st[c]; b.disabled = lock; b.classList.toggle('replay', !lock && c < pc); b.classList.toggle('cur', c === pc);
+  for (let c = 1; c <= LAST_CH; c++) { const b = $('#btnCh' + c), lock = false, r = st[c]; b.disabled = false; b.classList.toggle('replay', !lock && c < pc); b.classList.toggle('cur', c === pc);
     b.querySelector('.cht').textContent = 'Chapter ' + c + ' · ' + CHN[c] + (lock ? ' (finish Chapter ' + (c - 1) + ')' : '');
     b.querySelector('.chs').innerHTML = lock ? '' : (r ? `<b>${starStr(r.s)}</b><i>${r.t ? fmtT(r.t) + ' · ' : ''}${DIFF[r.diff] ? DIFF[r.diff].name : ''}</i>` : `<b class="dim">☆☆☆</b><i>${c === pc ? 'Up next' : c < pc ? 'Replay' : ''}</i>`); } }
 $('#diffSel').innerHTML = Object.values(DIFF).map(x => `<button data-d="${x.id}">${x.name}</button>`).join(''); $('#starRules').textContent = STAR_RULES.map(t => '★ ' + t).join('  ·  ');

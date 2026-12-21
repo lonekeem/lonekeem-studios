@@ -22,7 +22,7 @@ export function holdMed(g, on, silent) {
   const m = medMesh(g);
   if (g.hand && m) { g.hand.clear(); g.hand.add(m); m.visible = true; g.hand.visible = true; mountHeld(g.player, g.hand, 'medkit'); }
   try { setViewWeapon(g.vm, m ? m.clone(true) : null, 'medkit'); g.vmMesh = g.vm && g.vm.userData.vmMesh; } catch (e) { /* vm */ }
-  if (g.state) { g.state.aim = false; g.state.reload = 0; }
+  if (g.input) g.input.tAim = false; if (g.state) { g.state.aim = false; g.state.reload = 0; }
   if (g.audio && g.audio.flame) g.audio.flame(false);
   if (!silent) { g.toast('Med kit · tap HIT to heal', 1.4, 'wep'); try { g.audio.play('cloth', { vol: .4, flat: true }); } catch (e) { /* audio */ } }
   try { syncWeaponBar(true); } catch (e) { /* bar */ }

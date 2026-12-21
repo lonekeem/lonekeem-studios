@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.279 update
+export const HIGHLIGHTS = [ // v1.9.280 update
+  { ic: '🎯', b: 'Scope controls, Quiet Falls 1P & run-and-heal fixes', s: 'Touch buttons now stay bright and tappable above the sniper scope, the scope button sits clear of JUMP, first-person weapons and hands show cleanly in Quiet Falls, you can reload and use health while running, and Story Mode sits right under Continue with full Chapter Select.' },
   { ic: '🎯', b: 'New Meshy AI tactical sniper rifle', s: 'The Hunting Sniper now uses a detailed Meshy AI sniper rifle model with its scope on top, held right-side up in both 1st and 3rd person.' },
   { ic: '🔫', b: 'Call of Duty style first person view', s: 'In first person you see your hands holding every gun and melee weapon in front of you, with a bright muzzle flash at the barrel tip and recoil kick when you fire, and a clear swing when you attack with melee.' },
   { ic: '🔭', b: 'Scope button and zoomed sniper scope', s: 'A new scope button above FIRE zooms in when you hold a gun in first person. With the sniper you look through a full zoomed scope with a tactical reticle, and other guns aim down sights with a closer zoom. Right click also aims on desktop.' },
