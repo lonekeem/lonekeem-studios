@@ -64,34 +64,39 @@ function limb(r0, r1, len, mat, segs = 8) {
 
 function hand(mat, side = 1) {
   const g = new THREE.Group();
-  // Sculpted rounded palm + wrist transition
-  const wristBall = new THREE.Mesh(new THREE.SphereGeometry(.023, 10, 8), mat);
-  wristBall.scale.set(1.05, 0.85, 1.0); g.add(wristBall);
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(.032, 12, 10), mat);
-  palm.scale.set(0.95, 0.52, 1.25);
-  palm.position.set(0, -0.004, .026); g.add(palm);
-  // 4 two-segment curled fingers wrapping around the handle (hollow grip pocket under the palm)
+  // Smooth wrist transition matching forearm radius (0.023)
+  const wrist = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 10), mat);
+  wrist.scale.set(1.0, 0.88, 1.0); g.add(wrist);
+  // Natural sculpted palm (compact, rounded)
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(.028, 14, 10), mat);
+  palm.scale.set(0.95, 0.58, 1.18);
+  palm.position.set(0, -0.002, .024); g.add(palm);
+  // 4 tightly stacked, sleek curled fingers forming a clean closed wrap (zero splayed sticks!)
   for (let i = 0; i < 4; i++) {
-    const fx = (-0.019 + i * .0128) * side;
-    const len1 = i === 3 ? .020 : .025;
-    const len2 = i === 3 ? .018 : .022;
-    const rad = i === 3 ? .0065 : .0076;
-    const f1 = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len1, 4, 8), mat);
-    f1.position.set(fx, -0.010, .060);
-    f1.rotation.x = 1.25;
-    g.add(f1);
-    const f2 = new THREE.Mesh(new THREE.CapsuleGeometry(rad * 0.88, len2, 4, 8), mat);
-    f2.position.set(fx, -0.028, .054);
-    f2.rotation.x = 2.45;
-    g.add(f2);
+    const fx = (-0.0175 + i * .0116) * side;
+    const r = i === 3 ? .0056 : .0064;
+    // Proximal knuckle -> forward-down curl
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(r * 1.02, 8, 6), mat);
+    kn.position.set(fx, 0.001, .048); g.add(kn);
+    const f1 = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, .022, 8), mat);
+    f1.position.set(fx, -0.008, .054);
+    f1.rotation.x = 1.05; g.add(f1);
+    // Middle + distal segments tucking cleanly back into palm
+    const j2 = new THREE.Mesh(new THREE.SphereGeometry(r * 0.90, 8, 6), mat);
+    j2.position.set(fx, -0.017, .058); g.add(j2);
+    const f2 = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.82, r * 0.90, .020, 8), mat);
+    f2.position.set(fx, -0.024, .050);
+    f2.rotation.x = 2.35; g.add(f2);
   }
-  // Opposing thumb wrapping across the side/top of the grip
-  const th1 = new THREE.Mesh(new THREE.CapsuleGeometry(.0085, .024, 4, 8), mat);
-  th1.position.set(.026 * side, 0.002, .024);
-  th1.rotation.set(0.75, 0, -0.78 * side); g.add(th1);
-  const th2 = new THREE.Mesh(new THREE.CapsuleGeometry(.0075, .020, 4, 8), mat);
-  th2.position.set(.018 * side, -0.008, .042);
-  th2.rotation.set(1.35, 0, -0.45 * side); g.add(th2);
+  // Natural thumb tucked smoothly along the side/top of the palm (never sticking out sideways)
+  const thBase = new THREE.Mesh(new THREE.SphereGeometry(.009, 8, 6), mat);
+  thBase.position.set(.021 * side, -0.002, .016); g.add(thBase);
+  const th1 = new THREE.Mesh(new THREE.CylinderGeometry(.0068, .0082, .022, 8), mat);
+  th1.position.set(.023 * side, 0.003, .028);
+  th1.rotation.set(1.25, 0, -0.18 * side); g.add(th1);
+  const thTip = new THREE.Mesh(new THREE.CylinderGeometry(.0058, .0068, .018, 8), mat);
+  thTip.position.set(.017 * side, 0.004, .043);
+  thTip.rotation.set(1.45, 0, 0.42 * side); g.add(thTip);
   return g;
 }
 

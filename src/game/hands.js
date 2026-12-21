@@ -33,7 +33,7 @@ export function processHands(skin) {
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); sides.forEach(sd => { if (b === idxOf[sd]) W[sd][i] += sw.getComponent(i, k); }); }
   const ix = g0.index; if (!ix) { HANDS.set(g0, out); return out; }
   const keep = []; const TH = .5;
-  for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); let del = false; for (const sd of sides) if (W[sd][a] > TH && W[sd][b] > TH && W[sd][c] > TH) del = true; if (!del) keep.push(a, b, c); }
+  for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); let del = false; for (const sd of sides) { const wa = W[sd][a], wb = W[sd][b], wc = W[sd][c]; const hi = (wa > .35 ? 1 : 0) + (wb > .35 ? 1 : 0) + (wc > .35 ? 1 : 0); if (hi >= 2 || wa > .65 || wb > .65 || wc > .65) del = true; } if (!del) keep.push(a, b, c); }
   g0.setIndex(keep); out.geo = g0;
   for (const sd of sides) {
     const bi = idxOf[sd]; if (bi < 0) continue; _mm.multiplyMatrices(sk.boneInverses[bi], skin.bindMatrix);
@@ -61,17 +61,17 @@ function addMesh(parent, geo, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
 }
 function joint(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
 
-// One smooth rounded finger: 3 phalanges (tapered cylinders + rounded joint spheres) curling around +X toward +Z.
+// One sleek rounded finger: 3 phalanges with exact-matched joint spheres (zero bulging balls).
 function makeFinger(parent, x, y, z, lens, rad, claw) {
   const j1 = joint(parent, x, y, z);
-  addMesh(j1, GEO.sph, 0, 0, 0, rad * 1.02, rad * 1.02, rad * 1.02);
+  addMesh(j1, GEO.sph, 0, 0, 0, rad, rad, rad);
   addMesh(j1, GEO.cyl, 0, lens[0] * .5, 0, rad, lens[0], rad);
   const j2 = joint(j1, 0, lens[0], 0);
-  addMesh(j2, GEO.sph, 0, 0, 0, rad * .92, rad * .92, rad * .92);
+  addMesh(j2, GEO.sph, 0, 0, 0, rad * .90, rad * .90, rad * .90);
   addMesh(j2, GEO.cyl, 0, lens[1] * .5, 0, rad * .90, lens[1], rad * .90);
   const j3 = joint(j2, 0, lens[1], 0);
-  addMesh(j3, GEO.sph, 0, 0, 0, rad * .80, rad * .80, rad * .80);
-  addMesh(j3, GEO.cyl, 0, lens[2] * .5, 0, rad * .76, lens[2], rad * .76);
+  addMesh(j3, GEO.sph, 0, 0, 0, rad * .78, rad * .78, rad * .78);
+  addMesh(j3, GEO.cyl, 0, lens[2] * .5, 0, rad * .78, lens[2], rad * .78);
   addMesh(j3, GEO.sph, 0, lens[2], 0, rad * .70, rad * .70, rad * .70);
   if (claw) addMesh(j3, GEO.cone, 0, lens[2] + .035, 0, rad * .55, .07, rad * .55);
   return [j1, j2, j3];
@@ -80,37 +80,40 @@ function makeFinger(parent, x, y, z, lens, rad, claw) {
 function makeUnitHand(claw, isLeft = false) {
   const root = new THREE.Group();
   const sx = isLeft ? -1 : 1; // thumb is +X on Right hand, -X on Left hand (both palms face +Z inward with det=+1)
-  // seamless wrist bridge + sculpted palm + knuckle pad
-  addMesh(root, GEO.sph, 0, .03, 0, .155, .17, .125);
-  addMesh(root, GEO.sph, 0, .28, .01, .21, .23, .092);
-  addMesh(root, GEO.sph, 0, .46, .015, .20, .075, .075);
-  // index .. pinky (index is closest to thumb side sx)
-  const xs = [.132 * sx, .046 * sx, -.040 * sx, -.126 * sx];
+  // Smooth tapered wrist sleeve extending slightly into forearm so there is zero wrist seam or gap
+  addMesh(root, GEO.cyl, 0, -.05, 0, .148, .22, .118);
+  addMesh(root, GEO.sph, 0, .06, 0, .142, .12, .105);
+  // Sleeker sculpted palm + subtle knuckle ridge
+  addMesh(root, GEO.sph, 0, .27, .01, .185, .215, .074);
+  addMesh(root, GEO.sph, 0, .45, .012, .175, .056, .058);
+  // index .. pinky (slimmer ~25% for natural proportions)
+  const xs = [.118 * sx, .041 * sx, -.036 * sx, -.112 * sx];
   const lens = claw
-    ? [[.155, .12, .095], [.165, .13, .105], [.155, .12, .095], [.125, .095, .08]]
-    : [[.15, .118, .092], [.16, .126, .098], [.15, .118, .092], [.125, .096, .078]];
-  const rads = [.038, .040, .038, .033];
-  const fingers = xs.map((x, i) => makeFinger(root, x, .48, .015, lens[i], rads[i], claw));
-  // opposing thumb on thumb side (sx), smooth cylinder + spheres
-  const th = joint(root, .17 * sx, .24, .045); th.rotation.set(0.25, 0, -0.82 * sx);
-  addMesh(th, GEO.sph, 0, 0, 0, .048, .048, .048);
-  addMesh(th, GEO.cyl, 0, .08, 0, .046, .16, .046);
-  const th2 = joint(th, 0, .16, 0); th2.rotation.set(0.25, 0, 0);
-  addMesh(th2, GEO.sph, 0, 0, 0, .040, .040, .040);
-  addMesh(th2, GEO.cyl, 0, .062, 0, .038, .124, .038);
-  addMesh(th2, GEO.sph, 0, .124, 0, .035, .035, .035);
-  if (claw) addMesh(th2, GEO.cone, 0, .15, 0, .026, .05, .026);
+    ? [[.15, .115, .09], [.16, .125, .098], [.15, .115, .09], [.12, .092, .075]]
+    : [[.145, .112, .086], [.155, .120, .092], [.145, .112, .086], [.118, .090, .072]];
+  const rads = [.029, .031, .029, .025];
+  const fingers = xs.map((x, i) => makeFinger(root, x, .47, .012, lens[i], rads[i], claw));
+  // Sleeker opposing thumb on thumb side (sx)
+  const th = joint(root, .155 * sx, .23, .038); th.rotation.set(0.28, 0, -0.78 * sx);
+  addMesh(th, GEO.sph, 0, 0, 0, .035, .035, .035);
+  addMesh(th, GEO.cyl, 0, .072, 0, .035, .145, .035);
+  const th2 = joint(th, 0, .145, 0); th2.rotation.set(0.28, 0, 0);
+  addMesh(th2, GEO.sph, 0, 0, 0, .031, .031, .031);
+  addMesh(th2, GEO.cyl, 0, .055, 0, .030, .110, .030);
+  addMesh(th2, GEO.sph, 0, .110, 0, .027, .027, .027);
+  if (claw) addMesh(th2, GEO.cone, 0, .135, 0, .024, .048, .024);
   root.userData.fingers = fingers; root.userData.thumb = [th, th2]; root.userData.sx = sx;
   return root;
 }
 
 // pose name -> curl radians per joint [index..pinky][j1,j2,j3] + thumb [j1x, j1z, j2x]
 const POSES = {
-  open:   { f: [[0.05, 0.05, 0.04], [0.06, 0.06, 0.05], [0.08, 0.07, 0.06], [0.10, 0.08, 0.07]], t: [0.18, -0.85, 0.20] },
-  relax:  { f: [[.22, .18, .14], [.26, .20, .15], [.30, .23, .17], [.35, .26, .20]], t: [0.28, -0.72, 0.35] },
-  fist:   { f: [[1.22, 1.42, 1.05], [1.26, 1.45, 1.08], [1.28, 1.46, 1.08], [1.22, 1.38, 1.00]], t: [0.75, -0.35, 0.95] },
-  grip:   { f: [[1.05, 1.25, .95], [1.08, 1.28, .98], [1.10, 1.30, .98], [1.05, 1.22, .92]], t: [0.72, -0.32, 0.88] },
-  pistol: { f: [[.32, .28, .22], [1.08, 1.28, .98], [1.10, 1.30, .98], [1.05, 1.22, .92]], t: [0.68, -0.28, 0.78] },
+  open:   { f: [[0.06, 0.06, 0.05], [0.08, 0.07, 0.06], [0.10, 0.08, 0.07], [0.12, 0.09, 0.08]], t: [0.20, -0.82, 0.22] },
+  relax:  { f: [[.24, .20, .16], [.28, .22, .18], [.32, .25, .20], [.36, .28, .22]], t: [0.30, -0.70, 0.35] },
+  fist:   { f: [[1.22, 1.42, 1.05], [1.26, 1.45, 1.08], [1.28, 1.46, 1.08], [1.22, 1.38, 1.00]], t: [0.78, -0.32, 0.92] },
+  grip:   { f: [[1.05, 1.25, .95], [1.08, 1.28, .98], [1.10, 1.30, .98], [1.05, 1.22, .92]], t: [0.74, -0.30, 0.85] },
+  // Natural curved trigger-pulling index hook (not a stiff straight stick!) + middle/ring/pinky wrapped around grip
+  pistol: { f: [[.72, .85, .58], [1.08, 1.28, .98], [1.10, 1.30, .98], [1.05, 1.22, .92]], t: [0.72, -0.28, 0.80] },
   claw:   { f: [[.45, .7, .55], [.5, .75, .6], [.48, .72, .55], [.42, .65, .5]], t: [0.35, -0.55, 0.55] },
 };
 
@@ -157,7 +160,7 @@ export function buildCartoonHand(info, thumbDir, mat, opt = {}) {
   }
   // grip dummy sits inside the hollow curled-finger pocket (front of palm Z~0.095, curled fingers Z~0.22 -> center Z=0.165)
   const grip = new THREE.Object3D(); grip.name = 'grip';
-  grip.position.set(0, 0.39, 0.165);
+  grip.position.set(0, 0.39, 0.145);
   mesh.add(grip);
   grp.userData = { pose, claw, L, isLeft };
   for (const [k, v] of Object.entries({ grip, mesh, mat, setPose(p) { if (p === grp.userData.pose) return; mesh.geometry = bakePose(p, claw, isLeft); grp.userData.pose = p; } })) Object.defineProperty(grp.userData, k, { value: v, enumerable: false, writable: true, configurable: true });
