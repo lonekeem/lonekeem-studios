@@ -52,14 +52,16 @@ const _qualBoot = applyQualBoot(S, saveS);
 try { uploadPendingCrumb(); } catch (e) { /* ignore */ }
 const audio = new AudioSys(S);
 let save = loadSave(LS) || defaultSave(); let game = null, gamePromise = null; let state = 'boot', back = '#title';
+let dropStory = false, playGen = 0;
 function evictStoryGame() {
+  playGen++;
   dropStory = true;
-  if (game && !game.running) {
+  if (game) {
+    try { if (game.running && game.leave) game.leave(); } catch (e) { /* ignore */ }
     try { if (game.evictForTown) game.evictForTown(); else if (game.park) game.park(); } catch (e) { /* ignore */ }
     game = null; gamePromise = null;
   }
 }
-let dropStory = false;
 async function enterPracticeTown(opts) { const tw = await import('./mp/town/town.js'); return tw.enterTown(Object.assign({ solo: true, local: true, look: { name: 'Keem' } }, opts || {})); }
 window.__atq = { get story() { return STORY; }, get audio() { return audio; }, vehPreview: (kind) => audio && audio.vehPreview && audio.vehPreview(kind), vehKinds: () => (audio && audio.VEH_KINDS) || [], get game() { return game; }, get gameLoading() { return !!gamePromise; }, evictStoryGame, enterPracticeTown, get state() { return state; }, get save() { return save; }, get settings() { return S; }, qualityOf: () => resolveQuality(S), showLoading, hideLoading, setProgress,
   leaveApp, returnApp, isAway,
@@ -92,10 +94,13 @@ function fadeIn() { $('#fade').style.opacity = 0; }
 const prologueSeen = () => LS.getItem('atq_prologue_seen') === '1'; // kept for any older callers; the opening cutscene now plays when Chapter 1 starts, not on app launch
 
 function refreshTitleProgress() { save = loadSave(LS) || save; try { const sv = loadSave(LS), has = hasStoryProgress(sv); const b = $('#btnContinue'); if (b) { b.classList.toggle('hidden', !has); if (has) { const st = (sv && sv.ck && sv.ck.step != null) ? sv.ck.step : ((sv && sv.step) || 0); b.textContent = 'Continue · Chapter ' + chOf(st) + (CHN[chOf(st)] ? ' · ' + CHN[chOf(st)] : ''); } } } catch (e) {} try { renderDailies(); } catch (e) {} try { renderSurvivalBtn(); } catch (e) {} }
-function toTitle() { try { flushKills('title'); } catch (e) { /* ignore */ } state = 'title'; if (game) { try { game.leave(); } catch (e) {} } $('#stage').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden'); try { audio.stopGameplay && audio.stopGameplay(); } catch (e) {} try { audio.resumeAll(); } catch (e) {} audio.beat && audio.beat(0); audio.setMood('menu'); refreshTitleProgress(); showScreen('#title'); back = '#title'; try { offerTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle }); } catch (e) { /* ignore */ } }
+function toTitle() { playGen++; try { flushKills('title'); } catch (e) { /* ignore */ } state = 'title'; if (game) { try { game.leave(); } catch (e) {} } try { hideLoading(); } catch (e) {} $('#stage').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden'); try { audio.stopGameplay && audio.stopGameplay(); } catch (e) {} try { audio.resumeAll(); } catch (e) {} audio.beat && audio.beat(0); audio.setMood('menu'); refreshTitleProgress(); showScreen('#title'); back = '#title'; try { offerTutorial({ play: () => play(SURVIVAL_STEP, { tutorial: true }), toTitle }); } catch (e) { /* ignore */ } }
 
-async function ensureGame(opts = {}) { if (game) return game; if (gamePromise) return gamePromise;
+async function ensureGame(opts = {}) {
   const quiet = !!opts.quiet;
+  if (!quiet) dropStory = false;
+  if (game) return game;
+  if (gamePromise) return gamePromise;
   const studioOn = $('#studio') && !$('#studio').classList.contains('hidden');
   // Quiet preload behind the title menu — do not cover it with LOADING Riverside (that looked like a hang on first launch).
   if (!quiet && !studioOn && (!$('#loading') || $('#loading').classList.contains('hidden'))) showLoading({ message: 'LOADING', title: 'Riverside' });
@@ -328,6 +333,8 @@ function installPwaPrompt() {
   try { installShareQr(); } catch (e) { console.warn('share qr', e); }
 }
 async function play(step, o = {}) {
+  const myGen = ++playGen;
+  dropStory = false;
   try { audio.cancelSting && audio.cancelSting(); } catch (e) {}
   // Chapter 1 opening video (atq-backstory.mp4) plays every time Chapter 1 starts from the beginning
   // (New Game, Chapter Select on Ch 1, or Continue at step 0). Not on app launch, not mid-chapter, not other chapters.
@@ -345,23 +352,31 @@ async function play(step, o = {}) {
       if (audio.windG && audio.ctx) audio.windG.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.15);
     } catch (e) {}
     await playIntroThen({ hasGesture: !o.prologue });
+    if (myGen !== playGen) return;
     try { LS.setItem('atq_prologue_seen', '1'); } catch (e) {}
   }
+  const glC = $('#gl'); if (glC) glC.style.display = '';
   $('#stage').classList.remove('hidden'); state = 'loading';
   const showChLoad = () => { if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves' }); else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside' }); } };
   const firstLoad = !game && !gamePromise;
   showChLoad(); await yieldPaint();
+  if (myGen !== playGen) return;
   if (firstLoad) setProgressRange(0, 0.58);
   let g;
-  try { g = await ensureGame(); } catch (e) { hideLoading(); toTitle(); return; }
+  try { g = await ensureGame(); } catch (e) { if (myGen === playGen) { hideLoading(); toTitle(); } return; }
+  if (myGen !== playGen) { try { g && g.leave && g.leave(); } catch (e) {} return; }
+  if (!g) { hideLoading(); toTitle(); return; }
   g.save = save; g.settings = S; g.replay = o.replay || null; g.run = null; audio.init();
   setProgressRange(firstLoad ? 0.58 : 0, 1);
   if (step === SURVIVAL_STEP) showLoading({ message: 'SURVIVAL', title: 'Endless waves', reset: false });
   else { const ch = chOf(step || 0); showLoading({ ch, title: (CHAPTERS[ch] && CHAPTERS[ch].title) || 'Riverside', reset: false }); }
   await yieldPaint();
+  if (myGen !== playGen) return;
   $('#hud').classList.add('hidden'); $('#touch').classList.add('hidden');
-  try { await g.start(step, { overlay: true, survPick: o.survPick, survResume: !!o.survResume }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} return; }
+  try { await g.start(step, { overlay: true, survPick: o.survPick, survResume: !!o.survResume }); } catch (e) { console.error(e); /* v1.9.72: a failed start used to leave a dead, untappable screen; go back to the menu instead */ try { g.running = false; } catch (x) {} if (myGen === playGen) { hideLoading(); toTitle(); try { window.__atqShowErr && window.__atqShowErr('That mode could not start.<br><small>' + String((e && e.message) || e).slice(0, 120) + '</small>'); } catch (x) {} } return; }
+  if (myGen !== playGen) { try { g.leave(); } catch (e) {} return; }
   await yieldPaint();
+  if (myGen !== playGen) { try { g.leave(); } catch (e) {} return; }
   hideLoading(); state = 'play';
   $('#hud').classList.remove('hidden'); $('#touch').classList.toggle('hidden', !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
   try { onTutReady(g); } catch (e) { /* ignore */ }

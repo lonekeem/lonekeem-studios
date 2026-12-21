@@ -59,7 +59,7 @@ export function survivalDN(g, dt) {
   g.moon.color.copy(S.sun); g.moon.intensity = S.isMoon ? D.moon * .8 : .3 + 1.9 * Math.min(1, Math.max(0, S.e / .35));
   const mp = g.player.root.position; g.moon.position.set(mp.x + S.sunDir.x * 50, S.sunDir.y * 50, mp.z + S.sunDir.z * 50); g.moon.target.position.copy(mp);
   g.hemi.color.copy(S.hs); g.hemi.groundColor.copy(S.hg); g.hemi.intensity = D.hemi * .8 + 1.0 * S.dayK;
-  const sc = g.scene; sc.environmentIntensity = D.env * (1 + 1.6 * S.dayK); sc.fog.color.copy(S.fog); sc.fog.density = D.fog * (.5 + .55 * S.nightK);
+  const sc = g.scene; sc.environmentIntensity = D.env * (1 + 1.6 * S.dayK); sc.fog.color.copy(S.fog); sc.fog.density = D.fog * (.5 + .55 * S.nightK); if (sc.background && sc.background.isColor) sc.background.copy(S.fog);
   g.renderer.toneMappingExposure = D.exp * (1 - .1 * S.dayK);
   if (g._grade) g._grade.uniforms.uSat.value = D.sat + .1 * S.dayK;
   const lk = .15 + .85 * S.lampK; for (const [L, i0] of D.lights) L.intensity = i0 * lk; for (const [m, e0] of D.heads) m.emissiveIntensity = e0 * (.1 + .9 * S.lampK);
@@ -69,13 +69,13 @@ export function survivalDN(g, dt) {
 function dnCapture(g) {
   const sc = g.scene, sky = g.world.env && g.world.env.sky, U = sky && sky.material.uniforms;
   const heads = []; sc.traverse(o => { const m = o.material; if (m && !Array.isArray(m) && m.emissive && m.emissiveIntensity >= 2 && m.emissive.getHexString() === 'ffd59a' && !heads.some(h => h[0] === m)) heads.push([m, m.emissiveIntensity]); });
-  return { t: 0, p0: .62, S: {}, moon: g.moon.intensity, mc: g.moon.color.clone(), hemi: g.hemi.intensity, hc: g.hemi.color.clone(), hg: g.hemi.groundColor.clone(), env: sc.environmentIntensity, fog: sc.fog.density, fc: sc.fog.color.clone(),
+  return { t: 0, p0: .62, S: {}, moon: g.moon.intensity, mc: g.moon.color.clone(), hemi: g.hemi.intensity, hc: g.hemi.color.clone(), hg: g.hemi.groundColor.clone(), env: sc.environmentIntensity, fog: sc.fog.density, fc: sc.fog.color.clone(), bg: (sc.background && sc.background.isColor) ? sc.background.clone() : null,
     exp: g.renderer.toneMappingExposure, sat: g._grade ? g._grade.uniforms.uSat.value : 1, flash: g.flash ? g.flash.intensity : 0,
     sky: U ? { h: U.uHor.value.clone(), z: U.uZen.value.clone(), m: U.uMoon.value.clone() } : null,
     lights: ((g.world && g.world.lights) || []).filter(l => l.isPointLight).map(l => [l, l.intensity]), heads, warn: dnWatcher(m => g.toast && g.toast(m, 3.2)) };
 }
 function dnRestore(g, D) {
-  const sc = g.scene; g.moon.intensity = D.moon; g.moon.color.copy(D.mc); g.hemi.intensity = D.hemi; g.hemi.color.copy(D.hc); g.hemi.groundColor.copy(D.hg); sc.environmentIntensity = D.env; sc.fog.density = D.fog; sc.fog.color.copy(D.fc);
+  const sc = g.scene; g.moon.intensity = D.moon; g.moon.color.copy(D.mc); g.hemi.intensity = D.hemi; g.hemi.color.copy(D.hc); g.hemi.groundColor.copy(D.hg); sc.environmentIntensity = D.env; sc.fog.density = D.fog; sc.fog.color.copy(D.fc); if (D.bg && sc.background && sc.background.isColor) sc.background.copy(D.bg);
   g.renderer.toneMappingExposure = D.exp; if (g._grade) g._grade.uniforms.uSat.value = D.sat;
   const sky = g.world.env && g.world.env.sky, U = sky && sky.material.uniforms; if (U && D.sky) { U.uHor.value.copy(D.sky.h); U.uZen.value.copy(D.sky.z); U.uMoon.value.copy(D.sky.m); if (U.uDay) U.uDay.value = 0; }
   for (const [L, i0] of D.lights) L.intensity = i0; for (const [m, e0] of D.heads) m.emissiveIntensity = e0;

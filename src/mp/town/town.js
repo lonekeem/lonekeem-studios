@@ -45,7 +45,7 @@ import { createCombatFx, weaponFeel } from './combatFx.js'; // v1.9.196 combat f
 import { createWildlife } from './wildlife.js';
 import { attachZedSync } from './zedSync.js';
 import { prime, setLevel } from './lod.js';
-import { Input } from '../../game/input.js';
+import { Input, getSharedInput } from '../../game/input.js';
 import { mulberry, angDiff, clamp } from './kit.js';
 import { createGrassField } from './grassField.js';
 import { hash } from './building.js';
@@ -174,7 +174,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const objEl = $q('#obj'), objHTML = objEl ? objEl.innerHTML : null; /* v1.9.72: the town writes its own banner into #obj; put the story's #objt/#objh back on exit */
   for (const q of hideIds) { const e = $q(q); if (e) { saved.push([e, e.style.display]); e.style.display = 'none'; } } glEl && (glEl.style.display = 'none');
   document.body.classList.add('mptown'); stage.classList.remove('hidden'); hudEl.classList.remove('hidden'); touchEl.classList.toggle('hidden', !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window)); driveEl && driveEl.classList.add('hidden');
-  const inp = useG ? G.input : (MP_INPUT || (MP_INPUT = new Input(shim)));
+  const inp = useG ? G.input : (MP_INPUT = getSharedInput(shim));
   // small extra buttons in the same round style: Bag, Shop, Exit (second row under the story's grenade / swap / view / pause buttons)
   const hudr2 = el('div', { id: 'hudr2' }); const xb = (t, fn) => { const b = el('button', { cls: 'rb' }, t); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); hudr2.append(b); return b; };
   xb('Jobs', () => { if (ACT) ACT.openPanel(); }); xb('Bag', () => togglePanel('bag')); xb('Shop', () => openArmory()); xb('Doors', () => togglePanel('shop')); xb('Exit', () => exit()); hudEl.append(hudr2);

@@ -24,7 +24,7 @@ import { WEAPONS, WEAPON_ORDER, stat, perk, xpFor, PERKS, writeSave, armorAbsorb
 import { applySuppressor, wbSil, SIL_AGGRO } from './workbench.js'; // AQG-114
 import { V3, clamp, lerp, rnd, angLerp, bloodTex } from './util.js';
 import { clampHudMarker } from './layout.js';
-import { Input } from './input.js';
+import { Input, getSharedInput } from './input.js';
 import { stepMove, startRoll, tryJump, stepVehicle, stepFollowCam, clampCamToPlayer, CAM } from './pctl.js';
 import { makeViewmodel, setViewWeapon, updateViewmodel, attachViewmodel, tintViewmodel } from './viewmodel.js';
 import { setCockpitOn, updateCockpit, cockpitEyeWorld } from './cockpit.js';
@@ -99,7 +99,17 @@ export class Game {
   async load(progress) {
     try { if (this.audio) this.audio._sfxHold = true; } catch (e) { /* ignore */ }
     const S = this.settings; const Q = this.Q = resolveQuality(S).Q;
-    const canvas = $('#gl'); markRendererBoot(Q.name);
+    let canvas = $('#gl');
+    // Replace #gl if a previous evicted Game called forceContextLoss() on it (a context-lost canvas cannot yield a live WebGL context).
+    if (!canvas || canvas.dataset.atqGlUsed === '1') {
+      const fresh = document.createElement('canvas'); fresh.id = 'gl';
+      if (canvas) { fresh.className = canvas.className; fresh.style.cssText = canvas.style.cssText; if (canvas.parentNode) canvas.parentNode.replaceChild(fresh, canvas); try { canvas.width = 1; canvas.height = 1; } catch (e) {} }
+      else { const st = document.getElementById('stage'); if (st) st.insertBefore(fresh, st.firstChild); }
+      canvas = fresh;
+    }
+    canvas.dataset.atqGlUsed = '1';
+    canvas.style.display = '';
+    markRendererBoot(Q.name);
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
     installContextRecovery(canvas, this._glHooks());
     installMemPressure({
@@ -183,7 +193,7 @@ export class Game {
     this.vm = makeViewmodel({ look: (this.player && this.player.look) || { outfit: 'varsityB', skin: '#6a4430' } }); attachViewmodel(cam, this.vm); this.vm.visible = false;
     this.weaponMeshes = {}; WEAPON_ORDER.forEach(id => { const m = weaponMesh(id); this.weaponMeshes[id] = m; });
     // FX pools
-    this.initFX(); initGfxFx(this); this.input = new Input(this); attachGameWeaponBar(this);
+    this.initFX(); initGfxFx(this); this.input = getSharedInput(this); attachGameWeaponBar(this);
     this.zombies = []; this.npcs = {}; this.pickups = []; this.props = [];
     // post
     setupPost(this, Q); // v1.9.52: medium = bloom + grade, high = + GTAO; low = no post (CSS vignette)
@@ -246,8 +256,8 @@ export class Game {
     return r;
   }
   park() { if (this._parked) return; this._parked = true; const seen = new Set(), r = this.renderer;
-    const free = o => { if (!o) return; if (o.geometry && o.geometry.dispose && !seen.has(o.geometry)) { seen.add(o.geometry); try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
-      const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []); for (const m of ms) for (const k in m) { const v = m[k]; if (v && v.isTexture && !seen.has(v)) { seen.add(v); try { v.dispose(); } catch (e) { /* ignore */ } } } };
+    const free = o => { if (!o) return; if (o.geometry && o.geometry.dispose && !(o.geometry.userData && o.geometry.userData.shared) && !seen.has(o.geometry)) { seen.add(o.geometry); try { o.geometry.dispose(); } catch (e) { /* ignore */ } }
+      const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []); for (const m of ms) { if (!m || (m.userData && m.userData.shared)) continue; for (const k in m) { const v = m[k]; if (v && v.isTexture && !(v.userData && v.userData.shared) && !seen.has(v)) { seen.add(v); try { v.dispose(); } catch (e) { /* ignore */ } } } } };
     try { this.scene && this.scene.traverse(free); } catch (e) { /* ignore */ }
     try {
       if (this.moon && this.moon.shadow && this.moon.shadow.map) { this.moon.shadow.map.dispose(); this.moon.shadow.map = null; }
@@ -285,16 +295,16 @@ export class Game {
     const drop = (root) => {
       if (!root || !root.traverse) return;
       root.traverse(o => {
-        if (o.geometry) {
+        if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) {
           try { o.geometry.dispose(); } catch (e) { /* ignore */ }
           o.geometry = null;
         }
         const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
         for (const m of ms) {
-          if (!m) continue;
+          if (!m || (m.userData && m.userData.shared)) continue;
           for (const k in m) {
             const v = m[k];
-            if (v && v.isTexture) {
+            if (v && v.isTexture && !(v.userData && (v.userData.shared || v.userData.keepCpu))) {
               try {
                 const img = v.image || (v.source && v.source.data);
                 if (img && img instanceof HTMLCanvasElement) { img.width = 1; img.height = 1; }
@@ -311,6 +321,18 @@ export class Game {
     try { drop(this.scene); } catch (e) { /* ignore */ }
     try { if (this.lib && this.lib.gltf && this.lib.gltf.scene) drop(this.lib.gltf.scene); } catch (e) { /* ignore */ }
     try { if (this.lib && this.lib.rigs) for (const k in this.lib.rigs) drop(this.lib.rigs[k] && (this.lib.rigs[k].scene || this.lib.rigs[k])); } catch (e) { /* ignore */ }
+    // Replace the context-lost #gl canvas with a clean one so the next Story/Survival launch gets a fresh WebGL context.
+    try {
+      const r = this.renderer, oldC = r && r.domElement;
+      if (r && r.dispose) r.dispose();
+      if (oldC && oldC.parentNode) {
+        const fresh = document.createElement('canvas'); fresh.id = 'gl';
+        fresh.className = oldC.className; fresh.style.cssText = oldC.style.cssText; fresh.style.display = '';
+        oldC.parentNode.replaceChild(fresh, oldC);
+        try { oldC.width = 1; oldC.height = 1; } catch (e) {}
+      }
+    } catch (e) { /* ignore */ }
+    this.renderer = null;
     this.world = null;
     this.lib = null;
     this.player = null;
