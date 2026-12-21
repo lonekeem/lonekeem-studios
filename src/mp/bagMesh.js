@@ -369,7 +369,21 @@ export function addBagToBuilder(B, c, o, style) {
     ], 0.012, 'b', false, 20, 5);
     return;
   }
-  // Pack tops already sit near the shoulders; go out over them, not up around the neck.
+  // Shoulder straps: a flat band routed over the top of each shoulder and laid on the shirt contour.
+  // Each station is measured against the body surface at the strap's own x (surfFront / surfBack / surfTop / surfSide),
+  // so the band hugs the tee instead of using the centre-chest depth (which juts out at the curved sides).
+  if (typeof c.surfFront === 'function') {
+    const neckY = c.P.neck ? c.P.neck.y : y + 0.2;
+    const armX = c.P.LeftArm ? Math.abs(c.P.LeftArm.x) : 0.15;
+    const gap = 0.0055; // band centre sits this far + half thickness outside the shirt
+    for (const s of [-1, 1]) {
+      const X = Math.min(Math.max(armX * 0.64, 0.078), 0.125);
+      const stations = strapStations(c, s, X, y, bot0(sid, y), neckY, gap);
+      B.add(strapRibbon(stations, 0.03, 0.007), 'b');
+    }
+    return;
+  }
+  // Fallback (no surface measurements): original centre-depth path.
   const top = y + (sid === 'hiking' ? 0.16 : 0.13);
   const sh = Math.min(y + (sid === 'hiking' ? 0.18 : 0.16), maxY);
   const bot = y + (sid === 'hiking' ? -0.16 : -0.13);
@@ -386,3 +400,89 @@ export function addBagToBuilder(B, c, o, style) {
     B.tube(pts, 0.014, 'b', false, 20, 5);
   }
 }
+
+function bot0(sid, y) { return y + (sid === 'hiking' ? -0.16 : -0.13); }
+
+// Stations: { p: centre point, n: outward normal, w: width direction }
+function strapStations(c, s, X, y, bot, neckY, gap) {
+  const ax = Math.abs(X);
+  const fz = (yy, x = ax) => c.surfFront(s * x, yy) ;
+  const bz = (yy, x = ax) => c.surfBack(s * x, yy);
+  const out = [];
+  const add = (px, py, pz, nx, ny, nz) => out.push({ p: new THREE.Vector3(s * px, py, pz), n: new THREE.Vector3(s * nx, ny, nz).normalize() });
+  // Shoulder crest: top of the shoulder at this x, between back and front.
+  const zMid = (bz(neckY - 0.02) + fz(neckY - 0.04)) * 0.5;
+  const crest = Math.min(c.surfTop(s * ax, null), neckY + 0.01);
+  const half = 0.0035 + gap;
+  // back: from the top of the pack up to the shoulder
+  const zb0 = bz(bot) - 0.012;
+  add(ax * 0.95, bot + 0.02, Math.min(zb0, c.surfBack(s * ax * 0.95, bot) - half), 0, 0, -1);
+  const yb1 = bot + (crest - bot) * 0.45;
+  add(ax, yb1, bz(yb1) - half, 0, 0, -1);
+  const yb2 = crest - 0.035;
+  add(ax, yb2, bz(yb2) - half, 0, 0.35, -1);
+  // over the top of the shoulder
+  const zbTop = bz(crest - 0.03);
+  add(ax, crest - 0.012, zbTop - half * 0.6, 0, 0.8, -0.6);
+  add(ax, crest + half, zMid - 0.005, 0, 1, 0);
+  const zfTop = fz(crest - 0.035);
+  add(ax, crest - 0.012, zfTop * 0.55 + zMid * 0.1 + 0.012, 0, 0.8, 0.6);
+  // down the front of the shoulder / chest, flush on the shirt
+  const frontYs = [crest - 0.04, crest - 0.075, crest - 0.11, y + 0.03, y - 0.02];
+  for (const yy of frontYs) {
+    if (yy <= bot + 0.035) continue;
+    const x = ax * (yy < y + 0.03 ? 1.0 : 1.0);
+    add(x, yy, fz(yy, x) + half, 0, 0.15, 1);
+  }
+  // lower front, then wrap outward / back under the arm to the bottom of the pack
+  const yl = bot + 0.03;
+  const xl = ax * 1.02;
+  add(xl, yl, fz(yl, xl) + half, 0, 0, 1);
+  const ys = bot + 0.005;
+  const sideX = c.surfSide(ys, fz(ys, xl) * 0.45, s);
+  add(Math.max(sideX, xl) + half * 0.8, ys, fz(ys, xl) * 0.45, 1, 0, 0.25);
+  const sideB = c.surfSide(bot, bz(bot) * 0.5, s);
+  add(Math.max(sideB, xl) + half * 0.6, bot - 0.005, bz(bot) * 0.5, 1, 0, -0.3);
+  add(ax * 0.95, bot - 0.012, bz(bot) - half - 0.004, 0.2, 0, -1);
+  return out;
+}
+
+// Flat band through stations: thin along the outward normal, wide across the strap.
+function strapRibbon(st, width, thick) {
+  const curve = new THREE.CatmullRomCurve3(st.map(q => q.p), false, 'centripetal');
+  const N = 56;
+  const pos = [], idx = [];
+  const hw = width / 2, ht = thick / 2;
+  const T = new THREE.Vector3(), Nn = new THREE.Vector3(), Wd = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const p = curve.getPoint(t);
+    curve.getTangent(t, T).normalize();
+    // interpolate outward normal from stations
+    const f = t * (st.length - 1), k = Math.min(st.length - 2, Math.floor(f)), u = f - k;
+    Nn.copy(st[k].n).lerp(st[k + 1].n, u);
+    Nn.addScaledVector(T, -Nn.dot(T));
+    if (Nn.lengthSq() < 1e-6) Nn.set(0, 0, 1);
+    Nn.normalize();
+    Wd.crossVectors(T, Nn).normalize();
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(p.x + Wd.x * hw * a + Nn.x * ht * b, p.y + Wd.y * hw * a + Nn.y * ht * b, p.z + Wd.z * hw * a + Nn.z * ht * b);
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    const a = i * 4, b = (i + 1) * 4;
+    for (let e = 0; e < 4; e++) {
+      const e2 = (e + 1) % 4;
+      idx.push(a + e, b + e, b + e2, a + e, b + e2, a + e2);
+    }
+  }
+  // end caps
+  idx.push(0, 2, 1, 0, 3, 2);
+  const e0 = N * 4; idx.push(e0, e0 + 1, e0 + 2, e0, e0 + 2, e0 + 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+

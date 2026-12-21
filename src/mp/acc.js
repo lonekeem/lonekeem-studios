@@ -21,6 +21,13 @@ export function makeCtx(av) {
   for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (headW[i] > .5) { const k = key(Math.abs(x), y); if (!(grid.get(k) > z)) grid.set(k, z); } else if (aR[i * 4] === 2) { const k = Math.round(y / .01); const e = tgrid.get(k) || [-9, 9]; if (z > e[0] && Math.abs(x) < .12) e[0] = z; if (z < e[1] && Math.abs(x) < .12) e[1] = z; tgrid.set(k, e); } }
   const faceZ = (x, y) => { let best = -9; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const v = grid.get(key(Math.abs(x) + dx * .006, y + dy * .006)); if (v !== undefined && v > best) best = v; } return best > -9 ? best : L.front * .7; };
   const torsoZ = (y, back) => { const e = tgrid.get(Math.round(y / .01)); return e ? (back ? e[1] : e[0]) : (back ? -.1 : .1); };
+  // Body / shirt surface cloud (torso + shoulders, arms excluded) so backpack straps can follow the real contour at their own x.
+  const surf = [];
+  for (let i = 0; i < n; i++) { const r = aR[i * 4]; if (r !== 1 && r !== 2 && r !== 3) continue; const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (r === 3 && Math.abs(x) > Math.abs(P.LeftArm.x) + .03) continue; if (y < P.Hips.y - .05 || y > P.neck.y + .06) continue; surf.push(x, y, z); }
+  const surfFront = (x, y, rad = .022) => { let best = -9; for (let k = 0; k < surf.length; k += 3) { if (Math.abs(surf[k + 1] - y) > rad || Math.abs(surf[k] - x) > rad) continue; if (surf[k + 2] > best) best = surf[k + 2]; } if (best < -8) { for (let k = 0; k < surf.length; k += 3) { if (Math.abs(surf[k + 1] - y) > rad * 2 || Math.abs(surf[k] - x) > rad * 2) continue; if (surf[k + 2] > best) best = surf[k + 2]; } } return best < -8 ? torsoZ(y, false) : best; };
+  const surfBack = (x, y, rad = .022) => { let best = 9; for (let k = 0; k < surf.length; k += 3) { if (Math.abs(surf[k + 1] - y) > rad || Math.abs(surf[k] - x) > rad) continue; if (surf[k + 2] < best) best = surf[k + 2]; } if (best > 8) { for (let k = 0; k < surf.length; k += 3) { if (Math.abs(surf[k + 1] - y) > rad * 2 || Math.abs(surf[k] - x) > rad * 2) continue; if (surf[k + 2] < best) best = surf[k + 2]; } } return best > 8 ? torsoZ(y, true) : best; };
+  const surfTop = (x, z, rad = .02) => { let best = -9; const lim = P.neck.y + .012; for (let pass = 0; pass < 2 && best < -8; pass++) for (let k = 0; k < surf.length; k += 3) { if (surf[k + 1] > lim || Math.abs(surf[k] - x) > rad * (pass ? 1.8 : 1)) continue; if (!pass && z != null && Math.abs(surf[k + 2] - z) > rad * 1.6) continue; if (surf[k + 1] > best) best = surf[k + 1]; } return best < -8 ? lim : best; };
+  const surfSide = (y, z, side = 1, rad = .022) => { let best = 0; for (let k = 0; k < surf.length; k += 3) { if (Math.abs(surf[k + 1] - y) > rad || Math.abs(surf[k + 2] - z) > rad * 1.5) continue; const ax = surf[k] * side; if (ax > best && ax < .24) best = ax; } return best || .12; };
   const pStep = 0.008, prof = new Map();
   for (let i = 0; i < n; i++) if (headW[i] > .5) {
     const y = pos[i * 3 + 1], pk = Math.round(y / pStep);
@@ -46,7 +53,7 @@ export function makeCtx(av) {
   const headX = (y) => profAt(y, 'x', hw);
   const headZf = (y) => profAt(y, 'zf', L.front);
   const headZb = (y) => profAt(y, 'zb', L.back);
-  const c = { L, P, hw, hs, eyeY, mouthY, noseY, zc, top: L.top, chinY: L.chinY, front: L.front, back: L.back, faceZ, torsoZ, headX, headZf, headZb, ears: L.ears, lobes: L.lobes, earY: L.chinY + 1.7 * L.hw,
+  const c = { L, P, hw, hs, eyeY, mouthY, noseY, zc, top: L.top, chinY: L.chinY, front: L.front, back: L.back, faceZ, torsoZ, surfFront, surfBack, surfTop, surfSide, headX, headZf, headZb, ears: L.ears, lobes: L.lobes, earY: L.chinY + 1.7 * L.hw,
     skY: eyeY, crownY: eyeY + .035 * hs, ry: (L.top - eyeY) * 1.0, rx: hw * 1.04, rz: (L.front - L.back) / 2 * 1.02 };
   return c;
 }
