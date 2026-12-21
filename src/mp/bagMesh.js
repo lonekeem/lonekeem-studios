@@ -375,7 +375,7 @@ export function addBagToBuilder(B, c, o, style) {
   if (typeof c.surfFront === 'function') {
     const neckY = c.P.neck ? c.P.neck.y : y + 0.2;
     const armX = c.P.LeftArm ? Math.abs(c.P.LeftArm.x) : 0.15;
-    const gap = 0.0055; // band centre sits this far + half thickness outside the shirt
+    const gap = 0.009; // band centre sits this far + half thickness outside the shirt
     for (const s of [-1, 1]) {
       const X = Math.min(Math.max(armX * 0.64, 0.078), 0.125);
       const stations = strapStations(c, s, X, y, bot0(sid, y), neckY, gap);

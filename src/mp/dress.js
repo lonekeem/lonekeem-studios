@@ -60,10 +60,10 @@ function setGarment(av, name, kind, piece, tbl, g) {
   if (kind === 0 || kind === 3) { const [id, nm, gd, sl, hem, nT, nD, nW, dl, tu, loose, flare, con] = s; if (kind === 3) { const [id2, n2, g2, sl2, hem2, nt2, oh, ot, dl2, tu2, lo2, fl2] = s; U.uG1.value.set(sl2, hem2, 0, 9); U.uG2.value.set(dl2, oh, ot, tu2); U.uN.value.set(nt2, .06, .13, -.03); U.uShape.value.set(0, lo2 * 2, 0, fl2 * (id2 === 'robe' ? 1.35 : 1)); off.value = .0145 + lo2; U.uSole.value.set(.02, 0, 1, id2 === 'varsity' ? 1 : 0); { const nk = U.uNk.value; nk.x = 0.04; nk.z = Math.max(0.05, nk.z - 0.018); nk.w = Math.max(0.05, nk.w - 0.014); }
       if (id2 === 'robe') { U.uDet.value.w = 1; U.uG2.value.set(dl2, 0.016, 0.88, tu2); } // tighter, shallower neck hole; collar/belt covers the rim
     }
-    else { U.uG1.value.set(sl, hem, 0, 9); U.uG2.value.set(dl, .05, .5, tu); U.uN.value.set(nT, nD, nW, -.03); U.uShape.value.set(0, loose * 2, 0, flare); off.value = .0095 + loose + (dl > 0 ? .014 : 0); U.uSole.value.set(.02, 0, 0, con); } }
+    else { U.uG1.value.set(sl, hem, 0, 9); U.uG2.value.set(dl, .05, .5, tu); U.uN.value.set(nT, nD, nW, -.03); U.uShape.value.set(0, loose * 2, 0, flare); off.value = .0115 + loose + (dl > 0 ? .014 : 0); U.uSole.value.set(.02, 0, 0, con); } }
   else if (kind === 1) { const [id, nm, gd, le, wa, loose, fl, kb] = s;
     if (/skirt/.test(id)) { m.visible = false; mountSkirt(av, piece, s); }
-    else { clearSkirt(av); U.uG1.value.set(le, wa, 0, 9); U.uShape.value.set(kb, fl, 0, 0); off.value = .0062 + loose; } }
+    else { clearSkirt(av); U.uG1.value.set(le, wa, 0, 9); U.uShape.value.set(kb, fl, 0, 0); off.value = .0080 + loose; } }
   else if (kind === 2) { const [id, nm, gd, sh, soleY, offs, cap] = s; U.uG1.value.set(sh, 0, id === 'socks' ? 1 : 0, 9); U.uSole.value.set(soleY, cap, 0, 0); off.value = offs; U.uC3.value.set(piece.sole || '#f2f2f0'); U.uPat.value.z = (piece.p || 0) ? 1 : 0; }
   else if (kind === 4) { const [id, nm, sh, offs] = s; U.uG1.value.set(sh, 0, 0, 9); off.value = offs; }
   if (kind === 3) mountCollar(av, piece, kind, s);

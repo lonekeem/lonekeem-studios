@@ -14,7 +14,7 @@ export function pose(av, deltas, hipsOffset) { // deltas: { boneName: [rx, ry, r
   for (const b of A.order) { const d = deltas[b.name]; if (!b.parent) continue; if (!d) { b.quaternion.copy(A.restLocal[b.name]); } else { _e.set(d[0], d[1], d[2], 'XYZ'); _d.setFromEuler(_e); _d.multiply(A.restW[b.name]); _d.premultiply(_r); b.parent.getWorldQuaternion(_p); b.quaternion.copy(_p.invert().multiply(_d)); } b.updateMatrixWorld(true); }
   if (hipsOffset) av.bones.Hips.position.set(A.hips.x + hipsOffset[0], A.hips.y + hipsOffset[1], A.hips.z + hipsOffset[2]); else av.bones.Hips.position.copy(A.hips);
 }
-const ARM_DOWN = .52;
+const ARM_DOWN = .24;
 export function animate(av, t, speed, mode = 'ground') { // speed 0 idle, ~1 walk, ~2 run
   const w = Math.min(1, speed), run = Math.max(0, Math.min(1, speed - 1)); const ph = t * (5.2 + 2.6 * run) * (speed > .05 ? 1 : 0) + (av.phase || 0); av.phase = ph; const s = Math.sin(ph), c = Math.cos(ph);
   const breathe = Math.sin(t * 1.9) * .012, sway = Math.sin(t * .9) * .015; const sw = (.62 + .35 * run) * w, k = (.78 + .5 * run) * w;
@@ -22,7 +22,7 @@ export function animate(av, t, speed, mode = 'ground') { // speed 0 idle, ~1 wal
   const arm = (side, swing) => [swing * -.55 * w * (1 + run * .6), 0, side * (-ARM_DOWN + breathe * 3) ];
   d.LeftArm = [-.5 * s * w * (1 + run * .5) * -1 * -1 + 0, 0, -ARM_DOWN + breathe * 2]; d.RightArm = [.5 * s * w * (1 + run * .5) * -1 * -1, 0, ARM_DOWN - breathe * 2];
   d.LeftArm[0] = -.45 * s * w * (1 + run * .6) * -1; d.RightArm[0] = -.45 * s * w * (1 + run * .6) * 1; d.LeftArm[0] = .45 * s * w * (1 + run * .6) ; d.RightArm[0] = -.45 * s * w * (1 + run * .6);
-  d.LeftForeArm = [-(.18 + .5 * run) * w - .06, 0, -ARM_DOWN * .9]; d.RightForeArm = [-(.18 + .5 * run) * w - .06, 0, ARM_DOWN * .9];
+  d.LeftForeArm = [-(.18 + .5 * run) * w - .06, 0, -0.06]; d.RightForeArm = [-(.18 + .5 * run) * w - .06, 0, 0.06];
   d.LeftUpLeg = [th(sw * s), 0, -.04]; d.RightUpLeg = [th(-sw * s), 0, .04];
   d.LeftLeg = [Math.max(0, -c) * k * (s > -2 ? 1 : 1) * .0 + Math.max(0, Math.sin(ph + 1.2)) * k, 0, 0]; d.RightLeg = [Math.max(0, Math.sin(ph + 1.2 + Math.PI)) * k, 0, 0];
   d.LeftFoot = [-Math.max(0, Math.sin(ph + 1.2)) * k * .4, 0, 0]; d.RightFoot = [-Math.max(0, Math.sin(ph + 1.2 + Math.PI)) * k * .4, 0, 0];

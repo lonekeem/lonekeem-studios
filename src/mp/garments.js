@@ -49,17 +49,17 @@ vec3 garment(vec3 p, vec3 n, vec4 R){
   float front = smoothstep(-0.03, 0.05, p.z - uN.w); float ang = atan(n.z, n.x * side); // 0 = outer side, pi/2 = front
   float h = 0.0; float rib = 0.0; float seam = 0.0;
   if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) { // top / jacket
-    if (isArm && uG1.x < 0.05 && kind < 0.5) { /* v1.9.83: sleeveless tops use the same round armhole on arm-weighted skin too, so the cut no longer follows the jagged arm-weight contour at the armpit */ float eh = (uArmO.x - 0.04 - ax) + max(0.0, (uArmO.y - 0.08) - p.y) * 1.3; edge = min((t - uG1.y) * H, eh); vis = edge > 0.0 && as < 0.2 && handW < 0.5; }
+    if (isArm && uG1.x < 0.05 && kind < 0.5) { /* v1.9.83: sleeveless tops use the same round armhole on arm-weighted skin too, so the cut no longer follows the jagged arm-weight contour at the armpit */ float eh = (uArmO.x - 0.014 - ax) + max(0.0, (uArmO.y - 0.08) - p.y) * 1.3; edge = min((t - uG1.y) * H, eh); vis = edge > 0.0 && as < 0.2 && handW < 0.5; }
     else if (isArm) { edge = (uG1.x - as) * uArmD.w; vis = edge > 0.0 && handW < 0.5;
       h += 0.0013 * sin(as * 70.0 + 2.5 * sin(ang * 2.0 + as * 8.0)) * (0.4 + 0.6 * sin(ang * 2.0 + 0.5)) * band(as, 0.5, 0.1) * step(0.55, uG1.x); // elbow folds
       h += 0.0008 * sin(as * 130.0 + ang * 2.0 + sin(ang * 3.0) * 1.5) * smoothstep(uG1.x - 0.16, uG1.x - 0.05, as) * step(0.8, uG1.x); // cuff stacking
       seam = max(seam, band(as * uArmD.w, 0.035, 0.0018) * step(0.1, uG1.x)); // shoulder seam
       if (uG1.x > 0.8 || kind > 2.5) rib = smoothstep(0.035, 0.0, edge); }
     else { float e1 = (t - uG1.y) * H; edge = uG2.x > 0.0 ? 1.0 : e1; vis = e1 > 0.0;
-      if (uG1.x < 0.05) { float eh = (uArmO.x - 0.04 - ax) + max(0.0, (uArmO.y - 0.08) - p.y) * 1.3; edge = min(edge, eh); vis = vis && eh > 0.0; } // sleeveless: round armhole
+      if (uG1.x < 0.05) { float eh = (uArmO.x - 0.014 - ax) + max(0.0, (uArmO.y - 0.08) - p.y) * 1.3; edge = min(edge, eh); vis = vis && eh > 0.0; } // sleeveless: round armhole
       if (uG2.x > 0.0 && (legW > 0.5 || e1 < 0.0)) { vis = ls < uG2.x; edge = (uG2.x - ls) * LL; }
       { float dep = uN.y * H * 0.7 * smoothstep(0.0, 0.1, uN.z); vec2 q = vec2(p.x / uNk.z, (p.z - uNk.y) / (p.z > uNk.y ? uNk.w + dep : uNk.w * 0.9)); float dn = length(q);
-        float en = (dn - 1.0) * uNk.z; float scoop = uNk.x > 0.001 ? uNk.x : 0.11; if (p.y < uLm.y - scoop - dep * 0.6) en = 1.0; if (uG2.w > 0.5) en = (uLm.y - 0.012 - p.y);
+        float en = (dn - 1.0) * uNk.z; float scoop = uNk.x > 0.001 ? uNk.x : 0.075; if (p.y < uLm.y - scoop - dep * 0.6) en = 1.0; if (uG2.w > 0.5) en = (uLm.y - 0.012 - p.y);
         edge = min(edge, en); rib = max(rib, smoothstep(0.014, 0.0, en) * 0.8); h += 0.0012 * smoothstep(0.012, 0.004, en) * smoothstep(0.0, 0.003, en); }
       if (kind > 2.5) { float eo = ax - uG2.y; if (front > 0.5) edge = min(edge, max(eo, (uG2.z - t) * H)); }
       if (kind > 2.5 && uDet.x > 0.5 && front > 0.5) { seam = max(seam, band(ax, 0.0, 0.004)); h += 0.0008 * band(ax, 0.0, 0.006); } // zipper
@@ -98,7 +98,7 @@ vec3 garment(vec3 p, vec3 n, vec4 R){
 vec3 bumpN(vec3 surf, vec3 nrm, float hgt, float k){ vec3 dx = dFdx(surf), dy = dFdy(surf); float hx = dFdx(hgt), hy = dFdy(hgt); vec3 r1 = cross(dy, nrm), r2 = cross(nrm, dx); float det = dot(dx, r1); vec3 g = sign(det) * (hx * r1 + hy * r2); return normalize(abs(det) * nrm - g * k); }
 `;
 export function garmentMaterial(kind) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: kind === 2 ? .55 : .86, metalness: 0, side: THREE.DoubleSide }); m.alphaToCoverage = true;
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: kind === 2 ? .55 : .86, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.alphaToCoverage = true;
   const U = m.userData.U = { uKind: { value: kind }, uG1: { value: new THREE.Vector4(1, 0, 0, 9) }, uG2: { value: new THREE.Vector4(0, .05, .5, 0) }, uN: { value: new THREE.Vector4(.98, .08, .12, -.03) }, uPat: { value: new THREE.Vector4(0, 8, 1, 0) },
     uC1: { value: new THREE.Color('#888') }, uC2: { value: new THREE.Color('#fff') }, uC3: { value: new THREE.Color('#eee') }, uSole: { value: new THREE.Vector4(.02, 0, 0, 0) }, uShape: { value: new THREE.Vector4(0, 0, 0, 0) }, uLm: { value: new THREE.Vector4(1, 1.4, .9, .1) }, uArmO: { value: new THREE.Vector4() }, uArmD: { value: new THREE.Vector4(1, 0, 0, .5) }, uDet: { value: new THREE.Vector4() }, uNk: { value: new THREE.Vector4(0, 0, .06, .06) }, uOver: { value: new THREE.Vector4() } };
   const off = m.userData.off = { value: .006 };
