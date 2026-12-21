@@ -9,6 +9,9 @@
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
 export const HIGHLIGHTS = [ // v1.9.275 update
+  { ic: '✊', b: 'Real weapon grips and matching hands', s: 'Characters now curl their fingers around every weapon handle, in both 1st and 3rd person. Hands match the skin tone you picked, and 1st person hands now have connected forearms.' },
+  { ic: '🌙', b: 'Survival sky fixed', s: 'In Survival, the daytime sky, the Night is falling change, and the starry night sky now look smooth all the way to the horizon on phones.' },
+  { ic: '🔁', b: 'Reliable mode switching', s: 'After you exit any mode, starting another mode now loads cleanly every time, including switching between Story, Multiplayer and Survival.' },
   { ic: '🧑', b: '4 new real Meshy AI 3D characters', s: 'Four new multiplayer characters use the real Meshy AI 3D models and faces. You can fully customize them, including skin tones, hairstyles, eye colors, clothes and backpacks.' },
   { ic: '🧍', b: '4 Classic characters added', s: 'The 4 original characters are back as extra body options you can pick, so there are now 8 characters to choose from.' },
   { ic: '💎', b: 'Realistic earrings and piercings', s: 'Earrings and facial piercings now fit exactly and look realistic on the new Meshy AI characters.' },
