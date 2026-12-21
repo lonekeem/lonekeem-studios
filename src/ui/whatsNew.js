@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.273 update
+export const HIGHLIGHTS = [ // v1.9.274 update
+  { ic: '🧑', b: '4 new Meshy AI multiplayer characters', s: 'Four new multiplayer characters keep their exact Meshy AI looks. Backpack straps now sit flat and clean over shirts, long hair falls nicely over backpacks, and there is a new 3D pistol plus a shoulder-height hold for rifles and shotguns.' },
   { ic: '📱', b: 'Phone crash fixes', s: 'Fixed phone white-screen flashes and sudden kick-out crashes. Graphics now recover automatically, and the game uses less memory on phones.' },
   { ic: '🎬', b: 'Chapter 1 opening video fixed', s: 'The Story Mode Chapter 1 opening video, Riverside, Maine · The Night Before, now plays with sound right when Chapter 1 starts, then goes straight into gameplay.' },
   { ic: '🧹', b: 'Cleaned up game modes', s: 'Removed Team Deathmatch and Free For All from the menus and lobbies. Multiplayer, Prop Hunt, Infection, Gun Game, Story, and Survival are all right where they belong.' },
