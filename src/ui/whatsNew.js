@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.272 update
+export const HIGHLIGHTS = [ // v1.9.273 update
+  { ic: '📱', b: 'Phone crash fixes', s: 'Fixed phone white-screen flashes and sudden kick-out crashes. Graphics now recover automatically, and the game uses less memory on phones.' },
   { ic: '🎬', b: 'Chapter 1 opening video fixed', s: 'The Story Mode Chapter 1 opening video, Riverside, Maine · The Night Before, now plays with sound right when Chapter 1 starts, then goes straight into gameplay.' },
   { ic: '🧹', b: 'Cleaned up game modes', s: 'Removed Team Deathmatch and Free For All from the menus and lobbies. Multiplayer, Prop Hunt, Infection, Gun Game, Story, and Survival are all right where they belong.' },
   { ic: '🔄', b: 'Live looks in multiplayer', s: 'Other players now see your character change right away in multiplayer: skin tone, clothes, hair, earrings, piercings and bags. You can also use your own custom character in Survival mode.' },
