@@ -272,25 +272,34 @@ function meshyHeadCtx(av, base) {
   txs.sort((a, b) => a - b);
   const tw = txs.length ? txs[Math.floor(txs.length * .90)] : lm.hw * .96;
 
-  // Measure exact left (+1) and right (-1) earlobe & ear-mid landmarks directly from the mesh
-  const measureEar = (sgn, fallbackLobe, fallbackEar) => {
+  // Earlobe piercing point = centre of the fleshy earlobe pad (front-to-back middle of the lobe, ~1/4 of the ear
+  // height above the lobe bottom), on the outer surface of the pad. (The old point used the outermost |x| of the
+  // lower ear, which is the back rim, so studs/hoops sat on the back edge.)
+  const earInfo = (sgn) => {
     const ev = [];
-    for (let i = 0; i < n; i++) if (hw0[i] > .45) {
+    for (let i = 0; i < n; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      if (x * sgn > tw * .97 && y > eyeY - .046 && y < eyeY + .035 && z > -.070 && z < -.012) ev.push([x, y, z]);
+      if (x * sgn > .096 && z < -.004 && z > -.085 && y < eyeY + .045 && y > eyeY - .075) ev.push([x * sgn, y, z]);
     }
-    if (ev.length < 6) return [fallbackLobe, fallbackEar];
-    const ys = ev.map(v => v[1]).sort((a, b) => a - b);
-    const yMin = ys[0], yLo = ys[Math.floor(ys.length * .12)];
-    const lobeV = ev.filter(v => v[1] <= yLo + .008);
-    const lxs = lobeV.map(v => v[0] * sgn).sort((a, b) => a - b);
-    const lzs = lobeV.map(v => v[2]).sort((a, b) => a - b);
-    const exs = ev.map(v => v[0] * sgn).sort((a, b) => a - b);
-    const ezs = ev.map(v => v[2]).sort((a, b) => a - b);
-    const lobe = new THREE.Vector3(lxs[Math.floor(lxs.length * .60)] * sgn, yMin + .0050, lzs[Math.floor(lzs.length * .52)]);
-    const ear = new THREE.Vector3(exs[Math.floor(exs.length * .85)] * sgn, ys[Math.floor(ys.length * .5)], ezs[Math.floor(ezs.length * .5)]);
-    return [lobe, ear];
+    if (ev.length < 8) return null;
+    let yb = Infinity, yt = -Infinity; for (const v of ev) { if (v[1] < yb) yb = v[1]; if (v[1] > yt) yt = v[1]; }
+    const pct = (arr, p) => { const q = arr.slice().sort((u, v) => u - v); return q[Math.min(q.length - 1, Math.max(0, Math.floor(q.length * p)))]; };
+    const eh = yt - yb;
+    const yP = yb + Math.max(.010, Math.min(.017, eh * .24));
+    let sl = ev.filter(v => Math.abs(v[1] - yP) < .0032);
+    if (sl.length < 3) sl = ev.filter(v => v[1] < yb + .02);
+    const zs = sl.map(v => v[2]);
+    const zF = pct(zs, .95), zB = pct(zs, .05);
+    const zc = zb_(zB, zF);
+    const near = sl.filter(v => Math.abs(v[2] - zc) < .004);
+    const xo = (near.length ? Math.max(...near.map(v => v[0])) : Math.max(...sl.map(v => v[0])));
+    const lobe = new THREE.Vector3(xo * sgn, yP, zc);
+    const midSl = ev.filter(v => Math.abs(v[1] - (yb + eh * .55)) < .006);
+    const ear = midSl.length ? new THREE.Vector3(pct(midSl.map(v => v[0]), .9) * sgn, yb + eh * .55, pct(midSl.map(v => v[2]), .5)) : new THREE.Vector3(xo * sgn, yb + eh * .55, zc);
+    return { lobe, ear, yb, yt, zF, zB };
   };
+  const zb_ = (zB, zF) => zB + .70 * (zF - zB);
+  const measureEar = (sgn, fallbackLobe, fallbackEar) => { const e = earInfo(sgn); return e ? [e.lobe, e.ear] : [fallbackLobe, fallbackEar]; };
   const [lobeL, earL] = measureEar(1, lm.lobes[0], lm.ears[0]);
   const [lobeR, earR] = measureEar(-1, lm.lobes[1], lm.ears[1]);
 
@@ -318,17 +327,50 @@ function meshyHeadCtx(av, base) {
     if (y > tipY - .046 && y < tipY - .018 && z > mouthZ) { mouthZ = z; mouthY = y; }
   }
 
+  // Side surface of the nose: outermost |x| at (y, z) for the nostril wing (the wing faces sideways, not forward)
+  const surfSide = (sd, x, y) => { let best = -9; for (let i = 0; i < n; i++) { if (hw0[i] < .45) continue; const px = pos.getX(i) * sd; if (px < x - .0012) continue; if (Math.abs(pos.getY(i) - y) > .0022) continue; const z = pos.getZ(i); if (z > best) best = z; } return best > -9 ? best : tipZ - .01; };
+  const zAt = (x, y) => { let best = -9; for (let i = 0; i < n; i++) { if (hw0[i] < .45) continue; if (Math.abs(Math.abs(pos.getX(i)) - x) > .0022 || Math.abs(pos.getY(i) - y) > .0016 || pos.getZ(i) < 0) continue; if (pos.getZ(i) > best) best = pos.getZ(i); } return best; };
+  // nostril wing outer side: where the forward surface turns into the side of the nose, slightly above the tip
+  let alaOut = null;
+  { const y = tipY + .0015; let prev = zAt(.004, y), bx = .013;
+    for (let x = .006; x <= .022; x += .001) { const z = zAt(x, y); if (z > -8 && prev > -8 && prev - z > .0032) { bx = x - .0005; break; } if (z > -8) prev = z; bx = x; }
+    bx = Math.max(.0105, Math.min(.0175, bx));
+    alaOut = { x: bx * .96, y: tipY + .0055 };
+  }
+  // subnasale: lowest point of the underside of the nose on the centre line (first local z minimum below the tip)
+  let subY = tipY - .016, subZ = tipZ - .018;
+  { let prev = zAt(0, tipY), prevY = tipY;
+    for (let y = tipY - .001; y > tipY - .026; y -= .001) { const z = zAt(0, y); if (z < -8) continue; if (z > prev + .0002 && prevY < tipY - .006) { subY = prevY; subZ = prev; break; } prev = z; prevY = y; }
+  }
   const nrm = (x, y) => { const e = .0035; const dx = (surf(x + e, y) - surf(x - e, y)) / (2 * e), dy = (surf(x, y + e) - surf(x, y - e)) / (2 * e); return new THREE.Vector3(-dx, -dy, 1).normalize(); };
   const at = (x, y, lift) => { const p = new THREE.Vector3(x, y, surf(x, y)); const nn = nrm(x, y); p.addScaledVector(nn, lift); return { p, n: nn }; };
   const nose = { nW: 1, ty: tipY, tz: tipZ, s: 1, ax,
     tip: (lift = 0) => at(0, tipY, lift),
-    ala: (sd, lift = 0, dy = 0) => at(sd * ax, tipY - .0025 + dy, lift),
+    ala: (sd, lift = 0, dy = 0) => { if (!alaOut) return at(sd * ax, tipY - .0025 + dy, lift); const x = sd * alaOut.x, y = alaOut.y + dy; let zz = surfSide(sd, x, y);
+        // front-most rendered skin surface at (x, y), by ray along +z through the skinned head triangles
+        const sg = av.skin && av.skin.geometry; if (sg) { const sp = sg.attributes.position, si = sg.index; const cnt = si ? si.count : sp.count; let fz = -9;
+          for (let t = 0; t < cnt; t += 3) { const ia = si ? si.getX(t) : t, ib = si ? si.getX(t + 1) : t + 1, ic = si ? si.getX(t + 2) : t + 2;
+            const ax = sp.getX(ia), ay = sp.getY(ia), bx = sp.getX(ib), by = sp.getY(ib), cx2 = sp.getX(ic), cy2 = sp.getY(ic);
+            const d = (by - cy2) * (ax - cx2) + (cx2 - bx) * (ay - cy2); if (Math.abs(d) < 1e-12) continue;
+            const w1 = ((by - cy2) * (x - cx2) + (cx2 - bx) * (y - cy2)) / d, w2 = ((cy2 - ay) * (x - cx2) + (ax - cx2) * (y - cy2)) / d, w3 = 1 - w1 - w2;
+            if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue; const z = w1 * sp.getZ(ia) + w2 * sp.getZ(ib) + w3 * sp.getZ(ic); if (z > fz) fz = z; }
+          if (fz > -8) zz = fz - .0004; }
+        const p = new THREE.Vector3(x, y, zz); const nn = new THREE.Vector3(sd * .82, -.05, .56).normalize(); p.addScaledVector(nn, lift); return { p, n: nn }; },
+    sub: (lift = 0) => new THREE.Vector3(0, subY + lift, subZ),
     high: (sd, lift = 0) => at(sd * ax * .78, tipY + .009, lift),
     under: (lift = 0) => at(0, tipY - .009, lift),
     bridge: (lift = 0, dx = 0) => at(dx, eyeY - .006, lift),
     project: (lx, ly, lz, lift = 0) => at(lx, ly, lift), front: (lx, ly, lift = 0) => at(lx, ly, lift) };
   const isFem = av.head2 && av.head2.g === 'f'; const browY = eyeY + (isFem ? .0465 : .0345); const browX = .052;
-  return Object.assign({}, base, { meshy: true, eyeY, browY, browX, mouthY, noseY: tipY, hw: tw, faceZ: surf, nose, ears: [earL, earR], lobes: [lobeL, lobeR] });
+  // front-most rendered skin surface at (x, y) by ray along +z (skinned head); falls back to the bind-mesh grid
+  const skinZ = (x, y) => { const sg = av.skin && av.skin.geometry; if (!sg) return surf(x, y); const sp = sg.attributes.position, si = sg.index; const cnt = si ? si.count : sp.count; let fz = -9;
+    for (let t = 0; t < cnt; t += 3) { const ia = si ? si.getX(t) : t, ib = si ? si.getX(t + 1) : t + 1, ic = si ? si.getX(t + 2) : t + 2;
+      const ax = sp.getX(ia), ay = sp.getY(ia), bx = sp.getX(ib), by = sp.getY(ib), cx2 = sp.getX(ic), cy2 = sp.getY(ic);
+      const d = (by - cy2) * (ax - cx2) + (cx2 - bx) * (ay - cy2); if (Math.abs(d) < 1e-12) continue;
+      const w1 = ((by - cy2) * (x - cx2) + (cx2 - bx) * (y - cy2)) / d, w2 = ((cy2 - ay) * (x - cx2) + (ax - cx2) * (y - cy2)) / d, w3 = 1 - w1 - w2;
+      if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue; const z = w1 * sp.getZ(ia) + w2 * sp.getZ(ib) + w3 * sp.getZ(ic); if (z > fz) fz = z; }
+    return fz > -8 ? fz : surf(x, y); };
+  return Object.assign({}, base, { meshy: true, skinZ, eyeY, browY, browX, mouthY, noseY: tipY, subY, subZ, alaOut, hw: tw, faceZ: surf, nose, ears: [earL, earR], lobes: [lobeL, lobeR] });
 }
 export function headCtx(av, base) {
   if (av.head2 && av.head2.meshy) return meshyHeadCtx(av, base);

@@ -297,10 +297,11 @@ export const EAR = { // each is built for one side (s = +1 / -1); lobe position 
   stud(B, c, s, o) {
     const l = c.lobes[s > 0 ? 0 : 1];
     if (c.meshy) {
-      const r = (o.r ?? .006) * .54;
-      const px = l.x + s * .0020, py = l.y + .0020, pz = l.z + .0055;
-      if (o.gem) { B.cyl(r * 1.12, r * 1.18, r * .65, [px, py, pz - r * .25], 'm', [PI / 2, 0, 0]); B.sphere(r, [px, py, pz + r * .35], [1, 1, .75], 'g'); }
-      else { B.sphere(r, [px, py, pz + r * .2], [1, 1, .82], 'm'); }
+      const r = Math.max(.0024, (o.r ?? .006) * .50);
+      // dead-centre on the outer surface of the earlobe pad; the stone faces outward (+/-X)
+      const px = l.x + s * r * .30, py = l.y, pz = l.z;
+      if (o.gem) { B.cyl(r * 1.05, r * 1.12, r * .55, [l.x + s * r * .12, py, pz], 'm', [0, 0, PI / 2]); B.sphere(r, [px + s * r * .18, py, pz], [.72, 1, 1], 'g'); }
+      else { B.sphere(r, [px, py, pz], [.80, 1, 1], 'm'); }
       return;
     }
     const r = o.r ?? .006; B.sphere(r, [l.x + s * .002, l.y, l.z + r * .55], null, o.gem ? 'g' : 'm');
@@ -308,9 +309,9 @@ export const EAR = { // each is built for one side (s = +1 / -1); lobe position 
   hoop(B, c, s, o) {
     const l = c.lobes[s > 0 ? 0 : 1];
     if (c.meshy) {
-      const R = Math.max(.0095, (o.R ?? .018) * .65), t = Math.max(.00115, (o.t ?? .0022) * .68);
-      // Top of hoop threads cleanly through the earlobe piercing point (zero floating gap)
-      B.torus(R, t, [l.x + s * .0012, l.y + .001 - R * .72, l.z + .0025], 'm', [0, PI / 2 - s * .14, 0]);
+      const R = Math.max(.0078, Math.min(.0175, (o.R ?? .018) * .50)), t = Math.max(.00105, (o.t ?? .0022) * .62);
+      // Ring in the ear's own plane (YZ): its top arc passes through the lobe pad centre, the ring hangs below the lobe
+      B.torus(R, t, [l.x - s * .0004, l.y - R + .0022, l.z + .0032], 'm', [0, PI / 2, 0]);
       return;
     }
     const R = o.R ?? .018; B.torus(R, o.t ?? .0028, [l.x + s * .001, l.y - R, l.z], 'm', [0, PI / 2, 0]);
@@ -318,7 +319,7 @@ export const EAR = { // each is built for one side (s = +1 / -1); lobe position 
   drop(B, c, s, o) {
     const l = c.lobes[s > 0 ? 0 : 1];
     if (c.meshy) {
-      const len = (o.len ?? .03) * .68, px = l.x + s * .001, py = l.y + .001, pz = l.z + .002;
+      const len = (o.len ?? .03) * .68, px = l.x + s * .0006, py = l.y, pz = l.z;
       B.sphere(.0026, [px, py, pz], null, 'm');
       B.tube([[px, py, pz], [px, py - len, pz]], .00095, 'm', false, 6, 4);
       B.sphere(.0046, [px, py - len - .004, pz], [1, 1.35, 1], 'g');
@@ -334,7 +335,7 @@ export const EAR = { // each is built for one side (s = +1 / -1); lobe position 
   cross(B, c, s, o) {
     const l = c.lobes[s > 0 ? 0 : 1];
     if (c.meshy) {
-      const px = l.x + s * .001, py = l.y + .001, pz = l.z + .002, cy = py - .016;
+      const px = l.x + s * .0006, py = l.y, pz = l.z, cy = py - .016;
       B.sphere(.0024, [px, py, pz], null, 'm');
       B.tube([[px, py, pz], [px, cy + .007, pz]], .0009, 'm', false, 6, 4);
       B.box(.0018, .014, .0018, [px, cy, pz], 'm');
@@ -346,7 +347,7 @@ export const EAR = { // each is built for one side (s = +1 / -1); lobe position 
   chain(B, c, s, o) {
     const l = c.lobes[s > 0 ? 0 : 1], e = c.ears[s > 0 ? 0 : 1];
     if (c.meshy) {
-      const px = l.x + s * .001, py = l.y + .001, pz = l.z + .002;
+      const px = l.x + s * .0006, py = l.y, pz = l.z;
       B.tube([[px, py, pz], [px + s * .004, (py + e.y) / 2 - .012, pz - .004], [e.x + s * .001, e.y + .008, e.z + .001]], .0011, 'm', false, 12, 4);
       B.sphere(.0028, [px, py, pz], null, 'g');
       return;
@@ -364,20 +365,31 @@ function studAt(B, hit, o, sc = 1) {
 }
 export const PIERCE = {
   // Nostril stud sits on the ala surface (lifted by ~half the bead so it doesn't float or sink).
-  nose(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const sc = c.meshy ? .74 : 1; const r = (o.gem ? .0032 : .0026) * sc; studAt(B, n.ala(s, r * .45, o.high ? .008 : 0), o, sc); },
-  noseHigh(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const sc = c.meshy ? .74 : 1; const r = (o.gem ? .003 : .0025) * sc; studAt(B, n.high(s, r * .45), o, sc); },
+  nose(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const sc = c.meshy ? .74 : 1; const r = (o.gem ? .0032 : .0026) * sc; studAt(B, n.ala(s, c.meshy ? r * 1.15 : r * .45, o.high ? .008 : 0), o, sc); },
+  noseHigh(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; if (c.meshy) { const r0 = (o.gem ? .003 : .0025) * .74; studAt(B, n.ala(s, r0 * .9, .0045), o, .74); return; } const sc = c.meshy ? .74 : 1; const r = (o.gem ? .003 : .0025) * sc; studAt(B, n.high(s, r * .45), o, sc); },
   // Hoop threads the ala and hangs down, tilted toward the camera so the ring reads as a hoop, not an edge.
   noseRing(B, c, o) {
     const n = noseOf(c); if (!n) return; const s = o.side || 1;
-    const R = c.meshy ? .0052 : .0062, t = c.meshy ? .00115 : .00135;
-    const hit = n.ala(s, 0, c.meshy ? -.0006 : -.0012);
+    if (c.meshy) {
+      // Sagittal ring: passes through the nostril wing and wraps down around the lower rim of the nostril
+      const R = .0044, t = .0010;
+      const hit = n.ala(s, 0, .0005);
+      const p = hit.p;
+      const cx = p.x + s * .0003, cy = p.y - R * .62, cz = p.z - R * .30;
+      const pts = []; const N = 28;
+      for (let i = 0; i < N; i++) { const a = i / N * PI * 2; pts.push([cx, cy + R * Math.sin(a), cz + R * Math.cos(a)]); }
+      B.tube(pts, t, 'm', true, N, 6);
+      return;
+    }
+    const R = .0062, t = .00135;
+    const hit = n.ala(s, 0, -.0012);
     const p = hit.p;
     const axis = new THREE.Vector3(s * .55, .08, .83).normalize();
     const v = new THREE.Vector3(0, -1, .1);
     v.addScaledVector(axis, -v.dot(axis)).normalize();
     const u = new THREE.Vector3().crossVectors(v, axis).normalize();
     // Pull the centre slightly into the ala so the wire wraps through the nostril edge.
-    const center = p.clone().addScaledVector(v, R * (c.meshy ? .46 : .78)).addScaledVector(hit.n, R * (c.meshy ? .18 : -.1));
+    const center = p.clone().addScaledVector(v, R * .78).addScaledVector(hit.n, -R * .1);
     const pts = []; const N = 24;
     for (let i = 0; i < N; i++) {
       const a = i / N * PI * 2;
@@ -388,16 +400,34 @@ export const PIERCE = {
   // Closed ring hanging under the columella, facing the camera (top tucked back into the septum).
   septum(B, c) {
     const n = noseOf(c); if (!n) return;
-    const R = c.meshy ? .0054 : .006, t = c.meshy ? .0012 : .00145;
+    if (c.meshy && n.sub) {
+      // Ring in the sagittal plane, tucked up inside the base of the septum; only the bottom arc shows under the nose
+      const R = .0046, t = .00105;
+      const b = n.sub(0);
+      B.torus(R, t, [0, b.y + .0012 - R * .42, b.z - .0012], 'm', [0, PI / 2, 0]);
+      return;
+    }
+    const R = .006, t = .00145;
     const tip = n.tip(0).p;
     const p = tip.clone();
-    p.y -= c.meshy ? (.0070 + R * .52) : (.009 * n.s + R * .75);
-    p.z -= c.meshy ? .0035 : (.0015 * n.s);
-    B.torus(R, t, xyz(p), 'm', [c.meshy ? 0.45 : 0.62, 0, 0]);
+    p.y -= (.009 * n.s + R * .75);
+    p.z -= (.0015 * n.s);
+    B.torus(R, t, xyz(p), 'm', [0.62, 0, 0]);
   },
   // Horseshoe clicker facing the camera: U hangs under the nose, ends tuck back into the septum.
   septumClick(B, c) {
     const n = noseOf(c); if (!n) return;
+    if (c.meshy && n.sub) {
+      // Horseshoe in the sagittal plane tucked up inside the septum base; only the U shows under the nose
+      const R = .0044, t = .0011;
+      const b = n.sub(0);
+      const cx = 0, cy = c.noseY - .0072, cz = b.z - .0030;
+      const pts = []; const N = 18;
+      for (let i = 0; i <= N; i++) { const a = -PI * .78 + (PI * 1.56) * (i / N); pts.push([cx, cy + R * Math.cos(a), cz + R * Math.sin(a)]); }
+      B.tube(pts, t, 'm', false, N, 6);
+      for (const k of [0, N]) B.sphere(t * 1.5, pts[k], null, 'm');
+      return;
+    }
     const R = .0068, t = .00175;
     const tip = n.tip(0).p;
     const cx = tip.x, cy = tip.y - .009 * n.s - R * .55, cz = tip.z - .0015 * n.s;
@@ -423,7 +453,19 @@ export const PIERCE = {
   // One-tap both-nostril studs (people can also stack left+right themselves).
   noseDouble(B, c, o) { PIERCE.nose(B, c, { ...o, side: 1, gem: 0 }); PIERCE.nose(B, c, { ...o, side: -1, gem: 0 }); },
   brow(B, c, o) { const s = o.side || 1; if (c.meshy) { const x = s * (c.browX || .052), y = (c.browY || c.eyeY + .042) - .0045; const p1 = [x, y, c.faceZ(x, y) + .0012], p2 = [x + s * .0025, y + .0095, c.faceZ(x + s * .0025, y + .0095) + .0012]; B.tube([p1, p2], .0008, 'm', false, 6, 4); B.sphere(.0020, p1, null, 'm'); B.sphere(.0020, p2, null, 'm'); return; } const x = s * c.hw * .55, y = c.eyeY + .045; B.sphere(.0035, [x, y, c.faceZ(x, y) + .001], null, 'm'); B.sphere(.0035, [x + s * .006, y + .01, c.faceZ(x, y + .01) + .001], null, 'm'); },
-  lip(B, c, o) { const s = o.side || 1; if (c.meshy) { const x = s * .014, y = c.mouthY - .004; B.torus(.0048, .0011, [x, y, c.faceZ(x, y) + .0012], 'm', [0, PI / 2 - s * .22, 0]); return; } const x = s * c.hw * .14, y = c.mouthY - .019; B.torus(.006, .0016, [x, y, c.faceZ(x, y) + .001], 'm', [0, 0, 0], PI * 1.6); },
+  lip(B, c, o) { const s = o.side || 1; if (c.meshy) {
+      // Sagittal ring wrapped around the lower-lip bottom edge: top enters the lower lip, bottom curve shows under the lip
+      const x = s * .0072; const R = .0039, t = .00095;
+      const fz = c.skinZ || c.faceZ;
+      // lower-lip front bulge: most forward point between 4 and 17 mm below the mouth line
+      let yLow = c.mouthY - .010, zLow = -9;
+      for (let y = c.mouthY - .004; y > c.mouthY - .017; y -= .0005) { const z = fz(x, y); if (z > zLow) { zLow = z; yLow = y; } }
+      // bottom of the lower lip: where the surface starts falling back toward the chin
+      let yBot = yLow - .005;
+      for (let y = yLow - .0005; y > yLow - .014; y -= .0005) { yBot = y; if (fz(x, y) < zLow - .0035) break; }
+      const cy = yBot + R * .30, cz = zLow - R * .62;
+      B.torus(R, t, [x, cy, cz], 'm', [0, PI / 2, 0]);
+      return; } const x = s * c.hw * .14, y = c.mouthY - .019; B.torus(.006, .0016, [x, y, c.faceZ(x, y) + .001], 'm', [0, 0, 0], PI * 1.6); },
   eyebrowBar(B, c, o) { const x = c.hw * .55, y = c.eyeY + .05; B.cyl(.0022, .0022, .016, [x, y, c.faceZ(x, y) + .001], 'm', [0, 0, .5]); },
   tragus(B, c, o) { const s = o.side || 1; const e = c.ears[s > 0 ? 0 : 1]; if (c.meshy) { B.sphere(.0021, [e.x - s * .003, e.y - .010, e.z + .012], null, 'm'); return; } B.sphere(.004, [e.x - s * .003, e.y - .006, e.z + .01], null, 'm'); },
 };
