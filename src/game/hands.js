@@ -210,7 +210,7 @@ export function applyCartoonHands(owner, opt = {}) {
 const PI = Math.PI;
 const MELEE = { kind: 'melee', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], boneRot: [-PI / 2, 0, 0], along: 0.10 };
 const BLADE = { kind: 'melee', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.04], boneRot: [-PI / 2, 0, 0], along: 0.05 };
-const PISTOL = { kind: 'pistol', pose: 'pistol', hands: 1, bonePos: [0, 0.08, 0.02], boneRot: [-PI / 2, 0, 0] };
+const PISTOL = { kind: 'pistol', pose: 'pistol', hands: 1, bonePos: [0, 0.06, -0.01], boneRot: [-PI / 2, 0, PI] };
 const GUN2 = { kind: 'gun', pose: 'pistol', hands: 2, bonePos: [0, 0.08, 0.02], boneRot: [-0.80, 0, 0], left: [0, 0, 0.28] };
 const ITEM = { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], boneRot: [-PI / 2, 0, 0], along: 0.04 };
 

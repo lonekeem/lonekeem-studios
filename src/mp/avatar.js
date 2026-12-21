@@ -49,7 +49,7 @@ function analyse(key, scene) {
   if (!meshyMap) flattenFace(geo, headW, lm); // (flattening the sculpted eyelids / sockets would erase the real Meshy 3D eyes)
   const zoneW = new Float32Array(n); { const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; for (let i = 0; i < n; i++) { if (headW[i] < .5) continue; const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const ax = Math.abs(x) / lm.hw, fy = (y - lm.chinY) / lm.hw; zoneW[i] = .9 * ss(lm.zc, lm.zc + .04, z) * ss(.16, .34, ax) * ss(1.05, .85, ax) * ss(.9, 1.25, fy) * ss(3.0, 2.6, fy); const cw = (1 - ss(.1, .3, ax)) * ss(lm.zc, lm.zc + .04, z) * ss(tipY - .024, tipY + .0, y) * ss(lm.chinY + (maxY - minY) * .62, lm.chinY + (maxY - minY) * .5, y); zoneW[i] = Math.max(zoneW[i], .8 * cw); } }
   const mInfo = meshyMap ? meshySkinRef(meshyMap, geo, headW, lm) : null;
-  return { meshyMap, meshyRef: mInfo ? mInfo.ref : null, meshyEyeY: mInfo ? mInfo.eyeY : 1.5, zoneW, key, scene, skin, geo, names, P, aR, aW, reg, headW, dom, used, lm, ankleY, hipsY, neckY };
+  return { meshyMap, meshyRef: mInfo ? mInfo.ref : null, meshyEyeY: mInfo ? mInfo.eyeY : 1.5, meshyEyeYM: mInfo ? mInfo.eyeYM : null, zoneW, key, scene, skin, geo, names, P, aR, aW, reg, headW, dom, used, lm, ankleY, hipsY, neckY };
 }
 
 // Meshy meshes carry noisy folds that the baked texture used to hide; weld seams, Taubin-smooth (volume preserving) and rebuild welded normals
@@ -88,7 +88,7 @@ function meshySkinRef(tex, geo, headW, lm) {
       if (mx !== mn) { if (mx === r) hue = ((gg - b) / (mx - mn)) % 6; else if (mx === gg) hue = (b - r) / (mx - mn) + 2; else hue = (r - gg) / (mx - mn) + 4; hue *= 60; if (hue < 0) hue += 360; }
       if (hue > 17 && hue < 36 && sat > 0.4 && sat < 0.62 && mx > 0.8 && r > gg && gg > b) { acc[0] += lin(r); acc[1] += lin(gg); acc[2] += lin(b); cnt++; }
     }
-    const pos = geo.attributes.position; const scY = [];
+    const pos = geo.attributes.position; const scY = [], scYM = [];
     if (pos && lm) {
       for (let i = 0; i < uv.count; i++) {
         if (headW[i] < 0.5 || pos.getZ(i) < lm.zc + 0.03) continue;
@@ -96,7 +96,7 @@ function meshySkinRef(tex, geo, headW, lm) {
         const o = (y * W + x) * 4, r = px[o] / 255, gg = px[o + 1] / 255, b = px[o + 2] / 255;
         const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx > 0 ? (mx - mn) / mx : 0;
         const fy = (pos.getY(i) - lm.chinY) / lm.hw;
-        if (mx > 0.72 && sat < 0.20 && fy > 0.9 && fy < 2.4 && Math.abs(pos.getX(i)) > lm.hw * 0.12) scY.push(fy);
+        if (mx > 0.72 && sat < 0.20 && fy > 0.9 && fy < 3.0 && Math.abs(pos.getX(i)) > lm.hw * 0.12 && pos.getY(i) > lm.top - 0.16) { scY.push(fy); scYM.push(pos.getY(i)); }
       }
     }
     scY.sort((a, b) => a - b);

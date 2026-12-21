@@ -261,23 +261,74 @@ function beardMaterial(col) { if (_bm.has(col)) return _bm.get(col); const m = n
 // piercing anchors projected onto that measured face surface.
 function meshyHeadCtx(av, base) {
   const T = av.tpl, pos = T.geo.attributes.position, hw0 = T.headW, n = pos.count; const lm = T.lm;
-  const grid = new Map(); const key = (x, y) => Math.round(x / .005) + ',' + Math.round(y / .005);
-  for (let i = 0; i < n; i++) if (hw0[i] > .5) { const k = key(pos.getX(i), pos.getY(i)); const z = pos.getZ(i); if (!(grid.get(k) > z)) grid.set(k, z); }
-  const surf = (x, y) => { let best = -9; const cx = Math.round(x / .005), cy = Math.round(y / .005); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const v = grid.get((cx + dx) + ',' + (cy + dy)); if (v !== undefined && v > best) best = v; } return best > -9 ? best : lm.front; };
-  const noseY = base.noseY ?? (lm.chinY + 1.07 * lm.hw);
-  // nose tip: most forward point near the nose height, centre
-  let tipY = noseY, tipZ = -9; for (let i = 0; i < n; i++) if (hw0[i] > .5 && Math.abs(pos.getX(i)) < .012) { const y = pos.getY(i); if (y > noseY - .025 && y < noseY + .03 && pos.getZ(i) > tipZ) { tipZ = pos.getZ(i); tipY = y; } }
-  const nrm = (x, y) => { const e = .004; const dx = (surf(x + e, y) - surf(x - e, y)) / (2 * e), dy = (surf(x, y + e) - surf(x, y - e)) / (2 * e); return new THREE.Vector3(-dx, -dy, 1).normalize(); };
+  const grid = new Map(); const key = (x, y) => Math.round(x / .0035) + ',' + Math.round(y / .0035);
+  for (let i = 0; i < n; i++) if (hw0[i] > .45) { const k = key(pos.getX(i), pos.getY(i)); const z = pos.getZ(i); if (!(grid.get(k) > z)) grid.set(k, z); }
+  const surf = (x, y) => { let best = -9; const cx = Math.round(x / .0035), cy = Math.round(y / .0035); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const v = grid.get((cx + dx) + ',' + (cy + dy)); if (v !== undefined && v > best) best = v; } return best > -9 ? best : lm.front; };
+
+  const eyeY = T.meshyEyeYM || (lm.top - .12);
+  // Temple half-width above ears (90th percentile of |x|)
+  const txs = [];
+  for (let i = 0; i < n; i++) if (hw0[i] > .5) { const y = pos.getY(i), z = pos.getZ(i); if (y > eyeY + .025 && y < eyeY + .065 && z > -.04 && z < .03) txs.push(Math.abs(pos.getX(i))); }
+  txs.sort((a, b) => a - b);
+  const tw = txs.length ? txs[Math.floor(txs.length * .90)] : lm.hw * .96;
+
+  // Measure exact left (+1) and right (-1) earlobe & ear-mid landmarks directly from the mesh
+  const measureEar = (sgn, fallbackLobe, fallbackEar) => {
+    const ev = [];
+    for (let i = 0; i < n; i++) if (hw0[i] > .45) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (x * sgn > tw * .97 && y > eyeY - .046 && y < eyeY + .035 && z > -.070 && z < -.012) ev.push([x, y, z]);
+    }
+    if (ev.length < 6) return [fallbackLobe, fallbackEar];
+    const ys = ev.map(v => v[1]).sort((a, b) => a - b);
+    const yMin = ys[0], yLo = ys[Math.floor(ys.length * .12)];
+    const lobeV = ev.filter(v => v[1] <= yLo + .008);
+    const lxs = lobeV.map(v => v[0] * sgn).sort((a, b) => a - b);
+    const lzs = lobeV.map(v => v[2]).sort((a, b) => a - b);
+    const exs = ev.map(v => v[0] * sgn).sort((a, b) => a - b);
+    const ezs = ev.map(v => v[2]).sort((a, b) => a - b);
+    const lobe = new THREE.Vector3(lxs[Math.floor(lxs.length * .60)] * sgn, yMin + .0050, lzs[Math.floor(lzs.length * .52)]);
+    const ear = new THREE.Vector3(exs[Math.floor(exs.length * .85)] * sgn, ys[Math.floor(ys.length * .5)], ezs[Math.floor(ezs.length * .5)]);
+    return [lobe, ear];
+  };
+  const [lobeL, earL] = measureEar(1, lm.lobes[0], lm.ears[0]);
+  const [lobeR, earR] = measureEar(-1, lm.lobes[1], lm.ears[1]);
+
+  // Exact nose tip: max z in |x| < 0.015, y in [eyeY - 0.058, eyeY - 0.005]
+  let tipY = eyeY - .035, tipZ = -9;
+  for (let i = 0; i < n; i++) if (hw0[i] > .5 && Math.abs(pos.getX(i)) < .015) {
+    const y = pos.getY(i), z = pos.getZ(i);
+    if (y > eyeY - .058 && y < eyeY - .005 && z > tipZ) { tipZ = z; tipY = y; }
+  }
+  // Exact nostril wing (ala) half-width: scan z-profile at y = tipY - 0.004 to find the outer nostril crease
+  let ax = .0125;
+  { let prevZ = surf(.006, tipY - .004), bestDrop = 0;
+    for (let x = .008; x <= .020; x += .0015) {
+      const z = .5 * (surf(x, tipY - .004) + surf(-x, tipY - .004));
+      const drop = prevZ - z;
+      if (drop > bestDrop) { bestDrop = drop; ax = x - .0015; }
+      prevZ = z;
+    }
+    ax = Math.max(.0105, Math.min(.0165, ax));
+  }
+  // Exact lip peak (mouth height)
+  let mouthY = tipY - .022, mouthZ = -9;
+  for (let i = 0; i < n; i++) if (hw0[i] > .5 && Math.abs(pos.getX(i)) < .012) {
+    const y = pos.getY(i), z = pos.getZ(i);
+    if (y > tipY - .046 && y < tipY - .018 && z > mouthZ) { mouthZ = z; mouthY = y; }
+  }
+
+  const nrm = (x, y) => { const e = .0035; const dx = (surf(x + e, y) - surf(x - e, y)) / (2 * e), dy = (surf(x, y + e) - surf(x, y - e)) / (2 * e); return new THREE.Vector3(-dx, -dy, 1).normalize(); };
   const at = (x, y, lift) => { const p = new THREE.Vector3(x, y, surf(x, y)); const nn = nrm(x, y); p.addScaledVector(nn, lift); return { p, n: nn }; };
-  const ax = .0115 * lm.hw / .1;
-  const nose = { nW: 1, ty: tipY, tz: tipZ, s: 1,
+  const nose = { nW: 1, ty: tipY, tz: tipZ, s: 1, ax,
     tip: (lift = 0) => at(0, tipY, lift),
-    ala: (sd, lift = 0, dy = 0) => at(sd * ax, tipY - .002 + dy, lift),
-    high: (sd, lift = 0) => at(sd * ax * .76, tipY + .011, lift),
-    under: (lift = 0) => at(0, tipY - .012, lift),
-    bridge: (lift = 0, dx = 0) => at(dx, (base.eyeY ?? tipY + .05) - .011, lift),
+    ala: (sd, lift = 0, dy = 0) => at(sd * ax, tipY - .0025 + dy, lift),
+    high: (sd, lift = 0) => at(sd * ax * .78, tipY + .009, lift),
+    under: (lift = 0) => at(0, tipY - .009, lift),
+    bridge: (lift = 0, dx = 0) => at(dx, eyeY - .006, lift),
     project: (lx, ly, lz, lift = 0) => at(lx, ly, lift), front: (lx, ly, lift = 0) => at(lx, ly, lift) };
-  return Object.assign({}, base, { nose, ears: lm.ears, lobes: lm.lobes });
+  const isFem = av.head2 && av.head2.g === 'f'; const browY = eyeY + (isFem ? .0465 : .0345); const browX = .052;
+  return Object.assign({}, base, { meshy: true, eyeY, browY, browX, mouthY, noseY: tipY, hw: tw, faceZ: surf, nose, ears: [earL, earR], lobes: [lobeL, lobeR] });
 }
 export function headCtx(av, base) {
   if (av.head2 && av.head2.meshy) return meshyHeadCtx(av, base);

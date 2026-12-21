@@ -294,37 +294,90 @@ export const GLASSES = {
 };
 // ---------- jewellery ----------
 export const EAR = { // each is built for one side (s = +1 / -1); lobe position from the mesh
-  stud(B, c, s, o) { const l = c.lobes[s > 0 ? 0 : 1]; const r = o.r ?? .006; B.sphere(r, [l.x + s * .002, l.y, l.z + r * .55], null, o.gem ? 'g' : 'm'); },
-  hoop(B, c, s, o) { const l = c.lobes[s > 0 ? 0 : 1]; const R = o.R ?? .018; B.torus(R, o.t ?? .0028, [l.x + s * .001, l.y - R, l.z], 'm', [0, PI / 2, 0]); },
-  drop(B, c, s, o) { const l = c.lobes[s > 0 ? 0 : 1]; B.sphere(.004, [l.x + s * .002, l.y, l.z + .003], null, 'm'); B.tube([[l.x + s * .002, l.y, l.z + .003], [l.x + s * .002, l.y - (o.len ?? .03), l.z + .003]], .0014, 'm', false, 6, 4); B.sphere(.007, [l.x + s * .002, l.y - (o.len ?? .03) - .006, l.z + .003], [1, 1.3, 1], 'g'); },
-  cuff(B, c, s, o) { const e = c.ears[s > 0 ? 0 : 1]; B.torus(.016, .003, [e.x + s * .004, e.y + .015, e.z + .002], 'm', [0, PI / 2, 0], PI * 1.6); },
-  cross(B, c, s, o) { const l = c.lobes[s > 0 ? 0 : 1]; const y = l.y - .02; B.tube([[l.x + s * .003, l.y + .01, l.z + .004], [l.x + s * .003, y + .01, l.z + .004]], .0014, 'm', false, 6, 4); B.box(.003, .02, .003, [l.x + s * .003, y, l.z + .004], 'm'); B.box(.003, .003, .012, [l.x + s * .003, y + .005, l.z + .004], 'm'); },
-  chain(B, c, s, o) { const l = c.lobes[s > 0 ? 0 : 1], e = c.ears[s > 0 ? 0 : 1]; B.tube([[l.x + s * .003, l.y + .01, l.z + .004], [l.x + s * .008, (l.y + e.y) / 2 - .02, l.z - .005], [e.x + s * .004, e.y + .015, e.z + .002]], .0016, 'm', false, 12, 4); B.sphere(.005, [l.x + s * .003, l.y + .01, l.z + .004], null, 'g'); },
+  stud(B, c, s, o) {
+    const l = c.lobes[s > 0 ? 0 : 1];
+    if (c.meshy) {
+      const r = (o.r ?? .006) * .54;
+      const px = l.x + s * .0020, py = l.y + .0020, pz = l.z + .0055;
+      if (o.gem) { B.cyl(r * 1.12, r * 1.18, r * .65, [px, py, pz - r * .25], 'm', [PI / 2, 0, 0]); B.sphere(r, [px, py, pz + r * .35], [1, 1, .75], 'g'); }
+      else { B.sphere(r, [px, py, pz + r * .2], [1, 1, .82], 'm'); }
+      return;
+    }
+    const r = o.r ?? .006; B.sphere(r, [l.x + s * .002, l.y, l.z + r * .55], null, o.gem ? 'g' : 'm');
+  },
+  hoop(B, c, s, o) {
+    const l = c.lobes[s > 0 ? 0 : 1];
+    if (c.meshy) {
+      const R = Math.max(.0095, (o.R ?? .018) * .65), t = Math.max(.00115, (o.t ?? .0022) * .68);
+      // Top of hoop threads cleanly through the earlobe piercing point (zero floating gap)
+      B.torus(R, t, [l.x + s * .0012, l.y + .001 - R * .72, l.z + .0025], 'm', [0, PI / 2 - s * .14, 0]);
+      return;
+    }
+    const R = o.R ?? .018; B.torus(R, o.t ?? .0028, [l.x + s * .001, l.y - R, l.z], 'm', [0, PI / 2, 0]);
+  },
+  drop(B, c, s, o) {
+    const l = c.lobes[s > 0 ? 0 : 1];
+    if (c.meshy) {
+      const len = (o.len ?? .03) * .68, px = l.x + s * .001, py = l.y + .001, pz = l.z + .002;
+      B.sphere(.0026, [px, py, pz], null, 'm');
+      B.tube([[px, py, pz], [px, py - len, pz]], .00095, 'm', false, 6, 4);
+      B.sphere(.0046, [px, py - len - .004, pz], [1, 1.35, 1], 'g');
+      return;
+    }
+    B.sphere(.004, [l.x + s * .002, l.y, l.z + .003], null, 'm'); B.tube([[l.x + s * .002, l.y, l.z + .003], [l.x + s * .002, l.y - (o.len ?? .03), l.z + .003]], .0014, 'm', false, 6, 4); B.sphere(.007, [l.x + s * .002, l.y - (o.len ?? .03) - .006, l.z + .003], [1, 1.3, 1], 'g');
+  },
+  cuff(B, c, s, o) {
+    const e = c.ears[s > 0 ? 0 : 1];
+    if (c.meshy) { B.torus(.010, .0018, [e.x + s * .001, e.y + .008, e.z + .001], 'm', [0, PI / 2 - s * .1, 0], PI * 1.55); return; }
+    B.torus(.016, .003, [e.x + s * .004, e.y + .015, e.z + .002], 'm', [0, PI / 2, 0], PI * 1.6);
+  },
+  cross(B, c, s, o) {
+    const l = c.lobes[s > 0 ? 0 : 1];
+    if (c.meshy) {
+      const px = l.x + s * .001, py = l.y + .001, pz = l.z + .002, cy = py - .016;
+      B.sphere(.0024, [px, py, pz], null, 'm');
+      B.tube([[px, py, pz], [px, cy + .007, pz]], .0009, 'm', false, 6, 4);
+      B.box(.0018, .014, .0018, [px, cy, pz], 'm');
+      B.box(.0018, .0018, .009, [px, cy + .0035, pz], 'm');
+      return;
+    }
+    const y = l.y - .02; B.tube([[l.x + s * .003, l.y + .01, l.z + .004], [l.x + s * .003, y + .01, l.z + .004]], .0014, 'm', false, 6, 4); B.box(.003, .02, .003, [l.x + s * .003, y, l.z + .004], 'm'); B.box(.003, .003, .012, [l.x + s * .003, y + .005, l.z + .004], 'm');
+  },
+  chain(B, c, s, o) {
+    const l = c.lobes[s > 0 ? 0 : 1], e = c.ears[s > 0 ? 0 : 1];
+    if (c.meshy) {
+      const px = l.x + s * .001, py = l.y + .001, pz = l.z + .002;
+      B.tube([[px, py, pz], [px + s * .004, (py + e.y) / 2 - .012, pz - .004], [e.x + s * .001, e.y + .008, e.z + .001]], .0011, 'm', false, 12, 4);
+      B.sphere(.0028, [px, py, pz], null, 'g');
+      return;
+    }
+    B.tube([[l.x + s * .003, l.y + .01, l.z + .004], [l.x + s * .008, (l.y + e.y) / 2 - .02, l.z - .005], [e.x + s * .004, e.y + .015, e.z + .002]], .0016, 'm', false, 12, 4); B.sphere(.005, [l.x + s * .003, l.y + .01, l.z + .004], null, 'g');
+  },
 };
 function xyz(v) { return [v.x, v.y, v.z]; }
 function noseOf(c) { return c.nose; }
-function studAt(B, hit, o) {
-  const r = o && o.gem ? .0032 : .0026;
+function studAt(B, hit, o, sc = 1) {
+  const r = (o && o.gem ? .0032 : .0026) * sc;
   const p = hit.p;
   B.sphere(r, xyz(p), null, o && o.gem ? 'g' : 'm');
-  if (o && o.gem) B.sphere(r * .55, [p.x - hit.n.x * r * .6, p.y - hit.n.y * r * .6, p.z - hit.n.z * r * .6], null, 'm');
+  if (o && o.gem) B.sphere(r * .65, [p.x - hit.n.x * r * .45, p.y - hit.n.y * r * .45, p.z - hit.n.z * r * .45], null, 'm');
 }
 export const PIERCE = {
   // Nostril stud sits on the ala surface (lifted by ~half the bead so it doesn't float or sink).
-  nose(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const r = o.gem ? .0032 : .0026; studAt(B, n.ala(s, r * .55, o.high ? .008 : 0), o); },
-  noseHigh(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const r = o.gem ? .003 : .0025; studAt(B, n.high(s, r * .55), o); },
+  nose(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const sc = c.meshy ? .74 : 1; const r = (o.gem ? .0032 : .0026) * sc; studAt(B, n.ala(s, r * .45, o.high ? .008 : 0), o, sc); },
+  noseHigh(B, c, o) { const n = noseOf(c); if (!n) return; const s = o.side || 1; const sc = c.meshy ? .74 : 1; const r = (o.gem ? .003 : .0025) * sc; studAt(B, n.high(s, r * .45), o, sc); },
   // Hoop threads the ala and hangs down, tilted toward the camera so the ring reads as a hoop, not an edge.
   noseRing(B, c, o) {
     const n = noseOf(c); if (!n) return; const s = o.side || 1;
-    const R = .0062, t = .00135;
-    const hit = n.ala(s, 0, -.0012);
+    const R = c.meshy ? .0052 : .0062, t = c.meshy ? .00115 : .00135;
+    const hit = n.ala(s, 0, c.meshy ? -.0006 : -.0012);
     const p = hit.p;
     const axis = new THREE.Vector3(s * .55, .08, .83).normalize();
     const v = new THREE.Vector3(0, -1, .1);
     v.addScaledVector(axis, -v.dot(axis)).normalize();
     const u = new THREE.Vector3().crossVectors(v, axis).normalize();
     // Pull the centre slightly into the ala so the wire wraps through the nostril edge.
-    const center = p.clone().addScaledVector(v, R * .78).addScaledVector(hit.n, -R * .1);
+    const center = p.clone().addScaledVector(v, R * (c.meshy ? .46 : .78)).addScaledVector(hit.n, R * (c.meshy ? .18 : -.1));
     const pts = []; const N = 24;
     for (let i = 0; i < N; i++) {
       const a = i / N * PI * 2;
@@ -335,12 +388,12 @@ export const PIERCE = {
   // Closed ring hanging under the columella, facing the camera (top tucked back into the septum).
   septum(B, c) {
     const n = noseOf(c); if (!n) return;
-    const R = .006, t = .00145;
+    const R = c.meshy ? .0054 : .006, t = c.meshy ? .0012 : .00145;
     const tip = n.tip(0).p;
     const p = tip.clone();
-    p.y -= .009 * n.s + R * .75;
-    p.z -= .0015 * n.s;
-    B.torus(R, t, xyz(p), 'm', [0.62, 0, 0]);
+    p.y -= c.meshy ? (.0070 + R * .52) : (.009 * n.s + R * .75);
+    p.z -= c.meshy ? .0035 : (.0015 * n.s);
+    B.torus(R, t, xyz(p), 'm', [c.meshy ? 0.45 : 0.62, 0, 0]);
   },
   // Horseshoe clicker facing the camera: U hangs under the nose, ends tuck back into the septum.
   septumClick(B, c) {
@@ -369,10 +422,10 @@ export const PIERCE = {
   },
   // One-tap both-nostril studs (people can also stack left+right themselves).
   noseDouble(B, c, o) { PIERCE.nose(B, c, { ...o, side: 1, gem: 0 }); PIERCE.nose(B, c, { ...o, side: -1, gem: 0 }); },
-  brow(B, c, o) { const s = o.side || 1; const x = s * c.hw * .55, y = c.eyeY + .045; B.sphere(.0035, [x, y, c.faceZ(x, y) + .001], null, 'm'); B.sphere(.0035, [x + s * .006, y + .01, c.faceZ(x, y + .01) + .001], null, 'm'); },
-  lip(B, c, o) { const s = o.side || 1; const x = s * c.hw * .14, y = c.mouthY - .019; B.torus(.006, .0016, [x, y, c.faceZ(x, y) + .001], 'm', [0, 0, 0], PI * 1.6); },
+  brow(B, c, o) { const s = o.side || 1; if (c.meshy) { const x = s * (c.browX || .052), y = (c.browY || c.eyeY + .042) - .0045; const p1 = [x, y, c.faceZ(x, y) + .0012], p2 = [x + s * .0025, y + .0095, c.faceZ(x + s * .0025, y + .0095) + .0012]; B.tube([p1, p2], .0008, 'm', false, 6, 4); B.sphere(.0020, p1, null, 'm'); B.sphere(.0020, p2, null, 'm'); return; } const x = s * c.hw * .55, y = c.eyeY + .045; B.sphere(.0035, [x, y, c.faceZ(x, y) + .001], null, 'm'); B.sphere(.0035, [x + s * .006, y + .01, c.faceZ(x, y + .01) + .001], null, 'm'); },
+  lip(B, c, o) { const s = o.side || 1; if (c.meshy) { const x = s * .014, y = c.mouthY - .004; B.torus(.0048, .0011, [x, y, c.faceZ(x, y) + .0012], 'm', [0, PI / 2 - s * .22, 0]); return; } const x = s * c.hw * .14, y = c.mouthY - .019; B.torus(.006, .0016, [x, y, c.faceZ(x, y) + .001], 'm', [0, 0, 0], PI * 1.6); },
   eyebrowBar(B, c, o) { const x = c.hw * .55, y = c.eyeY + .05; B.cyl(.0022, .0022, .016, [x, y, c.faceZ(x, y) + .001], 'm', [0, 0, .5]); },
-  tragus(B, c, o) { const s = o.side || 1; const e = c.ears[s > 0 ? 0 : 1]; B.sphere(.004, [e.x - s * .003, e.y - .006, e.z + .01], null, 'm'); },
+  tragus(B, c, o) { const s = o.side || 1; const e = c.ears[s > 0 ? 0 : 1]; if (c.meshy) { B.sphere(.0021, [e.x - s * .003, e.y - .010, e.z + .012], null, 'm'); return; } B.sphere(.004, [e.x - s * .003, e.y - .006, e.z + .01], null, 'm'); },
 };
 export const NECK = {
   chain(B, c, o) { const y0 = c.P.neck.y + .005, w = o.drop ?? .13, fz = c.torsoZ(y0 - w * .5); const pts = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI - PI / 2; const k = Math.sin((i / 14) * PI); const x = Math.sin(a) * .066 * (1 - 0 * k), y = y0 - k * w * .55 + (1 - Math.abs(Math.sin(a))) * 0; pts.push([x, y0 - (1 - Math.cos(a * 1)) * 0 - Math.pow(k, 1.5) * w, c.torsoZ(y0 - Math.pow(k, 1.5) * w) * 1 + .008]); } B.tube(pts, o.t ?? .0026, 'm', false, 40, 5); const pl = pts[7]; if (o.pend === 'orb') B.sphere(.012, [0, pl[1] - .012, pl[2] + .004], null, 'g'); if (o.pend === 'cross') { B.box(.006, .04, .004, [0, pl[1] - .02, pl[2] + .004], 'm'); B.box(.026, .006, .004, [0, pl[1] - .008, pl[2] + .004], 'm'); } if (o.pend === 'tag') B.box(.02, .034, .003, [0, pl[1] - .02, pl[2] + .004], 'm'); if (o.pend === 'ring') B.torus(.011, .003, [0, pl[1] - .012, pl[2] + .004], 'm'); if (o.pend === 'heart') { B.sphere(.008, [-.006, pl[1] - .01, pl[2] + .004], null, 'g'); B.sphere(.008, [.006, pl[1] - .01, pl[2] + .004], null, 'g'); B.cone(.012, .02, [0, pl[1] - .024, pl[2] + .004], 'g', [PI, 0, 0]); } },

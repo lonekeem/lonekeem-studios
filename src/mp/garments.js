@@ -56,7 +56,7 @@ vec3 garment(vec3 p, vec3 n, vec4 R){
       seam = max(seam, band(as * uArmD.w, 0.035, 0.0018) * step(0.1, uG1.x)); // shoulder seam
       if (uG1.x > 0.8 || kind > 2.5) rib = smoothstep(0.035, 0.0, edge); }
     else { float e1 = (t - uG1.y) * H; edge = uG2.x > 0.0 ? 1.0 : e1; vis = e1 > 0.0;
-      if (isTank) { float armDrop = smoothstep(uArmO.y - 0.055, uArmO.y - 0.135, p.y); float eh = (uArmO.x - 0.022 - ax) + armDrop * 0.055; edge = min(edge, eh); vis = vis && eh > 0.0 && handW < 0.5 && (!isArm || as < 0.35); } // sleeveless: smooth curved armhole across torso + shoulder
+      if (isTank) { float armDrop = smoothstep(uArmO.y - 0.055, uArmO.y - 0.145, p.y); float eh = (uArmO.x - 0.024 - ax) + armDrop * 0.032; edge = min(edge, eh); vis = vis && eh > 0.0 && handW < 0.5 && (!isArm || as < 0.35); } // sleeveless: smooth curved armhole across torso + shoulder
       if (uG2.x > 0.0 && (legW > 0.5 || e1 < 0.0)) { vis = ls < uG2.x; edge = (uG2.x - ls) * LL; }
       { float dep = uN.y * H * 0.7 * smoothstep(0.0, 0.1, uN.z); vec2 q = vec2(p.x / uNk.z, (p.z - uNk.y) / (p.z > uNk.y ? uNk.w + dep : uNk.w * 0.9)); float dn = length(q);
         float en = (dn - 1.0) * uNk.z; float scoop = uNk.x > 0.001 ? uNk.x : 0.075; if (p.y < uLm.y - scoop - dep * 0.6) en = 1.0; if (uG2.w > 0.5) en = (uLm.y - 0.012 - p.y);
@@ -121,7 +121,7 @@ export function garmentMaterial(kind) {
         if ((uKind < 0.5 || (uKind > 2.5 && uKind < 3.5)) && gr > 4.5 && gr < 5.5) { k += uShape.w * smoothstep(0.0, 0.55, rs);
           if (uG2.x > 0.0) { float inner = smoothstep(0.1, -0.5, nn.x * sdx) * (1.0 - smoothstep(uG2.x * 0.9, uG2.x * 1.05, rs)); transformed.x = mix(transformed.x, sdx * 0.003, inner * 0.9); } }
         if (uKind > 2.5 && uKind < 3.5 && uDet.w > 0.5 && gr > 1.5 && gr < 2.5) { float waist = exp(-pow((vR.z - 0.16) / 0.11, 2.0)); k -= 0.007 * waist; } // belted robe: gentle cinch, belt mesh covers the waist
-        if ((uKind < 0.5 || (uKind > 2.5 && uKind < 3.5)) && ((gr > 1.5 && gr < 2.5) || (gr > 4.5 && gr < 5.5))) k += uOver.x * (gr > 4.5 ? 1.0 : smoothstep(uOver.y + 0.16, uOver.y + 0.03, vR.z));
+        if ((uKind < 0.5 || (uKind > 2.5 && uKind < 3.5)) && ((gr > 1.5 && gr < 2.5) || (gr > 4.5 && gr < 5.5))) { k += uOver.x * (gr > 4.5 ? 1.0 : smoothstep(uOver.y + 0.16, uOver.y + 0.03, vR.z)); if (uKind < 0.5 && uG1.x < 0.05 && gr > 1.5 && gr < 2.5) k += 0.0035; }
         if ((uKind < 0.5 || (uKind > 2.5 && uKind < 3.5)) && gr > 2.5 && gr < 3.5) { k += uShape.x + uShape.y * min(rs, 0.6) * 1.2; if (uDet.y > 0.5 || uKind > 2.5) k *= 1.0 - 0.85 * smoothstep(uG1.x - 0.14, uG1.x - 0.02, rs); }
         if (uKind > 1.5 && uKind < 2.5 && gr > 5.5) k = uShape.x + (position.y < 0.05 ? uShape.z : 0.0);
         transformed.xz += normalize(normal.xz + vec2(1e-5)) * k; }`, 'uniform float uKind; uniform vec4 uShape; uniform vec4 uG1; uniform vec4 uG2; uniform vec4 uDet; uniform vec4 uOver;\n');

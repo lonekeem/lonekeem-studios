@@ -59,7 +59,7 @@ export function attachRig(ch, scene, opt = {}) {
     m2.customProgramCacheKey = () => 'avrim' + (opt.tint ? 'z' : 'h'); m2.needsUpdate = true; }
   ch.root.add(obj); ch.skin = skin; ch.skinRoot = obj;
   // swap the generated hand blobs for cartoon hands with fingers (story rigs and multiplayer avatars)
-  { const claw = !!(opt.claw || (ch.look && /zombie/.test(ch.look.rig || ''))); applyCartoonHands(ch, { skin, bones: B, handColor: opt.handColor, claw, lift: LIGHT.lift * (opt.tint ? .5 : 1), glove: !!opt.handColor }); }
+  if (!(TG && skin.material && skin.material.userData && skin.material.userData.U && skin.material.userData.U.uMeshyEyeY)) { const claw = !!(opt.claw || (ch.look && /zombie/.test(ch.look.rig || ''))); applyCartoonHands(ch, { skin, bones: B, handColor: opt.handColor, claw, lift: LIGHT.lift * (opt.tint ? .5 : 1), glove: !!opt.handColor }); }
   // the mannequin keeps animating but is no longer drawn
   ch.model.traverse(o => { if (o.isMesh || o.isSkinnedMesh || o.isPoints || o.isLine) o.visible = false; });
   ch.root.updateMatrixWorld(true);
