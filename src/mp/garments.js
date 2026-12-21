@@ -49,7 +49,7 @@ vec3 garment(vec3 p, vec3 n, vec4 R){
   float front = smoothstep(-0.03, 0.05, p.z - uN.w); float ang = atan(n.z, n.x * side); // 0 = outer side, pi/2 = front
   float h = 0.0; float rib = 0.0; float seam = 0.0;
   if (kind < 0.5 || (kind > 2.5 && kind < 3.5)) { // top / jacket
-    if (isArm && uG1.x < 0.05 && kind < 0.5) { /* v1.9.83: sleeveless tops use the same round armhole on arm-weighted skin too, so the cut no longer follows the jagged arm-weight contour at the armpit */ float eh = (uArmO.x - 0.014 - ax) + max(0.0, (uArmO.y - 0.08) - p.y) * 1.3; edge = min((t - uG1.y) * H, eh); vis = edge > 0.0 && as < 0.2 && handW < 0.5; }
+    if (isArm && uG1.x < 0.05 && kind < 0.5) { /* v1.9.83: sleeveless tops use the same round armhole on arm-weighted skin too, so the cut no longer follows the jagged arm-weight contour at the armpit */ float eh = (uArmO.x - 0.014 - ax) + max(0.0, (uArmO.y - 0.08) - p.y) * 1.3; edge = min((t - uG1.y) * H, eh); vis = edge > 0.0 && as < 0.02 && handW < 0.5; }
     else if (isArm) { edge = (uG1.x - as) * uArmD.w; vis = edge > 0.0 && handW < 0.5;
       h += 0.0013 * sin(as * 70.0 + 2.5 * sin(ang * 2.0 + as * 8.0)) * (0.4 + 0.6 * sin(ang * 2.0 + 0.5)) * band(as, 0.5, 0.1) * step(0.55, uG1.x); // elbow folds
       h += 0.0008 * sin(as * 130.0 + ang * 2.0 + sin(ang * 3.0) * 1.5) * smoothstep(uG1.x - 0.16, uG1.x - 0.05, as) * step(0.8, uG1.x); // cuff stacking
@@ -124,7 +124,8 @@ export function garmentMaterial(kind) {
         if ((uKind < 0.5 || (uKind > 2.5 && uKind < 3.5)) && ((gr > 1.5 && gr < 2.5) || (gr > 4.5 && gr < 5.5))) k += uOver.x * (gr > 4.5 ? 1.0 : smoothstep(uOver.y + 0.16, uOver.y + 0.03, vR.z));
         if ((uKind < 0.5 || (uKind > 2.5 && uKind < 3.5)) && gr > 2.5 && gr < 3.5) { k += uShape.x + uShape.y * min(rs, 0.6) * 1.2; if (uDet.y > 0.5 || uKind > 2.5) k *= 1.0 - 0.85 * smoothstep(uG1.x - 0.14, uG1.x - 0.02, rs); }
         if (uKind > 1.5 && uKind < 2.5 && gr > 5.5) k = uShape.x + (position.y < 0.05 ? uShape.z : 0.0);
-        transformed.xz += normalize(normal.xz + vec2(1e-5)) * k; }`, 'uniform float uKind; uniform vec4 uShape; uniform vec4 uG1; uniform vec4 uG2; uniform vec4 uDet; uniform vec4 uOver;\n');
+        if ((uKind < 0.5) && uG1.x < 0.05 && gr > 1.5 && gr < 3.5) { float pit = smoothstep(0.045, 0.0, abs(position.y - (uArmO.y - 0.075))) * smoothstep(uArmO.x - 0.09, uArmO.x - 0.01, abs(position.x)); transformed -= normalize(normal) * uOff * 0.9 * pit; k *= 1.0 - 0.9 * pit; } // sleeveless: tuck the armhole shell into the armpit (no jagged spike under the arm)
+        transformed.xz += normalize(normal.xz + vec2(1e-5)) * k; }`, 'uniform float uKind; uniform vec4 uArmO; uniform vec4 uShape; uniform vec4 uG1; uniform vec4 uG2; uniform vec4 uDet; uniform vec4 uOver;\n');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL_COMMON + FRAG).replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = garment(vRest, normalize(vRestN), vR); diffuseColor.a = gA; if (gA < 0.02) discard;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = bumpN(-vViewPosition, normal, gH, 1.0);'); };
   m.customProgramCacheKey = () => 'mpgarm8';
   return m;

@@ -96,3 +96,55 @@ vec3 paintSkin(vec3 p, vec3 n, vec4 R){
   }
   return c;
 }`;
+
+export const MESHY_FRAG_DECL = /* glsl */`
+// ---- Real Meshy AI textured bases (Bitmoji-style GLBs with embedded albedo) ----
+// Head (reg < 0.5): sample the Meshy texture, re-tone ONLY skin texels to the chosen uSkin (keeping Meshy's own shading),
+// keep eye whites / irises / pupils / brows / lashes / lips / teeth / hair from the texture. Body (reg >= 0.5): plain uSkin
+// (the Meshy base wears a gray tank top + shorts, which must not show through sleeveless tops / shorts).
+uniform vec3 uMeshyRef; uniform vec2 uMeshyHair; // uMeshyHair: x = 1 tint baked scalp hair to uHairCol, y = 1 bald (baked hair -> skin)
+vec3 meshySrgb(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+vec3 meshySkin(vec3 tex, vec3 p, vec3 n, vec4 R){
+  float reg = R.x;
+  vec3 body = paintSkin(p, n, R);
+  if (reg > 0.5) return body;
+  vec3 t = meshySrgb(tex);
+  float mx = max(t.r, max(t.g, t.b)), mn = min(t.r, min(t.g, t.b)), d = mx - mn;
+  float sat = mx > 0.0 ? d / mx : 0.0;
+  float hue = 0.0;
+  if (d > 1e-4) { if (mx == t.r) hue = mod((t.g - t.b) / d, 6.0); else if (mx == t.g) hue = (t.b - t.r) / d + 2.0; else hue = (t.r - t.g) / d + 4.0; hue *= 60.0; }
+  float lum = dot(tex, vec3(0.2126, 0.7152, 0.0722));
+  float refL = max(dot(uMeshyRef, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+  float ratio = clamp(lum / refL, 0.2, 1.8);
+  // skin: warm peach / tan (hue ~15..36), mid saturation, not dark
+  float skin = smoothstep(9.0, 15.0, hue) * (1.0 - smoothstep(36.0, 44.0, hue)) * smoothstep(0.30, 0.38, sat) * (1.0 - smoothstep(0.66, 0.74, sat)) * smoothstep(0.30, 0.42, mx);
+  vec3 toned = uSkin * pow(ratio, 0.85);
+  // lips: redder (hue < ~15) warm texels around the mouth -> follow the skin tone but keep their own lip colour relative to the Meshy skin
+  vec2 fc = vec2((p.x - uLm.x) / uLm.z, (p.y - uLm.y) / uLm.z);
+  float hh = hue > 180.0 ? hue - 360.0 : hue;
+  float mouthZone = smoothstep(0.45, 0.6, fc.y) * (1.0 - smoothstep(1.05, 1.2, fc.y)) * (1.0 - smoothstep(0.55, 0.7, abs(fc.x))) * step(0.0, n.z);
+  float lip = (1.0 - skin) * mouthZone * smoothstep(-6.0, 0.0, hh) * (1.0 - smoothstep(13.0, 16.0, hh)) * smoothstep(0.25, 0.32, sat) * smoothstep(0.35, 0.45, mx);
+  vec3 lipT = tex * (uSkin / max(uMeshyRef, vec3(1e-3)));
+  // baked scalp hair (dark texels): tint to chosen hair colour, or turn to skin when bald
+  float dark = 1.0 - smoothstep(0.22, 0.36, mx); // dark baked hair / scalp (sRGB value)
+  float hairTex = dark * (1.0 - skin);
+  vec3 hairC = uHairCol * clamp(lum / 0.035, 0.45, 2.2);
+  vec3 hairTarget = mix(hairC, uSkin * clamp(lum / 0.035, 0.8, 1.05), uMeshyHair.y);
+  float hairW = hairTex * max(uMeshyHair.x, uMeshyHair.y);
+  float ax = abs(fc.x);
+  float featZone = step(0.0, n.z - 0.15) * step(fc.y, uE1.y + 0.26) * step(ax, 0.98) * step(0.35, fc.y); // front of the face: brows, lashes, pupils stay as textured
+  hairW *= (1.0 - featZone);
+  vec3 c = tex;
+  c = mix(c, toned, skin);
+  c = mix(c, lipT, lip);
+  c = mix(c, hairTarget, hairW);
+  if (uMeshyHair.y > 0.5) c = mix(c, uSkin * clamp(lum / 0.03, 0.9, 1.04), hairW);
+  // freckles (creator option) on skin only
+  if (uMk2.x > 0.0) { vec2 g = fc * 22.0; vec2 id = floor(g); vec2 f = fract(g) - 0.5; float on = step(h21(id), uMk2.x * 0.25) * smoothstep(0.32, 0.12, length(f + (vec2(h21(id + 3.0), h21(id + 7.0)) - 0.5) * 0.4));
+    float zone = smoothstep(0.95, 0.5, ax) * step(uM1.x + 0.4, fc.y) * smoothstep(uE1.y + 0.1, uE1.y - 0.4, fc.y) * step(0.0, n.z); c = mix(c, c * vec3(0.62, 0.45, 0.38), on * zone * 0.85 * skin); }
+  // neck seam: blend the head's lower neck into the plain body skin
+  float neckBlend = 1.0 - smoothstep(-0.05, 0.25, fc.y);
+  c = mix(c, uSkin, neckBlend * skin);
+  return c;
+}
+`;

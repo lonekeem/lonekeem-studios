@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { hookVertex, skinTone } from './shaders.js';
-import { FACE_UNIFORMS, FACE_FRAG_DECL } from './face.js';
+import { FACE_UNIFORMS, FACE_FRAG_DECL, MESHY_FRAG_DECL } from './face.js';
 import { weldNormals } from './morph.js';
 import { spreadFingers } from './fingers.js';
 import { applyCartoonHands } from '../game/hands.js';
@@ -23,7 +23,8 @@ function analyse(key, scene) {
   scene.updateMatrixWorld(true); let skin = null; scene.traverse(o => { if (o.isSkinnedMesh && !skin) skin = o; });
   const sk = skin.skeleton, names = sk.bones.map(b => b.name), P = {}; const v = new THREE.Vector3();
   sk.bones.forEach(b => { b.getWorldPosition(v); P[b.name] = v.clone(); });
-  const geo = skin.geometry; normalizeLegs(geo, names, P); smoothMesh(geo, names, sk);
+  const geo = skin.geometry; const meshyMap = skin.material && skin.material.map ? skin.material.map : null; // textured Meshy AI Bitmoji base: keep its real sculpt + texture
+  normalizeLegs(geo, names, P); smoothMesh(geo, names, sk, !!meshyMap);
   const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, ix = geo.index, n = pos.count;
   const used = new Uint8Array(n); for (let i = 0; i < ix.count; i++) used[ix.getX(i)] = 1;
   const dom = new Int16Array(n), reg = new Float32Array(n), headW = new Float32Array(n);
@@ -45,18 +46,18 @@ function analyse(key, scene) {
   for (let i = 0; i < n; i++) if (used[i] && headW[i] > .5) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), fy = (y - minY) / hw; if (Math.abs(x) > hw * .98 && fy > 1.0 && fy < 2.6) { const k = x > 0 ? 0 : 1; earC[k].add(new THREE.Vector3(x, y, z)); earN[k]++; if (!earLow[k] || y < earLow[k].y) earLow[k] = new THREE.Vector3(x, y, z); } }
   const ears = earC.map((c, k) => earN[k] ? c.divideScalar(earN[k]) : new THREE.Vector3((k ? -1 : 1) * hw * 1.05, minY + hw * 1.7, P.Head.z));
   const lm = { cx: 0, chinY: minY, hh: maxY - minY, hw, front, back, zc: (front + back) / 2, top: maxY, noseTipY: tipY, headBone: P.Head.clone(), ears, lobes: earLow.map((l, k) => l || ears[k]) };
-  flattenFace(geo, headW, lm);
+  if (!meshyMap) flattenFace(geo, headW, lm); // (flattening the sculpted eyelids / sockets would erase the real Meshy 3D eyes)
   const zoneW = new Float32Array(n); { const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; for (let i = 0; i < n; i++) { if (headW[i] < .5) continue; const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const ax = Math.abs(x) / lm.hw, fy = (y - lm.chinY) / lm.hw; zoneW[i] = .9 * ss(lm.zc, lm.zc + .04, z) * ss(.16, .34, ax) * ss(1.05, .85, ax) * ss(.9, 1.25, fy) * ss(3.0, 2.6, fy); const cw = (1 - ss(.1, .3, ax)) * ss(lm.zc, lm.zc + .04, z) * ss(tipY - .024, tipY + .0, y) * ss(lm.chinY + (maxY - minY) * .62, lm.chinY + (maxY - minY) * .5, y); zoneW[i] = Math.max(zoneW[i], .8 * cw); } }
-  return { zoneW, key, scene, skin, geo, names, P, aR, aW, reg, headW, dom, used, lm, ankleY, hipsY, neckY };
+  return { meshyMap, meshyRef: meshyMap ? meshySkinRef(meshyMap, geo, headW) : null, zoneW, key, scene, skin, geo, names, P, aR, aW, reg, headW, dom, used, lm, ankleY, hipsY, neckY };
 }
 
 // Meshy meshes carry noisy folds that the baked texture used to hide; weld seams, Taubin-smooth (volume preserving) and rebuild welded normals
-function smoothMesh(geo, names, sk) {
+function smoothMesh(geo, names, sk, keepHead = false) {
   const pos = geo.attributes.position, n = pos.count, ix = geo.index, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight; const key = new Map(), grp = new Int32Array(n); let ng = 0;
   for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 4e4) + ',' + Math.round(pos.getY(i) * 4e4) + ',' + Math.round(pos.getZ(i) * 4e4); let g = key.get(k); if (g === undefined) { g = ng++; key.set(k, g); } grp[i] = g; }
   const nb = Array.from({ length: ng }, () => new Set()); for (let t = 0; t < ix.count; t += 3) { const a = grp[ix.getX(t)], b = grp[ix.getX(t + 1)], c = grp[ix.getX(t + 2)]; nb[a].add(b); nb[a].add(c); nb[b].add(a); nb[b].add(c); nb[c].add(a); nb[c].add(b); }
   const gp = new Float32Array(ng * 3), wt = new Float32Array(ng); const headIdx = names.indexOf('Head'), neckIdx = names.indexOf('neck'); const hand = new Set([names.indexOf('LeftHand'), names.indexOf('RightHand')]);
-  for (let i = 0; i < n; i++) { const g = grp[i]; gp[g * 3] = pos.getX(i); gp[g * 3 + 1] = pos.getY(i); gp[g * 3 + 2] = pos.getZ(i); let hw = 0, handw = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (b === headIdx || b === neckIdx) hw += w; if (hand.has(b)) handw += w; } wt[g] = Math.max(wt[g], hw > .3 ? 1 : handw > .3 ? 0 : .35); }
+  for (let i = 0; i < n; i++) { const g = grp[i]; gp[g * 3] = pos.getX(i); gp[g * 3 + 1] = pos.getY(i); gp[g * 3 + 2] = pos.getZ(i); let hw = 0, handw = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (b === headIdx || b === neckIdx) hw += w; if (hand.has(b)) handw += w; } wt[g] = Math.max(wt[g], hw > .3 ? (keepHead ? 0 : 1) : handw > .3 ? 0 : .35); } // textured Meshy heads keep their crisp sculpted eyes / nose / lips
   const tmp = new Float32Array(ng * 3); const pass = (lam) => { for (let g = 0; g < ng; g++) { const L = nb[g]; if (!L.size || !wt[g]) { tmp[g * 3] = gp[g * 3]; tmp[g * 3 + 1] = gp[g * 3 + 1]; tmp[g * 3 + 2] = gp[g * 3 + 2]; continue; } let x = 0, y = 0, z = 0; for (const o of L) { x += gp[o * 3]; y += gp[o * 3 + 1]; z += gp[o * 3 + 2]; } const k = 1 / L.size, l = lam * wt[g]; tmp[g * 3] = gp[g * 3] + l * (x * k - gp[g * 3]); tmp[g * 3 + 1] = gp[g * 3 + 1] + l * (y * k - gp[g * 3 + 1]); tmp[g * 3 + 2] = gp[g * 3 + 2] + l * (z * k - gp[g * 3 + 2]); } gp.set(tmp); };
   for (let it = 0; it < 12; it++) { pass(.5); pass(-.53); }
   { const keep = wt.slice(); const legs = new Set(['LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg'].map(k => names.indexOf(k))); const lw = new Float32Array(ng);
@@ -66,6 +67,29 @@ function smoothMesh(geo, names, sk) {
   geo.computeVertexNormals(); const nr = geo.attributes.normal, acc = new Float32Array(ng * 3); for (let i = 0; i < n; i++) { const g = grp[i]; acc[g * 3] += nr.getX(i); acc[g * 3 + 1] += nr.getY(i); acc[g * 3 + 2] += nr.getZ(i); }
   for (let i = 0; i < n; i++) { const g = grp[i]; const x = acc[g * 3], y = acc[g * 3 + 1], z = acc[g * 3 + 2], l = Math.hypot(x, y, z) || 1; nr.setXYZ(i, x / l, y / l, z / l); }
   geo.userData.group = grp; geo.userData.ng = ng;
+}
+
+
+// Average Meshy skin colour of this base (linear RGB), measured from the albedo at the head / body skin texels, so the shader can
+// re-tone the Meshy skin to the player's chosen skin tone while keeping the texture's own shading.
+function meshySkinRef(tex, geo, headW) {
+  const fallback = new THREE.Color().setRGB(0.88, 0.39, 0.19, THREE.LinearSRGBColorSpace);
+  try {
+    const img = tex.image; if (!img || typeof document === 'undefined') return fallback;
+    const W = 512, H = 512; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, W, H); const px = g.getImageData(0, 0, W, H).data;
+    const uv = geo.attributes.uv; if (!uv) return fallback;
+    const acc = [0, 0, 0]; let cnt = 0; const lin = x => x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4);
+    for (let i = 0; i < uv.count; i += 2) {
+      const x = Math.min(W - 1, Math.max(0, Math.floor((uv.getX(i) % 1 + 1) % 1 * W))), y = Math.min(H - 1, Math.max(0, Math.floor((uv.getY(i) % 1 + 1) % 1 * H)));
+      const o = (y * W + x) * 4, r = px[o] / 255, gg = px[o + 1] / 255, b = px[o + 2] / 255;
+      const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx > 0 ? (mx - mn) / mx : 0; let hue = 0;
+      if (mx !== mn) { if (mx === r) hue = ((gg - b) / (mx - mn)) % 6; else if (mx === gg) hue = (b - r) / (mx - mn) + 2; else hue = (r - gg) / (mx - mn) + 4; hue *= 60; if (hue < 0) hue += 360; }
+      if (hue > 17 && hue < 36 && sat > 0.4 && sat < 0.62 && mx > 0.8 && r > gg && gg > b) { acc[0] += lin(r); acc[1] += lin(gg); acc[2] += lin(b); cnt++; }
+    }
+    if (cnt < 20) return fallback;
+    return new THREE.Color().setRGB(acc[0] / cnt, acc[1] / cnt, acc[2] / cnt, THREE.LinearSRGBColorSpace);
+  } catch (e) { return fallback; }
 }
 
 // ---------- the avatar ----------
@@ -86,12 +110,14 @@ export class Avatar {
     try { applyCartoonHands(this, { skin, bones: this.bones, pose: 'relax' }); } catch (e) { console.warn('hands', e); }
   }
   _skinMat() {
-    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .62, metalness: 0 }); const U = this.U;
+    const TX = this.tpl.meshyMap || null; // real Meshy AI albedo (embedded in the base GLB)
+    const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .62, metalness: 0, map: TX }); const U = this.U;
+    if (TX) { U.uMeshyRef = { value: this.tpl.meshyRef.clone() }; U.uMeshyHair = { value: new THREE.Vector2(1, 0) }; }
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); hookVertex(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + 'varying vec3 vRest; varying vec3 vRestN; varying vec4 vR;\nfloat h11(float n){ return fract(sin(n*127.1)*43758.5453); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }\nfloat h31(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }\nfloat vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y), mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }\nfloat sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }\n' + FACE_FRAG_DECL)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = paintSkin(vRest, normalize(vRestN), vR);')
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n { vec3 N = normalize(vNormal); vec3 V = normalize(vViewPosition); float ndv = clamp(dot(N, V), 0.0, 1.0); float wrap = pow(1.0 - ndv, 1.6); float rimF = pow(1.0 - ndv, 2.7); totalEmissiveRadiance += diffuseColor.rgb * (0.04 + wrap * 0.1) + vec3(0.14, 0.05, 0.03) * wrap * 0.35 + vec3(0.5, 0.68, 0.85) * rimF * 0.16; }`); };
-    m.customProgramCacheKey = () => 'mpskin2'; return m;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + 'varying vec3 vRest; varying vec3 vRestN; varying vec4 vR;\nfloat h11(float n){ return fract(sin(n*127.1)*43758.5453); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }\nfloat h31(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }\nfloat vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y), mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }\nfloat sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }\n' + FACE_FRAG_DECL + (TX ? '\n' + MESHY_FRAG_DECL : ''))
+        .replace('#include <color_fragment>', TX ? '#include <color_fragment>' : '#include <color_fragment>\n diffuseColor.rgb = paintSkin(vRest, normalize(vRestN), vR);')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n { vec3 N = normalize(vNormal); vec3 V = normalize(vViewPosition); float ndv = clamp(dot(N, V), 0.0, 1.0); float wrap = pow(1.0 - ndv, 1.6); float rimF = pow(1.0 - ndv, 2.7); totalEmissiveRadiance += diffuseColor.rgb * (0.04 + wrap * 0.1) + vec3(0.14, 0.05, 0.03) * wrap * 0.35 + vec3(0.5, 0.68, 0.85) * rimF * 0.16; }`); if (TX) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = meshySkin(diffuseColor.rgb, vRest, normalize(vRestN), vR);'); };
+      m.customProgramCacheKey = () => TX ? 'mpskin_meshy2' : 'mpskin2'; return m;
   }
   // morph the head / body from the rest copy
   applyMorph(M, L) { /* implemented in morph.js, injected */ }

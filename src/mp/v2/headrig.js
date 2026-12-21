@@ -134,8 +134,26 @@ function mountLips(av, look) {
   av._lips = out;
 }
 
+// Fit the analytic hair / accessory head frame onto the real Meshy AI head (its own sculpted head is kept).
+function meshyHeadFit(av, L, fr) {
+  const T = av.tpl, p = T.geo.attributes.position, hw = T.headW, n = p.count; const xs = [];
+  let top = -9, chin = 9, front = -9, back = 9;
+  for (let i = 0; i < n; i++) if (hw[i] > .5) { const y = p.getY(i), z = p.getZ(i); top = Math.max(top, y); if (z > T.P.Head.z + .02) chin = Math.min(chin, y); front = Math.max(front, z); back = Math.min(back, z); xs.push(Math.abs(p.getX(i))); }
+  xs.sort((a, b) => a - b); const side = xs[Math.floor(xs.length * .97)] || fr.s * L.sideX; // outer skull / baked hair, ignoring stray spikes
+  const sH = (top - chin) / (L.top - L.chin), sW = side / L.sideX, sD = (front - back) / (L.front - L.back);
+  const s = Math.max(sW, sD * .9) * 1.03, sy = sH * 1.01; // Meshy heads are taller relative to their width than the analytic head
+  const C = new THREE.Vector3(0, (top + chin) / 2 - (L.top + L.chin) / 2 * sy, (front + back) / 2 - (L.front + L.back) / 2 * s);
+  return { C, s, sy, side, top, chin, front, back };
+}
 export function buildHead(av, look) {
-  const g = look.base.startsWith('mp_f') ? 'f' : 'm'; stripHead(av);
+  const g = look.base.startsWith('mp_f') ? 'f' : 'm';
+  if (av.tpl && av.tpl.meshyMap) { // real Meshy AI textured base: keep its own sculpted head / face / ears instead of the generated painted head shell
+    const mo = { ...(look.morph || {}) }; const H = headParams(g, mo); const sdf = makeSDF(H); const L = landmarks(H, sdf);
+    const earName = Object.keys(EAR_SHAPES)[(look.ears && look.ears.s) | 0] || 'Standard';
+    const fr = headFrame(av, g); const fit = meshyHeadFit(av, L, fr); av.head2 = { H, sdf, L, C: fit.C, s: fit.s, sy: fit.sy, s0: fr.s0, g, earName, meshy: true };
+    clearLips(av); return av.head2;
+  }
+  stripHead(av);
   const mo = { ...(look.morph || {}) }; const H = headParams(g, mo); const sdf = makeSDF(H); const L = landmarks(H, sdf);
   const earName = Object.keys(EAR_SHAPES)[(look.ears && look.ears.s) | 0] || 'Standard';
   const { C, s, s0 } = headFrame(av, g); av.head2 = { H, sdf, L, C, s, s0, g, earName };
@@ -206,7 +224,7 @@ export function buildHairMesh(av, look, opt = {}) {
   let st = st0; if (opt.hatCut) st = Object.assign({}, st0, { mohawk: 0, tufts: 0, top: Math.min(st0.top, .003), front: 0, spikes: 0, round: 0, locks: 0, lockAmp: 0, tips: 0, frontLift: 0, waves: 0, T: Math.min(st0.T, opt.hatCut > 1 ? .004 : .006), curl: Math.min(st0.curl, .001), flat: 0, ridge: 0, mohawkW: 0, ex: (st0.ex || []).filter(e => (e[0] === 'locs' && e[1] > .1 && opt.hatCut < 2) || (['freelocs', 'boxbraids', 'ringlets'].includes(e[0]) && opt.hatCut < 2) || (['gstrands', 'gbeads'].includes(e[0]) && opt.hatCut < 2) || e[0] === 'tendrils' || (e[0] === 'ptail' && e[1].at !== 'high') || e[0] === 'braidbundle' || e[0] === 'sidepony' || (e[0] === 'bun' && e[1] === 'low') || (e[0] === 'pony' && e[1] === 'low') || e[0] === 'braidpony' || e[0] === 'pigtails') });
   const parts = [...buildCap(h, st), ...buildExtras(h, st)];
   const geo = mergeGeometries(parts.map(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'aT', 'aH', 'aE'].includes(k)) g.deleteAttribute(k); if (!g.attributes.aE) g.setAttribute('aE', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; }), false);
-  geo.scale(h.s, h.s, h.s); geo.translate(h.C.x, h.C.y, h.C.z);
+  geo.scale(h.s, h.sy || h.s, h.s); geo.translate(h.C.x, h.C.y, h.C.z);
   const C = h.C, s = h.s; const P = av.tpl.P;
   skinTo(av, geo, (i, x, y) => { const ly = (y - C.y) / s; if (ly > -.16) return [['Head', 1]]; const t = Math.min(1, (-.16 - ly) / .2); return t < .5 ? [['Head', 1 - t], ['neck', t]] : [['Head', 1 - t], ['neck', .5], ['Spine02', t - .5]]; });
   av._hair = bindMesh(av, new THREE.SkinnedMesh(geo, hairMaterial(look.hair.c, look.hair.c2 || look.hair.c, look.hair.hl ?? .35, skinHex(av))), 2);
@@ -226,7 +244,7 @@ export function buildFacialHair(av, look) {
   if (av._fh) { av._fh.parent && av._fh.parent.remove(av._fh); av._fh.geometry.dispose(); av._fh = null; } av._fhKey = key;
   const parts = []; const lipCut = !!(bs && ss_) && bid !== 'full'; // with a mustache, the beard leaves the upper lip so the mustache reads as its own shape
   if (bs) parts.push(buildBand(h, Object.assign({}, bs, { T: bs.T * (.5 + .9 * len) }, lipCut ? { mask: (p, a, L) => bs.mask(p, a, L) && !LIP_CUT(p, L) } : {}))); if (ss_) { const sg = buildBand(h, Object.assign({}, ss_, { fade: .007, T: ss_.T * (.7 + .6 * ((look.stache && look.stache.len) ?? .4)) * (bs ? 1.35 : 1) })); const a = sg.attributes.aH; for (let k = 0; k < a.count; k++) a.setW(k, 6); parts.push(sg); }
-  if (!parts.length) return; const geo = parts.length > 1 ? mergeGeometries(parts, false) : parts[0]; geo.scale(h.s, h.s, h.s); geo.translate(h.C.x, h.C.y, h.C.z);
+  if (!parts.length) return; const geo = parts.length > 1 ? mergeGeometries(parts, false) : parts[0]; geo.scale(h.s, h.sy || h.s, h.s); geo.translate(h.C.x, h.C.y, h.C.z);
   skinTo(av, geo, () => [['Head', 1]]); av._fh = bindMesh(av, new THREE.SkinnedMesh(geo, beardMaterial(col)), 2);
 }
 // v1.9.28: facial hair is a smooth, solid cartoon shape in the hair colour (the strand/stipple hair shader read as a grainy rash)
@@ -235,7 +253,30 @@ function beardMaterial(col) { if (_bm.has(col)) return _bm.get(col); const m = n
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float rimF = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.4); totalEmissiveRadiance += diffuseColor.rgb * (0.1 + rimF * 0.18); }'); };
   m.envMapIntensity = .3; /* green scene light turned grey facial hair teal */ m.customProgramCacheKey = () => 'v2beard1'; _bm.set(col, m); return m; }
 // accessory context (bind-space landmarks) from the analytic head, merged over the body context
+// Meshy heads: accessories use the landmarks measured on the real mesh (ears / lobes / face surface), with nose
+// piercing anchors projected onto that measured face surface.
+function meshyHeadCtx(av, base) {
+  const T = av.tpl, pos = T.geo.attributes.position, hw0 = T.headW, n = pos.count; const lm = T.lm;
+  const grid = new Map(); const key = (x, y) => Math.round(x / .005) + ',' + Math.round(y / .005);
+  for (let i = 0; i < n; i++) if (hw0[i] > .5) { const k = key(pos.getX(i), pos.getY(i)); const z = pos.getZ(i); if (!(grid.get(k) > z)) grid.set(k, z); }
+  const surf = (x, y) => { let best = -9; const cx = Math.round(x / .005), cy = Math.round(y / .005); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const v = grid.get((cx + dx) + ',' + (cy + dy)); if (v !== undefined && v > best) best = v; } return best > -9 ? best : lm.front; };
+  const noseY = base.noseY ?? (lm.chinY + 1.07 * lm.hw);
+  // nose tip: most forward point near the nose height, centre
+  let tipY = noseY, tipZ = -9; for (let i = 0; i < n; i++) if (hw0[i] > .5 && Math.abs(pos.getX(i)) < .012) { const y = pos.getY(i); if (y > noseY - .025 && y < noseY + .03 && pos.getZ(i) > tipZ) { tipZ = pos.getZ(i); tipY = y; } }
+  const nrm = (x, y) => { const e = .004; const dx = (surf(x + e, y) - surf(x - e, y)) / (2 * e), dy = (surf(x, y + e) - surf(x, y - e)) / (2 * e); return new THREE.Vector3(-dx, -dy, 1).normalize(); };
+  const at = (x, y, lift) => { const p = new THREE.Vector3(x, y, surf(x, y)); const nn = nrm(x, y); p.addScaledVector(nn, lift); return { p, n: nn }; };
+  const ax = .0115 * lm.hw / .1;
+  const nose = { nW: 1, ty: tipY, tz: tipZ, s: 1,
+    tip: (lift = 0) => at(0, tipY, lift),
+    ala: (sd, lift = 0, dy = 0) => at(sd * ax, tipY - .002 + dy, lift),
+    high: (sd, lift = 0) => at(sd * ax * .76, tipY + .011, lift),
+    under: (lift = 0) => at(0, tipY - .012, lift),
+    bridge: (lift = 0, dx = 0) => at(dx, (base.eyeY ?? tipY + .05) - .011, lift),
+    project: (lx, ly, lz, lift = 0) => at(lx, ly, lift), front: (lx, ly, lift = 0) => at(lx, ly, lift) };
+  return Object.assign({}, base, { nose, ears: lm.ears, lobes: lm.lobes });
+}
 export function headCtx(av, base) {
+  if (av.head2 && av.head2.meshy) return meshyHeadCtx(av, base);
   const h = av.head2, L = h.L, C = h.C, s = h.s; const st = styleOf(av.look && av.look.hair ? av.look.hair.id : 'bald'); const hairT = st ? Math.min(.012, st.T + .003) : 0;
   const B = y => C.y + y * s; const hw = L.sideX * s;
   const lm = earLandmarks(L, h.H, h.earName || 'Standard');
@@ -285,6 +326,6 @@ const _clothM = new Map();
 export function buildMask(av, item) {
   const key = item ? JSON.stringify([item.id, av._headKey]) : 'none'; const st = item && MASKS2[item.id];
   if (av._maskKey !== key) { if (av._mask) { av._mask.parent && av._mask.parent.remove(av._mask); av._mask.geometry.dispose(); av._mask = null; } av._maskKey = key;
-    if (st) { const h = av.head2; const geo = buildBand(h, st); geo.scale(h.s, h.s, h.s); geo.translate(h.C.x, h.C.y, h.C.z); skinTo(av, geo, () => [['Head', 1]]); av._mask = bindMesh(av, new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ roughness: .9 })), 3); } }
+    if (st) { const h = av.head2; const geo = buildBand(h, st); geo.scale(h.s, h.sy || h.s, h.s); geo.translate(h.C.x, h.C.y, h.C.z); skinTo(av, geo, () => [['Head', 1]]); av._mask = bindMesh(av, new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ roughness: .9 })), 3); } }
   if (av._mask && item) av._mask.material.color.set(item.c || '#3a5a8a');
 }

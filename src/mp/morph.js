@@ -54,7 +54,7 @@ export function applyMorph(av, M) {
       const sc = reg === 6 ? 1 : 1 + (.2 * mus + .3 * legs + hips * .1 * g(0, s, 0, .2)) * (1 - sstep(.7, .95, s)); perp.multiplyScalar(sc); x = a.x + d.x * pr + perp.x; y = a.y + d.y * pr + perp.y; z = a.z + d.z * pr + perp.z; }
     pos.setXYZ(i, x, y, z);
   }
-  pos.needsUpdate = true; weldNormals(av.skin.geometry); eggNormals(av);
+  pos.needsUpdate = true; weldNormals(av.skin.geometry); if (!T.meshyMap) eggNormals(av); // textured Meshy heads keep their sculpted normals
 }
 // face lumps from the generated mesh read as dirty patches under the key light: blend the cheek / brow / forehead normals toward a clean egg-shaped surface
 function eggNormals(av) {

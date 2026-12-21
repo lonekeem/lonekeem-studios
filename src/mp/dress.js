@@ -114,6 +114,7 @@ export function dress(av, look) {
   // ---- skin / face uniforms
   const U = av.U, sk = skinTone(look.skin.t, look.skin.u); U.uSkin.value.copy(sk); U.uUnder.value = look.skin.u; U.uLm.value.set(L.cx, L.chinY, L.hw, L.hw);
   const hc = col(look.hair.c); U.uHairCol.value.copy(hc);
+  if (U.uMeshyHair) { const hid = (look.hair && look.hair.id) || 'bald'; U.uMeshyHair.value.set(1, hid === 'bald' ? 1 : 0); } // textured Meshy heads: baked scalp hair follows the chosen hair colour (skin when bald)
   const es = C.EYES[look.eyes.s] || C.EYES[0]; const sz = 1 + .35 * look.eyes.size, sp = look.eyes.space * .06;
   U.uE1.value.set(.41 + sp, 1.83, es[1] * sz, es[2] * sz); U.uE2.value.set(es[3] + look.eyes.tilt * .5, .78, Math.min(1, es[4] + look.eyes.lash * .5), es[5]); U.uEyeCol.value.set(look.eyes.col);
   const br = C.BROWS[look.brows.s] || C.BROWS[0]; U.uB1.value.set(.14, .36, br[5], Math.max(.02, br[4] * (1 + .5 * look.brows.thick))); U.uB2.value.set(Math.max(0, br[1] + .4 * look.brows.arch), br[2], br[3], br[6]); U.uBrowCol.value.copy(look.brows.col ? col(look.brows.col) : hc.clone().multiplyScalar(.85));
