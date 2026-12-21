@@ -8,7 +8,7 @@ import { glyph as padGlyph, hintFor } from '../game/gamepad.js'; // PAD-HOOK
 
 const CAND = 'button, [role=button], input:not([type=hidden]), select, textarea, a[href], #mpc .sw i, [data-pad]';
 // Gameplay HUD: never a menu, never focusable by the pad.
-const HUD = '#hud, #touch, #hudr, #drive, #dlg, #lookRing, #wbar, #skipObj, #tutHud, #rwToast, #toast, #cine, #mpt .top, #mpt .btns, #mpt .stick, #mpt .chatui, #mpt .infbar, #mpt .mini, #mpl, .chold, #photo, #padTip, #netPill, #netPillTip'; // PAD-HOOK: photo mode, the controller card, and the connection pill are not menus (a pill must not swallow the pad)
+const HUD = '#hud, #touch, #hudr, #drive, #dlg, #lookRing, #wbar, #skipObj, #tutHud, #rwToast, #toast, #cine, #mpt .top, #mpt .btns, #mpt .stick, #mpt .chatui, #mpt .infbar, #mpt .mini, #mpl, .chold, #photo, #padTip, #netPill, #netPillTip, #tevTrack, .actTut, #vcBar, #medBtn, #btnScope';
 const CSS = `.padfocus{outline:3px solid #ffd54a !important;outline-offset:2px !important;box-shadow:0 0 0 6px #ffd54a44,0 0 14px #ffd54acc !important;position:relative;z-index:2}
 body.pad #touch, body.pad #mpt .btns, body.pad #mpt .stick{opacity:0 !important;transition:opacity .25s}
 #padTip{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:70;max-width:min(520px,calc(100% - 24px));background:rgba(10,18,14,.94);color:#f3e9dc;border:1px solid rgba(243,233,220,.45);border-radius:14px;padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;pointer-events:auto;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 8px 28px #000a}
