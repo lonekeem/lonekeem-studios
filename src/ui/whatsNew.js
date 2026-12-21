@@ -8,7 +8,11 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.274 update
+export const HIGHLIGHTS = [ // v1.9.275 update
+  { ic: '🧑', b: '4 new real Meshy AI 3D characters', s: 'Four new multiplayer characters use the real Meshy AI 3D models and faces. You can fully customize them, including skin tones, hairstyles, eye colors, clothes and backpacks.' },
+  { ic: '🧍', b: '4 Classic characters added', s: 'The 4 original characters are back as extra body options you can pick, so there are now 8 characters to choose from.' },
+  { ic: '💎', b: 'Realistic earrings and piercings', s: 'Earrings and facial piercings now fit exactly and look realistic on the new Meshy AI characters.' },
+  { ic: '🔫', b: 'Pistol hold and tank top fix', s: 'The Meshy 3D pistol is now held right-side-up, and the tank top fits cleanly.' },
   { ic: '🧑', b: '4 new Meshy AI multiplayer characters', s: 'Four new multiplayer characters keep their exact Meshy AI looks. Backpack straps now sit flat and clean over shirts, long hair falls nicely over backpacks, and there is a new 3D pistol plus a shoulder-height hold for rifles and shotguns.' },
   { ic: '📱', b: 'Phone crash fixes', s: 'Fixed phone white-screen flashes and sudden kick-out crashes. Graphics now recover automatically, and the game uses less memory on phones.' },
   { ic: '🎬', b: 'Chapter 1 opening video fixed', s: 'The Story Mode Chapter 1 opening video, Riverside, Maine · The Night Before, now plays with sound right when Chapter 1 starts, then goes straight into gameplay.' },
