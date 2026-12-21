@@ -134,6 +134,78 @@ function mountLips(av, look) {
   av._lips = out;
 }
 
+// v1.9.277: Meshy short hair — round the back of the hair cap OUTWARD into a smooth dome.
+// The Meshy skull is widest just behind the ears (az ~110..135, el ~-5..20) and narrower above, which made the
+// hair follow a pear/bell pinch with little side bumps. Only ever raises radii (>= the fitted skull envelope),
+// only on the back half, fading out toward the front sides and below the nape. meshyFaceR is untouched.
+const CBACK_K = 0.98, BUP_K = 1.0;
+function roundBackDome(grid, srcRaw, padB, NAZ, NEL, idx) {
+  const D2R = Math.PI / 180, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const azOf = ia => (ia / NAZ) * Math.PI * 2 - Math.PI, elOf = ie => (ie / (NEL - 1)) * Math.PI - Math.PI * .5;
+  const floor = Float32Array.from(grid);
+  let aLat = 0;
+  for (let ia = 0; ia < NAZ; ia++) {
+    const az = azOf(ia), azd = Math.abs(az) / D2R; if (azd < 85) continue;
+    for (let ie = 0; ie < NEL; ie++) {
+      const el = elOf(ie), eld = el / D2R; if (eld < -12 || eld > 30) continue;
+      aLat = Math.max(aLat, grid[ia * NEL + ie] * Math.cos(el) * Math.abs(Math.sin(az)));
+    }
+  }
+  if (!(aLat > 0)) return;
+  // smooth outer ellipsoid around the vertical axis: lateral radius aLat, back depth cBack (az > ~95), crown height bUp
+  const envR = (az, el, cBack, bUp) => {
+    const ce = Math.cos(el), dx = Math.sin(az) * ce, dy = Math.sin(el), dz = Math.cos(az) * ce;
+    const m = Math.min(1, Math.max(0, (Math.abs(az) / D2R - 95) / 60)), w = m * m * (3 - 2 * m);
+    const c = aLat + (cBack - aLat) * w;
+    return 1 / Math.sqrt((dx / aLat) ** 2 + (dy / bUp) ** 2 + (dz / c) ** 2);
+  };
+  const fits = (cBack, bUp) => {
+    for (let ia = 0; ia < NAZ; ia++) {
+      const az = azOf(ia); if (Math.abs(az) / D2R < 80) continue;
+      for (let ie = 0; ie < NEL; ie++) {
+        const el = elOf(ie); if (el / D2R < -32) continue;
+        if (envR(az, el, cBack, bUp) < floor[ia * NEL + ie] - 1e-5) return false;
+      }
+    }
+    return true;
+  };
+  let cBack = 0, bUp = 0;
+  outer: for (let k = 0; k <= 20; k++) {
+    const f = 1 + k * .015;
+    for (let j = 0; j <= 20; j++) {
+      const g = 1 + j * .015;
+      if (fits(aLat * CBACK_K * f, aLat * BUP_K * g)) { cBack = aLat * CBACK_K * f; bUp = aLat * BUP_K * g; break outer; }
+    }
+  }
+  if (!cBack) { cBack = aLat * CBACK_K * 1.3; bUp = aLat * BUP_K * 1.3; }
+  const out = Float32Array.from(grid);
+  for (let ia = 0; ia < NAZ; ia++) {
+    const az = azOf(ia), azd = Math.abs(az) / D2R;
+    const wAz = ss(62, 92, azd);
+    if (wAz <= 0) continue;
+    for (let ie = 0; ie < NEL; ie++) {
+      const el = elOf(ie), eld = el / D2R;
+      const wEl = ss(-46, -26, eld);
+      const w = wAz * wEl; if (w <= 0) continue;
+      const k = ia * NEL + ie;
+      const e = envR(az, el, cBack, bUp);
+      out[k] = Math.max(floor[k], floor[k] * (1 - w) + Math.max(floor[k], e) * w);
+    }
+  }
+  // gentle smoothing on the back half, never below the fitted floor
+  for (let pass = 0; pass < 2; pass++) {
+    const tmp = Float32Array.from(out);
+    for (let ia = 0; ia < NAZ; ia++) {
+      if (Math.abs(azOf(ia)) / D2R < 70) continue;
+      for (let ie = 1; ie < NEL - 1; ie++) {
+        const k = ia * NEL + ie;
+        const avg = (tmp[idx(ia - 1, ie)] + tmp[idx(ia + 1, ie)] + tmp[idx(ia, ie - 1)] + tmp[idx(ia, ie + 1)] + 4 * tmp[k]) / 8;
+        out[k] = Math.max(floor[k], avg);
+      }
+    }
+  }
+  grid.set(out);
+}
 // Fit the analytic hair / accessory head frame onto the real Meshy AI head (its own sculpted head is kept).
 function buildMeshyMaps(T, p, hw, sdf, C, s, sy, side, cx, chin) {
   // Spherical surface maps (head-local space) sampled from the real Meshy head mesh:
@@ -173,7 +245,7 @@ function buildMeshyMaps(T, p, hw, sdf, C, s, sy, side, cx, chin) {
       }
     }
   }
-  const makeSampler = (srcRaw, padA, padB, smoothN) => {
+  const makeSampler = (srcRaw, padA, padB, smoothN, roundBack = false) => {
     const grid = new Float32Array(srcRaw);
     for (let pass = 0; pass < 5; pass++) {
       const tmp = Float32Array.from(grid);
@@ -213,6 +285,7 @@ function buildMeshyMaps(T, p, hw, sdf, C, s, sy, side, cx, chin) {
     for (let k = 0; k < N; k++) if (srcRaw[k] > 0) grid[k] = Math.max(grid[k], srcRaw[k] + padA);
     smoothPass(.2);
     for (let k = 0; k < N; k++) if (srcRaw[k] > 0) grid[k] = Math.max(grid[k], srcRaw[k] + padB);
+    if (roundBack) roundBackDome(grid, srcRaw, padB, NAZ, NEL, idx);
     return (dx, dy, dz) => {
       const az = Math.atan2(dx, dz);
       const el = Math.asin(Math.max(-1, Math.min(1, dy)));
@@ -226,7 +299,7 @@ function buildMeshyMaps(T, p, hw, sdf, C, s, sy, side, cx, chin) {
     };
   };
   return {
-    meshyR: makeSampler(raw, .0024, .0020, 3),
+    meshyR: makeSampler(raw, .0024, .0020, 3, true), // v1.9.277: round the back-of-head hair dome outward
     meshyFaceR: makeSampler(rawFace, .0, .0, 2),
   };
 }
