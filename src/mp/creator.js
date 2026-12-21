@@ -1,5 +1,6 @@
 // Character creator (mobile-first). Everything renders live on the real avatar; the look is plain JSON saved to localStorage (and later the account).
 import * as THREE from 'three';
+import { previewRendererOpts, previewPixelRatio, guardPreviewCanvas, disposeRenderer, acquireOverlayGL, releaseOverlayGL } from '../game/glRecover.js';
 import { loadBase, Avatar } from './avatar.js';
 import { dress } from './dress.js';
 import { animate } from './anim.js';
@@ -51,7 +52,9 @@ export async function openCreator({ onClose, onPlay, look: initial } = {}) {
   pn.append(tabsEl, body); root.append(hd, stage, pn); document.body.append(root);
   const canvas = el('canvas'); stage.append(canvas);
   // buybar is created after helpers; attached below once defined
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  let glHeld = false, closed = false, renderer = null;
+  try { glHeld = true; acquireOverlayGL(); renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas, alpha: true })); } catch (e) { if (glHeld) { glHeld = false; releaseOverlayGL(); } root.remove(); throw e; }
+  guardPreviewCanvas(canvas); renderer.setPixelRatio(previewPixelRatio(2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight('#dfe6ff', '#5a5448', 1.15)); const key = new THREE.DirectionalLight('#fff4e6', 2.3); key.position.set(1.6, 2.6, 3); scene.add(key); const rim = new THREE.DirectionalLight('#9bb4ff', .9); rim.position.set(-2, 2, -2.5); scene.add(rim);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(.9, 48), new THREE.MeshStandardMaterial({ color: '#2a303c', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -.002; scene.add(floor);
   const cam = new THREE.PerspectiveCamera(30, 1, .05, 30); let av = null, spin = .35, zoom = 1, view = 'full', camY = .9, camD = 4.3, targetY = .9, targetD = 4.3, tx = 0; const hold = { down: false, x: 0 };
@@ -217,7 +220,9 @@ export async function openCreator({ onClose, onPlay, look: initial } = {}) {
     if (u) acct.append(el('span', {}, '● ' + ((u.user_metadata && u.user_metadata.name) || u.email || 'Signed in') + (r === 'admin' ? ' · admin' : r === 'moderator' ? ' · mod' : '')), el('button', { on: { click: async () => { await signOut().catch(() => {}); refreshAcct(); } } }, 'Sign out'));
     else { acct.append(el('span', {}, 'Guest')); if (googleAllowed()) acct.append(el('button', { cls: 'gsi', on: { click: async e => { e.target.disabled = true; e.target.textContent = 'Opening Google…'; try { await signInGoogle(); } catch (err) { e.target.disabled = false; e.target.textContent = 'Sign in with Google'; acct.append(el('span', { style: 'color:#f88' }, 'Sign-in unavailable: ' + (err.message || err))); } } } }, 'Sign in with Google')); } };
   window.__mpRefreshAcct = refreshAcct; refreshAcct();
-  function close(play) { const out = play === true ? look : ownedSnap; running = false; try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gl */ } av && av.dispose(); root.remove(); (play === true ? onPlay : onClose)?.(out); }
-  renderTabs(); await rebuild(look.base); renderBody(); setView('full'); requestAnimationFrame(frame);
+  function close(play) { if (closed) return; closed = true; const out = play === true ? look : ownedSnap; running = false; try { av && av.dispose(); } catch (e) { /* av */ } try { disposeRenderer(renderer, canvas, scene); } catch (e) { /* gl */ } if (glHeld) { glHeld = false; releaseOverlayGL(); } root.remove(); (play === true ? onPlay : onClose)?.(out); }
+  renderTabs();
+  try { await rebuild(look.base); } catch (e) { close(false); throw e; }
+  renderBody(); setView('full'); requestAnimationFrame(frame);
   return { get look() { return look; }, root, close, setLook: l => { look = K.normalize(l); return rebuild(look.base).then(() => renderBody()); }, setTab: i => { tab = i; renderTabs(); renderBody(); setView(viewFor(TABS[i][0])); }, tabs: TABS.map(t => t[0]), av: () => av, setView, spinTo: a => { spin = a; } };
 }

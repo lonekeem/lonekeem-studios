@@ -3,6 +3,7 @@ import { googleAllowed } from '../ui/gate.js';
 // step-by-step creator (name -> skin & eyes -> face -> hair -> outfit -> extras) with a big rotating preview of the multiplayer avatar.
 // Later visits open the same screen in edit mode (steps become tabs). All data goes through profile.js (getProfile / saveProfile).
 import * as THREE from 'three';
+import { previewRendererOpts, previewPixelRatio, guardPreviewCanvas, disposeRenderer, acquireOverlayGL, releaseOverlayGL } from '../game/glRecover.js';
 import { loadBase, Avatar } from './avatar.js';
 import { dress } from './dress.js';
 import { animate } from './anim.js';
@@ -93,8 +94,8 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
     const storyAtOpen = !!sel.story; const storyOK = () => storyAdmin || storyAtOpen;
     const wallet = () => { const s = (window.__atq && window.__atq.save) || {}; return s; };
     const root = el('div', { id: 'prof' }); document.body.append(root);
-    let renderer = null, scene, cam, av = null, gen = 0, running = true, rot = 0, swayT = 0, drag = null, zoom = 0, t = 0, last = performance.now(), auto = true;
-    const finish = (p) => { running = false; try { renderer && (renderer.dispose(), renderer.forceContextLoss()); av && av.dispose(); } catch (e) { /* ignore */ } root.remove(); resolve(p); };
+    let renderer = null, canvasRef = null, glHeld = false, finished = false, scene, cam, av = null, gen = 0, running = true, rot = 0, swayT = 0, drag = null, zoom = 0, t = 0, last = performance.now(), auto = true;
+    const finish = (p) => { if (finished) return; finished = true; running = false; try { av && av.dispose(); } catch (e) { /* ignore */ } try { if (renderer) disposeRenderer(renderer, canvasRef, scene); } catch (e) { /* ignore */ } renderer = null; canvasRef = null; scene = null; if (glHeld) { glHeld = false; releaseOverlayGL(); } root.remove(); resolve(p); };
 
     function welcome() { root.innerHTML = '';
       const w = el('div', { cls: 'welcome' }, el('h1', {}, 'Play online'), el('p', {}, 'Make a profile for your own survivor. Your character, cash and items save to it.'));
@@ -117,7 +118,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
       const stepsEl = el('div', { cls: 'steps' }); const stage = el('div', { cls: 'stage' }); const canvas = el('canvas'); const nm = el('div', { cls: 'nm' }); stage.append(canvas, nm, el('div', { cls: 'hint' }, 'Drag to turn'));
       const side = el('div', { cls: 'side' }); const h3 = el('h3'); const sub = el('div', { cls: 'sub' }); const body = el('div', { cls: 'body' }); const foot = el('div', { cls: 'foot' }); side.append(h3, sub, body, foot);
       root.append(top, stepsEl, el('div', { cls: 'main' }, stage, side));
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      canvasRef = canvas; if (!glHeld) { glHeld = true; acquireOverlayGL(); } try { renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas, alpha: true })); } catch (e) { if (glHeld) { glHeld = false; releaseOverlayGL(); } finish(null); return; } guardPreviewCanvas(canvas); renderer.setPixelRatio(previewPixelRatio(2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
       scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight('#e8f0ff', '#4a5248', 1.05)); const k = new THREE.DirectionalLight('#fff4e6', 2.05); k.position.set(1.4, 2.5, 3); scene.add(k); const fill = new THREE.DirectionalLight('#c9e4ff', .7); fill.position.set(-2.2, 1.8, 1.6); scene.add(fill); const rim = new THREE.DirectionalLight('#ffe6d2', 1.35); rim.position.set(-1.2, 2.2, -3.2); scene.add(rim); const bagFill = new THREE.DirectionalLight('#fff8f2', 0); bagFill.position.set(0.15, 1.7, -3.4); scene.add(bagFill);
       const floor = new THREE.Mesh(new THREE.CircleGeometry(.7, 48), new THREE.MeshStandardMaterial({ color: '#1f3328', roughness: 1 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
       cam = new THREE.PerspectiveCamera(30, 1, .05, 30);

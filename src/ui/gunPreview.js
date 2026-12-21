@@ -3,6 +3,7 @@
 // (game/weaponSkins.js applyWeaponSkin), renders a small side view once and keeps it as an image. One short-lived WebGL context
 // renders every card, then it is released straight away (no extra GPU memory stays alive on phones while the shop is open).
 import * as THREE from 'three';
+import { previewRendererOpts, guardPreviewCanvas, disposeRenderer, acquireOverlayGL, releaseOverlayGL } from '../game/glRecover.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildWeapon } from '../game/gear.js';
 import { applyWeaponSkin } from '../game/weaponSkins.js';
@@ -32,13 +33,15 @@ export function renderSkinPreviews(gunId, skinIds) {
   const need = skinIds.filter(s => !cache.has(gunId + '|' + s));
   const run = async () => {
     if (need.length && typeof document !== 'undefined') {
-      let renderer = null;
+      let renderer = null, canvas = null, pm = null, envRT = null;
+      acquireOverlayGL();
       try {
-        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+        canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+        renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas, alpha: true, preserveDrawingBuffer: true }));
+        guardPreviewCanvas(canvas);
         renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.setClearColor(0x000000, 0);
-        const scene = new THREE.Scene(); const pm = new THREE.PMREMGenerator(renderer); const envRT = pm.fromScene(new RoomEnvironment(), .04); scene.environment = envRT.texture;
+        const scene = new THREE.Scene(); pm = new THREE.PMREMGenerator(renderer); const roomEnv = new RoomEnvironment(); envRT = pm.fromScene(roomEnv, .04); roomEnv.dispose(); scene.environment = envRT.texture;
         scene.add(new THREE.HemisphereLight('#f2f6ff', '#3a4038', 1.1)); const key = new THREE.DirectionalLight('#fff4e6', 2.4); key.position.set(-2, 3, 2.5); scene.add(key);
         const rim = new THREE.DirectionalLight('#cfe2ff', 1.2); rim.position.set(2, 1.5, -3); scene.add(rim);
         const cam = new THREE.PerspectiveCamera(16, W / H, .01, 80);
@@ -50,9 +53,8 @@ export function renderSkinPreviews(gunId, skinIds) {
           scene.remove(holder); gun.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); // materials are the game's shared ones: keep them
           await new Promise(r => setTimeout(r, 0)); // let the UI breathe between cards
         }
-        envRT.dispose(); pm.dispose();
       } catch (e) { console.warn('gun preview', e); for (const s of need) if (!cache.has(gunId + '|' + s)) cache.set(gunId + '|' + s, null); }
-      finally { try { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } } catch (e) { /* gl */ } }
+      finally { try { envRT && envRT.dispose(); } catch (e) { /* gl */ } try { pm && pm.dispose(); } catch (e) { /* gl */ } try { if (renderer) disposeRenderer(renderer, canvas); } catch (e) { /* gl */ } releaseOverlayGL(); }
     }
     const out = {}; for (const s of skinIds) out[s] = cache.get(gunId + '|' + s) || null; return out;
   };

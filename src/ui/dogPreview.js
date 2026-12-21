@@ -1,6 +1,7 @@
 // Loyal Survivor Dogs: real 3D pictures of each guard dog for the Cosmetics Shop's Guard Dogs cards.
 // Same short-lived WebGL context trick as gunPreview.js: render every breed once (3/4 view), keep the PNG, release the context.
 import * as THREE from 'three';
+import { previewRendererOpts, guardPreviewCanvas, disposeRenderer, acquireOverlayGL, releaseOverlayGL } from '../game/glRecover.js';
 import { makeDog, breedOf } from '../game/guardDog.js';
 
 const W = 320, H = 170;
@@ -11,10 +12,12 @@ export function renderDogPreviews(ids) {
   const need = ids.filter(id => !cache.has(id) && breedOf(id));
   const run = async () => {
     if (need.length && typeof document !== 'undefined') {
-      let renderer = null;
+      let renderer = null, canvas = null;
+      acquireOverlayGL();
       try {
-        const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+        canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+        renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas, alpha: true, preserveDrawingBuffer: true }));
+        guardPreviewCanvas(canvas);
         renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x000000, 0);
         const scene = new THREE.Scene();
         scene.add(new THREE.HemisphereLight('#fff8ee', '#4a5040', 1.6)); const key = new THREE.DirectionalLight('#fff1dc', 2.2); key.position.set(2.5, 3, 3); scene.add(key);
@@ -28,7 +31,7 @@ export function renderDogPreviews(ids) {
           await new Promise(r => setTimeout(r, 0));
         }
       } catch (e) { console.warn('dog preview', e); for (const id of need) if (!cache.has(id)) cache.set(id, null); }
-      finally { try { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } } catch (e) { /* gl */ } }
+      finally { try { if (renderer) disposeRenderer(renderer, canvas); } catch (e) { /* gl */ } releaseOverlayGL(); }
     }
     const out = {}; for (const id of ids) out[id] = cache.get(id) || null; return out;
   };

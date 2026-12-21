@@ -1,5 +1,6 @@
 // Pets screen: one tap to bring a companion, a name field, in-game cash for the locked ones.
 import * as THREE from 'three';
+import { previewRendererOpts, guardPreviewCanvas, disposeRenderer, acquireOverlayGL, releaseOverlayGL } from '../game/glRecover.js';
 import { PETS } from '../game/pets/catalog.js';
 import { equippedPet, petName, ownsPet, setPetName, equipPet, buyPet, cashNow } from '../game/pets/save.js';
 import { makePet } from '../game/pets/mesh.js';
@@ -59,19 +60,22 @@ function paintShots() {
 }
 
 // MESHY pets: a card drawn before the model arrived shows the low-poly pet; redraw it once the model is in.
+let _shotTimer = 0;
 onPetModelLoaded((kind) => {
   shots.delete(kind === 'dog' ? 'pt_dog' : 'pt_cat');
-  if (root && !root.hidden) renderShots();
+  if (root && !root.hidden) { clearTimeout(_shotTimer); _shotTimer = setTimeout(() => { if (root && !root.hidden) renderShots(); }, 150); }
 });
 
 function renderShots() {
   const need = PETS.filter(p => !shots.has(p.id));
   if (!need.length || typeof document === 'undefined') { paintShots(); return; }
-  let renderer = null;
+  let renderer = null, canvas = null;
+  acquireOverlayGL();
   try {
-    const canvas = document.createElement('canvas');
+    canvas = document.createElement('canvas');
     canvas.width = 280; canvas.height = 180;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+    renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas, alpha: true, preserveDrawingBuffer: true }));
+    guardPreviewCanvas(canvas);
     renderer.setPixelRatio(1);
     renderer.setSize(280, 180, false);
     renderer.setClearColor(0x000000, 0);
@@ -98,7 +102,8 @@ function renderShots() {
   } catch (e) {
     console.warn('[pets] preview', e);
   } finally {
-    try { if (renderer) { renderer.dispose(); renderer.forceContextLoss(); } } catch (e) { /* gl */ }
+    try { if (renderer) disposeRenderer(renderer, canvas); } catch (e) { /* gl */ }
+    releaseOverlayGL();
   }
   paintShots();
 }

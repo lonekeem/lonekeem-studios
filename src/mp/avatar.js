@@ -95,7 +95,29 @@ export class Avatar {
   }
   // morph the head / body from the rest copy
   applyMorph(M, L) { /* implemented in morph.js, injected */ }
-  dispose() { this.obj.traverse(o => { if (o.isMesh) { o.geometry && o.geometry.dispose(); } }); }
+  dispose() {
+    const skels = new Set(), geos = new Set();
+    const target = this.root || this.obj;
+    if (target) target.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton && !skels.has(o.skeleton)) {
+        skels.add(o.skeleton);
+        try { o.skeleton.dispose(); } catch (e) { /* sk */ }
+      }
+      if (o.isMesh && o.geometry) {
+        const shared = !!(o.userData && (o.userData.sharedGeo || o.userData.shared)) || !!(o.geometry.userData && (o.geometry.userData.shared || o.geometry.userData.sharedGeo));
+        if (!shared && !geos.has(o.geometry)) { geos.add(o.geometry); try { o.geometry.dispose(); } catch (e) { /* geo */ } }
+      }
+    });
+    if (this._headGeo && !geos.has(this._headGeo)) { try { this._headGeo.dispose(); } catch (e) { /* geo */ } this._headGeo = null; }
+    // Dispose per-avatar materials (skin shader + garment/head layers); shared matCache accessory materials stay cached.
+    try { if (this.skin && this.skin.material && !this.skin.material.userData?.shared) this.skin.material.dispose(); } catch (e) { /* mat */ }
+    if (this.layers) {
+      for (const k in this.layers) {
+        const m = this.layers[k] && this.layers[k].material;
+        if (m && m.dispose && !(m.userData && m.userData.shared)) { try { m.dispose(); } catch (e) { /* mat */ } }
+      }
+    }
+  }
 }
 
 // Meshy bakes loose shorts (flared cuff at the knee) into the base mesh: re-profile the thighs into a clean taper so any trousers fit.

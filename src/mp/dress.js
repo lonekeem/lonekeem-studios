@@ -72,7 +72,7 @@ function setUnder(av, f, skinCol) { const m = bodyLayer(av, 'under', 5); const U
 const ACCB = { // layer -> bone
   hat: 'Head', glasses: 'Head', earL: 'Head', earR: 'Head', pierce: 'Head', hairx: 'Head', neck: 'Spine02', wristL: 'LeftForeArm', wristR: 'RightForeArm', ringL: 'LeftHand', ringR: 'RightHand', bag: 'Spine02', belt: 'Hips',
 };
-function clearAcc(av, name) { const a = av.acc[name]; if (a) { for (const m of a) { m.parent && m.parent.remove(m); m.geometry.dispose(); } } av.acc[name] = null; }
+function clearAcc(av, name) { const a = av.acc[name]; if (a) { for (const m of a) { m.parent && m.parent.remove(m); const shared = !!(m.userData && (m.userData.sharedGeo || m.userData.shared)) || !!(m.geometry && m.geometry.userData && (m.geometry.userData.shared || m.geometry.userData.sharedGeo)); if (!shared && m.geometry && m.geometry.dispose) { try { m.geometry.dispose(); } catch (e) { /* geo */ } } } } av.acc[name] = null; }
 const matCache = new Map();
 function accMaterial(key, o) { const k = key + JSON.stringify(o); if (matCache.has(k)) return matCache.get(k);
   let m; if (key === 'lens') m = new THREE.MeshStandardMaterial({ color: o.c, roughness: .15, metalness: 0, transparent: true, opacity: o.op, depthWrite: false });

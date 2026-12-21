@@ -45,7 +45,7 @@ import { yieldPaint, yieldOnce, yieldIfNeeded, resetBudget } from '../ui/loading
 import { setupPost, disposePost, initGfxFx, tickGfx, impactFx, ejectCasing, levelLook } from './gfx.js';
 import { resolveQuality, pixelRatioFor, shadowMapFor, applyAnisotropy, markRendererBoot, armBootClear } from './quality.js';
 import { createGov } from './perfGov.js';
-import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap } from './glRecover.js';
+import { installContextRecovery, recoverTextures, heartbeatBootClear, memSnap, hasOverlayGL } from './glRecover.js';
 import { writeCrumb, installCrumbHooks } from './crumbs.js';
 import { installMemPressure, memPressureTick } from './memPressure.js';
 import { fmtDist } from './units.js';
@@ -140,7 +140,7 @@ export class Game {
       withTimeout(new GLTFLoader(mgr).loadAsync(base + 'models/AnimationLibrary_Godot_Standard.gltf'), 45000, 'animations'),
       new HDRLoader(mgr).loadAsync(base + 'tex/sky.hdr').catch(() => null),
     ]);
-    if (hdr) { const pm = new THREE.PMREMGenerator(r); const env = pm.fromEquirectangular(hdr).texture; scene.environment = env; scene.environmentIntensity = 0.32; scene.background = env; scene.backgroundIntensity = 0.06; scene.backgroundBlurriness = 0.35; hdr.dispose(); }
+    if (hdr) { const pm = new THREE.PMREMGenerator(r); const envRT = pm.fromEquirectangular(hdr); this._envRT = envRT; const env = envRT.texture; scene.environment = env; scene.environmentIntensity = 0.32; scene.background = env; scene.backgroundIntensity = 0.06; scene.backgroundBlurriness = 0.35; pm.dispose(); hdr.dispose(); }
     // night lighting
     const GRADE = /[?&]grade=1/.test(location.search); // optional visual-only night grade (test shots): cooler moon, warmer fill, slightly lifted fog
     scene.add(this.hemi = GRADE ? new THREE.HemisphereLight('#4a5f78', '#2a2418', 0.85) : new THREE.HemisphereLight('#3a4a5a', '#151a12', 0.55));
@@ -214,16 +214,27 @@ export class Game {
         try { recoverTextures(this.renderer, this.scene); } catch (e) { /* ignore */ }
         try { if (this.composer) { disposePost(this); setupPost(this, this.Q || resolveQuality().Q); } } catch (e) { /* ignore */ }
       },
+      rebuild: () => {
+        if (this._parked || !this.running) return;
+        this.rebuildRenderer();
+        try { recoverTextures(this.renderer, this.scene); } catch (e) { /* ignore */ }
+        this._glLost = false; this._glDead = false;
+        if (this.running) this.paused = !!this._glWasPaused;
+      },
       onRestored: () => { this._glLost = false; this._glDead = false; if (this.running) this.paused = !!this._glWasPaused; },
     };
   }
   rebuildRenderer() {
     const Q = this.Q || resolveQuality(this.settings).Q; this.Q = Q;
+    if (this.composer) { try { disposePost(this); } catch (e) { /* ignore */ } this._needPost = true; }
+    if (this._envRT) { try { this._envRT.dispose(); } catch (e) { /* ignore */ } this._envRT = null; this._needEnv = true; }
+    if (this.scene && this.scene.environment && this.scene.environment.isRenderTargetTexture) { this.scene.environment = null; }
+    if (this.scene && this.scene.background && this.scene.background.isRenderTargetTexture) { this.scene.background = new THREE.Color('#0f1614'); }
     const old = this.renderer, oldC = old && old.domElement;
     const canvas = document.createElement('canvas'); canvas.id = 'gl';
-    if (oldC) { canvas.className = oldC.className; canvas.style.cssText = oldC.style.cssText; if (oldC.parentNode) oldC.parentNode.replaceChild(canvas, oldC); }
+    if (oldC) { canvas.className = oldC.className; canvas.style.cssText = oldC.style.cssText; if (oldC.parentNode) oldC.parentNode.replaceChild(canvas, oldC); try { oldC.width = 1; oldC.height = 1; } catch (e) { /* ignore */ } }
     else { const stage = document.getElementById('stage'); if (stage) stage.insertBefore(canvas, stage.firstChild); }
-    try { if (old) old.dispose(); } catch (e) { /* ignore */ }
+    try { if (old) { if (old.renderLists && old.renderLists.dispose) old.renderLists.dispose(); old.dispose(); } } catch (e) { /* ignore */ }
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !!Q.aa, powerPreference: 'high-performance' });
     installContextRecovery(canvas, this._glHooks());
     this.basePR = pixelRatioFor(Q); this.pr = this.basePR; r.setPixelRatio(this._parked ? 1 : this.pr);
@@ -244,6 +255,7 @@ export class Game {
     } catch (e) { /* ignore */ }
     try { if (this.composer) { disposePost(this); this._needPost = true; } } catch (e) { /* ignore */ }
     try {
+      if (this._envRT) { try { this._envRT.dispose(); } catch (e) { /* ignore */ } this._envRT = null; }
       if (this.scene && this.scene.environment && this.scene.environment.dispose) { this.scene.environment.dispose(); this.scene.environment = null; this._needEnv = true; }
       if (this.scene && this.scene.background && this.scene.background.isTexture) { try { this.scene.background.dispose(); } catch (e) { /* ignore */ } this.scene.background = new THREE.Color('#0f1614'); this._needEnv = true; }
     } catch (e) { /* ignore */ }
@@ -1506,7 +1518,7 @@ export class Game {
     if (this.audio.listen) { const K = this.world && this.world.KH, c = cam.position; this.audio.listen(cam, !!((this.world.flags && this.world.flags.indoor) || (K && c.x > K.x0 && c.x < K.x1 && c.z > K.z0 && c.z < K.z1))); }
     try { glowUpdate(this); } catch (e) { if (!this._glowErr) { this._glowErr = 1; console.warn('glow', e); } }
     if (this.photo) photoApply(this); // v1.9.88 photo mode free camera
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam);
+    if (!hasOverlayGL()) { if (this.composer) this.composer.render(); else this.renderer.render(this.scene, cam); }
     if (this.running && !this.paused) this.hud(); }
   hud() { const s = this.save, w = WEAPONS[s.cur]; try { syncWeaponBar(); } catch (e) { /* ignore */ }
     $('#hpb i').style.width = (this.hp / this.maxHp * 100) + '%'; $('#hpTxt').textContent = `Health : ${Math.ceil(this.hp)}  ·  Lv ${s.level}  ·  $${s.cash}  ·  Med ${s.meds}${s.pages.length ? `  ·  Pages ${s.pages.length}/${TOTAL_PAGES}` : ''}`;

@@ -6,6 +6,7 @@
 // respond_game_invite (20261211_game_invites.sql). Clan invites + friend requests reuse the existing social RPCs.
 // Everything hooks in by event delegation (one document click listener), so the lists themselves stay untouched.
 import { sb, getUser } from './online.js';
+import { previewRendererOpts, previewPixelRatio, guardPreviewCanvas, disposeRenderer, acquireOverlayGL, releaseOverlayGL } from '../game/glRecover.js';
 import { titleName } from '../ui/weeklyCore.js';
 import { getActiveId, getPlayLook } from './chars.js';
 import { landCss } from '../ui/landCss.js';
@@ -136,21 +137,23 @@ async function mountStage(host, look) {
   if (stageOff) { try { stageOff(); } catch (e) { /* old */ } stageOff = null; }
   if (!look || typeof look !== 'object') return false;
   const myCur = cur;
+  let canvas = null, renderer = null, scene = null, av = null, glHeld = false;
   try {
     const [THREE, A, D, AN, M, KC] = await Promise.all([import('three'), import('./avatar.js'), import('./dress.js'), import('./anim.js'), import('./motion.js'), import('./keemCustom.js')]);
     if (cur !== myCur || !host.isConnected) return false;
-    const canvas = document.createElement('canvas'); host.prepend(canvas);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight('#e8f0ff', '#4a5248', 1.1));
+    canvas = document.createElement('canvas'); host.prepend(canvas);
+    glHeld = true; acquireOverlayGL();
+    renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas, alpha: true }));
+    guardPreviewCanvas(canvas);
+    renderer.setPixelRatio(previewPixelRatio(2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight('#e8f0ff', '#4a5248', 1.1));
     const k = new THREE.DirectionalLight('#fff4e6', 2.1); k.position.set(1.4, 2.5, 3); scene.add(k); const fill = new THREE.DirectionalLight('#c9e4ff', .75); fill.position.set(-2.2, 1.8, 1.6); scene.add(fill); const rim = new THREE.DirectionalLight('#ffe6d2', 1.3); rim.position.set(-1.2, 2.2, -3.2); scene.add(rim);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(.62, 40), new THREE.MeshStandardMaterial({ color: '#1f3328', roughness: 1 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
     const cam = new THREE.PerspectiveCamera(30, 1, .05, 30);
     const L = Object.assign({}, look); const bare = !L.exclusive && !L.skin && !L.v; const story = L.exclusive === 'skin.keem_story' && !KC.isKeemCustomLook(L);
-    let av = null;
     if (story || bare) { try { av = await M.makeKeemChar(bare ? null : L); try { av.play && av.play('Idle_Loop', { fade: 0 }); } catch (e) { /* idle */ } } catch (e) { av = null; } }
     if (!av) { const base = L.base || 'mp_m1'; const tpl = await A.loadBase(base); av = new A.Avatar(tpl); try { D.dress(av, Object.assign({ base }, L, { exclusive: undefined })); } catch (e) { console.warn('[pcard] dress', e); } }
-    if (cur !== myCur || !host.isConnected) { try { av.dispose && av.dispose(); } catch (e) { /* x */ } renderer.dispose(); canvas.remove(); return false; }
+    if (cur !== myCur || !host.isConnected) { try { av.dispose && av.dispose(); } catch (e) { /* x */ } try { disposeRenderer(renderer, canvas, scene); } catch (e) { /* x */ } if (glHeld) { glHeld = false; releaseOverlayGL(); } canvas.remove(); return false; }
     scene.add(av.root);
     let run = true, last = performance.now(), t = 0, rot = .35, drag = null, auto = true, sway = 0;
     canvas.addEventListener('pointerdown', e => { drag = e.clientX; auto = false; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* capture */ } });
@@ -166,9 +169,15 @@ async function mountStage(host, look) {
     requestAnimationFrame(frame);
     host.classList.add('has3d'); const big = host.querySelector('.pcBig'); if (big) big.style.display = 'none';
     const sp = host.querySelector('.pcSpin'); if (sp) sp.textContent = 'Drag to turn';
-    stageOff = () => { run = false; try { scene.remove(av.root); av.dispose && av.dispose(); } catch (e) { /* x */ } try { renderer.dispose(); renderer.forceContextLoss && renderer.forceContextLoss(); } catch (e) { /* x */ } canvas.remove(); };
+    stageOff = () => { run = false; try { scene.remove(av.root); av.dispose && av.dispose(); } catch (e) { /* x */ } try { disposeRenderer(renderer, canvas, scene); } catch (e) { /* x */ } if (glHeld) { glHeld = false; releaseOverlayGL(); } canvas.remove(); };
     return true;
-  } catch (e) { console.warn('[pcard] character preview unavailable', e && e.message); return false; }
+  } catch (e) {
+    try { av && av.dispose && av.dispose(); } catch (x) { /* x */ }
+    try { if (renderer || canvas) disposeRenderer(renderer, canvas, scene); } catch (x) { /* x */ }
+    try { canvas && canvas.remove(); } catch (x) { /* x */ }
+    if (glHeld) { glHeld = false; releaseOverlayGL(); }
+    console.warn('[pcard] character preview unavailable', e && e.message); return false;
+  }
 }
 
 // ---------- the card ----------

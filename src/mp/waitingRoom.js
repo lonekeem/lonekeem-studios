@@ -13,6 +13,7 @@
 // like in town; the host's Start Match runs a synced 3-2-1 countdown (host can cancel); an Invite panel shares the code and sends game invites to friends.
 // Voice chat hook: window.__atqWaitingRoom + 'atq:waiting-room-enter' / 'atq:waiting-room-leave' events with { channel, room, peers, hostEl }.
 import * as THREE from 'three';
+import { previewRendererOpts, previewPixelRatio, guardPreviewCanvas, disposeRenderer } from '../game/glRecover.js';
 import { loadBase, Avatar } from './avatar.js';
 import { dress } from './dress.js';
 import { makeMotion, driveRemote, makeKeemChar } from './motion.js';
@@ -311,8 +312,9 @@ async function run({ room, title, look, local = false, created = false, customiz
   const hello = (to, full, need) => { const sig = JSON.stringify(me.look || null); const now = performance.now(); const withLook = !!(full || to || sig !== lookSig || now - lookAt > 20000); me.rk = myLv() || me.rk || 1; const m = { k: 'hi', name: me.name, ready: me.ready ? 1 : 0, at: me.at, cr: me.cr, em: me.em || '', uid: me.uid || null, rk: me.rk || 0, ct: me.ct || '' }; if (to) m.to = to; if (need) m.need = 1; if (withLook) { m.look = me.look; if (!to) { lookSig = sig; lookAt = now; } } send(m); };
 
   // ---- 3D ----
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas }));
+  guardPreviewCanvas(canvas);
+  renderer.setPixelRatio(previewPixelRatio(1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(38, 1, .1, 120); const world = buildScene(scene);
   const figs = new Map(); // id -> { av, P, blob, tag, x, gen, sig }
   const resize = () => { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); layout(); };
@@ -518,7 +520,7 @@ async function run({ room, title, look, local = false, created = false, customiz
     try { clearCd(true); } catch (e) { /* ignore */ } try { clearInterval(helloIv); } catch (e) { /* ignore */ } try { cancelAnimationFrame(raf); } catch (e) { /* ignore */ } removeEventListener('resize', resize);
     // let the host's 'start' go out before the channel closes
     setTimeout(() => { try { tp.close(); } catch (e) { /* ignore */ } }, res.action === 'start' ? 500 : 0);
-    for (const id of [...figs.keys()]) dropFig(id); try { world.dispose(); renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* ignore */ }
+    for (const id of [...figs.keys()]) dropFig(id); try { world.dispose(); } catch (e) { /* ignore */ } try { disposeRenderer(renderer, canvas, scene); } catch (e) { /* ignore */ }
     root.remove(); if (window.__atqWaitingRoom === api) delete window.__atqWaitingRoom; if (ui) fire('atq:waiting-room-leave', { action: res.action });
     resolve(res);
   }

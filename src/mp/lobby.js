@@ -1,6 +1,7 @@
 // Phase-1 shared free-roam lobby: a small street block, your avatar + every other tab that joins, and one drivable KL-badge car.
 // Remote players arrive through net.js (BroadcastChannel now, Supabase Realtime / game server later). No zombies yet: see docs/multiplayer.md.
 import * as THREE from 'three';
+import { previewRendererOpts, previewPixelRatio, guardPreviewCanvas, disposeRenderer } from '../game/glRecover.js';
 import { loadBase, Avatar } from './avatar.js';
 import { dress } from './dress.js';
 import { animate } from './anim.js';
@@ -50,7 +51,7 @@ export async function enterLobby({ look, onExit } = {}) {
   const root = el('div', { id: 'mpl' }); const canvas = el('canvas'); const info = el('div', { cls: 'info' }, 'Connecting…'); const tip = el('div', { cls: 'tip' }); const stickKnob = el('i'); const stick = el('div', { cls: 'stick' }, stickKnob);
   let run = false, wantUse = false; const runB = el('button', { on: { click: e => { run = !run; e.target.style.background = run ? '#d98a2b' : ''; } } }, 'Run'); const useB = el('button', { on: { click: () => wantUse = true } }, 'Car');
   root.append(canvas, el('div', { cls: 'top' }, el('button', { on: { click: exit } }, '‹ Exit'), info, el('button', { on: { click: () => { net.me.look.__edit = 1; exit(true); } } }, 'Look')), stick, el('div', { cls: 'btns' }, useB, runB), tip); document.body.append(root);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const renderer = new THREE.WebGLRenderer(previewRendererOpts({ canvas })); guardPreviewCanvas(canvas); renderer.setPixelRatio(previewPixelRatio(2)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene(); const solids = buildWorld(scene); const cam = new THREE.PerspectiveCamera(55, 1, .1, 400);
   const car = buildCar(); car.position.set(-2.4, 0, -14); car.rotation.y = 0; scene.add(car);
   const net = new Net('lobby'); net.me = { name: look.name || 'Survivor', look }; net.hello();
@@ -88,7 +89,7 @@ export async function enterLobby({ look, onExit } = {}) {
     if (me.drv) camYaw = me.ry; info.textContent = 'Players online: ' + (net.peers.size + 1) + ' · KL street test';
     renderer.render(scene, cam); requestAnimationFrame(frame);
   }
-  function exit(edit) { running = false; removeEventListener('keydown', kd); removeEventListener('keyup', ku); net.close(); try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* gl */ } root.remove(); delete window.__mpLobby; if (edit === true) { import('./creator.js').then(m => m.openCreator({ look, onClose: onExit, onPlay: l => enterLobby({ look: l, onExit }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
+  function exit(edit) { running = false; removeEventListener('keydown', kd); removeEventListener('keyup', ku); net.close(); try { me.av && me.av.dispose && me.av.dispose(); for (const r of remotes.values()) r.av && r.av.dispose && r.av.dispose(); } catch (e) { /* av */ } try { disposeRenderer(renderer, canvas, scene); } catch (e) { /* gl */ } root.remove(); delete window.__mpLobby; if (edit === true) { import('./creator.js').then(m => m.openCreator({ look, onClose: onExit, onPlay: l => enterLobby({ look: l, onExit }) })).then(c => { window.__mpCreator = c; }); } else onExit && onExit(); }
   window.__mpLobby = { me, net, remotes, car, cam, scene, setPos: (x, z) => { me.x = x; me.z = z; }, key: (k, v) => { keys[k] = v; }, peers: () => net.peers.size, camYaw: v => { camYaw = v; } };
   requestAnimationFrame(frame); return window.__mpLobby;
 }
