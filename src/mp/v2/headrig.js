@@ -135,26 +135,140 @@ function mountLips(av, look) {
 }
 
 // Fit the analytic hair / accessory head frame onto the real Meshy AI head (its own sculpted head is kept).
-function meshyHeadFit(av, L, fr) {
-  const T = av.tpl, p = T.geo.attributes.position, hw = T.headW, n = p.count; const xs = [], cxs = [];
-  let top = -9, chin = 9, front = -9, back = 9;
-  for (let i = 0; i < n; i++) if (hw[i] > .5) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); top = Math.max(top, y); if (z > T.P.Head.z + .02) chin = Math.min(chin, y); front = Math.max(front, z); back = Math.min(back, z); cxs.push(x); }
+function buildMeshyMaps(T, p, hw, sdf, C, s, sy, side, cx, chin) {
+  // Spherical surface maps (head-local space) sampled from the real Meshy head mesh:
+  // - meshyR: scalp/skull envelope (+2 mm clearance) so short hair caps never clip the occiput/crown/sides
+  // - meshyFaceR: flush face/jaw/chin surface (0 mm extra bias) so beards & mustaches sit tightly on the skin
+  const NAZ = 72, NEL = 36, N = NAZ * NEL;
+  const raw = new Float32Array(N), rawFace = new Float32Array(N);
+  const neckMin = (T.P && T.P.neck ? T.P.neck.y : C.y - .18) + .015;
+  const jawMin = chin - .010;
+  const n = p.count;
+  const idx = (ia, ie) => ((ia % NAZ + NAZ) % NAZ) * NEL + Math.max(0, Math.min(NEL - 1, ie));
+  for (let i = 0; i < n; i++) {
+    if (hw[i] <= .45) continue;
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (y < Math.min(jawMin, neckMin)) continue;
+    const lx = (x - C.x) / s, ly = (y - C.y) / sy, lz = (z - C.z) / s;
+    const r = Math.hypot(lx, ly, lz);
+    if (r < .02) continue;
+    const az = Math.atan2(lx, lz);
+    const el = Math.asin(Math.max(-1, Math.min(1, ly / r)));
+    const azDeg = Math.abs(az) * 180 / Math.PI, elDeg = el * 180 / Math.PI;
+    // Exclude sculpted outer ear pinna so hair/beards never tent over the ears
+    if (Math.abs(x - cx) > side * 1.02 && azDeg > 70 && azDeg < 124 && elDeg > -26 && elDeg < 18) continue;
+    const fa = ((az + Math.PI) / (Math.PI * 2)) * NAZ;
+    const fe = ((el + Math.PI * .5) / Math.PI) * (NEL - 1);
+    const ia0 = Math.floor(fa), ie0 = Math.floor(fe);
+    if (y >= neckMin && elDeg >= -48) {
+      for (let da = 0; da <= 1; da++) for (let de = 0; de <= 1; de++) {
+        const k = idx(ia0 + da, ie0 + de);
+        if (r > raw[k]) raw[k] = r;
+      }
+    }
+    if (y >= jawMin && elDeg >= -78 && azDeg < 115) {
+      for (let da = 0; da <= 1; da++) for (let de = 0; de <= 1; de++) {
+        const k = idx(ia0 + da, ie0 + de);
+        if (r > rawFace[k]) rawFace[k] = r;
+      }
+    }
+  }
+  const makeSampler = (srcRaw, padA, padB, smoothN) => {
+    const grid = new Float32Array(srcRaw);
+    for (let pass = 0; pass < 5; pass++) {
+      const tmp = Float32Array.from(grid);
+      for (let ia = 0; ia < NAZ; ia++) for (let ie = 0; ie < NEL; ie++) {
+        const k = ia * NEL + ie;
+        if (grid[k] > 0) continue;
+        let sum = 0, cnt = 0;
+        const nbs = [idx(ia - 1, ie), idx(ia + 1, ie), idx(ia, ie - 1), idx(ia, ie + 1)];
+        for (const nk of nbs) if (tmp[nk] > 0) { sum += tmp[nk]; cnt++; }
+        if (cnt) grid[k] = sum / cnt;
+      }
+    }
+    for (let ia = 0; ia < NAZ; ia++) {
+      const az = (ia / NAZ) * Math.PI * 2 - Math.PI;
+      const sn = Math.sin(az), cs = Math.cos(az);
+      for (let ie = 0; ie < NEL; ie++) {
+        const k = ia * NEL + ie;
+        if (grid[k] > 0) continue;
+        const el = (ie / (NEL - 1)) * Math.PI - Math.PI * .5;
+        const ce = Math.cos(el);
+        grid[k] = rayR(sdf, sn * ce, Math.sin(el), cs * ce);
+      }
+    }
+    const smoothPass = (wSide) => {
+      const wMid = 1 - 2 * wSide;
+      const tmp = new Float32Array(N);
+      for (let ia = 0; ia < NAZ; ia++) for (let ie = 0; ie < NEL; ie++) {
+        tmp[ia * NEL + ie] = wSide * grid[idx(ia - 1, ie)] + wMid * grid[ia * NEL + ie] + wSide * grid[idx(ia + 1, ie)];
+      }
+      for (let ia = 0; ia < NAZ; ia++) for (let ie = 0; ie < NEL; ie++) {
+        grid[ia * NEL + ie] = wSide * tmp[idx(ia, ie - 1)] + wMid * tmp[ia * NEL + ie] + wSide * tmp[idx(ia, ie + 1)];
+      }
+      let pole = 0; for (let ia = 0; ia < NAZ; ia++) pole += grid[ia * NEL + (NEL - 1)];
+      pole /= NAZ; for (let ia = 0; ia < NAZ; ia++) grid[ia * NEL + (NEL - 1)] = pole;
+    };
+    for (let pass = 0; pass < smoothN; pass++) smoothPass(.25);
+    for (let k = 0; k < N; k++) if (srcRaw[k] > 0) grid[k] = Math.max(grid[k], srcRaw[k] + padA);
+    smoothPass(.2);
+    for (let k = 0; k < N; k++) if (srcRaw[k] > 0) grid[k] = Math.max(grid[k], srcRaw[k] + padB);
+    return (dx, dy, dz) => {
+      const az = Math.atan2(dx, dz);
+      const el = Math.asin(Math.max(-1, Math.min(1, dy)));
+      const fa = ((az + Math.PI) / (Math.PI * 2)) * NAZ;
+      const fe = ((el + Math.PI * .5) / Math.PI) * (NEL - 1);
+      const ia0 = Math.floor(fa), ie0 = Math.max(0, Math.min(NEL - 2, Math.floor(fe)));
+      const ta = fa - ia0, te = Math.max(0, Math.min(1, fe - ie0));
+      const r00 = grid[idx(ia0, ie0)], r10 = grid[idx(ia0 + 1, ie0)];
+      const r01 = grid[idx(ia0, ie0 + 1)], r11 = grid[idx(ia0 + 1, ie0 + 1)];
+      return (r00 * (1 - ta) + r10 * ta) * (1 - te) + (r01 * (1 - ta) + r11 * ta) * te;
+    };
+  };
+  return {
+    meshyR: makeSampler(raw, .0024, .0020, 3),
+    meshyFaceR: makeSampler(rawFace, .0, .0, 2),
+  };
+}
+function meshyHeadFit(av, L, fr, sdf) {
+  const T = av.tpl, p = (av.skin && av.skin.geometry && av.skin.geometry.attributes.position) || T.geo.attributes.position, hw = T.headW, n = p.count; const xs = [], cxs = [];
+  let top = -9, front = -9, back = 9;
+  for (let i = 0; i < n; i++) if (hw[i] > .5) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); top = Math.max(top, y); front = Math.max(front, z); back = Math.min(back, z); cxs.push(x); }
+  cxs.sort((a, b) => a - b);
+  const cx = cxs.length ? (cxs[Math.floor(cxs.length * .05)] + cxs[Math.floor(cxs.length * .95)]) / 2 : 0;
+  // Real chin: lowest head vertex on the front half of the face (excludes front-of-neck vertices below the jaw)
+  const chinZMin = back + (front - back) * .62;
+  let chin = 9;
+  for (let i = 0; i < n; i++) if (hw[i] > .5) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (z > chinZMin && Math.abs(x - cx) < .045) chin = Math.min(chin, y); }
+  if (chin > 8) for (let i = 0; i < n; i++) if (hw[i] > .5 && p.getZ(i) > T.P.Head.z + .02) chin = Math.min(chin, p.getY(i));
   const eyeY = chin + (top - chin) * .48;
   for (let i = 0; i < n; i++) if (hw[i] > .5 && p.getY(i) > eyeY + .025) xs.push(Math.abs(p.getX(i))); // skull width above ears
-  xs.sort((a, b) => a - b); cxs.sort((a, b) => a - b);
+  xs.sort((a, b) => a - b);
   const side = xs[Math.floor(xs.length * .94)] || fr.s * L.sideX;
-  const cx = cxs.length ? (cxs[Math.floor(cxs.length * .05)] + cxs[Math.floor(cxs.length * .95)]) / 2 : 0;
   const sH = (top - chin) / (L.top - L.chin), sW = side / L.sideX, sD = (front - back) / (L.front - L.back);
   const s = Math.max(sW, sD * .92) * 1.045, sy = sH * 1.03;
   const C = new THREE.Vector3(cx, (top + chin) / 2 - (L.top + L.chin) / 2 * sy, (front + back) / 2 - (L.front + L.back) / 2 * s);
-  return { C, s, sy, side, top, chin, front, back };
+  // Measure actual nose tip & lip peak on the Meshy face for accurate beard/mustache placement
+  let tipY = eyeY - .035, tipZ = -9;
+  for (let i = 0; i < n; i++) if (hw[i] > .5 && Math.abs(p.getX(i) - cx) < .015) {
+    const y = p.getY(i), z = p.getZ(i);
+    if (y > eyeY - .058 && y < eyeY - .005 && z > tipZ) { tipZ = z; tipY = y; }
+  }
+  let mouthY = tipY - .026, mouthZ = -9;
+  for (let i = 0; i < n; i++) if (hw[i] > .5 && Math.abs(p.getX(i) - cx) < .012) {
+    const y = p.getY(i), z = p.getZ(i);
+    if (y > tipY - .042 && y < tipY - .018 && z > mouthZ) { mouthZ = z; mouthY = y; }
+  }
+  const meshyL = Object.assign({}, L, { noseY: (tipY - C.y) / sy, mouthY: (mouthY - C.y) / sy, chin: (chin - C.y) / sy });
+  const maps = sdf ? buildMeshyMaps(T, p, hw, sdf, C, s, sy, side, cx, chin) : { meshyR: null, meshyFaceR: null };
+  return { C, s, sy, side, top, chin, front, back, meshyR: maps.meshyR, meshyFaceR: maps.meshyFaceR, meshyL };
 }
 export function buildHead(av, look) {
   const g = /_f\d*$/.test(look.base || '') ? 'f' : 'm';
   if (av.tpl && av.tpl.meshyMap) { // real Meshy AI textured base: keep its own sculpted head / face / ears instead of the generated painted head shell
     const mo = { ...(look.morph || {}) }; const H = headParams(g, mo); const sdf = makeSDF(H); const L = landmarks(H, sdf);
     const earName = Object.keys(EAR_SHAPES)[(look.ears && look.ears.s) | 0] || 'Standard';
-    const fr = headFrame(av, g); const fit = meshyHeadFit(av, L, fr); av.head2 = { H, sdf, L, C: fit.C, s: fit.s, sy: fit.sy, s0: fr.s0, g, earName, meshy: true };
+    const fr = headFrame(av, g); const fit = meshyHeadFit(av, L, fr, sdf); av.head2 = { H, sdf, L, C: fit.C, s: fit.s, sy: fit.sy, s0: fr.s0, g, earName, meshy: true, meshyR: fit.meshyR, meshyFaceR: fit.meshyFaceR, meshyL: fit.meshyL };
     clearLips(av); return av.head2;
   }
   stripHead(av);
