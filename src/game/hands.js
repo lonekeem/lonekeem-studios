@@ -33,7 +33,7 @@ export function processHands(skin) {
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); sides.forEach(sd => { if (b === idxOf[sd]) W[sd][i] += sw.getComponent(i, k); }); }
   const ix = g0.index; if (!ix) { HANDS.set(g0, out); return out; }
   const keep = []; const TH = .5;
-  for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); let del = false; for (const sd of sides) if (W[sd][a] > TH && W[sd][b] > TH && W[sd][c] > TH) del = true; if (!del) keep.push(a, b, c); }
+  for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2); let del = false; for (const sd of sides) { const wa = W[sd][a], wb = W[sd][b], wc = W[sd][c]; const hi = (wa > .35 ? 1 : 0) + (wb > .35 ? 1 : 0) + (wc > .35 ? 1 : 0); if (hi >= 2 || wa > .65 || wb > .65 || wc > .65) del = true; } if (!del) keep.push(a, b, c); }
   g0.setIndex(keep); out.geo = g0;
   for (const sd of sides) {
     const bi = idxOf[sd]; if (bi < 0) continue; _mm.multiplyMatrices(sk.boneInverses[bi], skin.bindMatrix);
@@ -51,7 +51,7 @@ export function processHands(skin) {
 // ---------- unit-space rig (Y = fingers, X = thumb, Z = palm / what you hold) ----------
 const GEO = {
   sph: new THREE.SphereGeometry(1, 12, 10),
-  cap: new THREE.CapsuleGeometry(1, 1, 4, 8),
+  cyl: new THREE.CylinderGeometry(0.92, 1.0, 1, 10),
   cone: new THREE.ConeGeometry(1, 1, 8),
 };
 const TMP_MAT = new THREE.MeshBasicMaterial();
@@ -61,64 +61,74 @@ function addMesh(parent, geo, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
 }
 function joint(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
 
-// One finger: 3 joints that curl around +X toward +Z (into the palm).
+// One sleek rounded finger: 3 phalanges with exact-matched joint spheres (zero bulging balls).
 function makeFinger(parent, x, y, z, lens, rad, claw) {
   const j1 = joint(parent, x, y, z);
-  addMesh(j1, GEO.cap, 0, lens[0] * .5, 0, rad, lens[0], rad);
+  addMesh(j1, GEO.sph, 0, 0, 0, rad, rad, rad);
+  addMesh(j1, GEO.cyl, 0, lens[0] * .5, 0, rad, lens[0], rad);
   const j2 = joint(j1, 0, lens[0], 0);
-  addMesh(j2, GEO.cap, 0, lens[1] * .5, 0, rad * .88, lens[1], rad * .88);
+  addMesh(j2, GEO.sph, 0, 0, 0, rad * .90, rad * .90, rad * .90);
+  addMesh(j2, GEO.cyl, 0, lens[1] * .5, 0, rad * .90, lens[1], rad * .90);
   const j3 = joint(j2, 0, lens[1], 0);
-  addMesh(j3, GEO.cap, 0, lens[2] * .5, 0, rad * .72, lens[2], rad * .72);
+  addMesh(j3, GEO.sph, 0, 0, 0, rad * .78, rad * .78, rad * .78);
+  addMesh(j3, GEO.cyl, 0, lens[2] * .5, 0, rad * .78, lens[2], rad * .78);
+  addMesh(j3, GEO.sph, 0, lens[2], 0, rad * .70, rad * .70, rad * .70);
   if (claw) addMesh(j3, GEO.cone, 0, lens[2] + .035, 0, rad * .55, .07, rad * .55);
   return [j1, j2, j3];
 }
 
-function makeUnitHand(claw) {
+function makeUnitHand(claw, isLeft = false) {
   const root = new THREE.Group();
-  // wrist + palm
-  addMesh(root, GEO.sph, 0, .06, 0, .13, .16, .11);
-  addMesh(root, GEO.sph, 0, .32, .015, .20, .22, .09);
-  // knuckles
-  addMesh(root, GEO.sph, 0, .48, .01, .19, .07, .07);
-  // index .. pinky (thumb is +X, so index is the most +X)
-  const xs = [.13, .045, -.04, -.125];
+  const sx = isLeft ? -1 : 1; // thumb is +X on Right hand, -X on Left hand (both palms face +Z inward with det=+1)
+  // Smooth tapered wrist sleeve extending slightly into forearm so there is zero wrist seam or gap
+  addMesh(root, GEO.cyl, 0, -.05, 0, .148, .22, .118);
+  addMesh(root, GEO.sph, 0, .06, 0, .142, .12, .105);
+  // Sleeker sculpted palm + subtle knuckle ridge
+  addMesh(root, GEO.sph, 0, .27, .01, .185, .215, .074);
+  addMesh(root, GEO.sph, 0, .45, .012, .175, .056, .058);
+  // index .. pinky (slimmer ~25% for natural proportions)
+  const xs = [.118 * sx, .041 * sx, -.036 * sx, -.112 * sx];
   const lens = claw
-    ? [[.14, .11, .09], [.15, .12, .10], [.14, .11, .09], [.11, .09, .07]]
-    : [[.13, .10, .08], [.14, .11, .085], [.13, .10, .08], [.11, .085, .07]];
-  const rads = [.032, .034, .032, .027];
-  const fingers = xs.map((x, i) => makeFinger(root, x, .50, .01, lens[i], rads[i], claw));
-  // thumb: out on +X, slightly toward the palm, two joints
-  const th = joint(root, .16, .26, .04); th.rotation.set(0.15, 0, -0.85);
-  addMesh(th, GEO.cap, 0, .07, 0, .038, .14, .038);
-  const th2 = joint(th, 0, .14, 0); th2.rotation.set(0.2, 0, 0);
-  addMesh(th2, GEO.cap, 0, .055, 0, .032, .11, .032);
-  if (claw) addMesh(th2, GEO.cone, 0, .12, 0, .025, .05, .025);
-  root.userData.fingers = fingers; root.userData.thumb = [th, th2];
+    ? [[.15, .115, .09], [.16, .125, .098], [.15, .115, .09], [.12, .092, .075]]
+    : [[.145, .112, .086], [.155, .120, .092], [.145, .112, .086], [.118, .090, .072]];
+  const rads = [.029, .031, .029, .025];
+  const fingers = xs.map((x, i) => makeFinger(root, x, .47, .012, lens[i], rads[i], claw));
+  // Sleeker opposing thumb on thumb side (sx)
+  const th = joint(root, .155 * sx, .23, .038); th.rotation.set(0.28, 0, -0.78 * sx);
+  addMesh(th, GEO.sph, 0, 0, 0, .035, .035, .035);
+  addMesh(th, GEO.cyl, 0, .072, 0, .035, .145, .035);
+  const th2 = joint(th, 0, .145, 0); th2.rotation.set(0.28, 0, 0);
+  addMesh(th2, GEO.sph, 0, 0, 0, .031, .031, .031);
+  addMesh(th2, GEO.cyl, 0, .055, 0, .030, .110, .030);
+  addMesh(th2, GEO.sph, 0, .110, 0, .027, .027, .027);
+  if (claw) addMesh(th2, GEO.cone, 0, .135, 0, .024, .048, .024);
+  root.userData.fingers = fingers; root.userData.thumb = [th, th2]; root.userData.sx = sx;
   return root;
 }
 
 // pose name -> curl radians per joint [index..pinky][j1,j2,j3] + thumb [j1x, j1z, j2x]
 const POSES = {
-  open:  { f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], t: [0.15, -0.85, 0.2] },
-  relax: { f: [[.25, .2, .15], [.28, .22, .16], [.3, .24, .18], [.34, .26, .2]], t: [0.25, -0.7, 0.35] },
-  fist:  { f: [[1.15, 1.35, 1.0], [1.2, 1.4, 1.05], [1.2, 1.4, 1.05], [1.15, 1.3, .95]], t: [0.55, -0.35, 0.9] },
-  grip:  { f: [[.85, 1.05, .75], [.9, 1.1, .8], [.92, 1.12, .82], [.88, 1.05, .75]], t: [0.45, -0.4, 0.7] },
-  pistol:{ f: [[.2, .15, .1], [.85, 1.0, .7], [.9, 1.05, .75], [.88, 1.0, .7]], t: [0.35, -0.25, 0.5] },
-  claw:  { f: [[.45, .7, .55], [.5, .75, .6], [.48, .72, .55], [.42, .65, .5]], t: [0.35, -0.55, 0.55] },
+  open:   { f: [[0.06, 0.06, 0.05], [0.08, 0.07, 0.06], [0.10, 0.08, 0.07], [0.12, 0.09, 0.08]], t: [0.20, -0.82, 0.22] },
+  relax:  { f: [[.24, .20, .16], [.28, .22, .18], [.32, .25, .20], [.36, .28, .22]], t: [0.30, -0.70, 0.35] },
+  fist:   { f: [[1.22, 1.42, 1.05], [1.26, 1.45, 1.08], [1.28, 1.46, 1.08], [1.22, 1.38, 1.00]], t: [0.78, -0.32, 0.92] },
+  grip:   { f: [[1.05, 1.25, .95], [1.08, 1.28, .98], [1.10, 1.30, .98], [1.05, 1.22, .92]], t: [0.74, -0.30, 0.85] },
+  // Natural curved trigger-pulling index hook (not a stiff straight stick!) + middle/ring/pinky wrapped around grip
+  pistol: { f: [[.72, .85, .58], [1.08, 1.28, .98], [1.10, 1.30, .98], [1.05, 1.22, .92]], t: [0.72, -0.28, 0.80] },
+  claw:   { f: [[.45, .7, .55], [.5, .75, .6], [.48, .72, .55], [.42, .65, .5]], t: [0.35, -0.55, 0.55] },
 };
 
 function applyPose(root, pose) {
   const P = POSES[pose] || POSES.relax;
-  const fs = root.userData.fingers, th = root.userData.thumb;
+  const fs = root.userData.fingers, th = root.userData.thumb, sx = root.userData.sx || 1;
   fs.forEach((js, i) => { const c = P.f[i]; js[0].rotation.x = c[0]; js[1].rotation.x = c[1]; js[2].rotation.x = c[2]; });
-  th[0].rotation.set(P.t[0], 0, P.t[1]); th[1].rotation.set(P.t[2], 0, 0);
+  th[0].rotation.set(P.t[0], 0, P.t[1] * sx); th[1].rotation.set(P.t[2], 0, 0);
 }
 
 const BAKED = {};
-function bakePose(pose, claw) {
-  const key = (claw ? 'c:' : '') + pose;
+function bakePose(pose, claw, isLeft = false) {
+  const key = (isLeft ? 'L:' : 'R:') + (claw ? 'c:' : '') + pose;
   if (BAKED[key]) return BAKED[key];
-  const rig = makeUnitHand(!!claw);
+  const rig = makeUnitHand(!!claw, !!isLeft);
   applyPose(rig, pose);
   rig.updateMatrixWorld(true);
   const geos = [];
@@ -132,27 +142,28 @@ function bakePose(pose, claw) {
 
 export function buildCartoonHand(info, thumbDir, mat, opt = {}) {
   const grp = new THREE.Group(); const { axis: a, L } = info;
-  const up = new THREE.Vector3(0, 1, 0);
+  const isLeft = !!opt.isLeft;
   const u = thumbDir.clone().addScaledVector(a, -thumbDir.dot(a));
   if (u.lengthSq() < 1e-8) u.set(1, 0, 0).addScaledVector(a, -a.x); u.normalize();
-  const X = u, Y = a.clone(), Z = new THREE.Vector3().crossVectors(X, Y).normalize();
+  // Right hand: X = +thumbDir, Z = X x Y (inward palm). Left hand: X = -thumbDir, Z = X x Y (inward palm, det = +1).
+  const X = isLeft ? u.clone().negate() : u;
+  const Y = a.clone();
+  const Z = new THREE.Vector3().crossVectors(X, Y).normalize();
   grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
   const claw = !!opt.claw; const pose = opt.pose || (claw ? 'claw' : 'relax');
-  const mesh = new THREE.Mesh(bakePose(pose, claw), mat);
+  const mesh = new THREE.Mesh(bakePose(pose, claw, isLeft), mat);
   mesh.scale.setScalar(L); mesh.castShadow = true; mesh.name = 'handMesh'; grp.add(mesh);
   // close the cut at the real forearm
   if (info.cf) {
     const cfl = info.cf.clone().addScaledVector(a, -info.cf.dot(a));
     mesh.position.add(cfl.applyQuaternion(grp.quaternion.clone().invert()));
   }
-  // grip dummy lives on the scaled mesh so it stays in the visual palm
+  // grip dummy sits inside the hollow curled-finger pocket (front of palm Z~0.095, curled fingers Z~0.22 -> center Z=0.165)
   const grip = new THREE.Object3D(); grip.name = 'grip';
-  grip.position.set(0, 0.34, 0.05);
+  grip.position.set(0, 0.39, 0.145);
   mesh.add(grip);
-  grp.userData = { pose, claw, L };
-  // v1.9.233: object refs + the function are non-enumerable, so Object3D.clone's JSON copy of userData skips them (it used to serialize the
-  // whole hand mesh + geometry, ~0.3-0.5 MB per hand, into every clone).
-  for (const [k, v] of Object.entries({ grip, mesh, mat, setPose(p) { if (p === grp.userData.pose) return; mesh.geometry = bakePose(p, claw); grp.userData.pose = p; } })) Object.defineProperty(grp.userData, k, { value: v, enumerable: false, writable: true, configurable: true });
+  grp.userData = { pose, claw, L, isLeft };
+  for (const [k, v] of Object.entries({ grip, mesh, mat, setPose(p) { if (p === grp.userData.pose) return; mesh.geometry = bakePose(p, claw, isLeft); grp.userData.pose = p; } })) Object.defineProperty(grp.userData, k, { value: v, enumerable: false, writable: true, configurable: true });
   return grp;
 }
 
@@ -188,7 +199,7 @@ export function applyCartoonHands(owner, opt = {}) {
     const ib = skin.skeleton.bones.indexOf(hb);
     _m.copy(skin.skeleton.boneInverses[ib]).invert().decompose(_p, _q, _s);
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(_q.clone().invert());
-    const hand = buildCartoonHand(hi, fwd, mat, { claw, pose: opt.pose || (claw ? 'claw' : 'relax') });
+    const hand = buildCartoonHand(hi, fwd, mat, { claw, isLeft: sd === 'Left', pose: opt.pose || (claw ? 'claw' : 'relax') });
     hand.name = sd + 'CartoonHand'; hb.add(hand); hands[sd] = hand;
   });
   owner.hands = hands;
@@ -217,15 +228,15 @@ const ITEM = { kind: 'item', pose: 'grip', hands: 1, bonePos: [0, 0.02, 0.05], b
 export const HOLDS = {
   default: { kind: 'gun', pose: 'grip', hands: 1, bonePos: [0, 0.08, 0.02], boneRot: [-0.80, 0, 0] },
   fists: { kind: 'empty', pose: 'fist', hands: 0, hide: true, bonePos: [0, 0, 0], boneRot: [0, 0, 0] },
-  pan: { ...MELEE, along: 0.10 },
-  bat: { ...MELEE, along: 0.12 },
-  crowbar: { ...MELEE, along: 0.12 },
-  machete: { ...BLADE, along: 0.04 },
-  axe: { ...MELEE, along: 0.12 },
-  tomahawk: { ...MELEE, along: 0.08 },
-  katana: { ...BLADE, along: 0.06 },
-  longsword: { ...BLADE, along: 0.08 },
-  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [-0.03, -0.14, 0.02] }, // off hand ~12 cm ahead of the right hand on the saw's front (measured in-game); the old [0,.05,.22] sat on the bar and dragged the left hand down and in so it looked tucked
+  pan: { ...MELEE, along: 0.03 },
+  bat: { ...MELEE, along: 0.02 },
+  crowbar: { ...MELEE, along: 0.03 },
+  machete: { ...BLADE, along: 0.01 },
+  axe: { ...MELEE, along: 0.03 },
+  tomahawk: { ...MELEE, along: 0.02 },
+  katana: { ...BLADE, along: 0.02 },
+  longsword: { ...BLADE, along: 0.03 },
+  chainsaw: { ...MELEE, hands: 2, along: 0.18, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [0.02, 0.02, 0.16] }, // off hand ~12 cm ahead of the right hand on the saw's front (measured in-game); the old [0,.05,.22] sat on the bar and dragged the left hand down and in so it looked tucked
   hammer: { ...MELEE, along: 0.08 },
   plank: { ...ITEM, along: 0.12 },
   pistol: { ...PISTOL },
@@ -294,14 +305,14 @@ export function mountHeld(ch, group, id, side = 'Right') {
     if (hold.hands === 2) ch.hands[other].userData.setPose(hold.leftPose || 'grip');
     else if (!ch._keepOtherPose) ch.hands[other].userData.setPose(ch.hands[other].userData.claw ? 'claw' : 'relax');
   }
-  // snap item origin to the cartoon palm, then slide along the handle
-  const grip = hand && hand.userData && hand.userData.grip;
+  // snap item origin to the cartoon palm (or real Meshy palm dummy), then slide along the handle
+  const grip = (hand && hand.userData && hand.userData.grip) || (ch.meshyGrip && ch.meshyGrip[side]);
   if (grip && !hold.hide && group.parent) {
     try {
       if (ch.root && ch.root.updateMatrixWorld) ch.root.updateMatrixWorld(true);
       const gp = new THREE.Vector3(), ip = new THREE.Vector3(), bp = new THREE.Vector3();
       grip.getWorldPosition(gp); group.getWorldPosition(ip);
-      const hb = (side === 'Right' ? (ch.hands && ch.hands.Right) : (ch.hands && ch.hands.Left));
+      const hb = (side === 'Right' ? (ch.hands && ch.hands.Right) : (ch.hands && ch.hands.Left)) || grip.parent;
       if (hb && hb.getWorldPosition) hb.getWorldPosition(bp);
       // only snap when the palm dummy really sits in the hand (not a scaled-space miss)
       // Palm dummy is parented to the cartoon hand; allow a generous reach so a
@@ -312,6 +323,8 @@ export function mountHeld(ch, group, id, side = 'Right') {
         group.position.add(par.worldToLocal(gp.clone()).sub(par.worldToLocal(ip.clone())));
       }
       if (hold.along) group.translateZ(hold.along);
+      if (hold.kind === 'pistol') group.translateY(0.055);
+      else if (hold.kind === 'gun') { group.translateY(0.06); group.translateZ(0.03); }
     } catch (e) { /* keep bone-space offset */ }
   }
   ch._holdId = id; ch._hold = hold;
@@ -354,7 +367,7 @@ export function braceLongGun(ch, target, bones) {
 // Simple 2-bone IK so the off-hand can rest on a rifle forend / longsword hilt. Called after animation retarget.
 export function reachLeftHand(ch, target, bones) {
   if (!ch || !target || !bones) return;
-  const upper = bones.LeftArm, mid = bones.LeftForeArm, end = bones.LeftHand;
+  const upper = bones.LeftArm, mid = bones.LeftForeArm, end = (ch.hands && ch.hands.Left && ch.hands.Left.userData && ch.hands.Left.userData.grip) || bones.LeftHand;
   if (!upper || !mid || !end) return;
   const t = new THREE.Vector3(), ee = new THREE.Vector3(), bp = new THREE.Vector3();
   target.getWorldPosition(t);
