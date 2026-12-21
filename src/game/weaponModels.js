@@ -52,6 +52,14 @@ function normalise(scene) {
     if (size.x >= size.y) scene.rotation.y = Math.PI / 2; else scene.rotation.x = -Math.PI / 2;
     scene.updateMatrixWorld(true);
   }
+  if (scene.userData.__pistolId) {
+    // v1.9.276: pistol.glb is modelled upside down and rolled ~26 deg (grip pointing up, slide underneath, muzzle
+    // tilted). Roll it 180 deg about its barrel axis and pitch it level so the grip hangs DOWN, the slide / sights sit
+    // on TOP and the muzzle points along +Z: the same local frame as the procedural revolver and handcannon.
+    scene.rotateZ(Math.PI);
+    scene.rotateX(0.45);
+    scene.updateMatrixWorld(true);
+  }
   return scene;
 }
 
@@ -60,6 +68,7 @@ function loadTemplate(id) {
   loader = loader || new GLTFLoader();
   const p = loader.loadAsync(BASE + 'models/weapons/' + id + '.glb').then(g => {
     const t = new THREE.Group(); t.name = 'meshyWeapon:' + id;
+    g.scene.userData.__pistolId = id === 'pistol';
     const scene = normalise(g.scene);
     // bake the scene transform into children so clones start from identity
     scene.updateMatrixWorld(true);

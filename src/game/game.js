@@ -18,6 +18,7 @@ import { segHitList } from './los.js'; // AQG-141 wall line-of-sight
 import { bossProp, wrap, walkie } from './props.js';
 import { CharLib, Char, backpack, weaponMesh, makeDog, makeRabbit } from './chars.js';
 import { mountHeld, getHold } from './hands.js';
+import { alignHeldPistols } from './holdPose.js';
 import { buildPickup, buildWeapon } from './gear.js';
 import { loadRigs, loadMoreRigs, RIG_CORE, RIG_REST } from './avatar.js';
 import { WEAPONS, WEAPON_ORDER, stat, perk, xpFor, PERKS, writeSave, armorAbsorb } from './data.js';
@@ -1269,7 +1270,7 @@ export class Game {
     // Keep a minimum real-time rate on the melee clip so follow-through ends and loco can resume.
     const meleeOs = P.oneShot && /^(Sword_Attack|Punch_Jab|Punch_Cross)$/.test(P.curName || '');
     const pDt = meleeOs ? Math.max(dt, rdt * 0.7) : dt;
-    P.mixer.update(pDt); if (!(T && T.driving) && !(this.rest || (P && P._seatLock))) updateAimPose(this, dt); placeShotFx(this); this.ensureHeldWeapon(); // v1.9.28: upper body + gun on the crosshair, flash on the barrel
+    P.mixer.update(pDt); if (!(T && T.driving) && !(this.rest || (P && P._seatLock))) updateAimPose(this, dt); try { alignHeldPistols(P, !!(this.state && (this.state.aimW > 0.001 || this.state.aim || this.state.shotT > 0))); } catch (e) { /* pistol align */ } placeShotFx(this); this.ensureHeldWeapon(); // v1.9.28: upper body + gun on the crosshair, flash on the barrel
     if (!this.isDriving()) this.stepTrack(this.player, this.player.root.position, 'p'); this.chatter(dt);
     tickPools(this, dt); tickGfx(this, dt); this.updateZ(dt); for (const k in this.npcs) { const n = this.npcs[k]; n.update && n.update(dt); n.mixer.update(dt); this.victimStruggle(n, dt); this.stepTrack(n, n.root.position, 'n'); if (n.bleed && Math.random() < dt * 3) { const p = n.root.position.clone(); p.y = .3; this.blood(p, V3(0, .6, 0), 3, 1.2); } } tickDialogueFace(this, dt);
     townUpdate(this, dt);

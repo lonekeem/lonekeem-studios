@@ -81,6 +81,98 @@ function poseFromClip(ch, clipName, names) {
   return out.length ? out : null;
 }
 
+// ---------- v1.9.276: one-handed guns (pistol / revolver / handcannon) ----------
+// Right arm extended FORWARD at chest / shoulder height on every rig (Meshy mp_f1..mp_m2 and Classic mp_c_f1..mp_c_m2),
+// and the gun oriented in WORLD space: local +Z (muzzle) along character forward, local +Y (slide / barrel top) up,
+// grip down. World-space alignment means no per-rig Euler guessing and no dependence on the hand bone's own axes.
+const _pv = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3());
+const _pq = [0, 1, 2, 3].map(() => new THREE.Quaternion());
+const _pm = [0, 1, 2].map(() => new THREE.Matrix4());
+
+function rotBoneWorld(bone, qWorld) {
+  if (!bone || !bone.parent) return;
+  const bw = bone.getWorldQuaternion(_pq[0]);
+  const pw = bone.parent.getWorldQuaternion(_pq[1]);
+  bw.premultiply(qWorld);
+  bone.quaternion.copy(pw.invert().multiply(bw));
+  bone.updateMatrixWorld(true);
+}
+
+function pointBoneAt(bone, child, dir) {
+  if (!bone || !child) return;
+  bone.getWorldPosition(_pv[0]); child.getWorldPosition(_pv[1]);
+  const cur = _pv[2].subVectors(_pv[1], _pv[0]);
+  if (cur.lengthSq() < 1e-10) return;
+  cur.normalize();
+  rotBoneWorld(bone, _pq[2].setFromUnitVectors(cur, dir));
+}
+
+function charForward(ch, out) {
+  ch.root.getWorldQuaternion(_pq[3]);
+  out.set(0, 0, 1).applyQuaternion(_pq[3]);
+  out.y = 0;
+  if (out.lengthSq() < 1e-6) out.set(0, 0, 1); else out.normalize();
+  return out;
+}
+
+function posePistolArm(ch, W) {
+  const rUp = ch.bone && (ch.bone('DEF-upper_arm.R') || ch.bone('DEF-upper_armR'));
+  const rFo = ch.bone && (ch.bone('DEF-forearm.R') || ch.bone('DEF-forearmR'));
+  const rHa = ch.bone && (ch.bone('DEF-hand.R') || ch.bone('DEF-handR'));
+  if (!rUp || !rFo || !ch.root) return;
+  try { if (ch.syncSkin) ch.syncSkin(); } catch (e) { /* no skin rig */ }
+  ch.root.updateMatrixWorld(true);
+  const F = charForward(ch, _pv[3]).clone();
+  // slight natural drop: the hand ends a little below shoulder height, arm reaching straight forward
+  const dir = F.clone(); dir.y = -0.12; dir.normalize();
+  const before = [rUp.quaternion.clone(), rFo.quaternion.clone()];
+  // 1) straighten the elbow: forearm continues the upper arm
+  rUp.getWorldPosition(_pv[4]); rFo.getWorldPosition(_pv[5]);
+  const upperDir = _pv[5].clone().sub(_pv[4]);
+  if (upperDir.lengthSq() > 1e-10) pointBoneAt(rFo, rHa, upperDir.normalize());
+  // 2) swing the whole arm so shoulder -> hand points straight forward
+  pointBoneAt(rUp, rHa || rFo, dir);
+  if (W < 0.999) {
+    const tu = rUp.quaternion.clone(), tf = rFo.quaternion.clone();
+    rUp.quaternion.copy(before[0]).slerp(tu, W);
+    rFo.quaternion.copy(before[1]).slerp(tf, W);
+    ch.root.updateMatrixWorld(true);
+  }
+}
+
+const _guns = [];
+/** Orient every held one-handed gun so its muzzle points along character forward, slide on top, grip down. */
+export function alignHeldPistols(ch, aiming = false) {
+  if (aiming) return;
+  if (!ch || !ch.root || skipHold(ch)) return;
+  const hand = ch.bone && (ch.bone('DEF-hand.R') || ch.bone('DEF-handR'));
+  if (!hand) return;
+  _guns.length = 0;
+  ch.root.traverse(o => {
+    if (!o.userData || o.userData.holdId == null || !o.parent || !o.visible) return;
+    const h = getHold(o.userData.holdId);
+    if (h && h.kind === 'pistol') _guns.push(o);
+  });
+  if (!_guns.length) return;
+  // The visible avatar bones are copied from the hidden animation skeleton only when the skin syncs (skeleton update at
+  // render, or syncSkin). Sync first so the gun's parent hand has the pose that will actually be drawn this frame.
+  try { if (ch.syncSkin) ch.syncSkin(); } catch (e) { /* no skin rig */ }
+  ch.root.updateMatrixWorld(true);
+  const F = charForward(ch, new THREE.Vector3());
+  const U = new THREE.Vector3(0, 1, 0);
+  const X = new THREE.Vector3().crossVectors(U, F).normalize();
+  const Y = new THREE.Vector3().crossVectors(F, X).normalize();
+  const want = _pm[0].makeBasis(X, Y, F);
+  for (const g of _guns) {
+    g.parent.updateWorldMatrix(true, false);
+    const inv = _pm[1].copy(g.parent.matrixWorld).invert();
+    const loc = _pm[2].multiplyMatrices(inv, want);
+    const rot = new THREE.Matrix4().extractRotation(loc);
+    g.quaternion.setFromRotationMatrix(rot);
+    g.updateMatrixWorld(true);
+  }
+}
+
 const _pw = new THREE.Quaternion();
 const _wq = [];
 const _saved = [];
@@ -101,6 +193,13 @@ export function applyHoldPose(ch, weight = 1) {
   // so pistols, melee weapons, medkits, and grenades are held naturally in front of the right hip
   // and stay clearly visible from every camera angle.
   if (style === 'side') {
+    if (hold && hold.kind === 'pistol' && ch.root) {
+      posePistolArm(ch, W);
+      alignHeldPistols(ch);
+      ch._holdPosed = true;
+      ch._holdStyle = style;
+      return true;
+    }
     if (ch.isMeshy && ch.root) {
       const rUp = ch.bone && (ch.bone('DEF-upper_arm.R') || ch.bone('DEF-upper_armR'));
       const rFo = ch.bone && (ch.bone('DEF-forearm.R') || ch.bone('DEF-forearmR'));

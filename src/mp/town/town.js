@@ -58,7 +58,7 @@ import { allRoads } from './roads.js';
 import { AudioSys } from '../../audio.js';
 import { weaponMesh } from '../../game/chars.js';
 import { mountHeld } from '../../game/hands.js';
-import { holdIdleClip } from '../../game/holdPose.js';
+import { holdIdleClip, alignHeldPistols } from '../../game/holdPose.js';
 import { WEAPONS, writeSave, ARMOR, armorAbsorb } from '../../game/data.js';
 import { wbStat, wbSil, applySuppressor, SIL_NOISE } from '../../game/workbench.js'; /* AQG-114 Weapon Workbench */
 import { onAppLeave, onAppReturn } from '../../bgPause.js';
@@ -1110,7 +1110,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
     else me.av.root.visible = !fp && (!(me.prot > 0) || Math.floor(performance.now() / 100) % 2 === 0);
     if (me.dead > 0 && !me.av.motion && !c && !rideCar) me.av.root.position.set(me.x, me.y, me.z);
     try { bodyFade(me, me.dead > 0 && !(RV && RV.isDown()) && !H.holdDead, dt, me.av.root, myTag); } catch (e) { /* body fade */ }
-    { const P = me.av.motion; if (P) { if (c || rideCar) sitClip(P); P.mixer.update(FX.frozen() ? 0 : dt); if (!c && !rideCar && !me.rest && me.dead <= 0 && !me.emote) updateAimPose(AG, dt); } else animate(me.av, t, me.sp, (c || rideCar || (look && look.acc && look.acc.chair)) ? 'sit' : 'ground'); try { if (look && look.acc && look.acc.chair) poseChair(me.av, t); } catch (e) {} } placeShotFx(AG);
+    { const P = me.av.motion; if (P) { if (c || rideCar) sitClip(P); P.mixer.update(FX.frozen() ? 0 : dt); if (!c && !rideCar && !me.rest && me.dead <= 0 && !me.emote) updateAimPose(AG, dt); try { alignHeldPistols(P, !!(S && (S.aimW > 0.001 || S.aim || S.shotT > 0))); } catch (e) { /* pistol align */ } } else animate(me.av, t, me.sp, (c || rideCar || (look && look.acc && look.acc.chair)) ? 'sit' : 'ground'); try { if (look && look.acc && look.acc.chair) poseChair(me.av, t); } catch (e) {} } placeShotFx(AG);
     if (!c && !rideCar && !me.rest) stepSnd(me.av.motion, me.x, me.z, S.crouch ? .14 : S.spd > 4.4 ? .5 : .32, 'p');
     try {
       const heard = new Set();

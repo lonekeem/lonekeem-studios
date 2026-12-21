@@ -8,7 +8,9 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.275 update
+export const HIGHLIGHTS = [ // v1.9.276 update
+  { ic: '🔫', b: 'Handguns held forward, right-side up', s: 'The pistol, revolver and handcannon are now held out in front at chest height with the slide on top and the grip down, on both the Meshy AI and Classic characters.' },
+  { ic: '💇', b: 'Short hair and beards fixed', s: 'Short hairstyles now cover the back of the head cleanly on every character, and beards and mustaches sit flush on the jaw, chin and lips.' },
   { ic: '✊', b: 'Real weapon grips and matching hands', s: 'Characters now curl their fingers around every weapon handle, in both 1st and 3rd person. Hands match the skin tone you picked, and 1st person hands now have connected forearms.' },
   { ic: '🌙', b: 'Survival sky fixed', s: 'In Survival, the daytime sky, the Night is falling change, and the starry night sky now look smooth all the way to the horizon on phones.' },
   { ic: '🔁', b: 'Reliable mode switching', s: 'After you exit any mode, starting another mode now loads cleanly every time, including switching between Story, Multiplayer and Survival.' },
