@@ -159,7 +159,7 @@ export function selFromLook(look, prev) {
   const sel = Object.assign({}, DEFAULT_SEL, prev || {}, { parts: Object.assign({}, (prev && prev.parts) || {}) });
   if (!look) return sel;
   if (look.outfit) sel.outfit = look.outfit;
-  if (['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(look.base)) sel.base = look.base;
+  if (['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2', 'mp_c_m1', 'mp_c_m2', 'mp_c_f1', 'mp_c_f2'].includes(look.base)) sel.base = look.base;
   if (look.voice) sel.voice = look.voice;
   if (look.hair) {
     sel.hair = HAIR_REV[look.hair.id] || look.hair.id || sel.hair;

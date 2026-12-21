@@ -107,7 +107,7 @@ export function wearBag(av, bag) {
 }
 
 export function dress(av, look) {
-  const f = look.base.startsWith('mp_f'); const T = av.tpl, L = T.lm; av.look = look;
+  const f = C.isFemaleBase(look.base); const T = av.tpl, L = T.lm; av.look = look;
   // ---- body + head morphs
   const mo = { ...look.morph }; const ns = C.NOSES[look.nose.s] || C.NOSES[0]; mo.noseW = (mo.noseW || 0) + ns[1]; mo.noseLen = (mo.noseLen || 0) + ns[2]; mo.noseBridge = (mo.noseBridge || 0) + ns[3]; mo.noseTip = (mo.noseTip || 0) + ns[4]; mo.lipFull = (mo.lipFull || 0) + (look.mouth.full || 0) * .6;
   applyMorph(av, mo); av.hs = 1 + .14 * (mo.headSize || 0); av.root.scale.setScalar(1 + .06 * (look.height || 0));

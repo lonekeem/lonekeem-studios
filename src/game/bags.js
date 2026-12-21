@@ -213,6 +213,6 @@ export function bagFitKey(look, av) {
   if (av && av.isKeem && !(av.tpl)) return 'keem_story';
   if (look && look.exclusive === 'skin.keem_story' && !(look.keemCustom || look.worn || (look.acc && look.v))) return 'keem_story';
   const base = (look && look.base) || (av && av.tpl && av.tpl.id) || 'mp_m1';
-  if (base && base.startsWith('mp_f')) return 'mp_f1';
+  if (base && /_f\d*$/.test(base)) return 'mp_f1';
   return 'mp_m1';
 }

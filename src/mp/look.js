@@ -5,7 +5,7 @@ const pick = (a, r) => a[Math.floor(r() * a.length)];
 const rnd = (r, lo = -1, hi = 1) => lo + (hi - lo) * r();
 const piece = (id, c, p = 0, c2 = '#ffffff', extra = {}) => ({ id, c, c2, p, ...extra });
 export function defaultLook(base = 'mp_m1') { // v2 defaults = the two reference characters (original designs, no logos)
-  const f = base.startsWith('mp_f');
+  const f = C.isFemaleBase(base);
   if (f) return { v: LOOK_VERSION, name: 'Survivor', base, skin: { t: .3, u: .3 }, height: 0, morph: {},
     eyes: { s: 7, col: '#5a3418', size: .2, space: 0, tilt: .2, lash: .8 }, brows: { s: 2, thick: .1, arch: .2, col: '#1a110b', slit: 0, slitSide: 0 },
     nose: { s: 1 }, mouth: { s: 3, full: .2, width: .1, col: null }, ears: { s: 0 }, makeup: { shadow: 0, shadowCol: '#7a4a8a', liner: 2, blush: 1, lip: 1, lipCol: '#c0707a' },
@@ -23,7 +23,7 @@ export function defaultLook(base = 'mp_m1') { // v2 defaults = the two reference
 }
 export function randomLook(base, seed = Date.now()) {
   let s = seed >>> 0; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const b = base || pick(C.BASES, r).id; const f = b.startsWith('mp_f'); const L = defaultLook(b);
+  const b = base || pick(C.BASES, r).id; const f = C.isFemaleBase(b); const L = defaultLook(b);
   L.skin = { t: r(), u: rnd(r) }; L.height = rnd(r) * .8; for (const g of Object.values(MORPH_KEYS)) for (const k of g) L.morph[k] = rnd(r) * .55;
   L.eyes = { s: Math.floor(r() * C.EYES.length), col: pick(C.SWATCH.eye, r), size: rnd(r) * .5, space: rnd(r) * .5, tilt: rnd(r) * .4, lash: f ? r() : r() * .2 };
   L.brows = { s: Math.floor(r() * C.BROWS.length), thick: rnd(r) * .5, arch: rnd(r) * .5, col: null, slit: r() < .15 ? (r() < .5 ? 1 : 2) : 0, slitSide: r() < .33 ? 0 : (r() < .5 ? 1 : -1) }; L.nose = { s: Math.floor(r() * C.NOSES.length) }; L.mouth = { s: Math.floor(r() * C.MOUTHS.length), full: rnd(r) * .5, width: rnd(r) * .4, col: null }; L.ears = { s: Math.floor(r() * C.EARS.length) };
@@ -43,7 +43,7 @@ export function normalize(look) { // fill missing fields from the defaults (forw
   const mg = (a, b) => { if (b === undefined) return a; if (b === null) return null; if (typeof a !== 'object' || a === null || Array.isArray(a)) return b; const o = { ...a }; for (const k in b) o[k] = (k in a && typeof a[k] === 'object' && a[k] !== null && !Array.isArray(a[k])) ? mg(a[k], b[k]) : b[k]; return o; };
   const src = look ? JSON.parse(JSON.stringify(look)) : {}; // v2: two base bodies; old ids map onto the kept styles
   // Meshy AI bodies: mp_m2 / mp_f2 are their own models and keep their exact Meshy shape (no aliasing / morphing onto m1 / f1).
-  if (src.base && !['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(src.base)) src.base = String(src.base).startsWith('mp_f') ? 'mp_f1' : 'mp_m1';
+  if (src.base && !C.ALL_BASE_IDS.includes(src.base)) src.base = C.isFemaleBase(src.base) ? 'mp_f1' : 'mp_m1';
   const o = mg(defaultLook(src.base || 'mp_m1'), src); o.v = LOOK_VERSION;
   if (o.hair && !C.HAIR.some(h => h[0] === o.hair.id)) o.hair.id = HAIR_ALIAS[o.hair.id] || 'crew';
   if (o.beard && !C.BEARDS.some(h => h[0] === o.beard.id)) o.beard.id = ({ anchor: 'goatee', vandyke: 'circle', jawline: 'strap' })[o.beard.id] || 'none';

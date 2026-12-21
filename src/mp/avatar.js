@@ -24,7 +24,7 @@ function analyse(key, scene) {
   const sk = skin.skeleton, names = sk.bones.map(b => b.name), P = {}; const v = new THREE.Vector3();
   sk.bones.forEach(b => { b.getWorldPosition(v); P[b.name] = v.clone(); });
   const geo = skin.geometry; const meshyMap = skin.material && skin.material.map ? skin.material.map : null; // textured Meshy AI Bitmoji base: keep its real sculpt + texture
-  normalizeLegs(geo, names, P); smoothMesh(geo, names, sk, !!meshyMap);
+  if (!meshyMap) normalizeLegs(geo, names, P); smoothMesh(geo, names, sk, !!meshyMap);
   const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, ix = geo.index, n = pos.count;
   const used = new Uint8Array(n); for (let i = 0; i < ix.count; i++) used[ix.getX(i)] = 1;
   const dom = new Int16Array(n), reg = new Float32Array(n), headW = new Float32Array(n);
@@ -32,7 +32,7 @@ function analyse(key, scene) {
   for (let i = 0; i < n; i++) { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); const b = si.getComponent(i, k); if (b === headIdx) headW[i] += w; if (w > bw) { bw = w; bi = b; } } dom[i] = bi; reg[i] = REG[names[bi]] ?? 2; }
   cleanRegions(geo, reg, 5);
   const aW = new Float32Array(n * 8); for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > 0) aW[i * 8 + (REG[names[si.getComponent(i, k)]] ?? 2)] += w; }
-  spreadFingers(geo, names, P, aW, { curls: [.6, .5, .42, .34], curl: .16 }); // separate the pressed-together fingers (bind pose)
+  if (!meshyMap) spreadFingers(geo, names, P, aW, { curls: [.6, .5, .42, .34], curl: .16 }); // separate the pressed-together fingers (bind pose)
   // normalised limb / torso coordinates (attribute aR = region, along-limb s, torso height t, side)
   const aR = new Float32Array(n * 4); const hipsY = P.Hips.y, neckY = P.neck.y;
   const armDir = {}, legTop = {}; ['Left', 'Right'].forEach(sd => { const a = P[sd + 'Arm'], h = P[sd + 'Hand']; const d = h.clone().sub(a); armDir[sd] = { o: a, d: d.clone().normalize(), L: d.length() }; legTop[sd] = P[sd + 'UpLeg']; });
@@ -48,7 +48,8 @@ function analyse(key, scene) {
   const lm = { cx: 0, chinY: minY, hh: maxY - minY, hw, front, back, zc: (front + back) / 2, top: maxY, noseTipY: tipY, headBone: P.Head.clone(), ears, lobes: earLow.map((l, k) => l || ears[k]) };
   if (!meshyMap) flattenFace(geo, headW, lm); // (flattening the sculpted eyelids / sockets would erase the real Meshy 3D eyes)
   const zoneW = new Float32Array(n); { const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }; for (let i = 0; i < n; i++) { if (headW[i] < .5) continue; const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); const ax = Math.abs(x) / lm.hw, fy = (y - lm.chinY) / lm.hw; zoneW[i] = .9 * ss(lm.zc, lm.zc + .04, z) * ss(.16, .34, ax) * ss(1.05, .85, ax) * ss(.9, 1.25, fy) * ss(3.0, 2.6, fy); const cw = (1 - ss(.1, .3, ax)) * ss(lm.zc, lm.zc + .04, z) * ss(tipY - .024, tipY + .0, y) * ss(lm.chinY + (maxY - minY) * .62, lm.chinY + (maxY - minY) * .5, y); zoneW[i] = Math.max(zoneW[i], .8 * cw); } }
-  return { meshyMap, meshyRef: meshyMap ? meshySkinRef(meshyMap, geo, headW) : null, zoneW, key, scene, skin, geo, names, P, aR, aW, reg, headW, dom, used, lm, ankleY, hipsY, neckY };
+  const mInfo = meshyMap ? meshySkinRef(meshyMap, geo, headW, lm) : null;
+  return { meshyMap, meshyRef: mInfo ? mInfo.ref : null, meshyEyeY: mInfo ? mInfo.eyeY : 1.5, zoneW, key, scene, skin, geo, names, P, aR, aW, reg, headW, dom, used, lm, ankleY, hipsY, neckY };
 }
 
 // Meshy meshes carry noisy folds that the baked texture used to hide; weld seams, Taubin-smooth (volume preserving) and rebuild welded normals
@@ -72,8 +73,8 @@ function smoothMesh(geo, names, sk, keepHead = false) {
 
 // Average Meshy skin colour of this base (linear RGB), measured from the albedo at the head / body skin texels, so the shader can
 // re-tone the Meshy skin to the player's chosen skin tone while keeping the texture's own shading.
-function meshySkinRef(tex, geo, headW) {
-  const fallback = new THREE.Color().setRGB(0.88, 0.39, 0.19, THREE.LinearSRGBColorSpace);
+function meshySkinRef(tex, geo, headW, lm) {
+  const fallback = { ref: new THREE.Color().setRGB(0.88, 0.39, 0.19, THREE.LinearSRGBColorSpace), eyeY: 1.5 };
   try {
     const img = tex.image; if (!img || typeof document === 'undefined') return fallback;
     const W = 512, H = 512; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
@@ -87,8 +88,21 @@ function meshySkinRef(tex, geo, headW) {
       if (mx !== mn) { if (mx === r) hue = ((gg - b) / (mx - mn)) % 6; else if (mx === gg) hue = (b - r) / (mx - mn) + 2; else hue = (r - gg) / (mx - mn) + 4; hue *= 60; if (hue < 0) hue += 360; }
       if (hue > 17 && hue < 36 && sat > 0.4 && sat < 0.62 && mx > 0.8 && r > gg && gg > b) { acc[0] += lin(r); acc[1] += lin(gg); acc[2] += lin(b); cnt++; }
     }
-    if (cnt < 20) return fallback;
-    return new THREE.Color().setRGB(acc[0] / cnt, acc[1] / cnt, acc[2] / cnt, THREE.LinearSRGBColorSpace);
+    const pos = geo.attributes.position; const scY = [];
+    if (pos && lm) {
+      for (let i = 0; i < uv.count; i++) {
+        if (headW[i] < 0.5 || pos.getZ(i) < lm.zc + 0.03) continue;
+        const x = Math.min(W - 1, Math.max(0, Math.floor((uv.getX(i) % 1 + 1) % 1 * W))), y = Math.min(H - 1, Math.max(0, Math.floor((uv.getY(i) % 1 + 1) % 1 * H)));
+        const o = (y * W + x) * 4, r = px[o] / 255, gg = px[o + 1] / 255, b = px[o + 2] / 255;
+        const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx > 0 ? (mx - mn) / mx : 0;
+        const fy = (pos.getY(i) - lm.chinY) / lm.hw;
+        if (mx > 0.72 && sat < 0.20 && fy > 0.9 && fy < 2.4 && Math.abs(pos.getX(i)) > lm.hw * 0.12) scY.push(fy);
+      }
+    }
+    scY.sort((a, b) => a - b);
+    const eyeY = scY.length ? scY[Math.floor(scY.length / 2)] : 1.55;
+    if (cnt < 20) return { ref: fallback.ref, eyeY };
+    return { ref: new THREE.Color().setRGB(acc[0] / cnt, acc[1] / cnt, acc[2] / cnt, THREE.LinearSRGBColorSpace), eyeY };
   } catch (e) { return fallback; }
 }
 
@@ -107,12 +121,12 @@ export class Avatar {
     skin.skeleton.bones.forEach(b => { this.restQ[b.name] = b.quaternion.clone(); b.parent.getWorldQuaternion(q); this.parentWQ[b.name] = q.clone(); });
     this.hipsRest = this.bones.Hips.position.clone(); this.t = 0; this.phase = 0;
     this.headFrame = tpl.lm; this.root.userData.avatar = this;
-    try { applyCartoonHands(this, { skin, bones: this.bones, pose: 'relax' }); } catch (e) { console.warn('hands', e); }
+    if (!tpl.meshyMap) { try { applyCartoonHands(this, { skin, bones: this.bones, pose: 'relax' }); } catch (e) { console.warn('hands', e); } }
   }
   _skinMat() {
     const TX = this.tpl.meshyMap || null; // real Meshy AI albedo (embedded in the base GLB)
     const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .62, metalness: 0, map: TX }); const U = this.U;
-    if (TX) { U.uMeshyRef = { value: this.tpl.meshyRef.clone() }; U.uMeshyHair = { value: new THREE.Vector2(1, 0) }; }
+    if (TX) { U.uMeshyRef = { value: this.tpl.meshyRef.clone() }; U.uMeshyHair = { value: new THREE.Vector2(1, 0) }; U.uMeshyEyeY = { value: this.tpl.meshyEyeY || 1.55 }; }
     m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U); hookVertex(sh);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + 'varying vec3 vRest; varying vec3 vRestN; varying vec4 vR;\nfloat h11(float n){ return fract(sin(n*127.1)*43758.5453); }\nfloat h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }\nfloat h31(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }\nfloat vn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y), mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }\nfloat sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }\n' + FACE_FRAG_DECL + (TX ? '\n' + MESHY_FRAG_DECL : ''))
         .replace('#include <color_fragment>', TX ? '#include <color_fragment>' : '#include <color_fragment>\n diffuseColor.rgb = paintSkin(vRest, normalize(vRestN), vR);')

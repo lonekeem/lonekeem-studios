@@ -102,7 +102,7 @@ export const MESHY_FRAG_DECL = /* glsl */`
 // Head (reg < 0.5): sample the Meshy texture, re-tone ONLY skin texels to the chosen uSkin (keeping Meshy's own shading),
 // keep eye whites / irises / pupils / brows / lashes / lips / teeth / hair from the texture. Body (reg >= 0.5): plain uSkin
 // (the Meshy base wears a gray tank top + shorts, which must not show through sleeveless tops / shorts).
-uniform vec3 uMeshyRef; uniform vec2 uMeshyHair; // uMeshyHair: x = 1 tint baked scalp hair to uHairCol, y = 1 bald (baked hair -> skin)
+uniform vec3 uMeshyRef; uniform vec2 uMeshyHair; uniform float uMeshyEyeY; // uMeshyHair: x = 1 tint baked scalp hair to uHairCol, y = 1 bald (baked hair -> skin)
 vec3 meshySrgb(vec3 c){ c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
 vec3 meshySkin(vec3 tex, vec3 p, vec3 n, vec4 R){
   float reg = R.x;
@@ -134,9 +134,15 @@ vec3 meshySkin(vec3 tex, vec3 p, vec3 n, vec4 R){
   float ax = abs(fc.x);
   float featZone = step(0.0, n.z - 0.15) * step(fc.y, uE1.y + 0.26) * step(ax, 0.98) * step(0.35, fc.y); // front of the face: brows, lashes, pupils stay as textured
   hairW *= (1.0 - featZone);
+  // irises: warm medium-dark brown texels strictly inside the measured eye band -> tint toward uEyeCol (sclera & pupil stay untouched)
+  float eyeBand = smoothstep(0.32, 0.14, abs(fc.y - uMeshyEyeY)) * smoothstep(0.14, 0.24, ax) * (1.0 - smoothstep(0.70, 0.84, ax)) * step(0.22, n.z);
+  float iris = (1.0 - skin) * eyeBand * smoothstep(0.13, 0.21, mx) * (1.0 - smoothstep(0.46, 0.58, mx)) * smoothstep(0.20, 0.30, sat) * (1.0 - smoothstep(45.0, 60.0, hue));
+  float irisLum = clamp(lum / 0.042, 0.42, 1.95);
+  vec3 irisCol = uEyeCol * irisLum;
   vec3 c = tex;
   c = mix(c, toned, skin);
   c = mix(c, lipT, lip);
+  c = mix(c, irisCol, iris);
   c = mix(c, hairTarget, hairW);
   if (uMeshyHair.y > 0.5) c = mix(c, uSkin * clamp(lum / 0.03, 0.9, 1.04), hairW);
   // freckles (creator option) on skin only

@@ -55,7 +55,7 @@ export function voiceOf(id) {
 
 export function bodyGender(look) {
   const b = (look && look.base) || '';
-  return String(b).startsWith('mp_f') ? 'female' : 'male';
+  return /_f\d*$/.test(String(b || '')) ? 'female' : 'male';
 }
 
 export function keemLocked(look, flags) {

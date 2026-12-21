@@ -136,17 +136,21 @@ function mountLips(av, look) {
 
 // Fit the analytic hair / accessory head frame onto the real Meshy AI head (its own sculpted head is kept).
 function meshyHeadFit(av, L, fr) {
-  const T = av.tpl, p = T.geo.attributes.position, hw = T.headW, n = p.count; const xs = [];
+  const T = av.tpl, p = T.geo.attributes.position, hw = T.headW, n = p.count; const xs = [], cxs = [];
   let top = -9, chin = 9, front = -9, back = 9;
-  for (let i = 0; i < n; i++) if (hw[i] > .5) { const y = p.getY(i), z = p.getZ(i); top = Math.max(top, y); if (z > T.P.Head.z + .02) chin = Math.min(chin, y); front = Math.max(front, z); back = Math.min(back, z); xs.push(Math.abs(p.getX(i))); }
-  xs.sort((a, b) => a - b); const side = xs[Math.floor(xs.length * .97)] || fr.s * L.sideX; // outer skull / baked hair, ignoring stray spikes
+  for (let i = 0; i < n; i++) if (hw[i] > .5) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); top = Math.max(top, y); if (z > T.P.Head.z + .02) chin = Math.min(chin, y); front = Math.max(front, z); back = Math.min(back, z); cxs.push(x); }
+  const eyeY = chin + (top - chin) * .48;
+  for (let i = 0; i < n; i++) if (hw[i] > .5 && p.getY(i) > eyeY + .025) xs.push(Math.abs(p.getX(i))); // skull width above ears
+  xs.sort((a, b) => a - b); cxs.sort((a, b) => a - b);
+  const side = xs[Math.floor(xs.length * .94)] || fr.s * L.sideX;
+  const cx = cxs.length ? (cxs[Math.floor(cxs.length * .05)] + cxs[Math.floor(cxs.length * .95)]) / 2 : 0;
   const sH = (top - chin) / (L.top - L.chin), sW = side / L.sideX, sD = (front - back) / (L.front - L.back);
-  const s = Math.max(sW, sD * .9) * 1.03, sy = sH * 1.01; // Meshy heads are taller relative to their width than the analytic head
-  const C = new THREE.Vector3(0, (top + chin) / 2 - (L.top + L.chin) / 2 * sy, (front + back) / 2 - (L.front + L.back) / 2 * s);
+  const s = Math.max(sW, sD * .92) * 1.045, sy = sH * 1.03;
+  const C = new THREE.Vector3(cx, (top + chin) / 2 - (L.top + L.chin) / 2 * sy, (front + back) / 2 - (L.front + L.back) / 2 * s);
   return { C, s, sy, side, top, chin, front, back };
 }
 export function buildHead(av, look) {
-  const g = look.base.startsWith('mp_f') ? 'f' : 'm';
+  const g = /_f\d*$/.test(look.base || '') ? 'f' : 'm';
   if (av.tpl && av.tpl.meshyMap) { // real Meshy AI textured base: keep its own sculpted head / face / ears instead of the generated painted head shell
     const mo = { ...(look.morph || {}) }; const H = headParams(g, mo); const sdf = makeSDF(H); const L = landmarks(H, sdf);
     const earName = Object.keys(EAR_SHAPES)[(look.ears && look.ears.s) | 0] || 'Standard';
