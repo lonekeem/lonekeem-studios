@@ -20,6 +20,7 @@ import * as C from './catalog.js';
 import { tintHands } from '../game/hands.js';
 import { MORPH_KEYS } from './look.js';
 import { bagMountSpec } from './bagMesh.js';
+import { fitBagOverHair } from './bagHair.js';
 import './accStyle.js'; // Style Pack: chest rig bag family
 import { DET_X } from './styleExtra.js';
 
@@ -102,7 +103,7 @@ export function wearBag(av, bag) {
   const ctx = av._ctx || headCtx(av, makeCtx(av)); av._ctx = ctx;
   const B = new Builder(); BAG[bg[2]](B, ctx, bg[3] || {});
   if (av._shopBagFit) delete av._shopBagFit;
-  mount(av, 'bag', B, bagMountSpec(bag), 'Spine02');
+  mount(av, 'bag', B, bagMountSpec(bag), 'Spine02'); fitBagOverHair(av);
 }
 
 export function dress(av, look) {
@@ -141,7 +142,7 @@ export function dress(av, look) {
   const nk = A.neck && C.NECKLACES.find(e => e[0] === A.neck.id); if (nk) { const B = new Builder(); NECK[nk[2]](B, ctx, { ...nk[3] }); mount(av, 'neck', B, { a: { c: A.neck.c || '#c0392b', r: .85, side: true }, m: metalOf(A.neck), g: { c: C.SWATCH.gem[A.neck.g ?? 9], r: .25 }, k: { c: '#16171a' }, b: { c: A.neck.c2 || '#fff' } }, 'Spine02'); } else clearAcc(av, 'neck');
   for (const [nm, s] of [['wristL', 1], ['wristR', -1]]) { const it = A[nm], d = it && C.WRISTS.find(e => e[0] === it.id); if (d) { const B = new Builder(); WRIST[d[2]](B, ctx, { ...d[3], sides: [s] }); mount(av, nm, B, { a: { c: it.c || '#222', r: .8, side: true }, m: metalOf(it), g: { c: C.SWATCH.gem[it.g ?? 9], r: .2 }, k: { c: '#16171a' } }, s > 0 ? 'LeftForeArm' : 'RightForeArm'); } else clearAcc(av, nm); }
   for (const [nm, s] of [['ringL', 1], ['ringR', -1]]) { const it = A[nm], d = it && C.RINGS.find(e => e[0] === it.id); if (d) { const B = new Builder(); RING[d[2]](B, ctx, { ...d[3], sides: [s] }); mount(av, nm, B, { m: metalOf(it), g: { c: C.SWATCH.gem[it.g ?? 1], r: .2 }, a: { c: '#888' } }, s > 0 ? 'LeftHand' : 'RightHand'); } else clearAcc(av, nm); }
-  const bg = A.bag && C.BAGS.find(e => e[0] === A.bag.id); if (bg) { const B = new Builder(); BAG[bg[2]](B, ctx, bg[3]); mount(av, 'bag', B, bagMountSpec(A.bag), 'Spine02'); } else clearAcc(av, 'bag');
+  const bg = A.bag && C.BAGS.find(e => e[0] === A.bag.id); if (bg) { const B = new Builder(); BAG[bg[2]](B, ctx, bg[3]); mount(av, 'bag', B, bagMountSpec(A.bag), 'Spine02'); fitBagOverHair(av); } else clearAcc(av, 'bag');
   const bt = A.belt && C.BELTS.find(e => e[0] === A.belt.id); if (bt) { const B = new Builder(); BELT[bt[2]](B, ctx, bt[3]); mount(av, 'belt', B, { a: { c: A.belt.c, r: .8 }, m: metalOf(A.belt) }, 'Hips'); } else clearAcc(av, 'belt');
   if (A.chair) mountChair(av, look); else clearChair(av);
   return av;

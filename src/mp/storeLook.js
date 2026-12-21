@@ -70,7 +70,7 @@ export function applySel(M, L, parts, OUTFIT) {
   if (has('extra')) { const g = M._og; M.acc.glasses = L.glasses ? (g || { id: 'squareclear', m: 3, g: 0, c: '#1b1b1d', c2: '#fff', p: 0 }) : (g || null);
     M.acc.bag = L.pack ? (M._obag || { id: 'pack', m: 0, g: 0, c: '#2e3a2a', c2: '#3a4632', p: 0 }) : (M._obag || null);
     const bd = L.build || 1; M.morph.weight = bd < .97 ? -.6 : bd > 1.05 ? .55 : 0; M.morph.muscle = bd > 1.05 ? .5 : bd < .97 ? -.2 : 0; M.morph.shoulders = bd > 1.05 ? .4 : bd < .97 ? -.3 : 0; }
-  if (L.base && (L.base === 'mp_m1' || L.base === 'mp_f1')) M.base = L.base;
+  if (L.base && ['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(L.base)) M.base = L.base;
   if (L.parts) applyParts(M, L.parts);
   return M;
 }

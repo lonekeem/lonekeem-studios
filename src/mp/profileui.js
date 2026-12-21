@@ -138,7 +138,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           if (sel.outfit) L.outfit = sel.outfit;
           return attachBag(L, opts);
         }
-        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; L.voice = KEEM_VOICE; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; if (sel.base === 'mp_m1' || sel.base === 'mp_f1') L.base = sel.base; if (sel.outfit) L.outfit = sel.outfit; L.voice = resolveVoice(Object.assign({}, L, { voice: sel.voice || L.voice || (base && base.voice) })); } return attachBag(L, opts); };
+        if (sel.story && storyOK()) { L.exclusive = KEEM_SKIN; L.outfit = sel.outfit; L.voice = KEEM_VOICE; const tt = storyTints({ sk: sel.sk }); if (Object.keys(tt).length) L.sk = tt; else delete L.sk; } else { delete L.exclusive; delete L.sk; if (['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(sel.base)) L.base = sel.base; if (sel.outfit) L.outfit = sel.outfit; L.voice = resolveVoice(Object.assign({}, L, { voice: sel.voice || L.voice || (base && base.voice) })); } return attachBag(L, opts); };
       const persistBag = () => { const s = wallet(); try { const LS = (typeof window !== 'undefined' && window.__atq && window.__atq.LS) || localStorage; writeSave(LS, s); } catch (e) { /* ignore */ } try { if (window.__mpTown && window.__mpTown.applyShopBag) window.__mpTown.applyShopBag(); } catch (e) { /* visual */ } };
       const attachBag = (L, opts = {}) => { if (opts.preview === false || opts.forSave) return L; try { const s = wallet(); const preview = hasShopBag(s) || (STEPS[step] && STEPS[step][0] === 'gear'); const bag = shopBagAcc(s, { preview }); if (bag) L.acc = Object.assign({}, L.acc || {}, { bag }); } catch (e) { /* bag */ } return L; };
       const wearBagOnAv = async (A, L) => { try { const { applyBackBag } = await import('./bagWear.js'); await applyBackBag(A, L, wallet()); } catch (e) { /* bag */ } };
@@ -177,7 +177,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
         }
         clothTouch = null;
         if (sel.voice) live.voice = sel.voice;
-        if (sel.base === 'mp_m1' || sel.base === 'mp_f1') live.base = sel.base;
+        if (['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(sel.base)) live.base = sel.base;
         remember();
         rebuild();
         render();
@@ -396,7 +396,7 @@ export function openProfile({ mode = 'auto', onSignIn, slotId, asNew } = {}) {
           if (key === 'gear') { const s = wallet(); const matchOn = !!(s && s.bagMatchOutfit); foot.append(el('button', { cls: 'matchBtn' + (matchOn ? ' on' : ''), on: { click: () => { if (matchBagToOutfit(s, look())) { persistBag(); rebuild(); render(); } } } }, matchOn ? 'Matched ✓' : 'Match outfit')); }
           foot.append(el('button', { on: { click: () => finish(null) } }, 'Cancel'), el('button', { cls: 'pri', on: { click: save } }, 'Save')); }
       }
-      window.__profUI = { get step() { return step; }, setStep: i => { const was = STEPS[step][0]; step = i; if (STEPS[i] && STEPS[i][0] === 'gear') { auto = true; swayT = 0; } render(); if (was === 'gear' || (STEPS[i] && STEPS[i][0] === 'gear')) rebuild(); }, get sel() { return sel; }, rot: v => { rot = v; auto = false; }, av: () => av, look, resetKeem, editingKeem, apply: (o, parts = ALL_PARTS) => { Object.assign(sel, o); if (o.parts) sel.parts = Object.assign({}, sel.parts || {}, o.parts); for (const p of parts) live = patchLook(live, p === 'clothes' ? Object.assign({}, sel, { parts: o.parts || sel.parts }) : sel, p, OUTFIT); if (sel.base === 'mp_m1' || sel.base === 'mp_f1') live.base = sel.base; remember(); return rebuild().then(render); } }; // test hook
+      window.__profUI = { get step() { return step; }, setStep: i => { const was = STEPS[step][0]; step = i; if (STEPS[i] && STEPS[i][0] === 'gear') { auto = true; swayT = 0; } render(); if (was === 'gear' || (STEPS[i] && STEPS[i][0] === 'gear')) rebuild(); }, get sel() { return sel; }, rot: v => { rot = v; auto = false; }, av: () => av, look, resetKeem, editingKeem, apply: (o, parts = ALL_PARTS) => { Object.assign(sel, o); if (o.parts) sel.parts = Object.assign({}, sel.parts || {}, o.parts); for (const p of parts) live = patchLook(live, p === 'clothes' ? Object.assign({}, sel, { parts: o.parts || sel.parts }) : sel, p, OUTFIT); if (['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(sel.base)) live.base = sel.base; remember(); return rebuild().then(render); } }; // test hook
       rebuild(); render();
     }
   });

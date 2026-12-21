@@ -42,8 +42,8 @@ const HAIR_ALIAS = { dreadsshort: 'twists', afrotaper: 'afromini', wavefade: 'wa
 export function normalize(look) { // fill missing fields from the defaults (forward compatible)
   const mg = (a, b) => { if (b === undefined) return a; if (b === null) return null; if (typeof a !== 'object' || a === null || Array.isArray(a)) return b; const o = { ...a }; for (const k in b) o[k] = (k in a && typeof a[k] === 'object' && a[k] !== null && !Array.isArray(a[k])) ? mg(a[k], b[k]) : b[k]; return o; };
   const src = look ? JSON.parse(JSON.stringify(look)) : {}; // v2: two base bodies; old ids map onto the kept styles
-  if (src.base === 'mp_m2') { src.base = 'mp_m1'; src.morph = Object.assign({ muscle: .6, shoulders: .4 }, src.morph || {}); }
-  if (src.base === 'mp_f2') { src.base = 'mp_f1'; src.morph = Object.assign({ hips: .5, chest: .4, weight: .2 }, src.morph || {}); }
+  // Meshy AI bodies: mp_m2 / mp_f2 are their own models and keep their exact Meshy shape (no aliasing / morphing onto m1 / f1).
+  if (src.base && !['mp_m1', 'mp_m2', 'mp_f1', 'mp_f2'].includes(src.base)) src.base = String(src.base).startsWith('mp_f') ? 'mp_f1' : 'mp_m1';
   const o = mg(defaultLook(src.base || 'mp_m1'), src); o.v = LOOK_VERSION;
   if (o.hair && !C.HAIR.some(h => h[0] === o.hair.id)) o.hair.id = HAIR_ALIAS[o.hair.id] || 'crew';
   if (o.beard && !C.BEARDS.some(h => h[0] === o.beard.id)) o.beard.id = ({ anchor: 'goatee', vandyke: 'circle', jawline: 'strap' })[o.beard.id] || 'none';

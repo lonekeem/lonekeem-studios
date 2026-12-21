@@ -353,6 +353,8 @@ export function addBagToBuilder(B, c, o, style) {
   const maxY = (c.P.neck ? c.P.neck.y : y + 0.16) - 0.03;
   const front = (yy) => c.torsoZ(Math.min(yy, maxY), false) + 0.008;
   const back = (yy) => c.torsoZ(Math.min(yy, maxY), true) - 0.012;
+  // Front run of the shoulder straps: sit ON the chest / shirt (clear of the garment shell), never sunk into it.
+  const frontS = (yy) => c.torsoZ(Math.min(yy, maxY), false) + 0.026;
   if (sid === 'duffel') {
     const sh = Math.min(y + 0.16, maxY);
     B.tube([
@@ -377,8 +379,8 @@ export function addBagToBuilder(B, c, o, style) {
       [s * 0.13, top + 0.02, back(top) - 0.04],
       [s * 0.145, sh, back(sh) - 0.01],
       [s * 0.14, sh - 0.03, back(sh) * 0.55 + front(sh) * 0.45],
-      [s * 0.13, sh - 0.09, front(sh - 0.09) - 0.01],
-      [s * 0.11, y + 0.02, front(y + 0.02) - 0.01],
+      [s * 0.13, sh - 0.09, frontS(sh - 0.09)],
+      [s * 0.11, y + 0.02, frontS(y + 0.02)],
       [s * 0.10, bot, back(bot) - 0.04],
     ];
     B.tube(pts, 0.014, 'b', false, 20, 5);

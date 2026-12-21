@@ -5,7 +5,7 @@ import { HAIR_X, TOPS_X, JACKETS_X, PANTS_X, SHOES_X, GLOVES_X, HATS_X, BAGS_X, 
 export { PATTERNS };
 
 export const BASES = [ // v2: one guy + one girl base; body shape comes from the proportion sliders (old 'strong' / 'curvy' saves map onto them)
-  { id: 'mp_m1', label: 'Guy', g: 'm' }, { id: 'mp_f1', label: 'Girl', g: 'f' },
+  { id: 'mp_m1', label: 'Guy', g: 'm' }, { id: 'mp_m2', label: 'Guy 2', g: 'm' }, { id: 'mp_f1', label: 'Girl', g: 'f' }, { id: 'mp_f2', label: 'Girl 2', g: 'f' },
 ];
 export const SWATCH = {
   cloth: ['#f2f2f0', '#c9ccd0', '#8a8f98', '#4b4f57', '#17181b', '#7a1f1f', '#c0392b', '#e8743b', '#e9b949', '#d8c68a', '#6b8e3d', '#2f5d3a', '#1f6f78', '#4aa3c7', '#2f5fa8', '#1c2e5c', '#6c4aa5', '#b45fa7', '#e58fb0', '#8b5a3c', '#5b3a24', '#c8a27a', '#3a4a33', '#6a6a52'],

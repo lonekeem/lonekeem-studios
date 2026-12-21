@@ -5,6 +5,7 @@ import { buildWeapon } from './gear.js';
 import { attachRig, EXTRA } from './avatar.js';
 import { bindHeadLook } from './headLook.js';
 import { holdIdleClip } from './holdPose.js';
+import { upgradeWeaponMesh } from './weaponModels.js';
 
 // A clip "drives the arms" only if it actually has upper-arm quaternion tracks.
 // Three.js blends any missing track toward the bind T-pose when total weight < 1, or when the
@@ -387,7 +388,7 @@ export function backpack() { const g = new THREE.Group(); const m = new THREE.Me
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
 
 export function weaponMesh(id) {
-  { const r = buildWeapon(id); if (r) return r; }
+  { const r = buildWeapon(id); if (r) return upgradeWeaponMesh(id, r); }
   const g = new THREE.Group(); const dark = new THREE.MeshStandardMaterial({ color: '#1c1c1e', metalness: .7, roughness: .4 });
   const wood = new THREE.MeshStandardMaterial({ color: '#6b4a2b', roughness: .7 }); const steel = new THREE.MeshStandardMaterial({ color: '#9aa0a6', metalness: .9, roughness: .3 });
   const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; g.add(m); return m; };
@@ -410,7 +411,7 @@ export function weaponMesh(id) {
     if (id === 'flamer') { add(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), new THREE.MeshStandardMaterial({ color: '#a01a10', roughness: .5 }), 0, -0.08, 0.15, Math.PI / 2); }
     if (id === 'launcher') add(new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8), dark, 0, -0.02, 0.15, Math.PI / 2);
     const mz = new THREE.Object3D(); mz.position.set(0, 0.02, L - 0.03); mz.name = 'muzzle'; g.add(mz); }
-  return g;
+  return upgradeWeaponMesh(id, g);
 }
 
 // Procedural dog (Pickles) — legs animate in code

@@ -106,7 +106,10 @@ export function applyHoldPose(ch, weight = 1) {
 
   // Two-handed: take Aim_Down's world arm pose (waist, in front) and rewrite
   // it as locals on the current upright spine, so the torso stays unbent.
-  const pose = poseFromClip(ch, 'Pistol_Aim_Down', POSE_BONES);
+  // Long guns (style 'low'): shoulder / chest-height ready, taken from Pistol_Aim_Neutral's world arm pose, re-expressed
+  // on the upright spine the same way. The chainsaw keeps the waist carry from Pistol_Aim_Down.
+  const pose = poseFromClip(ch, style === 'low' ? 'Pistol_Aim_Neutral' : 'Pistol_Aim_Down', POSE_BONES)
+    || poseFromClip(ch, 'Pistol_Aim_Down', POSE_BONES);
   if (!pose || !pose.length) return false;
 
   const arm = [];
