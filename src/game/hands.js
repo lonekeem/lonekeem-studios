@@ -295,6 +295,14 @@ export function mountHeld(ch, group, id, side = 'Right') {
     else { const b = ch.bone && ch.bone(boneName); if (b) b.add(group); }
   }
   const hold = applyHoldTransform(group, id);
+  // v1.9.276: one-handed guns (pistol / revolver / handcannon). The shared pistol hold carries a 180 deg
+  // roll that was added for the Meshy rigs; on Classic / story rigs it left the gun upside down (grip sticking up),
+  // and on every rig the barrel pointed straight up or down instead of forward. Re-orient per rig so the slide /
+  // barrel stays on top, the grip stays down in the fist and the muzzle points forward.
+  if (hold.kind === 'pistol') {
+    if (ch.isMeshy) group.rotateX(Math.PI / 2);
+    else { group.rotateX(Math.PI / 2); group.rotateZ(Math.PI); }
+  }
   const hand = ch.hands && ch.hands[side];
   if (hand && hand.userData && hand.userData.setPose) {
     const emptyPose = hand.userData.claw ? 'claw' : (hold.pose || 'fist');
