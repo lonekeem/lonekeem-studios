@@ -225,7 +225,7 @@ export const HOLDS = {
   tomahawk: { ...MELEE, along: 0.08 },
   katana: { ...BLADE, along: 0.06 },
   longsword: { ...BLADE, along: 0.08 },
-  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [-0.03, -0.14, 0.02] }, // off hand ~12 cm ahead of the right hand on the saw's front (measured in-game); the old [0,.05,.22] sat on the bar and dragged the left hand down and in so it looked tucked
+  chainsaw: { ...MELEE, hands: 2, along: 0.0, bonePos: [0, 0.02, 0.04], boneRot: [-0.95, 0, 0], left: [0.02, -0.04, 0.14] }, // off hand ~12 cm ahead of the right hand on the saw's front (measured in-game); the old [0,.05,.22] sat on the bar and dragged the left hand down and in so it looked tucked
   hammer: { ...MELEE, along: 0.08 },
   plank: { ...ITEM, along: 0.12 },
   pistol: { ...PISTOL },
@@ -294,14 +294,14 @@ export function mountHeld(ch, group, id, side = 'Right') {
     if (hold.hands === 2) ch.hands[other].userData.setPose(hold.leftPose || 'grip');
     else if (!ch._keepOtherPose) ch.hands[other].userData.setPose(ch.hands[other].userData.claw ? 'claw' : 'relax');
   }
-  // snap item origin to the cartoon palm, then slide along the handle
-  const grip = hand && hand.userData && hand.userData.grip;
+  // snap item origin to the cartoon palm (or real Meshy palm dummy), then slide along the handle
+  const grip = (hand && hand.userData && hand.userData.grip) || (ch.meshyGrip && ch.meshyGrip[side]);
   if (grip && !hold.hide && group.parent) {
     try {
       if (ch.root && ch.root.updateMatrixWorld) ch.root.updateMatrixWorld(true);
       const gp = new THREE.Vector3(), ip = new THREE.Vector3(), bp = new THREE.Vector3();
       grip.getWorldPosition(gp); group.getWorldPosition(ip);
-      const hb = (side === 'Right' ? (ch.hands && ch.hands.Right) : (ch.hands && ch.hands.Left));
+      const hb = (side === 'Right' ? (ch.hands && ch.hands.Right) : (ch.hands && ch.hands.Left)) || grip.parent;
       if (hb && hb.getWorldPosition) hb.getWorldPosition(bp);
       // only snap when the palm dummy really sits in the hand (not a scaled-space miss)
       // Palm dummy is parented to the cartoon hand; allow a generous reach so a

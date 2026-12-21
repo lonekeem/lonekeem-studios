@@ -20,7 +20,7 @@ export const STORY_SCALE = 0.9;
 export async function makeMotion(av) {
   const lib = await getLib(); const P = new Char(lib, MANN, STORY_SCALE);
   av.root.add(P.model); P.root = av.root; // the avatar's root IS the character root (position / yaw), the mannequin rides along hidden
-  P.avatar = av; attachRig(P, null, { target: { obj: av.obj, skin: av.skin } });
+  const isMeshy = !!(av.tpl && av.tpl.meshyMap); const hc = (av.look && av.look.worn && av.look.worn.gloves) ? (av.look.worn.gloves.c || '#1c1c1f') : (av.U && av.U.uSkin ? av.U.uSkin.value : undefined); P.avatar = av; attachRig(P, null, { target: { obj: av.obj, skin: av.skin, isMeshy }, handColor: hc }); if (P.hands) av.hands = P.hands;
   P.root.updateMatrixWorld(true); return P;
 }
 // story-style remote animation from a few synced numbers: spd (m/s on the ground), flags

@@ -96,9 +96,40 @@ export function applyHoldPose(ch, weight = 1) {
   const W = Math.max(0, Math.min(1, weight));
   if (W <= 0.001) return false;
 
-  // One-handed: leave the locomotion clip alone so the arm hangs or swings
-  // naturally and the weapon (oriented down-forward in the palm) follows it.
+  // One-handed: leave the locomotion clip alone on Classic/story rigs.
+  // On Meshy rigs, rotate the right upper arm + forearm FORWARD in character-root space
+  // so pistols, melee weapons, medkits, and grenades are held naturally in front of the right hip
+  // and stay clearly visible from every camera angle.
   if (style === 'side') {
+    if (ch.isMeshy && ch.root) {
+      const rUp = ch.bone && (ch.bone('DEF-upper_arm.R') || ch.bone('DEF-upper_armR'));
+      const rFo = ch.bone && (ch.bone('DEF-forearm.R') || ch.bone('DEF-forearmR'));
+      if (rUp && rFo) {
+        ch.root.updateMatrixWorld(true);
+        const rootQ = new THREE.Quaternion();
+        ch.root.getWorldQuaternion(rootQ);
+        // Character right axis (+X in root frame, since character faces +Z; rotating -angle around +X swings a hanging -Y arm FORWARD toward +Z)
+        const rightAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(rootQ).normalize();
+        const fwdAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(rootQ).normalize();
+        const isPistol = hold && hold.kind === 'pistol';
+        const isItem = hold && hold.kind === 'item';
+        const rotWorldBone = (bone, axis, angle) => {
+          if (!bone || !bone.parent || Math.abs(angle) < 1e-4) return;
+          const qDelta = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+          const bw = new THREE.Quaternion(), pw = new THREE.Quaternion();
+          bone.getWorldQuaternion(bw);
+          bone.parent.getWorldQuaternion(pw);
+          bw.premultiply(qDelta);
+          bone.quaternion.copy(pw.invert().multiply(bw));
+          bone.updateMatrixWorld(true);
+        };
+        // Swing upper arm slightly forward & out from the hip, then bend forearm forward
+        rotWorldBone(rUp, rightAxis, (isPistol ? -0.35 : isItem ? -0.20 : -0.24) * W);
+        rotWorldBone(rUp, fwdAxis, (isPistol ? -0.10 : -0.16) * W);
+        rotWorldBone(rFo, rightAxis, (isPistol ? -0.95 : isItem ? -0.45 : -0.58) * W);
+        ch.root.updateMatrixWorld(true);
+      }
+    }
     ch._holdPosed = true;
     ch._holdStyle = style;
     return true;
@@ -106,10 +137,15 @@ export function applyHoldPose(ch, weight = 1) {
 
   // Two-handed: take Aim_Down's world arm pose (waist, in front) and rewrite
   // it as locals on the current upright spine, so the torso stays unbent.
-  // Long guns (style 'low'): shoulder / chest-height ready, taken from Pistol_Aim_Neutral's world arm pose, re-expressed
-  // on the upright spine the same way. The chainsaw keeps the waist carry from Pistol_Aim_Down.
-  const pose = poseFromClip(ch, style === 'low' ? 'Pistol_Aim_Neutral' : 'Pistol_Aim_Down', POSE_BONES)
+  // On Meshy rigs, blend Pistol_Aim_Down 32% toward Pistol_Aim_Neutral so long guns sit at a clean
+  // mid-chest tactical low-ready (clearly visible, never blocking the face).
+  const poseA = poseFromClip(ch, (style === 'low' && !ch.isMeshy) ? 'Pistol_Aim_Neutral' : 'Pistol_Aim_Down', POSE_BONES)
     || poseFromClip(ch, 'Pistol_Aim_Down', POSE_BONES);
+  const poseB = (style === 'low' && ch.isMeshy) ? poseFromClip(ch, 'Pistol_Aim_Neutral', POSE_BONES) : null;
+  const pose = poseA && poseB ? poseA.map((p, idx) => {
+    const qB = poseB[idx] && poseB[idx].n === p.n ? poseB[idx].q : null;
+    return qB ? { b: p.b, n: p.n, q: p.q.clone().slerp(qB, 0.32) } : p;
+  }) : poseA;
   if (!pose || !pose.length) return false;
 
   const arm = [];

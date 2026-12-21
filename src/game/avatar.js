@@ -59,7 +59,37 @@ export function attachRig(ch, scene, opt = {}) {
     m2.customProgramCacheKey = () => 'avrim' + (opt.tint ? 'z' : 'h'); m2.needsUpdate = true; }
   ch.root.add(obj); ch.skin = skin; ch.skinRoot = obj;
   // swap the generated hand blobs for cartoon hands with fingers (story rigs and multiplayer avatars)
-  if (!(TG && skin.material && skin.material.userData && skin.material.userData.U && skin.material.userData.U.uMeshyEyeY)) { const claw = !!(opt.claw || (ch.look && /zombie/.test(ch.look.rig || ''))); applyCartoonHands(ch, { skin, bones: B, handColor: opt.handColor, claw, lift: LIGHT.lift * (opt.tint ? .5 : 1), glove: !!opt.handColor }); }
+  const isMeshy = !!(TG && (TG.isMeshy || (skin.material && skin.material.userData && skin.material.userData.U && skin.material.userData.U.uMeshyEyeY)));
+  ch.isMeshy = isMeshy;
+  if (!isMeshy) {
+    const claw = !!(opt.claw || (ch.look && /zombie/.test(ch.look.rig || '')));
+    applyCartoonHands(ch, { skin, bones: B, handColor: opt.handColor, claw, lift: LIGHT.lift * (opt.tint ? .5 : 1), glove: !!(opt.handColor && !TG) });
+  } else if (skin.skeleton && skin.geometry && skin.geometry.attributes.skinIndex) {
+    // Preserve real sculpted Meshy hands (tinted seamlessly via uSkin) and place exact palm grip dummies for weapon snapping.
+    const g0 = skin.geometry, sk0 = skin.skeleton, pos0 = g0.attributes.position, si0 = g0.attributes.skinIndex, sw0 = g0.attributes.skinWeight;
+    const invM = new THREE.Matrix4(), vv = new THREE.Vector3();
+    ch.meshyGrip = {};
+    for (const sd of ['Left', 'Right']) {
+      const bi = sk0.bones.findIndex(b => b.name === sd + 'Hand');
+      const hb = B[sd + 'Hand'];
+      if (bi < 0 || !hb) continue;
+      let grip = hb.getObjectByName(sd + 'MeshyPalmGrip');
+      if (!grip) {
+        invM.multiplyMatrices(sk0.boneInverses[bi], skin.bindMatrix);
+        const c = new THREE.Vector3(); let cnt = 0;
+        for (let i = 0; i < pos0.count; i++) {
+          let w = 0; for (let k = 0; k < 4; k++) if (si0.getComponent(i, k) === bi) w += sw0.getComponent(i, k);
+          if (w > 0.5) { vv.fromBufferAttribute(pos0, i).applyMatrix4(invM); c.add(vv); cnt++; }
+        }
+        if (cnt > 0) c.divideScalar(cnt);
+        // Place grip at the center of the palm (about 70% from wrist to hand centroid so fingers wrap around the handle)
+        grip = new THREE.Object3D(); grip.name = sd + 'MeshyPalmGrip';
+        grip.position.copy(c).multiplyScalar(0.72);
+        hb.add(grip);
+      }
+      ch.meshyGrip[sd] = grip;
+    }
+  }
   // the mannequin keeps animating but is no longer drawn
   ch.model.traverse(o => { if (o.isMesh || o.isSkinnedMesh || o.isPoints || o.isLine) o.visible = false; });
   ch.root.updateMatrixWorld(true);

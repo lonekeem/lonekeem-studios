@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { getHold } from './hands.js';
 import { WEAPONS } from './data.js';
 import { OUTFITS } from './looks.js';
+import { skinTone } from '../mp/shaders.js';
 
 export const FP_FOV = 75;
 export const FP_AIM_FOV = 58;
@@ -13,18 +14,40 @@ const _v = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _box = new THREE.Box3();
 const _rc = new THREE.Raycaster();
+const _skinCol = new THREE.Color();
+
+export function resolveSkinColor(look, out = new THREE.Color()) {
+  if (!look) return out.set('#6a4430');
+  const s = look.skin;
+  if (typeof s === 'string' && s[0] === '#') return out.set(s);
+  if (typeof s === 'number' && isFinite(s)) return out.copy(skinTone(s, 0));
+  if (s && typeof s === 'object' && typeof s.t === 'number') return out.copy(skinTone(s.t, s.u || 0));
+  return out.set('#6a4430');
+}
 
 export function resolveSkin(look) {
-  if (!look) return '#6a4430';
-  if (typeof look.skin === 'string' && look.skin[0] === '#') return look.skin;
-  return '#6a4430';
+  return '#' + resolveSkinColor(look, _skinCol).getHexString();
 }
+
+const SLEEVELESS = /^(tank|crop|tube|halter|none|vest|bra|bikini)/i;
+
 export function resolveSleeve(look) {
   const id = look && (look.outfit || look.out);
   const o = (OUTFITS || []).find(x => x.id === id);
-  const jacket = (look && look.jacket) || (o && (o.jacket || o.jsleeve)) || '#16161a';
-  const cuff = (o && (o.jsleeve || o.shirt)) || '#efe6cf';
-  return { sleeve: jacket, cuff };
+  const top = look && look.worn && look.worn.top;
+  const skinHex = resolveSkin(look);
+  let sleeve = (look && look.jacket) || (o && (o.jacket || o.jsleeve));
+  let cuff = (o && (o.jsleeve || o.shirt));
+  if (!sleeve && top) {
+    if (SLEEVELESS.test(top.id || '')) {
+      sleeve = skinHex;
+      cuff = skinHex;
+    } else {
+      sleeve = top.c || '#262930';
+      cuff = top.c || '#262930';
+    }
+  }
+  return { sleeve: sleeve || '#16161a', cuff: cuff || '#efe6cf' };
 }
 
 function mat(color, opts = {}) {
@@ -41,34 +64,33 @@ function limb(r0, r1, len, mat, segs = 8) {
 
 function hand(mat, side = 1) {
   const g = new THREE.Group();
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.055, .022, .075), mat);
-  palm.position.set(0, 0, .01); g.add(palm);
-  // fingers bunched (grip)
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(.052, .024, .068), mat);
+  palm.position.set(0, 0, .008); g.add(palm);
+  // fingers curled around grip
   for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(.007, .032, 3, 6), mat);
-    f.position.set((-0.018 + i * .012) * side, -0.004, .052);
-    f.rotation.x = 0.85; g.add(f);
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(.0075, .028, 3, 6), mat);
+    f.position.set((-0.017 + i * .0115) * side, -0.008, .044);
+    f.rotation.x = 1.05; g.add(f);
   }
-  const th = new THREE.Mesh(new THREE.CapsuleGeometry(.008, .026, 3, 6), mat);
-  th.position.set(.028 * side, .006, .02);
-  th.rotation.set(0.4, 0, -0.7 * side); g.add(th);
+  const th = new THREE.Mesh(new THREE.CapsuleGeometry(.008, .024, 3, 6), mat);
+  th.position.set(.026 * side, .006, .016);
+  th.rotation.set(0.55, 0, -0.75 * side); g.add(th);
   return g;
 }
 
 function buildArm(skinM, sleeveM, cuffM, side) {
   // side: +1 right, -1 left. Built in a bind pose along -Y, later posed.
   const root = new THREE.Group(); root.name = side > 0 ? 'armR' : 'armL';
-  const upper = limb(.038, .032, .12, sleeveM);
+  const upper = limb(.038, .032, .14, sleeveM);
   upper.name = 'upper'; root.add(upper);
-  const elbow = new THREE.Group(); elbow.name = 'elbow'; elbow.position.set(0, -.12, 0); root.add(elbow);
-  const cuff = limb(.033, .03, .04, cuffM);
+  const elbow = new THREE.Group(); elbow.name = 'elbow'; elbow.position.set(0, -.14, 0); root.add(elbow);
+  const cuff = limb(.033, .03, .038, cuffM);
   cuff.position.set(0, 0.01, 0); elbow.add(cuff);
-  const fore = limb(.03, .024, .13, skinM);
+  const fore = limb(.029, .023, .14, skinM);
   fore.name = 'fore'; elbow.add(fore);
-  const wrist = new THREE.Group(); wrist.name = 'wrist'; wrist.position.set(0, -.13, 0); elbow.add(wrist);
+  const wrist = new THREE.Group(); wrist.name = 'wrist'; wrist.position.set(0, -.14, 0); elbow.add(wrist);
   const h = hand(skinM, side); h.name = 'hand'; wrist.add(h);
   const grip = new THREE.Group(); grip.name = 'grip';
-  // weapon attaches here; +Z of weapon will be rotated to -Z (camera forward) by the parent pose
   grip.position.set(0, -0.01, 0.02);
   wrist.add(grip);
   return root;
@@ -76,9 +98,9 @@ function buildArm(skinM, sleeveM, cuffM, side) {
 
 export function makeViewmodel(opts = {}) {
   const g = new THREE.Group(); g.name = 'viewmodel';
-  const skin = resolveSkin(opts.look);
+  const skinCol = resolveSkinColor(opts.look);
   const sl = resolveSleeve(opts.look);
-  const skinM = mat(skin, { roughness: .7 });
+  const skinM = mat(skinCol, { roughness: .68 });
   const sleeveM = mat(sl.sleeve, { roughness: .8 });
   const cuffM = mat(sl.cuff, { roughness: .75 });
   g.userData.mats = { skinM, sleeveM, cuffM };
@@ -90,44 +112,18 @@ export function makeViewmodel(opts = {}) {
   g.userData.armR = r; g.userData.armL = l; g.userData.hold = hold;
   g.userData.pull = 0; g.userData.wallD = 99; g.userData.id = null;
   g.userData.vmMesh = null;
-  poseIdle(g, 'pistol', 0);
+  g.userData.ax = 1;
+  poseIdle(g, 'pistol', 0, 1);
   return g;
 }
 
 export function tintViewmodel(vm, look) {
   if (!vm || !vm.userData.mats) return;
-  const skin = resolveSkin(look);
+  const skinCol = resolveSkinColor(look, _skinCol);
   const sl = resolveSleeve(look);
-  vm.userData.mats.skinM.color.set(skin);
+  vm.userData.mats.skinM.color.copy(skinCol);
   vm.userData.mats.sleeveM.color.set(sl.sleeve);
   vm.userData.mats.cuffM.color.set(sl.cuff);
-}
-
-function poseIdle(vm, id, t) {
-  const two = isTwoHand(id);
-  const melee = isMelee(id);
-  const fists = !id || id === 'fists';
-  const R = vm.userData.armR, L = vm.userData.armL, hold = vm.userData.hold;
-  if (fists) {
-    if (hold) hold.position.set(.1, -.14, -.38);
-    aimArm(R,  .28, -.26, -.24,  .16, -.14, -.36, -0.15);
-    L.visible = true;
-    aimArm(L, -.28, -.26, -.24, -.16, -.14, -.36, -0.15);
-  } else if (melee) {
-    if (hold) hold.position.set(.16, -.08, -.4);
-    aimArm(R,  .3, -.24, -.22,  .16, -.08, -.38, -0.1);
-    L.visible = two;
-    if (two) aimArm(L, -.16, -.24, -.28,  .02, -.1, -.4, -0.2);
-  } else if (two) {
-    if (hold) hold.position.set(.08, -.12, -.42);
-    aimArm(R,  .28, -.24, -.2,  .12, -.14, -.36, -0.2);
-    L.visible = true;
-    aimArm(L, -.18, -.22, -.26, -.02, -.12, -.4, -0.15);
-  } else {
-    if (hold) hold.position.set(.14, -.1, -.38);
-    aimArm(R,  .3, -.24, -.22,  .16, -.12, -.36, -0.15);
-    L.visible = false;
-  }
 }
 
 function isTwoHand(id) {
@@ -138,21 +134,77 @@ function isTwoHand(id) {
   if (w && w.type === 'gun' && !/pistol|revolver|handcannon/i.test(id)) return true;
   return /chainsaw|shotgun|rifle|sniper|smg|saw|lever|auto12|harpoon|minigun|crossbow|flamer|launcher/.test(id);
 }
+
 function isMelee(id) {
   const w = WEAPONS[id];
   return !!(w && w.type === 'melee') || /pan|bat|crowbar|machete|axe|chainsaw|katana|tomahawk|longsword|hammer/.test(id || '');
 }
 
-const _from = new THREE.Vector3();
-const _to = new THREE.Vector3();
+function isItem(id) {
+  return id === 'medkit' || id === 'grenade' || id === 'flashlight';
+}
+
 const _dir = new THREE.Vector3();
 const _down = new THREE.Vector3(0, -1, 0);
+
+// Position an arm so its wrist lands right at (tx, ty, tz), reaching from shoulder/elbow origin (fx, fy, fz).
 function aimArm(arm, fx, fy, fz, tx, ty, tz, bend = 0) {
-  arm.position.set(fx, fy, fz);
-  _dir.set(tx - fx, ty - fy, tz - fz).normalize();
+  _dir.set(tx - fx, ty - fy, tz - fz);
+  const len = _dir.length() || 0.28;
+  _dir.divideScalar(len);
+  // Arm total length from root to wrist is 0.28 m; place root exactly 0.28 m behind wrist target along -_dir
+  arm.position.set(tx - _dir.x * 0.28, ty - _dir.y * 0.28, tz - _dir.z * 0.28);
   arm.quaternion.setFromUnitVectors(_down, _dir);
   arm.getObjectByName('elbow').rotation.set(bend, 0, 0);
   arm.getObjectByName('wrist').rotation.set(0, 0, 0);
+}
+
+function poseIdle(vm, id, t, ax = 1) {
+  const two = isTwoHand(id);
+  const melee = isMelee(id);
+  const item = isItem(id);
+  const fists = !id || id === 'fists';
+  const R = vm.userData.armR, L = vm.userData.armL, hold = vm.userData.hold;
+
+  if (fists) {
+    const x = 0.14 * ax;
+    if (hold) hold.position.set(x, -.14, -.38);
+    aimArm(R,  0.26 * ax, -.28, -.16,  x, -.13, -.36, -0.15);
+    L.visible = true;
+    aimArm(L, -0.26 * ax, -.28, -.16, -x, -.13, -.36, -0.15);
+  } else if (id === 'chainsaw') {
+    const hx = 0.10 * ax, hy = -0.15, hz = -0.44;
+    if (hold) hold.position.set(hx, hy, hz);
+    aimArm(R,  0.26 * ax, -.30, -.18, hx + 0.01, hy - 0.02, hz + 0.06, -0.12);
+    L.visible = true;
+    aimArm(L, -0.22 * ax, -.28, -.18, hx - 0.06 * ax, hy + 0.03, hz - 0.06, -0.15);
+  } else if (item) {
+    const hx = (id === 'medkit' ? 0.10 : 0.12) * ax;
+    const hy = id === 'medkit' ? -0.14 : -0.13;
+    const hz = id === 'medkit' ? -0.46 : -0.40;
+    if (hold) hold.position.set(hx, hy, hz);
+    aimArm(R, 0.28 * ax, -.28, -.16, hx, hy - 0.01, hz + 0.02, -0.12);
+    L.visible = false;
+  } else if (melee) {
+    const hx = 0.15 * ax, hy = -0.15, hz = -0.44;
+    if (hold) hold.position.set(hx, hy, hz);
+    aimArm(R, 0.30 * ax, -.30, -.18, hx, hy - 0.01, hz + 0.01, -0.10);
+    L.visible = false;
+  } else if (two) {
+    const hx = 0.11 * ax, hy = -0.13, hz = -0.44;
+    if (hold) hold.position.set(hx, hy, hz);
+    // Right hand grips pistol-grip/stock at hold origin; left hand supports forend ahead & underneath
+    aimArm(R,  0.27 * ax, -.29, -.18, hx + 0.01, hy - 0.055, hz + 0.03, -0.12);
+    L.visible = true;
+    const foreZ = /smg|launcher|minigun/.test(id) ? -0.14 : -0.22;
+    aimArm(L, -0.34 * ax, -.36, -.12, hx - 0.015 * ax, hy - 0.055, hz + foreZ, -0.18);
+  } else {
+    // One-handed guns: pistol, revolver, handcannon
+    const hx = 0.105 * ax, hy = -0.095, hz = -0.34;
+    if (hold) hold.position.set(hx, hy, hz);
+    aimArm(R, 0.26 * ax, -.27, -.14, hx, hy - 0.055, hz + 0.015, -0.12);
+    L.visible = false;
+  }
 }
 
 export function setViewWeapon(vm, mesh, id) {
@@ -162,26 +214,50 @@ export function setViewWeapon(vm, mesh, id) {
   vm.userData.id = id || 'fists';
   vm.userData.vmMesh = null;
   if (mesh && id && id !== 'fists') {
-    // Grip at origin, barrel +Z in model space. Camera forward is -Z, so yaw 180°.
+    // Grip at origin, barrel/blade along +Z in model space. Camera forward is -Z, so yaw PI.
     const wrap = new THREE.Group();
     mesh.visible = true;
     wrap.add(mesh);
-    wrap.rotation.y = Math.PI;
-    // Nudge so the grip sits in the right hand, barrel toward the crosshair.
-    const melee = isMelee(id);
-    if (melee) {
-      wrap.rotation.set(0.15, Math.PI, 0.15);
-      wrap.position.set(.02, -.02, -.02);
+
+    if (id === 'medkit') {
+      // Hold upright by top handle, red cross facing slightly inward so it reads clearly
+      wrap.rotation.set(0.35, Math.PI + 0.45, 0.05);
+      wrap.position.set(0, -0.02, 0);
+      wrap.scale.setScalar(0.85);
+    } else if (id === 'grenade') {
+      // Pipe bomb upright in hand, fuse visible at top
+      wrap.rotation.set(-0.35, Math.PI + 0.3, 0.15);
+      wrap.position.set(0, -0.01, -0.02);
+      wrap.scale.setScalar(1.05);
+    } else if (id === 'chainsaw') {
+      wrap.rotation.set(-0.10, Math.PI + 0.18, -0.05);
+      wrap.position.set(0, 0.01, 0.02);
+      wrap.scale.setScalar(0.78);
+    } else if (isMelee(id)) {
+      // Angle melee weapon UP and slightly inward so the full blade/bat/axe head is clearly visible
+      const longBlade = /longsword|katana/.test(id);
+      const wideHead = /pan|axe|tomahawk/.test(id);
+      wrap.rotation.set(0.82, Math.PI + 0.28, wideHead ? 0.35 : 0.18);
+      wrap.position.set(0, -0.02, -0.02);
+      wrap.scale.setScalar(longBlade ? 0.78 : 0.88);
+    } else if (isTwoHand(id)) {
+      // Long guns & SMGs: slight inward cant toward center crosshair so receiver + barrel read cleanly
+      const veryLong = /sniper|harpoon|shotgun|rifle|saw|lever|crossbow/.test(id);
+      const bulky = /minigun|flamer|launcher/.test(id);
+      wrap.rotation.set(0.03, Math.PI - 0.06, 0.01);
+      wrap.position.set(0, 0.01, veryLong ? -0.03 : 0.01);
+      wrap.scale.setScalar(bulky ? 0.82 : (veryLong ? 0.88 : 0.96));
     } else {
-      wrap.position.set(0, -.015, 0.02);
+      // 1H guns (pistol, revolver, handcannon): crisp FPS angle showing side profile + sights
+      wrap.rotation.set(0.03, Math.PI - 0.10, 0.01);
+      wrap.position.set(0, 0.01, -0.01);
+      wrap.scale.setScalar(1.18);
     }
-    // Slightly oversized so the model reads in first person without filling the screen.
-    const long = /sniper|rifle|shotgun|saw|lever|harpoon|minigun|flamer|launcher|crossbow|auto12/.test(id);
-    wrap.scale.setScalar(long ? 1.05 : 1.15);
+
     hold.add(wrap);
     vm.userData.vmMesh = mesh;
   }
-  poseIdle(vm, id, 0);
+  poseIdle(vm, id, 0, vm.userData.ax || 1);
 }
 
 export function updateViewmodel(vm, o) {
@@ -190,26 +266,28 @@ export function updateViewmodel(vm, o) {
   const aim = !!o.aim, moving = o.moving || 0, reload = o.reload || 0, atk = o.atk || 0;
   const id = vm.userData.id || 'fists';
   const melee = isMelee(id);
-  poseIdle(vm, id, t);
+  const cam = o.cam;
+  const ax = cam && cam.aspect ? Math.min(1, Math.max(0.42, cam.aspect / 1.35)) : 1;
+  vm.userData.ax = ax;
+
+  poseIdle(vm, id, t, ax);
   // Walk bob + subtle sway
   const bob = Math.sin(t * 9) * .012 * Math.min(1, moving);
-  const sway = Math.sin(t * 1.3) * .006;
-  // Aimed: gun toward the center, slightly in
-  const px = aim ? 0.02 : 0;
-  const py = (aim ? 0.04 : 0) + bob;
-  const pz = aim ? 0.06 : 0;
+  const sway = Math.sin(t * 1.3) * .005;
+  // Aimed: pull gun smoothly toward center sights
+  const px = aim ? -0.05 * ax : 0;
+  const py = (aim ? 0.035 : 0) + bob;
+  const pz = aim ? 0.05 : 0;
   // Melee swing
   let swing = 0;
   if (melee && atk > 0 && o.rate) swing = -1.15 + (atk / o.rate) * 2.3;
   // Reload dip
   const dip = reload > 0 ? .35 : 0;
   vm.position.set(px, py - dip * .15, pz);
-  vm.rotation.set((aim ? -0.04 : 0) + swing * 0.35 + (reload > 0 ? .45 : 0) + sway * 0.4, sway, 0);
-
+  vm.rotation.set((aim ? -0.03 : 0) + swing * 0.35 + (reload > 0 ? .45 : 0) + sway * 0.4, sway, 0);
 
   // Wall pull: never let the weapon poke through a wall.
   vm.userData.wallD = 99;
-  const cam = o.cam;
   let pull = 0;
   if (o.wallDist != null && !(cam && o.walls)) {
     vm.userData.wallD = o.wallDist;
