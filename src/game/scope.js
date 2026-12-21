@@ -1,7 +1,7 @@
 // v1.9.280: Call of Duty-style Scope / ADS for first person.
 //  * a round scope button (crosshair icon) sits cleanly to the left of ROLL with zero overlap against JUMP, ✋, ROLL,
 //    FIRE, reload, minimap, or weapon bar on both landscape and portrait phones.
-//  * #scopeLens sits BELOW #touch and #hud (z-index: 2, right after #gl) with pointer-events: none so all touch buttons
+//  * #scopeLens sits ABOVE #gl and the Quiet Falls #mpt canvas (z-index: 3) and BELOW #touch and #hud (z-index: 4, right after #gl) with pointer-events: none so all touch buttons
 //    (FIRE, Scope, joystick, RUN, CRCH, ROLL, JUMP) remain 100% bright, crisp, and tappable while scoped in.
 //  * sniper in first person while aiming = full zoomed scope: FOV 17 deg, slower look, scope-lens overlay,
 //    the viewmodel hidden. Other guns = ADS pose + ~1.5x zoom.
@@ -23,7 +23,7 @@ function ensure() {
 #btnScope.show{display:block}
 #btnScope.on{background:rgba(255,170,40,.52);border-color:#ffd27a;box-shadow:0 0 12px rgba(255,190,80,.8)}
 #btnScope svg{width:64%;height:64%;display:block;margin:18% auto;pointer-events:none}
-#scopeLens{position:absolute;inset:0;pointer-events:none;z-index:2;display:none;overflow:hidden}
+#scopeLens{position:absolute;inset:0;pointer-events:none;z-index:4;display:none;overflow:hidden} /* v1.9.281: above Quiet Falls #mpt (z 3), below #touch (5) / #hud (6) */
 #scopeLens.on{display:block}
 #scopeLens .lens{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;
   box-shadow:0 0 0 6px #050505,0 0 0 9999px rgba(0,0,0,.96),inset 0 0 40px 10px rgba(0,0,0,.55)}
