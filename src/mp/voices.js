@@ -44,7 +44,7 @@ const ALIAS = { male: 'miles', female: 'sia', m: 'miles', f: 'sia' };
 // Voices with a complete 48-line Say clip set in this build.
 // Others stay in the catalog as Coming soon until ElevenLabs credits refill.
 // Resume: /workspace/atq-sayvoices-audio/PROGRESS.txt and docs/SAY_VOICES_RESUME.md
-export const READY_VOICES = ['jamal', 'miles', 'sia'];
+export const READY_VOICES = ['jamal', 'miles', 'jett', 'jthomas', 'jarnathan', 'sia', 'ivanna', 'sabrina', 'kayla', 'katie'];
 
 const byId = Object.fromEntries(VOICES.map(v => [v.id, v]));
 
