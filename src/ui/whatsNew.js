@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.282 update
+export const HIGHLIGHTS = [ // v1.9.283 update
+  { ic: '🎛️', b: 'Choose your own controls', s: 'Settings, then Controls, now lets you pick a layout: Classic (the original, still the default), Left-handed (mirrored), or Compact / Pro with a FIRE button on both sides. You can also change button size, button opacity, look sensitivity, invert look up and down, and choose tap to shoot or hold to fire. Your choices are saved and work in Story, Survival, and Quiet Falls.' },
   { ic: '🎮', b: 'Controller buttons fixed in Quiet Falls', s: 'Fixed PS4 and Xbox controller buttons working in Quiet Falls multiplayer.' },
   { ic: '🔭', b: 'Sniper scope fixed in Quiet Falls', s: 'Fixed sniper scope lens showing cleanly in Quiet Falls with all touch controls visible on top.' },
   { ic: '🎯', b: 'Scope controls, Quiet Falls 1P & run-and-heal fixes', s: 'Touch buttons now stay bright and tappable above the sniper scope, the scope button sits clear of JUMP, first-person weapons and hands show cleanly in Quiet Falls, you can reload and use health while running, and Story Mode sits right under Continue with full Chapter Select.' },
