@@ -138,7 +138,7 @@ export function renderHud(pop) {
   hudEl.classList.toggle('on', !!want); if (!want) return;
   const p = myRank();
   hudEl.style.setProperty('--rk', p.tier.c); hudEl.style.setProperty('--rkd', p.tier.d);
-  hudEl.innerHTML = `<span class="rkRow">${badgeHTML(p.lv)}${rankedBadgeHTML(false)}</span>` + `<span class="rkHb"><i style="width:${Math.round(p.pct * 100)}%"></i></span>`;
+  hudEl.innerHTML = `<span class="rkRow">${badgeHTML(p.lv)}</span>` + `<span class="rkHb"><i style="width:${Math.round(p.pct * 100)}%"></i></span>`;
   if (pop) { hudEl.classList.remove('pop'); void hudEl.offsetWidth; hudEl.classList.add('pop'); }
 }
 /** profile card markup: badge with tier name + XP bar */

@@ -1,3 +1,4 @@
+import { getRank } from './ranked.js'; // AQG-212
 // Transport layer for the multiplayer lobby. Phase 1 = BroadcastChannel (two tabs / windows of the same browser, zero cost, zero servers).
 // The Net class only talks to a "transport" with send()/onmessage, so Supabase Realtime (or a game server) can be swapped in later without touching the lobby.
 export class BroadcastTransport {
@@ -39,6 +40,7 @@ export class Net {
     const now = performance.now(); const withLook = !!(full || to || sig !== this._lookSig || now - this._lookAt > 20000);
     if (withLook && !to) { this._lookSig = sig; this._lookAt = now; }
     const m = { k: 'hello', id: this.id, uid: this.me.uid || null, role: this.me.role || null, name: this.me.name, clan: this.me.clan || null, safe: this.me.safe || null, to }; if (this.me.ct) m.ct = this.me.ct; // AQG-160 clan turf claims (tiny) ride the hello if (this.me.rk) m.rk = this.me.rk | 0; // AQG-127 rank level rides the existing hello (no extra messages)
+    try { const R = getRank(); if (R && R.played && R.tier) { const sh = R.division ? (R.tier.name[0] + (R.division === 'III' ? '3' : R.division === 'II' ? '2' : '1')) : 'L'; m.rr = R.tier.id + '|' + sh; this.me.rr = m.rr; } else { this.me.rr = ''; } } catch (e) { /* ranked badge */ } // AQG-212 // AQG-212 ranked badge rides the existing hello (older clients ignore it)
     if (withLook) m.look = this.me.look; else m.lk = 1; if (need) m.need = 1; // lk: "look unchanged, keep the one you have"
     this._send(m, false);
   }
@@ -62,6 +64,7 @@ export class Net {
     if (p && p.away && (m.k === 'st' || (m.k === 'away' && !m.on))) { p.away = false; try { this.onAway && this.onAway(p, false); } catch (e) { /* tag */ } } // back from the background
     if (m.k === 'hello') { const nr = Math.floor(+m.rk || 0); const rk = nr >= 1 && nr <= 1000 ? nr : 0; if (p && (p.rk | 0) !== rk) { p.rk = rk; if (p.ann && this.onRank) { try { this.onRank(p); } catch (e) { /* tag */ } } } else if (!p) this._rk0 = rk; } // AQG-127: a rank change alone only re-draws the nametag
     if (m.k === 'hello') { const fresh = !p; if (!p) { p = { id: m.id, seen: 0, rk: this._rk0 | 0 }; this.peers.set(m.id, p); } const nameChanged = !fresh && p.name !== m.name; p.name = m.name; p.clan = m.clan || null; p.safe = m.safe || null; /* AQG-89 safehouse id + boards */ p.ct = m.ct || null; /* AQG-160 clan turf */ p.uid = m.uid || p.uid || null; p.role = m.role || p.role || null; p.seen = performance.now(); const changed = (!m.lk && JSON.stringify(p.look) !== JSON.stringify(m.look)) || JSON.stringify(p._clanSig) !== JSON.stringify(m.clan || null) || nameChanged; if (!m.lk) p.look = m.look; p._clanSig = m.clan || null; const needLook = !!(m.lk && !p.look); if (fresh || m.need || needLook) this.hello(m.id, true, needLook); if (needLook) return; if ((fresh || changed || !p.ann) && this.onHello) { p.ann = true; this.onHello(p); } } // p.ann: a hello that arrived before the town finished loading (onHello not set yet) is replayed by the next periodic hello
+    if (m.k === 'hello' && p) { const rr = typeof m.rr === 'string' ? m.rr.slice(0, 16) : ''; if ((p.rr || '') !== rr) { p.rr = rr; if (p.ann && this.onRank) { try { this.onRank(p); } catch (e) { /* tag */ } } } } // AQG-212 ranked badge change re-draws the nametag
     else if (m.k === 'st') { if (!p) { const w = this._ask || (this._ask = new Map()), now = performance.now(); if (now - (w.get(m.id) || 0) > 2000) { w.set(m.id, now); this.hello(m.id, true, true); } return; } p.seen = performance.now(); p.s = m.s; p.sAt = performance.now(); }
     else if (m.k === 'bye') { if (p) { this.peers.delete(m.id); this.onLeave && this.onLeave(p); } }
     else if (m.k === 'car') { this.onCar && this.onCar(m.c, m.id); }

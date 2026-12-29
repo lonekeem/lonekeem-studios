@@ -406,7 +406,21 @@ export function attachClanBadge(av, clan, THREE) {
 
 // Head nametag canvas: name plus optional [TAG] and a tiny banner.
 // AQG-126: staff get a verified-style check right after the name (red = Admin, blue = Moderator).
-export function drawNameTag(g, w, h, name, clan, role) {
+// AQG-212: optional ranked badge (tier shield + short label like B1) on the same line, right after the name.
+const RANKED_TIERS = { bronze: ['#e0a15a', '#6b3e12'], silver: ['#d5dbe3', '#5c6770'], gold: ['#f2c14e', '#8a6410'], platinum: ['#7fd4c8', '#1d6b62'], diamond: ['#7ec8ff', '#1a4f86'], master: ['#c58bff', '#5a2a93'], legend: ['#ffd34d', '#8a6200'] };
+const RANKED_SHIELD = 'M12 1.8l8 3.2v6.2c0 5.2-3.4 8.6-8 10.6-4.6-2-8-5.4-8-10.6V5z';
+export function parseRankedBadge(rr) {
+  const m = /^(bronze|silver|gold|platinum|diamond|master|legend)\|([A-Z][0-9]?)$/.exec(String(rr || ''));
+  return m ? { tier: m[1], text: m[2] } : null;
+}
+function drawRankedShield(g, x, y, size, tier) {
+  const [c, d] = RANKED_TIERS[tier] || RANKED_TIERS.bronze;
+  g.save(); g.translate(x, y - size / 2); g.scale(size / 24, size / 24);
+  const path = new Path2D(RANKED_SHIELD);
+  g.fillStyle = c; g.fill(path); g.strokeStyle = d; g.lineWidth = 1.6; g.stroke(path);
+  g.restore();
+}
+export function drawNameTag(g, w, h, name, clan, role, ranked) {
   g.clearRect(0, 0, w, h);
   const tag = clan && String(clan.tag || '').slice(0, 5);
   const two = !!tag;
@@ -417,28 +431,57 @@ export function drawNameTag(g, w, h, name, clan, role) {
   if (g.roundRect) { g.beginPath(); g.roundRect(8, y0, w - 16, hh, rr); g.fill(); } else g.fillRect(8, y0, w - 16, hh);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const shift = staff && !two ? 10 : 0;
+  const rbPre = parseRankedBadge(ranked);
+  let rbW = 0;
+  if (rbPre) { g.save(); g.font = '800 17px system-ui,sans-serif'; rbW = 22 + 3 + g.measureText(rbPre.text).width + 8 + 6; g.restore(); }
+  const rshift = rbW / 2; // make room so the name + badge sit together, centered
   if (two) {
     if (clan.banner) {
       g.save(); g.translate(16, y0 + 10); drawBanner(g, clan.banner, 28, 36); g.restore();
     }
-    g.fillStyle = '#d9b44a'; g.font = '700 22px system-ui,sans-serif'; g.fillText('[' + tag + ']', w / 2 + 10, y0 + 24);
+    g.fillStyle = '#d9b44a'; g.font = '700 22px system-ui,sans-serif'; g.fillText('[' + tag + ']', w / 2 + 10 - rshift, y0 + 24);
     g.fillStyle = '#fff';
     g.font = '600 26px system-ui,sans-serif';
-    const cx = staff ? w / 2 + 10 - 12 : w / 2 + 10;
+    const cx = (staff ? w / 2 + 10 - 12 : w / 2 + 10) - rshift;
     g.fillText(nm, cx, y0 + 50);
     if (staff) drawCheck(g, Math.min(w - 22, cx + g.measureText(nm).width / 2 + 19), y0 + 50, 12, role);
   } else {
     g.fillStyle = '#fff';
     g.font = '600 28px system-ui,sans-serif';
-    const cx = w / 2 - shift;
+    const cx = w / 2 - shift - rshift;
     g.fillText(nm, cx, y0 + hh / 2 + 1);
     if (staff) drawCheck(g, Math.min(w - 22, cx + g.measureText(nm).width / 2 + 20), y0 + hh / 2 + 1, 13, role);
+  }
+  const rb = parseRankedBadge(ranked);
+  if (rb) {
+    // Same line as the name, just to its right (after the staff check if there is one).
+    const lineY = two ? y0 + 50 : y0 + hh / 2 + 1;
+    const nameCx = two ? (staff ? w / 2 + 10 - 12 : w / 2 + 10) : (w / 2 - shift);
+    g.font = two ? '600 26px system-ui,sans-serif' : '600 28px system-ui,sans-serif';
+    let right = nameCx + g.measureText(nm).width / 2;
+    if (staff) right += 24;
+    const size = 22;
+    g.font = '800 17px system-ui,sans-serif';
+    const tw = g.measureText(rb.text).width;
+    const bw = size + 3 + tw + 8;
+    let x = right + 6;
+    if (x + bw > w - 10) x = w - 10 - bw;
+    if (x < 10) x = 10;
+    const [c] = RANKED_TIERS[rb.tier] || RANKED_TIERS.bronze;
+    g.fillStyle = 'rgba(0,0,0,.55)';
+    if (g.roundRect) { g.beginPath(); g.roundRect(x, lineY - 12, bw, 24, 8); g.fill(); } else g.fillRect(x, lineY - 12, bw, 24);
+    g.strokeStyle = c; g.lineWidth = 1.5;
+    if (g.roundRect) { g.beginPath(); g.roundRect(x, lineY - 12, bw, 24, 8); g.stroke(); }
+    drawRankedShield(g, x + 4, lineY, size, rb.tier);
+    g.fillStyle = c; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillText(rb.text, x + 4 + size + 3, lineY + 1);
+    g.textAlign = 'center';
   }
 }
 
 // AQG-118: optional player title, a small subtle gold line just above the name plate (same world size per pixel as the name).
 const TITLE_H = 24;
-export function nameTagSprite(THREE, name, clan, role, title, rk) {
+export function nameTagSprite(THREE, name, clan, role, title, rk, rr) {
   const two = !!(clan && clan.tag) || role === 'admin' || role === 'moderator';
   const ttl = String(title || '').replace(/[<>]/g, '').slice(0, 20);
   const lv = netLv(rk); // AQG-127 rank badge shares the strip above the plate with the title: [emblem Lv 12] Title
@@ -446,7 +489,7 @@ export function nameTagSprite(THREE, name, clan, role, title, rk) {
   const c = document.createElement('canvas'); c.width = 256; c.height = base + extra;
   const g = c.getContext('2d');
   if (ttl || lv) { // draw the plate into the lower part, rank + title in the strip above it
-    const off = document.createElement('canvas'); off.width = 256; off.height = base; drawNameTag(off.getContext('2d'), 256, base, name, clan, role);
+    const off = document.createElement('canvas'); off.width = 256; off.height = base; drawNameTag(off.getContext('2d'), 256, base, name, clan, role, rr);
     g.drawImage(off, 0, extra);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 17px system-ui,sans-serif';
     let bw = 0; if (lv) { g.save(); g.font = '800 15px system-ui,sans-serif'; bw = Math.ceil(g.measureText('Lv ' + lv).width + 32); g.restore(); }
@@ -457,10 +500,10 @@ export function nameTagSprite(THREE, name, clan, role, title, rk) {
       g.fillStyle = 'rgba(0,0,0,.55)'; if (g.roundRect) { g.beginPath(); g.roundRect(x, 2, tw, 20, 9); g.fill(); } else g.fillRect(x, 2, tw, 20);
       g.fillStyle = '#f3d27a'; g.save(); g.beginPath(); g.rect(x, 0, tw, 24); g.clip(); g.fillText(ttl, x + tw / 2, 12.5); g.restore();
     }
-  } else drawNameTag(g, c.width, c.height, name, clan, role);
+  } else drawNameTag(g, c.width, c.height, name, clan, role, rr);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  const k = .55 / 256; s.scale.set(.55, k * (base + extra), 1); s.renderOrder = 20; s.userData.clanTag = two; s.userData.role = role || null; s.userData.title = ttl || null; s.userData.rk = lv || 0;
+  const k = .55 / 256; s.scale.set(.55, k * (base + extra), 1); s.renderOrder = 20; s.userData.clanTag = two; s.userData.role = role || null; s.userData.title = ttl || null; s.userData.rk = lv || 0; s.userData.rr = parseRankedBadge(rr) ? rr : null;
   if (ttl || lv) s.center && s.center.set(.5, (base / 2) / (base + extra)); // keep the name plate where it was; the title sits above it
   return s;
 }
