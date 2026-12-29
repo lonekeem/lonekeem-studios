@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.285 update
+export const HIGHLIGHTS = [ // v1.9.286 update
+  { ic: '🎙️', b: '7 more player voices for Say lines', s: 'All 10 player voices can now be picked for Say lines: Jamal, Miles, Jett, J. Thomas and Jarnathan for guys, and Sia, Ivanna, Sabrina, Kayla and Katie for girls. Play as Keem still always uses the Jamal voice.' },
   { ic: '🎛️', b: 'Button size limit', s: 'The button size slider in Settings, then Controls, now stops at the largest size where the touch buttons do not overlap, in Classic, Left-handed and Compact / Pro. If you had picked a bigger size before, it is lowered to that size.' },
   { ic: '🧟', b: 'New zombie types', s: 'Three new zombies now mix in with the ones you know, in Story, Survival and Quiet Falls: a fast Runner in a torn hoodie, a huge slow Tank in a construction vest with three times the health and harder hits, and a hunched Crawler in a hospital gown that sneaks up on you. In multiplayer everyone sees the same type.' },
   { ic: '🧟', b: 'New zombie types', s: 'Three new zombies now mix in with the ones you know, in Story, Survival and Quiet Falls: a fast Runner in a torn hoodie, a huge slow Tank in a construction vest with three times the health and harder hits, and a hunched Crawler in a hospital gown that sneaks up on you. In multiplayer everyone sees the same type.' },
