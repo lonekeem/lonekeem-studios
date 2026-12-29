@@ -89,10 +89,17 @@ export function voicesFor(gender, opts) {
   return list;
 }
 
-/** Existing male/female hashed clips for mission player replies (new per-voice mission takes are not in this build). */
-export function missionWho(voice) {
+/** Old generic male/female hashed clips for mission player replies (fallback if a per-voice clip is missing). */
+export function missionFallbackWho(voice) {
   const v = voiceOf(voice);
   return (v && v.gender === 'female') ? 'female' : 'male';
+}
+
+/** Per-voice mission player replies: the chosen Say voice slug (Play as Keem resolves to Jamal upstream). */
+export function missionWho(voice) {
+  const v = voiceOf(voice);
+  if (v && voiceReady(v.id)) return v.id;
+  return missionFallbackWho(voice);
 }
 
 function settingsVoice() {

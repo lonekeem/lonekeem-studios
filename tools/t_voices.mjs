@@ -28,7 +28,8 @@ ok('ready-only female is all 5', voicesFor('female', { readyOnly: true }).map(v 
 ok('new voice clips used', clipName('kayla','behind') === 'qc/kayla_behind' && clipName('jett','hi') === 'qc/jett_hi');
 ok('ready clip stays', clipName('jamal','behind') === 'qc/jamal_behind' && clipName('sia','yes') === 'qc/sia_yes');
 ok('coming-soon preview keeps its clip', previewName('kayla') === 'qc/kayla_preview' && previewName('jett') === 'qc/jett_preview');
-ok('mission replies use male/female', missionWho('jamal') === 'male' && missionWho('sia') === 'female' && missionWho('kayla') === 'female' && missionWho('miles') === 'male');
+ok('mission replies use chosen voice', missionWho('jamal') === 'jamal' && missionWho('sia') === 'sia' && missionWho('katie') === 'katie' && missionWho('jett') === 'jett');
+ok('mission aliases map to miles/sia', missionWho('male') === 'miles' && missionWho('female') === 'sia');
 ok('saved ready female sia kept', resolveVoice({ base: 'mp_f1', voice: 'sia' }) === 'sia');
 ok('READY_VOICES is all 10', READY_VOICES.length === 10);
 

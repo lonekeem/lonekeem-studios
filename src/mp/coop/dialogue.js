@@ -3,7 +3,7 @@
 // Does not touch #touch or #dlg (story box). Lives under #coopUI / #mpt.
 import { vhash } from '../../audio.js';
 import { qcVoiceOf } from '../town/quickchat.js';
-import { missionWho } from '../voices.js';
+import { missionWho, missionFallbackWho } from '../voices.js';
 
 const CSS = `#mpDlg{position:absolute;left:50%;top:max(52px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);pointer-events:auto;z-index:40;width:min(520px,calc(100% - 24px));max-height:calc(100% - 100px);display:none;flex-direction:column;gap:6px;background:linear-gradient(#1d2b22f4,#121a15f4);border:1px solid #ffd34a88;border-radius:16px;padding:10px 12px 12px;box-shadow:0 8px 28px #000a;color:#fff;font-family:system-ui,sans-serif;box-sizing:border-box;overflow:auto}
 #mpDlg.on{display:flex}#mpDlg .who{font:800 12px system-ui;letter-spacing:.16em;color:#ffd34a;text-transform:uppercase;flex:none}
@@ -58,7 +58,17 @@ export function mountDialogue(T, { net, aud } = {}) {
       if (voiced !== key) {
         voiced = key;
         if (say && aud && aud.voice) {
-          Promise.resolve(aud.voice(pVoice, say)).then(dur => {
+          // Use the chosen voice's clip; if that file is missing, fall back to the old male/female clip.
+          const fb = missionFallbackWho(pVoice);
+          const has = (who) => Promise.resolve(aud.load('v/' + vhash(who + '|' + say))).then(buf => !!buf).catch(() => false);
+          const pick = (pVoice !== fb && aud.load)
+            ? has(pVoice).then(ok => {
+              if (ok) return pVoice;
+              // Old generic male/female clip if it exists, otherwise the default voice for that gender (Miles / Sia).
+              return has(fb).then(ok2 => (ok2 ? fb : (fb === 'female' ? 'sia' : 'miles')));
+            })
+            : Promise.resolve(pVoice);
+          pick.then(who => aud.voice(who, say)).then(dur => {
             const wait = Math.max(180, ((dur || 0) * 1000) + 120);
             setTimeout(() => { try { aud.voice(st.who, talk.reply); } catch (e) { /* ignore */ } }, wait);
           }).catch(() => { try { aud.voice(st.who, talk.reply); } catch (e) { /* ignore */ } });
