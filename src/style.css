@@ -1662,3 +1662,37 @@ html.atq-css-land #title .mm #btnInfectionMenu .infNewChip{font-size:8px;padding
 #title .mm #btnGunGameMenu:hover,#title .mm #btnGunGameMenu:active,#title .mm #btnGunGameMenu.open{background:linear-gradient(180deg,#fff1b8,#ffb703);color:#1b1404}
 #title .mm #btnGunGameMenu .ggNewChip{position:absolute;right:8px;top:5px;padding:2px 7px;border-radius:999px;background:#1b1404;color:#ffd34a;font:900 10px/1.3 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none}
 @media (min-aspect-ratio:4/3) and (max-height:560px){#title .menu.mm:has(.mpane.on) #btnGunGameMenu .ggNewChip{font-size:8px;padding:1px 5px;right:5px;top:3px}}
+
+/* ===== Selectable control layouts (Settings -> Controls). Classic = no body class and none of these rules, so the locked classic layout is pixel-identical. ===== */
+#tAtk2{display:none}
+#ctlOpts{border:1px solid rgba(127,212,154,.35);border-radius:12px;padding:10px;margin:0 0 12px;background:rgba(6,18,10,.45)}
+#ctlOpts .coLbl{font:700 14px system-ui,sans-serif;color:#cfeeda;margin:0 0 6px}
+.coPresets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.coP{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;margin:0;border-radius:10px;min-height:0}
+.coP svg{width:100%;height:auto;max-height:70px;background:rgba(0,0,0,.35);border-radius:6px}
+.coP svg rect,.coP svg circle{fill:rgba(127,212,154,.6)}.coP svg .fr{fill:rgba(210,60,60,.8)}.coP svg .st{fill:rgba(220,235,225,.25);stroke:rgba(220,235,225,.6)}
+.coP b{font:700 13px system-ui,sans-serif}.coP i{font:600 11px system-ui,sans-serif;font-style:normal;opacity:.75}
+.coP.on{border-color:#ffd54a;box-shadow:0 0 0 2px rgba(255,213,74,.55)}
+.coP.on i{color:#ffd54a;opacity:1}
+#ctlOpts .coHint{margin:6px 0 8px}
+#ctlOpts .coGrid{margin:0}
+/* Left-handed: mirror of the classic layout (stick right, buttons + hand left, RUN/CRCH right) */
+body.ctl-lefty:not(.hudv2) #stickZone{left:auto;right:0}
+body.ctl-lefty:not(.hudv2) #stickBase{left:auto;right:max(40px, env(safe-area-inset-right, 0px), var(--atq-safe-right, 0px))}
+body.ctl-lefty:not(.hudv2) #lbtns{left:auto;right:max(12px, env(safe-area-inset-right, 0px), var(--atq-safe-right, 0px));align-items:flex-end}
+body.ctl-lefty:not(.hudv2) #tbtns{right:auto;left:max(14px, env(safe-area-inset-left, 0px), var(--atq-safe-left, 0px))}
+body.ctl-lefty:not(.hudv2) #tAtk{right:auto;left:40px}body.ctl-lefty:not(.hudv2) #tAim{right:auto;left:0}
+body.ctl-lefty:not(.hudv2) #tReload{right:auto;left:140px}body.ctl-lefty:not(.hudv2) #tRoll{right:auto;left:132px}
+body.ctl-lefty:not(.hudv2) #tJump{right:auto;left:82px}body.ctl-lefty:not(.hudv2) #tUse{right:auto;left:12px}
+/* Compact / Pro: classic right cluster kept, plus a second FIRE on the left just above the joystick */
+body.ctl-pro:not(.hudv2) #tAtk2{display:block;position:absolute;pointer-events:auto;z-index:4;left:168px;bottom:88px}
+@media (orientation:portrait){body.ctl-pro:not(.hudv2) #tAtk2{left:max(56px, calc(env(safe-area-inset-left, 0px) + 56px), calc(var(--atq-safe-left, 0px) + 56px));bottom:176px}}
+body.ctl-lefty:not(.hudv2) #wbar{left:max(212px,calc(env(safe-area-inset-left) + 212px));right:max(176px,calc(env(safe-area-inset-right) + 176px))}
+/* Button size (only when changed from 1, so the default never gets a transform) */
+body.cs-scaled #touch #tbtns{transform:scale(var(--tbs,1));transform-origin:100% 100%}
+body.cs-scaled #touch #lbtns{transform:scale(var(--tbs,1));transform-origin:0 0}
+body.cs-scaled #touch #stickBase{transform:scale(var(--tbs,1));transform-origin:50% 100%}
+body.cs-scaled #touch #tAtk2{transform:scale(var(--tbs,1));transform-origin:0 100%}
+body.cs-scaled.ctl-lefty #touch #tbtns{transform-origin:0 100%}
+body.cs-scaled.ctl-lefty #touch #lbtns{transform-origin:100% 0}
+body.cs-scaled #btnScope{transform:scale(var(--tbs,1))}

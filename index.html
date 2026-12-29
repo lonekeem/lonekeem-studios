@@ -197,6 +197,7 @@
     <div id="lbtns"><button id="tRun" class="rb">RUN</button><button id="tCrouch" class="rb">CRCH</button></div>
     <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
     <div id="tbtns"><button id="tUse" class="rb">USE</button><button id="tJump" class="rb">JUMP</button><button id="tRoll" class="rb">ROLL</button><button id="tReload" class="rb">⟳</button><button id="tAtk" class="rb big">FIRE</button><button id="tAim" class="rb">AIM</button><button id="tSwap" class="rb">⇄</button><button id="tGren" class="rb">💣<small id="grenN2">0</small></button></div>
+    <button id="tAtk2" class="rb big" type="button" aria-label="Fire (left)">FIRE</button>
     <div id="lookRing"><i></i></div>
   </div>
   <div id="dlg"><div><div id="who"></div><div id="line"></div></div></div>
@@ -344,7 +345,23 @@
 </div>
 <div id="ctlset" class="screen hidden">
   <div class="panel wide">
-    <h2>Control Settings</h2>
+    <h2>Controls</h2>
+    <div id="ctlOpts">
+      <div class="coLbl">Layout</div>
+      <div class="coPresets" id="coPresets" role="radiogroup" aria-label="Control layout">
+        <button type="button" class="coP" data-p="classic" role="radio"><svg viewBox="0 0 160 74" aria-hidden="true"><rect x="6" y="6" width="22" height="10" rx="4"/><rect x="6" y="20" width="22" height="10" rx="4"/><circle cx="24" cy="56" r="13" class="st"/><circle cx="118" cy="52" r="14" class="fr"/><circle cx="100" cy="34" r="7"/><circle cx="86" cy="56" r="7"/><circle cx="136" cy="26" r="7"/><circle cx="140" cy="64" r="5"/></svg><b>Classic</b><i>Default</i></button>
+        <button type="button" class="coP" data-p="lefty" role="radio"><svg viewBox="0 0 160 74" aria-hidden="true"><rect x="132" y="6" width="22" height="10" rx="4"/><rect x="132" y="20" width="22" height="10" rx="4"/><circle cx="136" cy="56" r="13" class="st"/><circle cx="42" cy="52" r="14" class="fr"/><circle cx="60" cy="34" r="7"/><circle cx="74" cy="56" r="7"/><circle cx="24" cy="26" r="7"/><circle cx="20" cy="64" r="5"/></svg><b>Left-handed</b><i>Mirrored</i></button>
+        <button type="button" class="coP" data-p="pro" role="radio"><svg viewBox="0 0 160 74" aria-hidden="true"><rect x="6" y="6" width="22" height="10" rx="4"/><rect x="6" y="20" width="22" height="10" rx="4"/><circle cx="24" cy="58" r="12" class="st"/><circle cx="62" cy="52" r="11" class="fr"/><circle cx="118" cy="52" r="14" class="fr"/><circle cx="136" cy="26" r="7"/><circle cx="100" cy="34" r="7"/><circle cx="86" cy="56" r="7"/><circle cx="140" cy="64" r="5"/></svg><b>Compact / Pro</b><i>Fire on both sides</i></button>
+      </div>
+      <p class="small coHint" id="coHint"></p>
+      <div class="cgrid coGrid">
+        <label>Button size <input type="range" id="coSize" min="0.8" max="1.3" step="0.05"></label>
+        <label>Button opacity <input type="range" id="coOp" min="0.3" max="1" step="0.05"></label>
+        <label>Look sensitivity <input type="range" id="coSens" min="0.3" max="2" step="0.1"></label>
+        <label class="chk"><input type="checkbox" id="coInv"> Invert look Y (up/down)</label>
+        <label>Fire mode <select id="coFire"><option value="hold">Hold to fire (keep firing while held)</option><option value="tap">Tap to shoot (one shot per tap)</option></select></label>
+      </div>
+    </div>
     <div class="cgrid">
       <label class="chk"><input type="checkbox" id="cHud"> New thumb-arc button layout + extra Swap/Grenade buttons (off = classic v1.9.7 layout)</label>
       <label class="chk"><input type="checkbox" id="cSmooth"> Smooth movement (acceleration + blended walk/run; off = classic v1.9.7 feel)</label>

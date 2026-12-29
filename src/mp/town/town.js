@@ -160,6 +160,7 @@ export async function enterTown({ look, onExit, room = 'town', solo = false, loc
   const panel = el('div', { cls: 'panel' }); const pausePanel = el('div', { cls: 'pausep' });
   let wantUse = false, wantAlt = false, wantHit = false, hitHeld = false, chan = false, fp = false, driveFp = false, fpPitch = -0.12, lookPitch = -0.12, aimZoom = false; const drv = { gas: 0, brake: 0, l: 0, r: 0 };
   const SET = (() => { let q = {}; try { q = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {}; } catch (e) { /* ignore */ } return Object.assign({ ctl: 'twin', sens: 1, hand: 'right', stick: 'float', invertY: false, padSens: 1, padDead: .15, hudv2: false, assist: 0, autoFire: false }, q); })();
+  addEventListener('atq:settings', () => { try { const q = JSON.parse(localStorage.getItem('atq3.settings') || '{}') || {}; for (const k of Object.keys(q)) SET[k] = q[k]; } catch (e) { /* ignore */ } }); // Settings -> Controls changes apply instantly in Quiet Falls
   // reuse the story game's own Input when the story game is loaded (one set of listeners on the shared buttons); else a standalone Input on a tiny shim
   try { if (window.__atq && window.__atq.evictStoryGame) window.__atq.evictStoryGame(); } catch (e) { /* evict story */ }
   try {

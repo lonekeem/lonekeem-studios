@@ -40,10 +40,10 @@ import { syncFpsFromSettings } from './ui/fps.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEF = { vol: 0.9, auto: true, music: 0.6, text: 1, subs: true, playSubs: false, gore: true, lang: 'on', qteEasy: false, still: false, hints: true, qual: 'auto', sens: 1, fp: false, sfxVol: 1, voiceVol: 1, voices: true, qcVoice: 'male', showFps: false,
-  ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, padVib: true, btnLay: {}, hudv2: false, smoothMove: false, ctlRev: 0 };
+  ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, padVib: true, btnLay: {}, hudv2: false, smoothMove: false, ctlRev: 0, ctlPreset: 'classic', fireMode: 'hold' };
 const LS = (() => { try { const k = '__t'; localStorage.setItem(k, 1); localStorage.removeItem(k); return localStorage; } catch { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
 let _saved = {}; try { _saved = JSON.parse(LS.getItem('atq3.settings') || '{}') || {}; } catch {}
-const S = Object.assign({}, DEF, _saved); const saveS = () => LS.setItem('atq3.settings', JSON.stringify(S));
+const S = Object.assign({}, DEF, _saved); const saveS = () => { LS.setItem('atq3.settings', JSON.stringify(S)); try { dispatchEvent(new CustomEvent('atq:settings')); } catch (e) { /* ignore */ } };
 // v1.9.10: controls go back to exactly how v1.9.7 played (classic HUD layout, stick, aim button, movement). One-time reset of every control setting saved by v1.9.8/v1.9.9; the new layout / smooth movement / schemes are opt-in under Settings -> Control scheme. Look sensitivity is kept.
 // v1.9.106: bump ctlRev to 3. Cloud settings sync could re-apply hudv2:true after the v1.9.10 reset because reloadSettings kept ctlRev but not hudv2 — that is what moved Keem's iPhone buttons. Locked by Keem's request: restore the classic v1.9.7 layout and do not let cloud (or an update) turn thumb-arc back on. The Settings checkbox still works if he turns it on himself.
 if (S.ctlRev !== 3) { Object.assign(S, { btnLay: {}, hudv2: false, ctlRev: 3 }); try { saveS(); } catch (e) { } }
@@ -722,7 +722,7 @@ $('#btnRetry').onclick = () => { showScreen(null); state = 'play'; save = loadSa
 $('#btnDeadQuit').onclick = () => { try { writeSave(LS, save); } catch (e) {} toTitle(); }; $('#btnEndTitle').onclick = toTitle;
 // ---------- settings ----------
 const bindS = (id, k, kind) => { const el = $(id); if (!el) return; if (kind === 'chk') { el.checked = !!S[k]; el.onchange = () => { S[k] = el.checked; saveS(); applyS(k); }; } else if (kind === 'sel') { el.value = S[k]; el.onchange = () => { S[k] = el.value; saveS(); applyS(k); }; } else { el.value = S[k]; el.oninput = () => { S[k] = +el.value; saveS(); applyS(k); }; } };
-function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); }
+function applyCtl() { try { layoutApi && layoutApi.refresh(); } catch (e) { } const b = document.body; b.classList.toggle('lefty', S.hand === 'left'); b.classList.toggle('simple', S.ctl === 'simple'); b.classList.toggle('hudv2', !!S.hudv2); { const u = document.getElementById('tUse'), a = document.getElementById('tAim'); if (u) u.textContent = S.hudv2 ? 'USE' : '✋'; if (a) a.textContent = S.hudv2 ? 'AIM' : '◎'; } b.style.setProperty('--tbs', S.btnScale || 1); b.style.setProperty('--tbo', S.btnOp ?? 1); /* selectable layouts: Classic adds no class */ const pre = S.hudv2 ? 'classic' : (S.ctlPreset === 'lefty' || S.ctlPreset === 'pro' ? S.ctlPreset : 'classic'); b.classList.toggle('ctl-lefty', pre === 'lefty'); b.classList.toggle('ctl-pro', pre === 'pro'); b.classList.toggle('cs-scaled', Math.abs((+S.btnScale || 1) - 1) > 0.001); b.dataset.fireMode = S.fireMode === 'tap' ? 'tap' : 'hold'; }
 function syncQualHint() { const el = $('#sQualHint'); if (el) el.textContent = qualHintText(S); }
 function syncQualOptions() {
   // AQG-145: only Auto / Low / High exist; map any legacy value onto them so the select never shows blank.
@@ -775,14 +775,26 @@ installGateSettings();
 // control settings screen (scheme, joystick, layout, sensitivity)
 const CTL_BINDS = () => { bindS('#cCtl', 'ctl', 'sel'); bindS('#cAuto', 'autoFire', 'chk'); bindS('#cAssist', 'assist'); bindS('#cStick', 'stick', 'sel'); bindS('#cHand', 'hand', 'sel'); bindS('#cBtn', 'btnScale'); bindS('#cOp', 'btnOp'); bindS('#cSens', 'sens'); bindS('#cPad', 'padSens'); bindS('#cDead', 'padDead'); bindS('#cInv', 'invertY', 'chk'); if (S.padVib === undefined) S.padVib = true; bindS('#cVib', 'padVib', 'chk'); /* PAD-HOOK */ bindS('#cHud', 'hudv2', 'chk'); bindS('#cSmooth', 'smoothMove', 'chk'); };
 CTL_BINDS();
+// Settings -> Controls: layout presets, size, opacity, look sensitivity, invert Y, fire mode (saved in atq3.settings, applied instantly)
+const CO_HINT = { classic: 'Classic: the original layout. Joystick left, buttons right, the yellow hand next to JUMP, RUN and CRCH on the left.', lefty: 'Left-handed: mirrored. Joystick on the right, buttons and the yellow hand on the left, RUN and CRCH on the right.', pro: 'Compact / Pro: the Classic layout plus a second FIRE button on the left, so you can shoot with either thumb.' };
+const coPreset = () => (S.ctlPreset === 'lefty' || S.ctlPreset === 'pro') ? S.ctlPreset : 'classic';
+const CO_SYNC = () => { const cur = coPreset(); document.querySelectorAll('#coPresets .coP').forEach(b => { const on = b.dataset.p === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); const h = $('#coHint'); if (h) h.textContent = CO_HINT[cur];
+  const set = (id, v) => { const e = $(id); if (e) { if (e.type === 'checkbox') e.checked = !!v; else e.value = v; } };
+  set('#coSize', S.btnScale || 1); set('#coOp', S.btnOp ?? 1); set('#coSens', S.sens || 1); set('#coInv', S.invertY); set('#coFire', S.fireMode === 'tap' ? 'tap' : 'hold');
+  // keep the older controls below in sync
+  set('#cBtn', S.btnScale || 1); set('#cOp', S.btnOp ?? 1); set('#cSens', S.sens || 1); set('#sSens', S.sens || 1); set('#cInv', S.invertY); };
+document.querySelectorAll('#coPresets .coP').forEach(b => b.onclick = () => { S.ctlPreset = b.dataset.p; if (S.ctlPreset !== 'classic' && S.hudv2) S.hudv2 = false; saveS(); applyCtl(); CO_SYNC(); CTL_BINDS(); });
+{ const rng = (id, k) => { const e = $(id); if (!e) return; e.oninput = () => { S[k] = +e.value; saveS(); applyS(k); CO_SYNC(); }; }; rng('#coSize', 'btnScale'); rng('#coOp', 'btnOp'); rng('#coSens', 'sens'); }
+{ const e = $('#coInv'); if (e) e.onchange = () => { S.invertY = e.checked; saveS(); applyS('invertY'); CO_SYNC(); }; }
+{ const e = $('#coFire'); if (e) e.onchange = () => { S.fireMode = e.value === 'tap' ? 'tap' : 'hold'; saveS(); applyS('fireMode'); CO_SYNC(); }; }
 $('#cCtl').addEventListener('change', () => { if (S.ctl === 'simple') { S.autoFire = true; S.assist = Math.max(S.assist || 0, 0.8); } else { S.autoFire = false; S.assist = 0; } saveS(); CTL_BINDS(); applyCtl(); });
 const padName = () => { const p = navigator.getGamepads ? [...navigator.getGamepads()].find(q => q && q.connected) : null; $('#cPadState').textContent = (p ? (padKind() === 'xbox' ? 'Xbox controller connected: ' : 'PlayStation controller connected: ') + p.id.slice(0, 48) + '. ' /* PAD-HOOK */ : 'No controller detected (plug in / pair one and press a button). ') + 'Keyboard + mouse: WASD, mouse (click to lock), left click fire, right click aim.'; };
 addEventListener('gamepadconnected', padName); addEventListener('gamepaddisconnected', padName);
 const layoutApi = initLayout(S, saveS, () => showScreen('#ctlset'));
 $('#btnLayEdit').onclick = () => { if (!S.hudv2) { S.hudv2 = true; saveS(); applyCtl(); } showScreen(null); layoutApi.open(); };
-$('#btnCtlSet').onclick = () => { CTL_BINDS(); padName(); showScreen('#ctlset'); };
+$('#btnCtlSet').onclick = () => { CTL_BINDS(); CO_SYNC(); padName(); showScreen('#ctlset'); };
 $('#btnCtlRef').onclick = () => { showScreen('#controls'); back = back; };
-$('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, padVib: true, sens: 1, btnLay: {}, hudv2: false, smoothMove: false }); saveS(); CTL_BINDS(); applyCtl(); };
+$('#btnCtlReset').onclick = () => { Object.assign(S, { ctl: 'twin', autoFire: false, assist: 0, stick: 'float', hand: 'right', btnScale: 1, btnOp: 1, invertY: false, padSens: 1, padDead: 0.15, padVib: true, sens: 1, btnLay: {}, hudv2: false, smoothMove: false, ctlPreset: 'classic', fireMode: 'hold' }); saveS(); CTL_BINDS(); applyCtl(); CO_SYNC(); };
 $$('.back2').forEach(b => b.onclick = () => { $('#sSens').value = S.sens; showScreen('#settings'); });
 
 // boot

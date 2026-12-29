@@ -95,7 +95,13 @@ function place() {
   }
   // Primary spot: cleanly to the left of ROLL, vertically centered with ROLL
   const rollL = ar.left - h.left, rollT = ar.top - h.top;
-  const candidates = [
+  const lefty = document.body.classList.contains('ctl-lefty');
+  const candidates = lefty ? [
+    // Left-handed layout: the mirrored cluster has FIRE to the left of ROLL, so put the scope to the RIGHT of ROLL
+    { x: rollL + ar.width + gap, y: rollT + ar.height / 2 - s / 2 },
+    { x: rollL + ar.width + gap, y: rollT - s * 0.55 },
+    { x: rollL + ar.width / 2 - s / 2, y: rollT - s - gap },
+  ] : [
     { x: rollL - s - gap, y: rollT + ar.height / 2 - s / 2 },
     // Fallback 1: slightly higher (above hotbar if narrow portrait)
     { x: rollL - s - gap, y: rollT - s * 0.55 },
