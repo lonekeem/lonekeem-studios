@@ -8,7 +8,8 @@
 // Keep HIGHLIGHTS short and update them when a release adds something big.
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
-export const HIGHLIGHTS = [ // v1.9.289 update
+export const HIGHLIGHTS = [ // v1.9.290 update
+  { ic: '🩹', b: 'Medkit button moved to the right side', s: 'The medkit heal button is no longer under your level at the top left. It now sits on the right side, under the yellow hand button and above the big HIT button, near the edge. Tap it the same way as before to heal.' },
   { ic: '🛡️', b: 'Clan emblem moved next to your gamer tag', s: 'Your clan emblem no longer hangs on the back of your character. Other players now see it right beside your gamer tag above your character, next to your gold clan tag. Your ranked badge is back where it was, next to your level at the top left.' },
   { ic: '🎙️', b: 'Your chosen voice now speaks your mission replies', s: 'In co-op story missions, your character now answers in the player voice you picked for Say lines. Play as Keem still always uses the Jamal voice.' },
   { ic: '🎙️', b: '7 more player voices for Say lines', s: 'All 10 player voices can now be picked for Say lines: Jamal, Miles, Jett, J. Thomas and Jarnathan for guys, and Sia, Ivanna, Sabrina, Kayla and Katie for girls. Play as Keem still always uses the Jamal voice.' },

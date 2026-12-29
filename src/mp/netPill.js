@@ -130,8 +130,8 @@ export function attachNetPill({ getTransport = () => null, local = false } = {})
       const anchor = rk ? map(rk) : hp ? map(hp) : { left: 8, right: 40, top: 8, bottom: 16 };
       const w = pill.offsetWidth || 64, h = pill.offsetHeight || 24;
       const cands = [
+        [anchor.right + 6, anchor.top - 2], // AQG-213: keep the status pill beside the rank badge, where it sat before the Medkit button moved
         [anchor.left, anchor.bottom + 5],
-        [anchor.right + 6, anchor.top - 2],
         [anchor.left, anchor.bottom + 5 + h + 5],
       ];
       // slide down past obstacles in the left column if both first choices are blocked
