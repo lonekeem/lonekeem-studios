@@ -9,6 +9,7 @@
 import { landCss } from './landCss.js';
 export const WN_KEY = 'atq.whatsNew.lastSeen';
 export const HIGHLIGHTS = [ // v1.9.283 update
+  { ic: '🧟', b: 'New zombie types', s: 'Three new zombies now mix in with the ones you know, in Story, Survival and Quiet Falls: a fast Runner in a torn hoodie, a huge slow Tank in a construction vest with three times the health and harder hits, and a hunched Crawler in a hospital gown that sneaks up on you. In multiplayer everyone sees the same type.' },
   { ic: '🎛️', b: 'Choose your own controls', s: 'Settings, then Controls, now lets you pick a layout: Classic (the original, still the default), Left-handed (mirrored), or Compact / Pro with a FIRE button on both sides. You can also change button size, button opacity, look sensitivity, invert look up and down, and choose tap to shoot or hold to fire. Your choices are saved and work in Story, Survival, and Quiet Falls.' },
   { ic: '🎮', b: 'Controller buttons fixed in Quiet Falls', s: 'Fixed PS4 and Xbox controller buttons working in Quiet Falls multiplayer.' },
   { ic: '🔭', b: 'Sniper scope fixed in Quiet Falls', s: 'Fixed sniper scope lens showing cleanly in Quiet Falls with all touch controls visible on top.' },
