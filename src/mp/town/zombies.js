@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CharLib, Char, collectGeomKeep, disposeChar } from '../../game/chars.js';
 import { loadRigs } from '../../game/avatar.js';
+import { loadMeshyZeds, pickMeshy, applyMeshy, poseMeshy } from '../../game/meshyZeds.js';
 import { randomLook, zVoiceAssign } from '../../game/looks.js';
 import { mixTownKind, applyKindLook, kindStats, dressKind, tickSpecialZed, tickKindFx, poseKindBones, BRUTE, NRUNNER, MEGA, LOS_STATS } from '../../game/zedKinds.js';
 import { addWound, bloodyMouth, setHandBlood } from '../../game/gore.js'; // the story's wound / blood shader marks (rigged zombies)
@@ -18,7 +19,7 @@ import { hullDist, drivenCarOf, wearCar } from './carHp.js';
 
 let _models = null;
 export function loadZombieModels(base = BASE) { return _models || (_models = (async () => { const gltf = await new GLTFLoader().loadAsync(base + 'models/AnimationLibrary_Godot_Standard.gltf');
-  const lib = new CharLib(gltf); lib.rigs = await loadRigs(base, ['zombie2', 'genm', 'genf', 'zombie_male', 'zombie_office', 'zombie_elder', 'zombie_big', 'zombie_cop', 'zombie_worker']); /* the full story zombie set (was only zombie2 -> every other zombie fell back to the headless procedural body) */ return { lib }; })()); }
+  const lib = new CharLib(gltf); lib.rigs = await loadRigs(base, ['zombie2', 'genm', 'genf', 'zombie_male', 'zombie_office', 'zombie_elder', 'zombie_big', 'zombie_cop', 'zombie_worker']); /* the full story zombie set (was only zombie2 -> every other zombie fell back to the headless procedural body) */ try { loadMeshyZeds(base); } catch (e) { /* meshy zombies */ } return { lib }; })()); }
 
 // road graph: nodes at the road ends, intersections and two spurs (store door, gas station) -> zombies drift along the streets
 function roadGraph() {
@@ -103,6 +104,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
     dressKind(c, kind);
     c.play(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: runner ? 1.2 : (c.tank ? .48 : .62) }); const a = c.act(runner ? 'Jog_Fwd_Loop' : 'Walk_Loop') || c.act('Walk_Loop'); if (a) a.time = R(0, a.getClip().duration);
     try { c.mixer.update(0); zBones(c); } catch (e) { /* first pose */ }
+    try { const mt = pickMeshy(lseed, c.kind, o); if (mt) { applyMeshy(c, mt, zs); if (o.hp != null && c.meshy) { c.hp = o.hp; } } } catch (e) { /* meshy variant */ } // Meshy Runner / Tank / Crawler (variant from the synced lseed)
     pickNode(c); zs.push(c); S.spawned++; return c;
   }
   function nearestNode(x, z) { let b = 0, bd = 1e9; graph.forEach((n, i) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; }
@@ -504,7 +506,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       if (((hordeOn && z.horde) || tuned) && far && !vis && !z.boss && !z.nite) { /* AQG-96: beyond the fog nobody can see them: cheap AI, one real step every 3rd frame */ z._ad = (z._ad || 0) + dtAll; z._fk = ((z._fk | 0) + 1) % 3; if (z._fk) continue; dt = z._ad; z._ad = 0; }
       if (z.hurtT > 0) { z.hurtT -= dt; if (z.oneShot || z.hurtT > 0) { const [nx, nz] = z.ly != null ? [pp.x, pp.z] : col.push(pp.x + z.vel.x * dt, pp.z + z.vel.z * dt, .3); pp.x = nx; pp.z = nz; z.vel.multiplyScalar(Math.pow(.85, dt * 60)); if (vis) { if (z.fz > 0) z.fz -= dt; else { z.mixer.update(dt); zBones(z); } } continue; } }
       // state: notice / lose
-      if (!near) continue; const det = calm ? 0 : z.nite ? (z.mega ? 400 : z.brute ? 62 : 80) : tuned ? (near.crouch ? TU.detCrouch : TU.det) : (near.crouch ? 7 : 14); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
+      if (!near) continue; const det = calm ? 0 : z.nite ? (z.mega ? 400 : z.brute ? 62 : 80) : (tuned ? (near.crouch ? TU.detCrouch : TU.det) : (near.crouch ? 7 : 14)) * (z.meshyQuiet || 1); if (calm && z.st === 'chase') { z.st = 'wander'; z.node = -1; pickNode(z); z.lose = 0; }
       // AQG-84 wildlife (Z.prey from wildlife.js): a nearby player always wins over a deer; getting hurt also breaks off the hunt
       const PY = out.prey;
       /* AQG-141: sight needs a real clear line (exact wall test; the old "< 5 m always notices" let zombies sense you through a house wall) and hearing
@@ -552,7 +554,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
         if (z.node < 0) pickNode(z); const n = graph[z.node]; const wx = n.x + z.off[0], wz = n.z + z.off[1]; const ex = wx - pp.x, ez = wz - pp.z, d = Math.hypot(ex, ez); if (d < 2 && !(tuned && z.pkO && pkLead(z.pkO) !== z)) { pickNode(z); } dx = ex / (d || 1); dz = ez / (d || 1); sp *= z.tank ? .85 : (tuned ? .9 : .7); if (z.runner) sp *= tuned ? .5 : .4; sp *= pkK; /* AQG-124: livelier patrols (+28% walk pace) */
       }
       if (z.mega && z.st === 'chase' && megaSlam(z, dt, P, near, nd, pp)) move = false; /* AQG-142 World Boss ground slam */
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && near.drv && onHitCar) { const kc = carFor(near); if (kc && hullDist(kc, pp.x, pp.z) < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && canReach(pp, near)) { onHitCar(carDmgOf(z), { x: pp.x, z: pp.z, id: near.id, car: kc.id, kind: z.kind }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } } else if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !canReach(pp, near)) { S.meleeBlocked = (S.meleeBlocked || 0) + 1; } else if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(z.mega ? MEGA.hit : tuned ? (z.brute ? TU.bdmg : z.nrunner ? TU.ndmg : TU.dmg) : (z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11), { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && near.drv && onHitCar) { const kc = carFor(near); if (kc && hullDist(kc, pp.x, pp.z) < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && canReach(pp, near)) { onHitCar(carDmgOf(z), { x: pp.x, z: pp.z, id: near.id, car: kc.id, kind: z.kind }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } } else if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !canReach(pp, near)) { S.meleeBlocked = (S.meleeBlocked || 0) + 1; } else if (z.hitAt <= 0 && nd < (z.mega ? MEGA.reach + .8 : z.brute ? 2.5 : 1.5) && !near.drv && !(z.ly != null && near.ly != null && Math.abs(z.ly - near.ly) > 1.2) && !((z.ly != null) !== (near.ly != null) && Math.abs((z.ly != null ? z.ly : 0) - (near.ly != null ? near.ly : 0)) > 1.6)) { onHitPlayer && onHitPlayer(z.mega ? MEGA.hit : tuned ? (z.brute ? TU.bdmg : z.nrunner ? TU.ndmg : TU.dmg) : (z.brute ? BRUTE.hit : z.nrunner ? NRUNNER.hit : 11) * (z.meshyDmg || 1), { x: pp.x, z: pp.z, idx: ni, id: near.id }); if (z.brute) { try { if (aud && aud.at) aud.at(pp).tankStomp && aud.at(pp).tankStomp(.8); } catch (e) { /* sfx */ } } } }
       if (move && !z.oneShot) {
         // separate from neighbours
         let sx = dx * sp * dt, sz = dz * sp * dt; if (!far) for (let j = 0; j < zs.length; j++) { if (j === i) continue; const o = zs[j]; if (o.dead) continue; const q = o.root.position; const ex = pp.x - q.x, ez = pp.z - q.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
@@ -580,7 +582,7 @@ export async function createZombies({ scene, W, camera, getPlayers, onHitPlayer,
       S.rendered = Math.min(show.length, deadVisible); S.dead = (zs.filter(z => z.dead).length); }
   }
   const hideHead = (z) => { if (!z.noHead) return; const hd = z.bone && z.bone('DEF-head'); if (hd && hd.scale.x !== .001) hd.scale.setScalar(.001); };
-  function zBones(z) { if (!z.dead) poseKindBones(z, t); hideHead(z); }
+  function zBones(z) { if (!z.dead) poseKindBones(z, t); if (z.meshy === 'crawler') { try { poseMeshy(z); } catch (e) { /* crouch */ } } hideHead(z); }
   // head hitbox, identical to story's shot test (game.js: z.worldOf('DEF-head') + .08*scale, radius .17 m; skip when z.noHead)
   const _hp = new THREE.Vector3(); out.HEAD_R = .17; out.headPos = (z, v = _hp) => { z.worldOf('DEF-head', v); v.y += .08 * z.scale; return v; };
   // story wound marks (gore.js addWound, same part picking as Game.woundFrom): a mark where a zombie was hit, on the rigged (skinned) zombie models

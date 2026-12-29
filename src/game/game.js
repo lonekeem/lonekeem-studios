@@ -21,6 +21,7 @@ import { mountHeld, getHold } from './hands.js';
 import { alignHeldPistols } from './holdPose.js';
 import { buildPickup, buildWeapon } from './gear.js';
 import { loadRigs, loadMoreRigs, RIG_CORE, RIG_REST } from './avatar.js';
+import { loadMeshyZeds, pickMeshy, applyMeshy, poseMeshy } from './meshyZeds.js';
 import { WEAPONS, WEAPON_ORDER, stat, perk, xpFor, PERKS, writeSave, armorAbsorb } from './data.js';
 import { applySuppressor, wbSil, SIL_AGGRO } from './workbench.js'; // AQG-114
 import { V3, clamp, lerp, rnd, angLerp, bloodTex } from './util.js';
@@ -176,7 +177,7 @@ export class Game {
     this.world = await buildWorld(scene, Q, tl, base, CM, yieldPaint); if (Q._ios || Q._phone) { try { scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } } if (this.world.env && !/[?&]sky=0/.test(location.search)) { scene.background = null; scene.fog.color.copy(this.world.env.fogColor); } // v2.1 procedural sky dome + matching fog
     try { this.world.seats = keemHouseRests(); } catch (e) { this.world.seats = []; }
     setLoad(0.72); await yieldPaint();
-    this.lib = new CharLib(gltf); this.lib.rigs = await loadRigs(base, RIG_CORE, yieldPaint);
+    this.lib = new CharLib(gltf); this.lib.rigs = await loadRigs(base, RIG_CORE, yieldPaint); try { loadMeshyZeds(base); } catch (e) { /* meshy zombies load in the background */ }
     setLoad(0.84); await yieldPaint();
     // Remaining story/survival rigs used to block first load for a long sit at ~80%. Chapter 1 only needs RIG_CORE; the rest load in the background.
     { const rigs = this.lib.rigs; /* keep a local ref: entering multiplayer frees the story game (this.lib = null) while these still load, and the old `this.lib.rigs` threw "Cannot read properties of null (reading 'rigs')" */ this._rigsRest = loadMoreRigs(rigs, base, RIG_REST, yieldPaint).then(() => { this._rigsRestDone = true; if (!this.lib || this.lib.rigs !== rigs) { for (const k in rigs) delete rigs[k]; this._rigsRest = null; } /* freed meanwhile: let late rigs go */ return rigs; }).catch(() => { this._rigsRestDone = true; return rigs; }); }
@@ -952,6 +953,7 @@ export class Game {
     try { c.mixer.update(0); } catch (e) { /* first pose */ }
     { const dm = diffOf(this).hp; if (dm !== 1 && c.hp > 0) { c.hp = Math.max(1, Math.round(c.hp * dm)); c.maxHp = Math.max(1, Math.round((c.maxHp || c.hp) * dm)); } } // v1.9.85 difficulty
     if (this.Q && (this.Q._ios || this.Q._phone)) { try { c.root.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = false; }); } catch (e) { /* ignore */ } }
+    try { if (!o.raider && !o.boss && !(this.Q && this.Q._noMeshy)) { const mt = pickMeshy((zl && zl.seed) || 0, c.kind, o); if (mt) applyMeshy(c, mt, this.zombies); } } catch (e) { /* meshy variant */ } // Meshy Runner / Tank / Crawler variants
     this.zombies.push(c); return c; }
   horde(n, pts, o = {}) { for (let i = 0; i < n; i++) { const p = pts[i % pts.length]; this.spawnZ(p[0] + rnd(-3, 3), p[1] + rnd(-3, 3), o); } }
   alive() { return this.zombies.filter(z => !z.dead); }
@@ -1378,7 +1380,7 @@ export class Game {
       else if (!z.oneShot) { toP.normalize(); let sx = toP.x * z.speed * dt, sz = toP.z * z.speed * dt;
         for (let j = 0; j < Z.length; j++) { if (j === i || Z[j].dead) continue; const o = Z[j].root.position; const ex = zp.x - o.x, ez = zp.z - o.z, e2 = ex * ex + ez * ez; if (e2 < .5 && e2 > 1e-4) { sx += ex / e2 * dt * .25; sz += ez / e2 * dt * .25; } }
         this.moveCollide(zp, sx, sz, .3); z.root.rotation.y = angLerp(z.root.rotation.y, Math.atan2(toP.x, toP.z), Math.min(1, dt * 6)); z.play(z.runner ? 'Jog_Fwd_Loop' : 'Walk_Loop', { speed: z.runner ? 1.2 : .62 }); }
-      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45 && !bk) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving() && this.losClear(zp.x, zp.z, pp.x, pp.z)) this.hurt(this.settings.qteEasy ? 6 : 11, zp); } } /* AQG-141: no bites through walls */
+      if (z.hitAt > 0) { z.hitAt -= dt; if (z.hitAt <= 0 && d < 1.45 && !bk) { if (tg && tg.raider) this.damageZ(tg, 14, toP.clone().normalize(), { ai: true }); else if (tg) { tg.root.position.addScaledVector(toP.clone().normalize(), .25); if (this.settings.gore && tg.skin) this.woundFrom(tg, zp, 'melee'); if (/nia/.test(tg.key || '') && Math.random() < .3 && this.audio.shout) this.audio.shout('nia_spot', false, tg.root.position); } else if (!this.isDriving() && this.losClear(zp.x, zp.z, pp.x, pp.z)) this.hurt((this.settings.qteEasy ? 6 : 11) * (z.meshyDmg || 1), zp); } } /* AQG-141: no bites through walls */
       if (Math.random() < dt * .08) this.audio.at(zp).groan(.06, z);
       z.mixer.update(dt); this.zBones(z); this.stepTrack(z, zp, 'z'); }
     try { this.trimCorpses(dt); } catch (e) { /* ignore */ } }
@@ -1435,6 +1437,7 @@ export class Game {
     if (Math.random() < .3) pick(Math.random() < .5 ? 'npc_chat' : 'npcf_chat'); }
   zBones(z) { const b = z.bones; if (!z.dead) { // zombie posture: arms reaching, head lolled (also during punch/hit so a one-shot missing arm tracks cannot leave a T-pose)
       poseKindBones(z, this.t); }
+    if (z.meshy === 'crawler') { try { poseMeshy(z); } catch (e) { /* crouch */ } }
     if (z.noHead && b['DEF-head']) b['DEF-head'].scale.setScalar(0.001); if (z.noArm && b[z.noArm]) b[z.noArm].scale.setScalar(0.001); if (z.noLimbs) for (const n of z.noLimbs) { const bn = z.bone(n); if (bn) bn.scale.setScalar(0.001); } }
   updateBoss(z, d, toP, dt) { const zp = z.root.position; z.t = (z.t || 0) + dt; $('#bossb i').style.width = Math.max(0, z.hp / z.maxHp * 100) + '%';
     if (z.stun > 0) { z.stun -= dt; return; }

@@ -63,7 +63,7 @@ export function attachRig(ch, scene, opt = {}) {
   ch.isMeshy = isMeshy;
   {
     const claw = !!(opt.claw || (ch.look && /zombie/.test(ch.look.rig || '')));
-    applyCartoonHands(ch, { skin, bones: B, handColor: opt.handColor, claw, lift: isMeshy ? 0.08 : LIGHT.lift * (opt.tint ? .5 : 1), glove: !!(opt.handColor && !TG) });
+    if (!opt.noHands) applyCartoonHands(ch, { skin, bones: B, handColor: opt.handColor, claw, lift: isMeshy ? 0.08 : LIGHT.lift * (opt.tint ? .5 : 1), glove: !!(opt.handColor && !TG) });
   }
   // the mannequin keeps animating but is no longer drawn
   ch.model.traverse(o => { if (o.isMesh || o.isSkinnedMesh || o.isPoints || o.isLine) o.visible = false; });
@@ -111,7 +111,7 @@ export function attachRig(ch, scene, opt = {}) {
       P.tb.quaternion.copy(P.par >= 0 ? pw[P.par] : armQ).invert().multiply(want);
     }
     // hips travel (bob / crouch / roll drop), expressed in the rig's own units
-    hips.sb.getWorldPosition(_p); ch.root.worldToLocal(_p); const k = 1 / (fit * 0.01);
+    hips.sb.getWorldPosition(_p); ch.root.worldToLocal(_p); const k = opt.meterRig ? 1 / fit : 1 / (fit * 0.01); // Meshy zombie rigs are in metres under a scale-1 armature (story rigs are cm under 0.01)
     hips.tb.position.set(hipsRestLocal.x + (_p.x - sRestHips.x) * k, hipsRestLocal.y + (_p.y - sRestHips.y) * k, hipsRestLocal.z + (_p.z - sRestHips.z) * k);
     // dismemberment hooks used by the game (head / arm bones scaled to ~0)
     const hs = ch.bone('DEF-head'); if (hs) B.Head.scale.setScalar(hs.scale.x < .05 ? .001 : 1);
